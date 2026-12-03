@@ -14,10 +14,9 @@ Se conserva el monorepo confirmado: frontend React + Vite + TypeScript, backend 
 ├── AGENTS.md                         Instrucciones de trabajo para Codex
 ├── VERIFICATION.md                   Evidencia de verificaciones y pendientes
 ├── .github/
-│   ├── workflows/ci.yml              Instalación, Prisma, compilación y pruebas
+│   ├── workflows/ci.yml              Instalación, lint, formato, Prisma, compilación y pruebas
 │   └── pull_request_template.md      Descripción y verificación del cambio
 ├── docs/
-│   ├── ci-github.md                  CI, protección de main y colaboración
 │   ├── estructura-del-proyecto.md    Este mapa de carpetas y responsabilidades
 │   └── requeriments/
 │       └── Requerimientos-SaaS-Talleres (1).pdf
@@ -237,4 +236,4 @@ AUTH-07 y CFG describen la misma configuración comercial desde distintos criter
 - Flujo completo de navegador: cuando se incorpore un runner E2E, alojar escenarios en `frontend/e2e/`, contra frontend, API y PostgreSQL del entorno de pruebas. La herramienta todavía no está elegida ni configurada.
 - Seeds y fixtures: datos ficticios con dos talleres separados; no datos reales de clientes. Los fixtures de pruebas no son configuración inicial obligatoria de producción.
 - Decisiones de arquitectura: crear `docs/decisiones/` cuando se registren decisiones concretas. Guías operativas de despliegue, backups y restauración podrán ir en `docs/operacion/` al abordar esas tareas.
-- CI (parte de TEC-08) está configurado en `.github/workflows/ci.yml`; `docs/ci-github.md` explica su alcance y la activación de reglas en GitHub. Despliegue, backups y monitoreo (TEC-08 a TEC-10) siguen pendientes; no se incluye configuración de VPS.
+- CI (parte de TEC-08) está configurado en `.github/workflows/ci.yml` y sus controles se describen en la [sección de CI del README](../README.md#ci-y-pull-requests-en-github). El despliegue, los backups y el monitoreo (TEC-08 a TEC-10) siguen pendientes.

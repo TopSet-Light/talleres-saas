@@ -142,11 +142,10 @@ pnpm format:check
 ```
 
 ESLint revisa JavaScript y TypeScript en ambos paquetes, incluidas las reglas
-de Hooks en React. `pnpm format:check` comprueba todo el repositorio. Para verificar
-archivos concretos, usá `pnpm exec prettier --check eslint.config.mjs package.json`.
-Pasá a `pnpm format` los archivos que quieras formatear. Por ejemplo,
-`pnpm format frontend/src/main.tsx`. El código existente se puede formatear
-por archivo conforme se edite.
+de Hooks en React. `pnpm format:check` comprueba el formato de los archivos que
+Prettier admite y que no están excluidos en `.prettierignore`. Ejecutá
+`pnpm format .` para aplicar el formato a todo el repositorio o
+`pnpm format frontend/src/main.tsx` para formatear un archivo concreto.
 
 ```sh
 docker compose ps
@@ -312,11 +311,9 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 
 ## CI y pull requests en GitHub
 
-## CI y pull requests en GitHub
+El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
 
-El workflow [CI](.github/workflows/ci.yml) verifica instalación reproducible, esquema Prisma, tipos, compilación y pruebas de ambas aplicaciones en PRs hacia `main` y pushes a `main`. Usa Node y pnpm alineados con el entorno local, sin necesitar secretos ni un servidor propio. Las pruebas actuales sustituyen la consulta de PostgreSQL; la integración real sigue siendo una comprobación local.
-
-La [guía de CI y colaboración](docs/ci-github.md) explica cómo subir esta configuración, exigir PR y CI correcto para `main`, y **activar una aprobación obligatoria al final**, después de integrar este primer cambio. Incluye recomendaciones de merges, permisos y mantenimiento. Las reglas se activan en GitHub; el workflow por sí solo no bloquea pushes directos. No hay despliegue configurado.
+La protección de `main` se administra con las reglas de GitHub. El job `Quality` reúne todos los controles del workflow.
 
 ## Caída y recuperación
 

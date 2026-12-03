@@ -234,3 +234,11 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - PostgreSQL real: `pnpm --filter backend test:data`, 67/67. Incluye instalación vacía, actualización con conservación de checksums y contacto, restricciones de Google, registro, permisos, aislamiento, recuperación y configuración. Correo e intercambio externo con Google sustituidos. El lanzador creó y eliminó únicamente su contenedor descartable; no se migró ni restableció la base de desarrollo.
 - ESLint aprobado sobre `backend/src`, `backend/test`, `frontend/src`, configuración y prueba del proxy Vite y `eslint.config.mjs`, ejecutado directamente con Node. Las ejecuciones globales de `pnpm lint` no habían confirmado su finalización al registrar esta evidencia; no se dan por aprobadas. `git diff --check` y `git diff --cached --check` sin errores ni conflictos pendientes.
 - Continúan pendientes la verificación DNS en Resend y la entrega real con credenciales del proveedor. Si la base local aplicó las migraciones retiradas en el review de TS-21, requiere la reconciliación indicada en el README antes de utilizar esta versión. Esta integración no despliega ni publica cambios remotos.
+
+## Formato y controles de CI — 3 de diciembre de 2026
+
+- `pnpm format:check` marcó 92 archivos antes de ejecutar `pnpm format .`. Después del formateo, la comprobación global de Prettier y `pnpm lint` pasaron.
+- `pnpm install --frozen-lockfile`, la validación de Prisma con la URL ficticia de CI y `pnpm build` pasaron. El lockfile se conservó.
+- Frontend: 45/45 pruebas. Backend: 19/19 en la repetición con acceso a loopback. En la primera corrida, el entorno restringido bloqueó las conexiones a los servidores temporales HTTP y SMTP.
+- `docker compose config --quiet` pasó. La configuración resuelta de Compose coincidió con la anterior al formateo.
+- Los controles nuevos quedaron en el job `Quality`. El CI de GitHub queda pendiente de publicación.
