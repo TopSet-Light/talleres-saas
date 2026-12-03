@@ -68,10 +68,8 @@ El punto 07 dejó `taller`, `usuario` (email único y normalizado) y `pertenenci
 
 ## 6. Email
 
-- El envío se encapsula en un servicio de correo con transporte SMTP (`nodemailer`). TS-22 agrega el transporte Resend por API HTTPS en el mismo servicio.
-- **Desarrollo local:** servicio **Mailpit** en Docker Compose. Captura los correos sin enviarlos y los muestra en una interfaz web publicada solo en `127.0.0.1`.
-- **Staging y producción:** TS-22 elige Resend por API HTTPS, activado por configuración. Se conserva SMTP como alternativa. Ver [configuración de Resend](../resend.md).
-- **Configuración nueva:** URL pública de la aplicación para armar los enlaces, servidor SMTP y remitente. Se documentan en `.env.example` sin valores secretos.
+- Registro, invitaciones y recuperación usan `MailService`. El servicio envía correo por la API HTTPS de Resend en desarrollo, staging y producción (TS-22).
+- El backend recibe `RESEND_API_KEY` y `MAIL_FROM`. `APP_URL` define la URL de los enlaces. La configuración se documenta en [la guía de Resend](../resend.md) y `.env.example`, con valores de ejemplo sin secretos.
 
 ## 7. Invitaciones (AUTH-03)
 
@@ -90,7 +88,7 @@ El punto 07 dejó `taller`, `usuario` (email único y normalizado) y `pertenenci
 
 - **Migración nueva:** credenciales, sesiones, invitaciones y tokens de verificación de email, con relaciones acotadas al taller donde corresponda. Se agrega como migración nueva; no se editan las existentes.
 - **Dependencias nuevas:**
-  - Backend: `hash-wasm`, `class-validator`, `class-transformer`, `@nestjs/throttler`, `cookie-parser` y `nodemailer`.
+  - Backend: `hash-wasm`, `class-validator`, `class-transformer`, `@nestjs/throttler` y `cookie-parser`.
   - Frontend: `react-router`.
 - **Pruebas:** HTTP contra PostgreSQL real con dos talleres ficticios, cubriendo accesos cruzados, permisos, sesiones, bajas e invitaciones.
 

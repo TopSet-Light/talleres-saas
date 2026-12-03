@@ -1,11 +1,20 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const testEnv = require('./test-env.cjs');
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('../dist/app.module');
 const { PrismaService } = require('../dist/database/prisma.service');
 const { HealthService } = require('../dist/health/health.service');
 
-test('contrato HTTP: consulta, caída, recuperación y ausencia de secretos', async () => {
+test('contrato HTTP: consulta, caída, recuperación y ausencia de secretos', async (t) => {
+  for (const [name, value] of Object.entries(testEnv)) {
+    const previous = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (previous === undefined) delete process.env[name];
+      else process.env[name] = previous;
+    });
+  }
   let down = false;
   let calls = 0;
   const app = await NestFactory.create(AppModule, { logger: false });

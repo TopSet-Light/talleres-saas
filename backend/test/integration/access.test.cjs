@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const testEnv = require('../test-env.cjs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const { PrismaClient } = require('@prisma/client');
@@ -39,8 +40,10 @@ function deploy() {
 }
 
 // La configuración se lee al crear la aplicación.
-process.env.DATABASE_URL = databaseUrl;
-process.env.APP_URL = ORIGIN;
+Object.assign(process.env, testEnv, {
+  DATABASE_URL: databaseUrl,
+  APP_URL: ORIGIN,
+});
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('../../dist/app.module');
 const { configureApp } = require('../../dist/app.setup');
@@ -52,7 +55,7 @@ async function startApi(rateLimit) {
     await NestFactory.create(AppModule, { logger: false }),
   );
   const outbox = [];
-  // Correo capturado en memoria: la prueba lee los enlaces sin un servidor SMTP.
+  // Correo capturado en memoria: la prueba lee los enlaces sin contactar al proveedor.
   app.get(MailService).send = async (message) => {
     outbox.push(message);
     return true;

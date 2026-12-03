@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const testEnv = require('./test-env.cjs');
 const {
   PERMISSIONS,
   hasPermission,
@@ -19,7 +20,6 @@ const {
   normalizeEmail,
 } = require('../dist/common/tokens');
 const { OriginMiddleware } = require('../dist/common/origin.middleware');
-const { smtpTransportOptions } = require('../dist/mail/mail.service');
 
 test('matriz de permisos: solo el dueño gestiona empleados y el mecánico no toca precios ni cobros', () => {
   for (const permission of [
@@ -66,86 +66,49 @@ test('intentos fallidos: bloquea al quinto por email y se libera al vencer la ve
 });
 
 test('configuración: valores locales por defecto, Secure con https y errores sin datos', () => {
-  const local = loadConfig({});
+  const local = loadConfig(testEnv);
   assert.equal(local.appOrigin, 'http://localhost:5173');
   assert.equal(local.cookieSecure, false);
   assert.equal(local.authRateLimit, 10);
   assert.equal(local.trustProxyHops, 1);
-  assert.equal(loadConfig({ TRUST_PROXY_HOPS: '0' }).trustProxyHops, 0);
+  assert.equal(
+    loadConfig({ ...testEnv, TRUST_PROXY_HOPS: '0' }).trustProxyHops,
+    0,
+  );
   assert.throws(
-    () => loadConfig({ TRUST_PROXY_HOPS: '-1' }),
+    () => loadConfig({ ...testEnv, TRUST_PROXY_HOPS: '-1' }),
     /TRUST_PROXY_HOPS/,
   );
   assert.equal(
-    loadConfig({ APP_URL: 'https://taller.example/' }).cookieSecure,
+    loadConfig({ ...testEnv, APP_URL: 'https://taller.example/' }).cookieSecure,
     true,
   );
   assert.equal(
-    loadConfig({ APP_URL: 'https://taller.example/' }).appUrl,
+    loadConfig({ ...testEnv, APP_URL: 'https://taller.example/' }).appUrl,
     'https://taller.example',
   );
   assert.equal(
-    loadConfig({ APP_URL: 'https://taller.example', COOKIE_SECURE: 'false' })
-      .cookieSecure,
+    loadConfig({
+      ...testEnv,
+      APP_URL: 'https://taller.example',
+      COOKIE_SECURE: 'false',
+    }).cookieSecure,
     false,
   );
   assert.throws(
-    () => loadConfig({ APP_URL: 'javascript:alert(1)' }),
+    () => loadConfig({ ...testEnv, APP_URL: 'javascript:alert(1)' }),
     /APP_URL/,
   );
-  assert.throws(() => loadConfig({ SMTP_PORT: 'x' }), /SMTP_PORT/);
   assert.equal(
     local.googleClientId,
     undefined,
     'Google deshabilitado por defecto',
   );
   assert.throws(
-    () => loadConfig({ GOOGLE_CLIENT_SECRET: 'secreto-google' }),
+    () => loadConfig({ ...testEnv, GOOGLE_CLIENT_SECRET: 'secreto-google' }),
     (error) =>
       /GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET/.test(error.message) &&
       !error.message.includes('secreto-google'),
-  );
-});
-
-test('SMTP: Mailpit sin credenciales en local y proveedor real con autenticación y TLS', () => {
-  const local = smtpTransportOptions(loadConfig({}));
-  assert.equal(local.host, 'mailpit');
-  assert.equal(local.port, 1025);
-  assert.equal(local.secure, false);
-  assert.equal(local.auth, undefined);
-
-  const starttls = smtpTransportOptions(
-    loadConfig({
-      SMTP_HOST: 'smtp.example',
-      SMTP_PORT: '587',
-      SMTP_USER: 'usuario',
-      SMTP_PASSWORD: 'secreto-de-prueba',
-    }),
-  );
-  assert.deepEqual(starttls.auth, {
-    user: 'usuario',
-    pass: 'secreto-de-prueba',
-  });
-  assert.equal(starttls.secure, false);
-  assert.equal(starttls.requireTLS, true, 'no envía credenciales sin cifrar');
-
-  const implicit = smtpTransportOptions(
-    loadConfig({
-      SMTP_HOST: 'smtp.example',
-      SMTP_PORT: '465',
-      SMTP_USER: 'usuario',
-      SMTP_PASSWORD: 'secreto-de-prueba',
-    }),
-  );
-  assert.equal(implicit.secure, true);
-
-  assert.throws(
-    () => loadConfig({ SMTP_USER: 'usuario' }),
-    (error) => /SMTP_USER y SMTP_PASSWORD/.test(error.message),
-  );
-  assert.throws(
-    () => loadConfig({ SMTP_PASSWORD: 'secreto-de-prueba' }),
-    (error) => !error.message.includes('secreto-de-prueba'),
   );
 });
 
@@ -162,7 +125,7 @@ test('tokens: 43 caracteres base64url, hash SHA-256 hexadecimal y emails normali
 
 test('origen: rechaza cambios desde otro sitio y exige Origin si hay cookie de sesión', () => {
   const middleware = new OriginMiddleware(
-    loadConfig({ APP_URL: 'http://localhost:5173' }),
+    loadConfig({ ...testEnv, APP_URL: 'http://localhost:5173' }),
   );
   const run = (method, headers = {}, cookies = {}) => {
     let passed = false;
