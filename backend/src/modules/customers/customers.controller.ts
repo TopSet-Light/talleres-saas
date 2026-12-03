@@ -48,6 +48,17 @@ export class CustomersController {
     return this.customers.update(access, id, dto);
   }
 
+  @Patch(':id/archive')
+  @RequirePermission('customers.write')
+  archive(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    return this.customers.archive(access, id);
+  }
+
+  @Get(':id/history')
+  getHistory(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    return this.customers.getHistory(access, id);
+  }
+
   @Get(':id/vehicles')
   listVehicles(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
     return this.customers.listVehicles(access, id);

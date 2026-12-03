@@ -4,7 +4,7 @@ Aplicación web para talleres mecánicos argentinos. La orden de trabajo reúne 
 
 ## Estado del proyecto
 
-Etapa inicial de desarrollo. Están implementados los puntos 04, 05 y 06 (estructura, aplicaciones base y entorno local), el 07 (modelos, migraciones e integridad de datos) y el 08 (acceso: registro de talleres, sesiones, invitaciones, roles y bajas; TS-19). TS-26 incorpora el backend de alta, búsqueda, ficha de clientes y consulta de sus vehículos (CLI-01 a CLI-04).
+Etapa inicial de desarrollo. Están implementados los puntos 04, 05 y 06 (estructura, aplicaciones base y entorno local), el 07 (modelos, migraciones e integridad de datos) y el 08 (acceso: registro de talleres, sesiones, invitaciones, roles y bajas; TS-19). TS-26 incorpora el backend de alta, búsqueda, ficha de clientes y consulta de sus vehículos (CLI-01 a CLI-04). TS-28 agrega archivado, advertencias de duplicados y el endpoint de historial con disponibilidad por módulo (CLI-05 a CLI-07).
 
 Decisiones confirmadas: base compartida con aislamiento por taller, una sucursal por taller y ARS en el MVP; cada usuario tiene una sola pertenencia y cada taller puede tener varios usuarios. Las instrucciones de datos están en [Migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
 
@@ -312,7 +312,7 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 - **Numeración:** los correlativos son por taller y por tipo. Los futuros módulos de órdenes y presupuestos los asignan con `NumberingService.allocate` dentro de la transacción del alta: un `UPDATE` atómico que no repite números entre altas simultáneas y no consume número si la transacción se revierte. El formato visible es prefijo más al menos 4 dígitos, por ejemplo `OT-0042`.
 - **Logo:** se sube como `multipart/form-data` en el campo `logo`. Acepta PNG, JPEG o WebP de hasta 2 MB, validados por el contenido del archivo y no por el nombre (SVG se rechaza). Más grande responde 413 con `code: FILE_TOO_LARGE`. Se guarda en el volumen privado `workshop_files` (`FILES_DIR`), nunca como archivo estático: la API lo entrega con `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`, y un taller no puede leer el de otro. Reemplazarlo o borrarlo elimina el archivo anterior. El volumen debe respaldarse junto con la base de datos.
 
-## API de clientes · TS-26
+## API de clientes
 
 Las rutas usan la sesión para resolver el taller. Dueño/Administrador, Recepción y Mecánico pueden consultar. Dueño/Administrador y Recepción pueden registrar y editar.
 
@@ -328,7 +328,13 @@ Las rutas usan la sesión para resolver el taller. Dueño/Administrador, Recepci
 
 `q` busca coincidencias parciales en el nombre o razón social sin distinguir mayúsculas, y en el teléfono o documento por sus dígitos. Una búsqueda sin coincidencias o una ficha sin vehículos devuelve `[]`. Una ficha ajena o inexistente devuelve 404. Los datos inválidos devuelven 400 con `code: 'VALIDATION_ERROR'` y mensajes por campo en `fields`; una edición inválida conserva la ficha previa.
 
-El historial comercial (CLI-05), el flujo de archivado (CLI-06) y la detección de duplicados (CLI-07) quedan para una etapa posterior.
+### Archivado, historial y duplicados · TS-28
+
+- **Archivar.** `PATCH /api/customers/:id/archive` no requiere cuerpo y devuelve 200 con la ficha y `active: false`. Repetir el pedido devuelve la ficha archivada. Dueño/Administrador y Recepción pueden archivar. Los usuarios con permiso de lectura pueden seguir consultando la ficha, su historial y sus vehículos. El frontend puede mostrar «Archivado» cuando `active` sea `false`.
+- **Consultar historial.** `GET /api/customers/:id/history` devuelve 200 con `customerId` y las categorías `workOrders`, `estimates` y `payments`. Actualmente las tres devuelven `{ "status": "unavailable" }`. Al integrar cada módulo, una categoría consultable devolverá `{ "status": "available", "items": [...] }` y usará `items: []` si el cliente no tiene operaciones en esa categoría. Cada integración deberá aplicar los permisos de lectura del módulo correspondiente.
+- **Advertir posibles duplicados.** El alta y la edición conservan sus respuestas 201 y 200. Si hay coincidencias, la ficha devuelta incluye `warnings: [{ code: 'POSSIBLE_DUPLICATE', matches: [...] }]`. Cada coincidencia trae `id`, `name`, `active` y `matchedFields` con los campos coincidentes. El guardado ya se realizó cuando llega la advertencia. Cada ficha conserva su propio identificador.
+
+La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo sin separadores y el email completo sin distinguir mayúsculas ni espacios exteriores. Basta que coincida uno de esos campos. Los documentos y emails vacíos se omiten. En una edición se compara la ficha resultante con las demás, incluidas las archivadas, dentro del mismo taller. Una ficha inexistente o ajena devuelve 404 en archivado e historial.
 
 ## CI y pull requests en GitHub
 
