@@ -25,13 +25,18 @@ export class SessionService {
    * termine esta transacción y revocan la sesión recién creada; si ocurrieron antes, esta
    * transacción ve el cambio y no crea la sesión (revisión de TS-20).
    */
-  async create(userId: string, now = new Date(), guard?: { passwordHash?: string }) {
-    return this.prisma.$transaction(async tx => {
+  async create(
+    userId: string,
+    now = new Date(),
+    guard?: { passwordHash?: string },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
       if (guard) {
         if (guard.passwordHash !== undefined) {
           const credential = await tx.$queryRaw<{ password_hash: string }[]>`
             SELECT password_hash FROM credencial WHERE usuario_id = ${userId}::uuid FOR SHARE`;
-          if (credential[0]?.password_hash !== guard.passwordHash) throw new StaleAccessError();
+          if (credential[0]?.password_hash !== guard.passwordHash)
+            throw new StaleAccessError();
         }
         const membership = await tx.$queryRaw<{ status: string }[]>`
           SELECT status::text AS status FROM pertenencia WHERE usuario_id = ${userId}::uuid FOR SHARE`;
@@ -46,8 +51,12 @@ export class SessionService {
     const expiresAt = new Date(now.getTime() + SESSION_MAX_MS);
     await tx.session.create({
       data: {
-        tokenHash: hashToken(token), userId, createdAt: now, lastSeenAt: now,
-        idleExpiresAt: new Date(now.getTime() + SESSION_IDLE_MS), expiresAt,
+        tokenHash: hashToken(token),
+        userId,
+        createdAt: now,
+        lastSeenAt: now,
+        idleExpiresAt: new Date(now.getTime() + SESSION_IDLE_MS),
+        expiresAt,
       },
     });
     return { token, expiresAt };
@@ -61,13 +70,24 @@ export class SessionService {
     if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return null;
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: hashToken(token) },
-      include: { user: { include: { membership: { include: { workshop: true } } } } },
+      include: {
+        user: { include: { membership: { include: { workshop: true } } } },
+      },
     });
-    if (!session || session.revokedAt || session.idleExpiresAt <= now || session.expiresAt <= now) return null;
+    if (
+      !session ||
+      session.revokedAt ||
+      session.idleExpiresAt <= now ||
+      session.expiresAt <= now
+    )
+      return null;
     const membership = session.user.membership;
     if (!membership || membership.status !== 'ACTIVE') return null;
     if (now.getTime() - session.lastSeenAt.getTime() >= TOUCH_EVERY_MS) {
-      const idle = Math.min(now.getTime() + SESSION_IDLE_MS, session.expiresAt.getTime());
+      const idle = Math.min(
+        now.getTime() + SESSION_IDLE_MS,
+        session.expiresAt.getTime(),
+      );
       await this.prisma.session.updateMany({
         where: { id: session.id, revokedAt: null },
         data: { lastSeenAt: now, idleExpiresAt: new Date(idle) },
@@ -87,10 +107,16 @@ export class SessionService {
 
   async revoke(token: unknown, now = new Date()) {
     if (typeof token !== 'string' || !TOKEN_PATTERN.test(token)) return;
-    await this.prisma.session.updateMany({ where: { tokenHash: hashToken(token), revokedAt: null }, data: { revokedAt: now } });
+    await this.prisma.session.updateMany({
+      where: { tokenHash: hashToken(token), revokedAt: null },
+      data: { revokedAt: now },
+    });
   }
 
   revokeAllForUser(tx: Tx, userId: string, now = new Date()) {
-    return tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
+    return tx.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: now },
+    });
   }
 }

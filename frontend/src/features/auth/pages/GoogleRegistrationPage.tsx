@@ -6,7 +6,10 @@ import { Field } from '../../../shared/ui/Field';
 import { checkGoogleRegistration, completeGoogleRegistration } from '../api';
 import { AuthScreen } from '../AuthScreen';
 import { useSession } from '../session';
-import { readWorkshopDetails, WorkshopContactFields } from '../WorkshopContactFields';
+import {
+  readWorkshopDetails,
+  WorkshopContactFields,
+} from '../WorkshopContactFields';
 
 export function GoogleRegistrationPage() {
   const { state, setMe } = useSession();
@@ -18,9 +21,16 @@ export function GoogleRegistrationPage() {
 
   useEffect(() => {
     let active = true;
-    checkGoogleRegistration().then(() => { if (active) setReady(true); })
-      .catch(caught => { if (active) setError(toApiError(caught)); });
-    return () => { active = false; };
+    checkGoogleRegistration()
+      .then(() => {
+        if (active) setReady(true);
+      })
+      .catch((caught) => {
+        if (active) setError(toApiError(caught));
+      });
+    return () => {
+      active = false;
+    };
   }, [check]);
 
   if (state.status === 'authenticated') return <Navigate to="/" replace />;
@@ -43,22 +53,51 @@ export function GoogleRegistrationPage() {
   const expired = error?.code === 'INVALID_GOOGLE_REGISTRATION';
   const registered = error?.code === 'ALREADY_REGISTERED';
   return (
-    <AuthScreen variant="card" title="Completá los datos de tu taller" badge="Cuenta de Google"
-      description="Ingresá los datos del taller para crear tu espacio de trabajo.">
+    <AuthScreen
+      variant="card"
+      title="Completá los datos de tu taller"
+      badge="Cuenta de Google"
+      description="Ingresá los datos del taller para crear tu espacio de trabajo."
+    >
       {error && <Alert tone="error">{error.message}</Alert>}
-      {expired && <Link className="button-link" to="/registro">Volver al registro</Link>}
-      {registered && <Link className="button-link" to="/login">Iniciar sesión</Link>}
+      {expired && (
+        <Link className="button-link" to="/registro">
+          Volver al registro
+        </Link>
+      )}
+      {registered && (
+        <Link className="button-link" to="/login">
+          Iniciar sesión
+        </Link>
+      )}
       {ready && !expired && !registered && (
         <form className="auth-form" onSubmit={onSubmit} noValidate>
-          <Field label="Nombre comercial" name="workshopName" autoComplete="organization" required maxLength={160}
-            placeholder="Ej. Taller Horizonte" error={error?.fields.workshopName} />
+          <Field
+            label="Nombre comercial"
+            name="workshopName"
+            autoComplete="organization"
+            required
+            maxLength={160}
+            placeholder="Ej. Taller Horizonte"
+            error={error?.fields.workshopName}
+          />
           <WorkshopContactFields errors={error?.fields} />
-          <button type="submit" disabled={submitting}>{submitting ? 'Creando taller…' : 'Crear taller'}</button>
+          <button type="submit" disabled={submitting}>
+            {submitting ? 'Creando taller…' : 'Crear taller'}
+          </button>
         </form>
       )}
       {!ready && !error && <p aria-busy="true">Validando el registro…</p>}
       {!ready && error && !expired && !registered && (
-        <button type="button" onClick={() => { setError(null); setCheck(check + 1); }}>Reintentar</button>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setCheck(check + 1);
+          }}
+        >
+          Reintentar
+        </button>
       )}
     </AuthScreen>
   );

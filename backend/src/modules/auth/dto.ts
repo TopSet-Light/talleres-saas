@@ -1,5 +1,12 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { normalizeEmail, TOKEN_PATTERN, trimText } from '../../common/tokens';
 import { PASSWORD_MAX, PASSWORD_MIN } from './password.service';
 
@@ -16,23 +23,31 @@ export class EmailField {
 export class WorkshopRegistrationDto {
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsString({ message: 'Ingresá el nombre del taller.' })
-  @Length(2, 160, { message: 'El nombre del taller debe tener entre 2 y 160 caracteres.' })
+  @Length(2, 160, {
+    message: 'El nombre del taller debe tener entre 2 y 160 caracteres.',
+  })
   workshopName!: string;
 
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
   @MaxLength(40, { message: 'El teléfono debe tener hasta 40 caracteres.' })
-  @Matches(/^\+?(?=(?:\D*\d){6})[\d ().-]+$/, { message: 'Ingresá un teléfono con al menos 6 dígitos.' })
+  @Matches(/^\+?(?=(?:\D*\d){6})[\d ().-]+$/, {
+    message: 'Ingresá un teléfono con al menos 6 dígitos.',
+  })
   contactPhone?: string;
 
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
-  @Length(2, 120, { message: 'Ingresá una ciudad o localidad de entre 2 y 120 caracteres.' })
+  @Length(2, 120, {
+    message: 'Ingresá una ciudad o localidad de entre 2 y 120 caracteres.',
+  })
   locality?: string;
 
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
-  @Length(2, 300, { message: 'Ingresá una dirección de entre 2 y 300 caracteres.' })
+  @Length(2, 300, {
+    message: 'Ingresá una dirección de entre 2 y 300 caracteres.',
+  })
   address?: string;
 }
 

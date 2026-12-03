@@ -1,13 +1,30 @@
 import {
-  ArgumentsHost, Body, Catch, Controller, Delete, ExceptionFilter, Get, Header, HttpCode, HttpException, Put, Res,
-  UploadedFile, UseFilters, UseGuards, UseInterceptors,
+  ArgumentsHost,
+  Body,
+  Catch,
+  Controller,
+  Delete,
+  ExceptionFilter,
+  Get,
+  Header,
+  HttpCode,
+  HttpException,
+  Put,
+  Res,
+  UploadedFile,
+  UseFilters,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { Access, CurrentAccess, RequirePermission } from '../auth/access';
 import { AccessGuard } from '../auth/access.guard';
 import { UpdateWorkshopSettingsDto } from './dto';
-import { LOGO_MAX_BYTES, WorkshopSettingsService } from './workshop-settings.service';
+import {
+  LOGO_MAX_BYTES,
+  WorkshopSettingsService,
+} from './workshop-settings.service';
 
 /** Multer responde 413 en inglés cuando el archivo supera el límite: se traduce al formato de la API. */
 @Catch(HttpException)
@@ -16,7 +33,10 @@ class LogoUploadFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     if (exception.getStatus() === 413) {
       response.status(413).json({
-        statusCode: 413, code: 'FILE_TOO_LARGE', message: 'El logo puede pesar hasta 2 MB.', fields: { logo: 'Elegí un PNG, JPEG o WebP de hasta 2 MB.' },
+        statusCode: 413,
+        code: 'FILE_TOO_LARGE',
+        message: 'El logo puede pesar hasta 2 MB.',
+        fields: { logo: 'Elegí un PNG, JPEG o WebP de hasta 2 MB.' },
       });
       return;
     }
@@ -39,7 +59,10 @@ export class WorkshopSettingsController {
   @Put()
   @Header('Cache-Control', 'no-store')
   @RequirePermission('settings.manage')
-  update(@CurrentAccess() access: Access, @Body() dto: UpdateWorkshopSettingsDto) {
+  update(
+    @CurrentAccess() access: Access,
+    @Body() dto: UpdateWorkshopSettingsDto,
+  ) {
     return this.settings.update(access, dto);
   }
 
@@ -48,8 +71,15 @@ export class WorkshopSettingsController {
   @Header('Cache-Control', 'no-store')
   @RequirePermission('settings.manage')
   @UseFilters(LogoUploadFilter)
-  @UseInterceptors(FileInterceptor('logo', { limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 0 } }))
-  replaceLogo(@CurrentAccess() access: Access, @UploadedFile() file?: Express.Multer.File) {
+  @UseInterceptors(
+    FileInterceptor('logo', {
+      limits: { fileSize: LOGO_MAX_BYTES, files: 1, fields: 0 },
+    }),
+  )
+  replaceLogo(
+    @CurrentAccess() access: Access,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
     return this.settings.replaceLogo(access, file?.buffer);
   }
 

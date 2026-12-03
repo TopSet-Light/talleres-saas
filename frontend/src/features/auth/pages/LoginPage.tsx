@@ -16,11 +16,26 @@ export function LoginPage() {
   const [error, setError] = useState<ApiError | null>(null);
 
   if (state.status === 'authenticated') return <Navigate to="/" replace />;
-  if (error?.code === 'ACCESS_DISABLED' || new URLSearchParams(location.search).get('google') === 'disabled') {
+  if (
+    error?.code === 'ACCESS_DISABLED' ||
+    new URLSearchParams(location.search).get('google') === 'disabled'
+  ) {
     return (
-      <AuthScreen variant="notice" tone="danger" title="Cuenta desactivada" badge="Acceso al taller"
-        description="Consultá con la persona administradora de tu taller.">
-        <Link className="button-link primary" to="/login" replace onClick={() => setError(null)}>Volver al inicio</Link>
+      <AuthScreen
+        variant="notice"
+        tone="danger"
+        title="Cuenta desactivada"
+        badge="Acceso al taller"
+        description="Consultá con la persona administradora de tu taller."
+      >
+        <Link
+          className="button-link primary"
+          to="/login"
+          replace
+          onClick={() => setError(null)}
+        >
+          Volver al inicio
+        </Link>
       </AuthScreen>
     );
   }
@@ -32,7 +47,12 @@ export function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      setMe(await login(String(form.get('email') ?? ''), String(form.get('password') ?? '')));
+      setMe(
+        await login(
+          String(form.get('email') ?? ''),
+          String(form.get('password') ?? ''),
+        ),
+      );
       navigate(from, { replace: true });
     } catch (caught) {
       setError(toApiError(caught));
@@ -42,19 +62,45 @@ export function LoginPage() {
   }
 
   return (
-    <AuthScreen title="Ingresá a tu taller" description="Accedé con tu email o con Google."
-      badge="Acceso seguro">
+    <AuthScreen
+      title="Ingresá a tu taller"
+      description="Accedé con tu email o con Google."
+      badge="Acceso seguro"
+    >
       <GoogleFeedback search={location.search} />
       {error && <Alert tone="error">{error.message}</Alert>}
       <form className="auth-form" onSubmit={onSubmit} noValidate>
         <h2 className="form-section-title">Inicio de sesión</h2>
-        <Field label="Email" name="email" type="email" autoComplete="email" required error={error?.fields.email} />
-        <Field label="Contraseña" name="password" type="password" autoComplete="current-password" required error={error?.fields.password} />
-        <button type="submit" disabled={submitting}>{submitting ? 'Ingresando…' : 'Iniciar sesión'}</button>
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          error={error?.fields.email}
+        />
+        <Field
+          label="Contraseña"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          error={error?.fields.password}
+        />
+        <button type="submit" disabled={submitting}>
+          {submitting ? 'Ingresando…' : 'Iniciar sesión'}
+        </button>
         <GoogleAccess />
       </form>
-      <Link className="button-link" to="/recuperar-contrasena">Olvidé mi contraseña</Link>
-      <div className="auth-actions">¿No tienes cuenta? <Link className="button-link" to="/registro">Registrar taller</Link></div>
+      <Link className="button-link" to="/recuperar-contrasena">
+        Olvidé mi contraseña
+      </Link>
+      <div className="auth-actions">
+        ¿No tienes cuenta?{' '}
+        <Link className="button-link" to="/registro">
+          Registrar taller
+        </Link>
+      </div>
     </AuthScreen>
   );
 }

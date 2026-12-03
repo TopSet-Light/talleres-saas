@@ -14,15 +14,26 @@ export type SettingsInput = {
   numbering: { workOrder: Numbering; estimate: Numbering };
 };
 export type WorkshopSettings = SettingsInput & {
-  logo: { url: string; updatedAt: string; contentType: string; size: number } | null;
+  logo: {
+    url: string;
+    updatedAt: string;
+    contentType: string;
+    size: number;
+  } | null;
   updatedAt: string;
 };
 
-export const getSettings = () => request<WorkshopSettings>('/workshop-settings');
-export const saveSettings = (body: SettingsInput) => request<WorkshopSettings>('/workshop-settings', { method: 'PUT', body });
+export const getSettings = () =>
+  request<WorkshopSettings>('/workshop-settings');
+export const saveSettings = (body: SettingsInput) =>
+  request<WorkshopSettings>('/workshop-settings', { method: 'PUT', body });
 export const uploadLogo = (file: File) => {
   const body = new FormData();
   body.set('logo', file);
-  return request<WorkshopSettings>('/workshop-settings/logo', { method: 'PUT', body });
+  return request<WorkshopSettings>('/workshop-settings/logo', {
+    method: 'PUT',
+    body,
+  });
 };
-export const deleteLogo = () => request<void>('/workshop-settings/logo', { method: 'DELETE' });
+export const deleteLogo = () =>
+  request<void>('/workshop-settings/logo', { method: 'DELETE' });

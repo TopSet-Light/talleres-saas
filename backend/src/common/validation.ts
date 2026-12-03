@@ -1,11 +1,21 @@
-import { BadRequestException, ValidationError, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  ValidationError,
+  ValidationPipe,
+} from '@nestjs/common';
 
-function collect(errors: ValidationError[], fields: Record<string, string>, prefix = '') {
+function collect(
+  errors: ValidationError[],
+  fields: Record<string, string>,
+  prefix = '',
+) {
   for (const error of errors) {
     const field = prefix + error.property;
     const constraints = error.constraints ?? {};
     // El mensaje de class-validator para campos no permitidos está en inglés.
-    const message = constraints.whitelistValidation ? 'Este campo no está permitido.' : Object.values(constraints)[0];
+    const message = constraints.whitelistValidation
+      ? 'Este campo no está permitido.'
+      : Object.values(constraints)[0];
     if (message && !fields[field]) fields[field] = message;
     if (error.children?.length) collect(error.children, fields, `${field}.`);
   }
@@ -18,11 +28,14 @@ export function createValidationPipe() {
     forbidNonWhitelisted: true,
     transform: true,
     validationError: { target: false, value: false },
-    exceptionFactory: errors => {
+    exceptionFactory: (errors) => {
       const fields: Record<string, string> = {};
       collect(errors, fields);
       return new BadRequestException({
-        statusCode: 400, code: 'VALIDATION_ERROR', message: 'Revisá los datos ingresados.', fields,
+        statusCode: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Revisá los datos ingresados.',
+        fields,
       });
     },
   });

@@ -28,7 +28,11 @@ export class AcceptInvitationDto extends TokenDto {
   @Length(2, 160, { message: 'Tu nombre debe tener entre 2 y 160 caracteres.' })
   name!: string;
 
-  @IsString({ message: `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.` })
-  @Length(PASSWORD_MIN, PASSWORD_MAX, { message: `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.` })
+  @IsString({
+    message: `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.`,
+  })
+  @Length(PASSWORD_MIN, PASSWORD_MAX, {
+    message: `La contraseña debe tener entre ${PASSWORD_MIN} y ${PASSWORD_MAX} caracteres.`,
+  })
   password!: string;
 }

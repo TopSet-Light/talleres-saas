@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { DocumentKind, Prisma } from '@prisma/client';
 
-export const DEFAULT_PREFIXES: Record<DocumentKind, string> = { WORK_ORDER: 'OT-', ESTIMATE: 'PRE-' };
+export const DEFAULT_PREFIXES: Record<DocumentKind, string> = {
+  WORK_ORDER: 'OT-',
+  ESTIMATE: 'PRE-',
+};
 
 /**
  * Número visible: prefijo y al menos 4 dígitos, por ejemplo «OT-0042». Es inequívoco porque el
@@ -19,7 +22,11 @@ export function formatDocumentNumber(prefix: string, value: number) {
  */
 @Injectable()
 export class NumberingService {
-  async allocate(tx: Prisma.TransactionClient, workshopId: string, kind: DocumentKind) {
+  async allocate(
+    tx: Prisma.TransactionClient,
+    workshopId: string,
+    kind: DocumentKind,
+  ) {
     const updated = await tx.documentNumbering.update({
       where: { workshopId_kind: { workshopId, kind } },
       data: { next: { increment: 1 } },
@@ -37,15 +44,28 @@ export class NumberingService {
 export async function initializeWorkshopSettings(
   tx: Prisma.TransactionClient,
   workshopId: string,
-  initial: { contactPhone?: string | null; locality?: string | null; address?: string | null } = {},
+  initial: {
+    contactPhone?: string | null;
+    locality?: string | null;
+    address?: string | null;
+  } = {},
 ) {
   await tx.workshopSettings.upsert({
     where: { workshopId },
-    create: { workshopId, contactPhone: initial.contactPhone ?? null, locality: initial.locality ?? null, address: initial.address ?? null },
+    create: {
+      workshopId,
+      contactPhone: initial.contactPhone ?? null,
+      locality: initial.locality ?? null,
+      address: initial.address ?? null,
+    },
     update: {},
   });
   await tx.documentNumbering.createMany({
-    data: (Object.keys(DEFAULT_PREFIXES) as DocumentKind[]).map(kind => ({ workshopId, kind, prefix: DEFAULT_PREFIXES[kind] })),
+    data: (Object.keys(DEFAULT_PREFIXES) as DocumentKind[]).map((kind) => ({
+      workshopId,
+      kind,
+      prefix: DEFAULT_PREFIXES[kind],
+    })),
     skipDuplicates: true,
   });
 }

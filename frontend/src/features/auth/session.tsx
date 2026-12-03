@@ -1,5 +1,18 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ApiError, currentSessionVersion, nextSessionVersion, setUnauthorizedHandler } from '../../shared/api/http';
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  ApiError,
+  currentSessionVersion,
+  nextSessionVersion,
+  setUnauthorizedHandler,
+} from '../../shared/api/http';
 import { getMe, logout as logoutRequest, Me } from './api';
 
 type SessionState =
@@ -35,36 +48,51 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       next = { status: 'authenticated', me: await getMe() };
     } catch (error) {
-      next = error instanceof ApiError && error.status === 401
-        ? { status: 'anonymous' }
-        : { status: 'error', message: error instanceof ApiError ? error.message : 'No pudimos cargar tu sesión.' };
+      next =
+        error instanceof ApiError && error.status === 401
+          ? { status: 'anonymous' }
+          : {
+              status: 'error',
+              message:
+                error instanceof ApiError
+                  ? error.message
+                  : 'No pudimos cargar tu sesión.',
+            };
     }
     if (requested === currentSessionVersion()) setState(next);
   }, []);
 
   useEffect(() => {
     // Si la API rechaza la sesión vigente (venció o hubo una baja), se vuelve al login.
-    setUnauthorizedHandler(startedIn => {
+    setUnauthorizedHandler((startedIn) => {
       if (startedIn === currentSessionVersion()) {
         nextSessionVersion();
-        setState(previous => ({ status: 'anonymous', expired: previous.status === 'authenticated' }));
+        setState((previous) => ({
+          status: 'anonymous',
+          expired: previous.status === 'authenticated',
+        }));
       }
     });
     void reload();
     return () => setUnauthorizedHandler(undefined);
   }, [reload, apply]);
 
-  const value = useMemo<Session>(() => ({
-    state,
-    reload,
-    setMe: me => apply({ status: 'authenticated', me }),
-    logout: async () => {
-      await logoutRequest();
-      apply({ status: 'anonymous' });
-    },
-  }), [state, reload, apply]);
+  const value = useMemo<Session>(
+    () => ({
+      state,
+      reload,
+      setMe: (me) => apply({ status: 'authenticated', me }),
+      logout: async () => {
+        await logoutRequest();
+        apply({ status: 'anonymous' });
+      },
+    }),
+    [state, reload, apply],
+  );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  );
 }
 
 export function useSession() {

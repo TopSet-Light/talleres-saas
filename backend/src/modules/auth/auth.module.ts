@@ -14,7 +14,16 @@ import { SessionService } from './session.service';
 @Module({
   imports: [DatabaseModule, MailModule],
   controllers: [AuthController],
-  providers: [AuthService, PasswordResetService, GoogleAuthService, GoogleOidcService, SessionService, PasswordService, LoginAttemptsService, AccessGuard],
+  providers: [
+    AuthService,
+    PasswordResetService,
+    GoogleAuthService,
+    GoogleOidcService,
+    SessionService,
+    PasswordService,
+    LoginAttemptsService,
+    AccessGuard,
+  ],
   // Otros módulos protegen sus rutas con AccessGuard y reutilizan sesiones y contraseñas.
   exports: [SessionService, PasswordService, AccessGuard],
 })

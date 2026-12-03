@@ -15,6 +15,10 @@ export async function lockKey(tx: Prisma.TransactionClient, key: string) {
  * pedidos simultáneos leen el mismo contador y superan el límite (revisión de TS-19).
  * El bloqueo se libera solo al terminar la transacción.
  */
-export async function lockRecipient(tx: Prisma.TransactionClient, scope: 'registro' | 'recuperacion', email: string) {
+export async function lockRecipient(
+  tx: Prisma.TransactionClient,
+  scope: 'registro' | 'recuperacion',
+  email: string,
+) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${scope}:${email}`}, 0))`;
 }

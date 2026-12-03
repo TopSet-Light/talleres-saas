@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  UseGuards,
+} from '@nestjs/common';
 import { Access, CurrentAccess, RequirePermission } from '../auth/access';
 import { AccessGuard } from '../auth/access.guard';
 import { UpdateEmployeeDto } from './dto';
@@ -20,7 +28,11 @@ export class EmployeesController {
 
   @Patch(':id')
   @RequirePermission('employees.changeRole')
-  update(@CurrentAccess() access: Access, @Param('id', uuid) id: string, @Body() dto: UpdateEmployeeDto) {
+  update(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: UpdateEmployeeDto,
+  ) {
     return this.employees.update(access, id, dto);
   }
 }

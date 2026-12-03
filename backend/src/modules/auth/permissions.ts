@@ -31,5 +31,7 @@ export function hasPermission(role: Role, permission: Permission) {
 }
 
 export function permissionsFor(role: Role): Permission[] {
-  return (Object.keys(PERMISSIONS) as Permission[]).filter(permission => hasPermission(role, permission));
+  return (Object.keys(PERMISSIONS) as Permission[]).filter((permission) =>
+    hasPermission(role, permission),
+  );
 }

@@ -1,14 +1,44 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Logger, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Inject,
+  Logger,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
-import { SESSION_COOKIE, sessionCookieOptions } from '../../common/session-cookie';
+import {
+  SESSION_COOKIE,
+  sessionCookieOptions,
+} from '../../common/session-cookie';
 import { Access, CurrentAccess } from './access';
 import { AccessGuard } from './access.guard';
 import { AuthService, toMe } from './auth.service';
-import { CompleteRegistrationDto, EmailField, LoginDto, RegisterDto, ResetPasswordDto, TokenDto, WorkshopRegistrationDto } from './dto';
+import {
+  CompleteRegistrationDto,
+  EmailField,
+  LoginDto,
+  RegisterDto,
+  ResetPasswordDto,
+  TokenDto,
+  WorkshopRegistrationDto,
+} from './dto';
 import { PasswordResetService } from './password-reset.service';
-import { GoogleAuthService, GoogleLoginError, GOOGLE_ATTEMPT_TTL_MS, GOOGLE_REGISTRATION_TTL_MS } from './google-auth.service';
+import {
+  GoogleAuthService,
+  GoogleLoginError,
+  GOOGLE_ATTEMPT_TTL_MS,
+  GOOGLE_REGISTRATION_TTL_MS,
+} from './google-auth.service';
 
 import { SessionService } from './session.service';
 
@@ -32,7 +62,10 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   async register(@Body() dto: RegisterDto) {
     await this.auth.register(dto);
-    return { message: 'Si el email puede registrarse, te enviamos un enlace para elegir tu contraseña y terminar el registro.' };
+    return {
+      message:
+        'Si el email puede registrarse, te enviamos un enlace para elegir tu contraseña y terminar el registro.',
+    };
   }
 
   @Post('registration/preview')
@@ -56,7 +89,10 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   async forgotPassword(@Body() dto: EmailField) {
     await this.passwordReset.request(dto.email);
-    return { message: 'Si el email tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva.' };
+    return {
+      message:
+        'Si el email tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva.',
+    };
   }
 
   @Post('password/reset/preview')
@@ -71,7 +107,10 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   async resetPassword(@Body() dto: ResetPasswordDto) {
     await this.passwordReset.reset(dto.token, dto.password);
-    return { message: 'Contraseña actualizada. Se cerraron tus sesiones abiertas: iniciá sesión de nuevo.' };
+    return {
+      message:
+        'Contraseña actualizada. Se cerraron tus sesiones abiertas: iniciá sesión de nuevo.',
+    };
   }
 
   /** Opciones públicas para la pantalla de ingreso. */
@@ -101,11 +140,22 @@ export class AuthController {
       res.redirect(302, `${this.config.appUrl}${path}?google=unavailable`);
       return;
     }
-    this.redirectToGoogle(res, await this.googleAuth.start(new Date(), path === '/registro' ? 'register' : undefined));
+    this.redirectToGoogle(
+      res,
+      await this.googleAuth.start(
+        new Date(),
+        path === '/registro' ? 'register' : undefined,
+      ),
+    );
   }
 
   private googleRegistrationCookieOptions() {
-    return { httpOnly: true, sameSite: 'lax' as const, secure: this.config.cookieSecure, path: '/api/auth/google/registration' };
+    return {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure: this.config.cookieSecure,
+      path: '/api/auth/google/registration',
+    };
   }
 
   @Get('google/registration')
@@ -113,16 +163,32 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @UseGuards(ThrottlerGuard)
   async googleRegistrationPreview(@Req() req: Request) {
-    await this.googleAuth.previewRegistration(req.cookies?.[GOOGLE_REGISTRATION_COOKIE]);
+    await this.googleAuth.previewRegistration(
+      req.cookies?.[GOOGLE_REGISTRATION_COOKIE],
+    );
   }
 
   @Post('google/registration')
   @Header('Cache-Control', 'no-store')
   @UseGuards(ThrottlerGuard)
-  async googleRegistrationComplete(@Body() dto: WorkshopRegistrationDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const { session, me } = await this.googleAuth.completeRegistration(req.cookies?.[GOOGLE_REGISTRATION_COOKIE], dto);
-    res.clearCookie(GOOGLE_REGISTRATION_COOKIE, this.googleRegistrationCookieOptions());
-    res.cookie(SESSION_COOKIE, session.token, sessionCookieOptions(this.config, session.expiresAt));
+  async googleRegistrationComplete(
+    @Body() dto: WorkshopRegistrationDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { session, me } = await this.googleAuth.completeRegistration(
+      req.cookies?.[GOOGLE_REGISTRATION_COOKIE],
+      dto,
+    );
+    res.clearCookie(
+      GOOGLE_REGISTRATION_COOKIE,
+      this.googleRegistrationCookieOptions(),
+    );
+    res.cookie(
+      SESSION_COOKIE,
+      session.token,
+      sessionCookieOptions(this.config, session.expiresAt),
+    );
     return me;
   }
 
@@ -130,7 +196,13 @@ export class AuthController {
   @Get('google/link/start')
   @UseGuards(AccessGuard, ThrottlerGuard)
   async googleLinkStart(@CurrentAccess() access: Access, @Res() res: Response) {
-    this.redirectToGoogle(res, await this.googleAuth.start(new Date(), { userId: access.userId, sessionId: access.sessionId }));
+    this.redirectToGoogle(
+      res,
+      await this.googleAuth.start(new Date(), {
+        userId: access.userId,
+        sessionId: access.sessionId,
+      }),
+    );
   }
 
   @Delete('google/link')
@@ -140,37 +212,68 @@ export class AuthController {
     await this.googleAuth.unlink(access.userId);
   }
 
-  private redirectToGoogle(res: Response, { state, url }: { state: string; url: string }) {
+  private redirectToGoogle(
+    res: Response,
+    { state, url }: { state: string; url: string },
+  ) {
     res.set('Cache-Control', 'no-store');
     res.cookie(GOOGLE_STATE_COOKIE, state, {
-      httpOnly: true, sameSite: 'lax', secure: this.config.cookieSecure, path: '/api/auth/google', maxAge: GOOGLE_ATTEMPT_TTL_MS,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: this.config.cookieSecure,
+      path: '/api/auth/google',
+      maxAge: GOOGLE_ATTEMPT_TTL_MS,
     });
     res.redirect(302, url);
   }
 
   @Get('google/callback')
   @UseGuards(ThrottlerGuard)
-  async googleCallback(@Query() query: Record<string, unknown>, @Req() req: Request, @Res() res: Response) {
-    res.clearCookie(GOOGLE_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', secure: this.config.cookieSecure, path: '/api/auth/google' });
+  async googleCallback(
+    @Query() query: Record<string, unknown>,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    res.clearCookie(GOOGLE_STATE_COOKIE, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: this.config.cookieSecure,
+      path: '/api/auth/google',
+    });
     res.set('Cache-Control', 'no-store');
     try {
-      const result = await this.googleAuth.callback(query, req.cookies?.[GOOGLE_STATE_COOKIE], req.cookies?.[SESSION_COOKIE]);
+      const result = await this.googleAuth.callback(
+        query,
+        req.cookies?.[GOOGLE_STATE_COOKIE],
+        req.cookies?.[SESSION_COOKIE],
+      );
       if (result.mode === 'link') {
         res.redirect(302, `${this.config.appUrl}/?google=linked`);
         return;
       }
       if (result.mode === 'register') {
-        res.cookie(GOOGLE_REGISTRATION_COOKIE, result.token, { ...this.googleRegistrationCookieOptions(), maxAge: GOOGLE_REGISTRATION_TTL_MS });
+        res.cookie(GOOGLE_REGISTRATION_COOKIE, result.token, {
+          ...this.googleRegistrationCookieOptions(),
+          maxAge: GOOGLE_REGISTRATION_TTL_MS,
+        });
         res.redirect(302, `${this.config.appUrl}/registro/google`);
         return;
       }
-      res.cookie(SESSION_COOKIE, result.session.token, sessionCookieOptions(this.config, result.session.expiresAt));
+      res.cookie(
+        SESSION_COOKIE,
+        result.session.token,
+        sessionCookieOptions(this.config, result.session.expiresAt),
+      );
       res.redirect(302, `${this.config.appUrl}/`);
     } catch (error) {
-      if (!(error instanceof GoogleLoginError)) this.logger.warn('Falló un ingreso con Google.');
+      if (!(error instanceof GoogleLoginError))
+        this.logger.warn('Falló un ingreso con Google.');
       const reason = error instanceof GoogleLoginError ? error.reason : 'error';
-      const destination = error instanceof GoogleLoginError ? error.destination : 'login';
-      const path = { home: '/', login: '/login', register: '/registro' }[destination];
+      const destination =
+        error instanceof GoogleLoginError ? error.destination : 'login';
+      const path = { home: '/', login: '/login', register: '/registro' }[
+        destination
+      ];
       res.redirect(302, `${this.config.appUrl}${path}?google=${reason}`);
     }
   }
@@ -179,10 +282,17 @@ export class AuthController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @UseGuards(ThrottlerGuard)
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const { token, expiresAt, me } = await this.auth.login(dto);
-    res.cookie(SESSION_COOKIE, token, sessionCookieOptions(this.config, expiresAt));
-    return { ...me, ...await this.googleAuth.accountOptions(me.user.id) };
+    res.cookie(
+      SESSION_COOKIE,
+      token,
+      sessionCookieOptions(this.config, expiresAt),
+    );
+    return { ...me, ...(await this.googleAuth.accountOptions(me.user.id)) };
   }
 
   @Post('logout')
@@ -196,6 +306,9 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @UseGuards(AccessGuard)
   async me(@CurrentAccess() access: Access) {
-    return { ...toMe(access), ...await this.googleAuth.accountOptions(access.userId) };
+    return {
+      ...toMe(access),
+      ...(await this.googleAuth.accountOptions(access.userId)),
+    };
   }
 }

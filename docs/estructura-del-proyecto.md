@@ -190,18 +190,18 @@ El punto 07 incorpora estos archivos. El seed usa CommonJS ejecutable por Node s
 
 Las siguientes agrupaciones son un mapa conceptual del PDF, **no un esquema SQL/Prisma aprobado ni migraciones listas**:
 
-| Área | Entidades y relaciones a diseñar |
-| --- | --- |
-| Taller y acceso | Taller, Usuario, Pertenencia con rol, Invitación y mecanismo de sesión/recuperación según la autenticación elegida. Configuración comercial vinculada al taller. |
-| Clientes y vehículos | Cliente, Vehículo e historial de titularidad. Cliente con varios vehículos; preservar el propietario que figuraba en trabajos anteriores. |
-| Órdenes | OrdenTrabajo, detalles de servicios/repuestos, historial de estados y asignación de mecánico. Cliente, vehículo, creador y responsables del mismo taller. Checklist y adjuntos cuando se desarrollen sus historias. |
-| Presupuestos | Presupuesto, detalles, versiones y aceptación; contacto sin cliente formal y vehículo opcional; vínculo con OT de origen o generada. Conservar precios y descripciones de cada cotización emitida. |
-| Liquidaciones y cobros | Liquidación y sus detalles, Pago/anticipo y correcciones; asociación con la OT y saldo calculado. Comprobante interno separado de la factura fiscal futura. |
-| Productos y stock | Producto, MovimientoStock y vínculo del consumo con detalle de OT; cantidades, motivo, usuario e identificador de operación para idempotencia. Servicio frecuente es una idea posterior, no catálogo obligatorio del MVP. |
-| Configuración, documentos y auditoría | Datos comerciales y numeración por taller, metadatos de archivos privados y eventos de auditoría. El mecanismo de correlativos se definirá con sus garantías de concurrencia. |
-| Turnos y compras (P2) | Turno/disponibilidad; Proveedor, OrdenCompra y recepción vinculada a movimientos de entrada. Modelo por definir al iniciar estas épicas. |
-| ARCA (P2) | Factura vinculada a liquidación, CAE y notas de crédito. Modelo e integración fiscal por definir. |
-| SaaS comercial | Plan, Suscripción, límites y estado de activación/suspensión del taller. Separar permisos de administración de plataforma de los del dueño del taller. |
+| Área                                  | Entidades y relaciones a diseñar                                                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Taller y acceso                       | Taller, Usuario, Pertenencia con rol, Invitación y mecanismo de sesión/recuperación según la autenticación elegida. Configuración comercial vinculada al taller.                                                          |
+| Clientes y vehículos                  | Cliente, Vehículo e historial de titularidad. Cliente con varios vehículos; preservar el propietario que figuraba en trabajos anteriores.                                                                                 |
+| Órdenes                               | OrdenTrabajo, detalles de servicios/repuestos, historial de estados y asignación de mecánico. Cliente, vehículo, creador y responsables del mismo taller. Checklist y adjuntos cuando se desarrollen sus historias.       |
+| Presupuestos                          | Presupuesto, detalles, versiones y aceptación; contacto sin cliente formal y vehículo opcional; vínculo con OT de origen o generada. Conservar precios y descripciones de cada cotización emitida.                        |
+| Liquidaciones y cobros                | Liquidación y sus detalles, Pago/anticipo y correcciones; asociación con la OT y saldo calculado. Comprobante interno separado de la factura fiscal futura.                                                               |
+| Productos y stock                     | Producto, MovimientoStock y vínculo del consumo con detalle de OT; cantidades, motivo, usuario e identificador de operación para idempotencia. Servicio frecuente es una idea posterior, no catálogo obligatorio del MVP. |
+| Configuración, documentos y auditoría | Datos comerciales y numeración por taller, metadatos de archivos privados y eventos de auditoría. El mecanismo de correlativos se definirá con sus garantías de concurrencia.                                             |
+| Turnos y compras (P2)                 | Turno/disponibilidad; Proveedor, OrdenCompra y recepción vinculada a movimientos de entrada. Modelo por definir al iniciar estas épicas.                                                                                  |
+| ARCA (P2)                             | Factura vinculada a liquidación, CAE y notas de crédito. Modelo e integración fiscal por definir.                                                                                                                         |
+| SaaS comercial                        | Plan, Suscripción, límites y estado de activación/suspensión del taller. Separar permisos de administración de plataforma de los del dueño del taller.                                                                    |
 
 Dashboard y búsqueda consultan datos existentes; no requieren duplicar tablas de negocio. Auditoría transversal no sustituye el historial propio de estados o titularidad.
 
@@ -211,22 +211,22 @@ Las migraciones se aplican tanto sobre una base vacía como sobre la versión an
 
 ## Cobertura del backlog
 
-| Épica del PDF | Prioridad | Frontend `src/features/` | Backend `src/modules/` |
-| --- | --- | --- | --- |
-| EP-01 Acceso, talleres y usuarios | P0, con historias P1 | `auth`, `workshops`, `users` | `auth`, `workshops`, `users` |
-| EP-02 Clientes | P0, con historias P1 | `customers` | `customers` |
-| EP-03 Vehículos | P0, con historias P1 | `vehicles` | `vehicles` |
-| EP-04 Ingreso y OT | P0, con historias P1 | `work-orders` | `work-orders` |
-| EP-05 Presupuestos y PDF | P0, con historias P1 | `estimates` | `estimates`, apoyo de `documents`/`files` |
-| EP-06 Liquidaciones y cobros | P0, con historias P1 | `settlements`, `payments` | `settlements`, `payments` |
-| EP-07 Productos y stock | P0, con historias P1 | `products`, `inventory` | `products`, `inventory` |
-| EP-08 Dashboard | P1 | `dashboard` | `dashboard` |
-| EP-09 Configuración | P1 | `workshop-settings` | `workshop-settings` |
-| EP-10 Historial, búsqueda y auditoría | P1; HIS-02/HIS-03 son P0 | `vehicles`, `work-orders`, `search`, `audit` | `vehicles`, `work-orders`, `search`, `audit` |
-| EP-11 Turnos y agenda | P2 | `appointments` | `appointments` |
-| EP-12 Proveedores y compras | P2 | `suppliers`, `purchases` | `suppliers`, `purchases` |
-| EP-13 Facturación ARCA | P2 | `fiscal-invoicing` | `fiscal-invoicing` |
-| EP-14 Suscripciones y administración SaaS | P1 comercial | `subscriptions`, `saas-admin` | `subscriptions`, `saas-admin` |
+| Épica del PDF                             | Prioridad                | Frontend `src/features/`                     | Backend `src/modules/`                       |
+| ----------------------------------------- | ------------------------ | -------------------------------------------- | -------------------------------------------- |
+| EP-01 Acceso, talleres y usuarios         | P0, con historias P1     | `auth`, `workshops`, `users`                 | `auth`, `workshops`, `users`                 |
+| EP-02 Clientes                            | P0, con historias P1     | `customers`                                  | `customers`                                  |
+| EP-03 Vehículos                           | P0, con historias P1     | `vehicles`                                   | `vehicles`                                   |
+| EP-04 Ingreso y OT                        | P0, con historias P1     | `work-orders`                                | `work-orders`                                |
+| EP-05 Presupuestos y PDF                  | P0, con historias P1     | `estimates`                                  | `estimates`, apoyo de `documents`/`files`    |
+| EP-06 Liquidaciones y cobros              | P0, con historias P1     | `settlements`, `payments`                    | `settlements`, `payments`                    |
+| EP-07 Productos y stock                   | P0, con historias P1     | `products`, `inventory`                      | `products`, `inventory`                      |
+| EP-08 Dashboard                           | P1                       | `dashboard`                                  | `dashboard`                                  |
+| EP-09 Configuración                       | P1                       | `workshop-settings`                          | `workshop-settings`                          |
+| EP-10 Historial, búsqueda y auditoría     | P1; HIS-02/HIS-03 son P0 | `vehicles`, `work-orders`, `search`, `audit` | `vehicles`, `work-orders`, `search`, `audit` |
+| EP-11 Turnos y agenda                     | P2                       | `appointments`                               | `appointments`                               |
+| EP-12 Proveedores y compras               | P2                       | `suppliers`, `purchases`                     | `suppliers`, `purchases`                     |
+| EP-13 Facturación ARCA                    | P2                       | `fiscal-invoicing`                           | `fiscal-invoicing`                           |
+| EP-14 Suscripciones y administración SaaS | P1 comercial             | `subscriptions`, `saas-admin`                | `subscriptions`, `saas-admin`                |
 
 AUTH-07 y CFG describen la misma configuración comercial desde distintos criterios: mantener una implementación en `workshop-settings/`. HIS-02 se desarrolla con VEH-04 y HIS-03 con OT-12. EP-11 a EP-14 aún no tienen IDs de historia asignados en el PDF. El árbol no convierte esas épicas en trabajo aprobado para la entrega actual.
 

@@ -20,6 +20,7 @@
   - se **revocan todas las sesiones**.
 
   Después se libera el bloqueo por intentos fallidos de ese email.
+
 - El enlace apunta a `/restablecer-contrasena#token=…`, la ruta del frontend de TS-21. El token va en el fragmento, como en el resto de los enlaces.
 
 ## 3. Configuración del taller (AUTH-07 / CFG)

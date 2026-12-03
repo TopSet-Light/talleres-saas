@@ -3,7 +3,11 @@ import { createTransport, Transporter } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 
-export interface MailMessage { to: string; subject: string; text: string }
+export interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+}
 export const RESEND_TIMEOUT_MS = 10_000;
 
 /**
@@ -12,7 +16,10 @@ export const RESEND_TIMEOUT_MS = 10_000;
  * es TLS desde el inicio exige STARTTLS para no enviar las credenciales sin cifrar.
  */
 export function smtpTransportOptions(config: AppConfig): SMTPTransport.Options {
-  const auth = config.smtpUser && config.smtpPassword ? { user: config.smtpUser, pass: config.smtpPassword } : undefined;
+  const auth =
+    config.smtpUser && config.smtpPassword
+      ? { user: config.smtpUser, pass: config.smtpPassword }
+      : undefined;
   return {
     host: config.smtpHost,
     port: config.smtpPort,
@@ -34,7 +41,8 @@ export class MailService {
   /** Devuelve `false` si no se pudo enviar; nunca registra el contenido ni los enlaces. */
   async send(message: MailMessage): Promise<boolean> {
     try {
-      if (this.config.mailTransport === 'resend') return await this.sendWithResend(message);
+      if (this.config.mailTransport === 'resend')
+        return await this.sendWithResend(message);
       this.transport ??= createTransport(smtpTransportOptions(this.config));
       await this.transport.sendMail({ from: this.config.mailFrom, ...message });
       return true;
@@ -54,7 +62,12 @@ export class MailService {
         Authorization: `Bearer ${this.config.resendApiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from: this.config.mailFrom, to: [message.to], subject: message.subject, text: message.text }),
+      body: JSON.stringify({
+        from: this.config.mailFrom,
+        to: [message.to],
+        subject: message.subject,
+        text: message.text,
+      }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
       redirect: 'error',
     });
@@ -63,7 +76,13 @@ export class MailService {
       throw new Error('Resend rechazó el envío');
     }
     const result: unknown = await response.json();
-    if (!result || typeof result !== 'object' || !('id' in result) || typeof result.id !== 'string' || !result.id) {
+    if (
+      !result ||
+      typeof result !== 'object' ||
+      !('id' in result) ||
+      typeof result.id !== 'string' ||
+      !result.id
+    ) {
       throw new Error('Respuesta inválida de Resend');
     }
     // Aceptado por el proveedor; la entrega final se consulta en Resend.
