@@ -16,8 +16,8 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import { isValidCuit } from '../../common/tax-id';
 import { normalizeEmail, trimText } from '../../common/tokens';
-import { isValidCuit } from './validation';
 
 /** Texto opcional: recorta espacios y guarda null si queda vacío. */
 const optionalText = ({ value }: { value: unknown }) => {
