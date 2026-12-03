@@ -13,7 +13,10 @@ test('contrato HTTP: consulta, caída, recuperación y ausencia de secretos', as
   prisma.$queryRaw = async (sql) => {
     assert.equal(sql[0], 'SELECT 1');
     calls++;
-    if (down) throw new Error('postgresql://secret:password@postgres/db internal stack');
+    if (down)
+      throw new Error(
+        'postgresql://secret:password@postgres/db internal stack',
+      );
     return [{ '?column?': 1 }];
   };
   app.setGlobalPrefix('api');
@@ -25,23 +28,40 @@ test('contrato HTTP: consulta, caída, recuperación y ausencia de secretos', as
       const response = await fetch(url);
       assert.equal(response.status, down ? 503 : 200);
       assert.equal(response.headers.get('cache-control'), 'no-store');
-      assert.deepEqual(await response.json(), down
-        ? { status: 'unavailable', database: 'unavailable' }
-        : { status: 'ok', database: 'ok' });
+      assert.deepEqual(
+        await response.json(),
+        down
+          ? { status: 'unavailable', database: 'unavailable' }
+          : { status: 'ok', database: 'ok' },
+      );
     }
     assert.equal(calls, 3);
-  } finally { await app.close(); }
+  } finally {
+    await app.close();
+  }
 });
 
 test('timeout acotado y una sola consulta pendiente', async () => {
   let calls = 0;
   let resolve;
-  const pending = new Promise(r => { resolve = r; });
-  const service = new HealthService({ $queryRaw: () => { calls++; return pending; } });
+  const pending = new Promise((r) => {
+    resolve = r;
+  });
+  const service = new HealthService({
+    $queryRaw: () => {
+      calls++;
+      return pending;
+    },
+  });
   const start = Date.now();
-  await Promise.all([1, 2].map(async () => {
-    await assert.rejects(service.check(), error => error.getStatus() === 503);
-  }));
+  await Promise.all(
+    [1, 2].map(async () => {
+      await assert.rejects(
+        service.check(),
+        (error) => error.getStatus() === 503,
+      );
+    }),
+  );
   assert.ok(Date.now() - start < 4500);
   assert.equal(calls, 1);
   resolve([]);

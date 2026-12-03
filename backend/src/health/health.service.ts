@@ -11,15 +11,24 @@ export class HealthService {
     try {
       // Compartir la consulta en curso evita acumular consultas si la red se cuelga.
       if (!this.pending) {
-        this.pending = this.prisma.$queryRaw`SELECT 1`.finally(() => { this.pending = undefined; });
+        this.pending = this.prisma.$queryRaw`SELECT 1`.finally(() => {
+          this.pending = undefined;
+        });
       }
       await Promise.race([
         this.pending,
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 3000); }),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('timeout')), 3000);
+        }),
       ]);
       return { status: 'ok', database: 'ok' };
     } catch {
-      throw new ServiceUnavailableException({ status: 'unavailable', database: 'unavailable' });
-    } finally { if (timer) clearTimeout(timer); }
+      throw new ServiceUnavailableException({
+        status: 'unavailable',
+        database: 'unavailable',
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 }

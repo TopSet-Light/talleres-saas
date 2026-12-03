@@ -16,15 +16,15 @@ El punto 07 dejó `taller`, `usuario` (email único y normalizado) y `pertenenci
 
 ## 1. Matriz de permisos
 
-| Permiso | Dueño/Administrador | Recepción | Mecánico |
-| --- | :---: | :---: | :---: |
-| Ver empleados del taller | ✅ | ❌ | ❌ |
-| Invitar empleados y revocar invitaciones | ✅ | ❌ | ❌ |
-| Cambiar roles | ✅ | ❌ | ❌ |
-| Desactivar y reactivar accesos | ✅ | ❌ | ❌ |
-| Clientes, vehículos y apertura de OT | ✅ | ✅ | Solo lectura |
-| Diagnóstico y consumo de repuestos | ✅ | ✅ | ✅ |
-| Precios, presupuestos, liquidaciones y cobros | ✅ | ✅ | ❌ |
+| Permiso                                       | Dueño/Administrador | Recepción |   Mecánico   |
+| --------------------------------------------- | :-----------------: | :-------: | :----------: |
+| Ver empleados del taller                      |         ✅          |    ❌     |      ❌      |
+| Invitar empleados y revocar invitaciones      |         ✅          |    ❌     |      ❌      |
+| Cambiar roles                                 |         ✅          |    ❌     |      ❌      |
+| Desactivar y reactivar accesos                |         ✅          |    ❌     |      ❌      |
+| Clientes, vehículos y apertura de OT          |         ✅          |    ✅     | Solo lectura |
+| Diagnóstico y consumo de repuestos            |         ✅          |    ✅     |      ✅      |
+| Precios, presupuestos, liquidaciones y cobros |         ✅          |    ✅     |      ❌      |
 
 - TS-19 implementa las filas de gestión de empleados. Las demás quedan definidas para que cada módulo futuro las aplique con el mismo mecanismo.
 - Que Recepción registre cobros es una propuesta a confirmar con el taller piloto; el PDF solo fija que diagnosticar no habilita precios ni cobros.

@@ -23,7 +23,8 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => ({
         throttlers: [{ ttl: 60_000, limit: config.authRateLimit }],
-        errorMessage: 'Demasiados intentos. Esperá un minuto y volvé a intentar.',
+        errorMessage:
+          'Demasiados intentos. Esperá un minuto y volvé a intentar.',
       }),
     }),
     HealthModule,
@@ -35,6 +36,13 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(cookieParser(), OriginMiddleware).forRoutes(AuthController, EmployeesController, InvitationsController, WorkshopSettingsController);
+    consumer
+      .apply(cookieParser(), OriginMiddleware)
+      .forRoutes(
+        AuthController,
+        EmployeesController,
+        InvitationsController,
+        WorkshopSettingsController,
+      );
   }
 }

@@ -1,42 +1,73 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Invitation } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../../mail/mail.service';
 import { hashToken, newToken } from '../../common/tokens';
 import { Access } from '../auth/access';
-import { isUniqueViolation, rejectPasswordEqualToEmail } from '../auth/auth.service';
+import {
+  isUniqueViolation,
+  rejectPasswordEqualToEmail,
+} from '../auth/auth.service';
 import { PasswordService } from '../auth/password.service';
 import { AcceptInvitationDto, CreateInvitationDto } from './dto';
 
 export const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 
-const ROLE_NAMES = { OWNER: 'Dueño/Administrador', RECEPTION: 'Recepción', MECHANIC: 'Mecánico' } as const;
+const ROLE_NAMES = {
+  OWNER: 'Dueño/Administrador',
+  RECEPTION: 'Recepción',
+  MECHANIC: 'Mecánico',
+} as const;
 const INVALID = {
-  statusCode: 400, code: 'INVALID_TOKEN', message: 'La invitación no es válida, ya se usó o venció. Pedile al taller una nueva.',
+  statusCode: 400,
+  code: 'INVALID_TOKEN',
+  message:
+    'La invitación no es válida, ya se usó o venció. Pedile al taller una nueva.',
 };
 // Mismo mensaje si el email existe en otro taller: quien invita no se entera (decisión 0001, punto 8).
 const UNAVAILABLE = {
-  statusCode: 409, code: 'INVITATION_UNAVAILABLE',
-  message: 'No se puede aceptar esta invitación con ese email. Consultá con el taller que te invitó.',
+  statusCode: 409,
+  code: 'INVITATION_UNAVAILABLE',
+  message:
+    'No se puede aceptar esta invitación con ese email. Consultá con el taller que te invitó.',
 };
 
-function assertPending(invitation: Invitation | null, now: Date): asserts invitation is Invitation {
-  if (!invitation || invitation.revokedAt) throw new BadRequestException(INVALID);
-  if (invitation.usedAt) throw new BadRequestException({
-    statusCode: 400, code: 'INVITATION_USED',
-    message: 'Si ya configuraste tu cuenta, ingresá con tu email y contraseña.',
-  });
-  if (invitation.expiresAt <= now) throw new BadRequestException({
-    statusCode: 400, code: 'INVITATION_EXPIRED',
-    message: 'Pedile a la persona administradora que te envíe una invitación nueva.',
-  });
+function assertPending(
+  invitation: Invitation | null,
+  now: Date,
+): asserts invitation is Invitation {
+  if (!invitation || invitation.revokedAt)
+    throw new BadRequestException(INVALID);
+  if (invitation.usedAt)
+    throw new BadRequestException({
+      statusCode: 400,
+      code: 'INVITATION_USED',
+      message:
+        'Si ya configuraste tu cuenta, ingresá con tu email y contraseña.',
+    });
+  if (invitation.expiresAt <= now)
+    throw new BadRequestException({
+      statusCode: 400,
+      code: 'INVITATION_EXPIRED',
+      message:
+        'Pedile a la persona administradora que te envíe una invitación nueva.',
+    });
 }
 
 function toInvitation(invitation: Invitation) {
   return {
-    id: invitation.id, email: invitation.email, role: invitation.role,
-    createdAt: invitation.createdAt, expiresAt: invitation.expiresAt,
+    id: invitation.id,
+    email: invitation.email,
+    role: invitation.role,
+    createdAt: invitation.createdAt,
+    expiresAt: invitation.expiresAt,
   };
 }
 
@@ -51,7 +82,12 @@ export class InvitationsService {
 
   async listPending(access: Access, now = new Date()) {
     const invitations = await this.prisma.invitation.findMany({
-      where: { workshopId: access.workshopId, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
+      where: {
+        workshopId: access.workshopId,
+        usedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: now },
+      },
       orderBy: { createdAt: 'desc' },
     });
     return invitations.map(toInvitation);
@@ -63,27 +99,44 @@ export class InvitationsService {
       where: { workshopId: access.workshopId, user: { email: dto.email } },
     });
     if (member) {
-      throw new ConflictException({ statusCode: 409, code: 'ALREADY_MEMBER', message: 'Esa persona ya forma parte del taller.' });
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'ALREADY_MEMBER',
+        message: 'Esa persona ya forma parte del taller.',
+      });
     }
     const token = newToken();
     let invitation: Invitation;
     try {
-      invitation = await this.prisma.$transaction(async tx => {
+      invitation = await this.prisma.$transaction(async (tx) => {
         await tx.invitation.updateMany({
-          where: { workshopId: access.workshopId, email: dto.email, usedAt: null, revokedAt: null },
+          where: {
+            workshopId: access.workshopId,
+            email: dto.email,
+            usedAt: null,
+            revokedAt: null,
+          },
           data: { revokedAt: now },
         });
         return tx.invitation.create({
           data: {
-            workshopId: access.workshopId, invitedById: access.userId, email: dto.email, role: dto.role,
-            tokenHash: hashToken(token), createdAt: now, expiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
+            workshopId: access.workshopId,
+            invitedById: access.userId,
+            email: dto.email,
+            role: dto.role,
+            tokenHash: hashToken(token),
+            createdAt: now,
+            expiresAt: new Date(now.getTime() + INVITATION_TTL_MS),
           },
         });
       });
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       throw new ConflictException({
-        statusCode: 409, code: 'CONCURRENT_INVITATION', message: 'Se está creando otra invitación para ese email. Volvé a intentar.',
+        statusCode: 409,
+        code: 'CONCURRENT_INVITATION',
+        message:
+          'Se está creando otra invitación para ese email. Volvé a intentar.',
       });
     }
     const link = `${this.config.appUrl}/invitacion#token=${token}`;
@@ -98,20 +151,34 @@ export class InvitationsService {
   async revoke(access: Access, id: string, now = new Date()) {
     // El filtro por taller hace que un id ajeno responda igual que uno inexistente.
     const revoked = await this.prisma.invitation.updateMany({
-      where: { id, workshopId: access.workshopId, usedAt: null, revokedAt: null }, data: { revokedAt: now },
+      where: {
+        id,
+        workshopId: access.workshopId,
+        usedAt: null,
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
     });
     if (revoked.count !== 1) {
-      throw new NotFoundException({ statusCode: 404, code: 'NOT_FOUND', message: 'No encontramos esa invitación pendiente.' });
+      throw new NotFoundException({
+        statusCode: 404,
+        code: 'NOT_FOUND',
+        message: 'No encontramos esa invitación pendiente.',
+      });
     }
   }
 
   async preview(token: string, now = new Date()) {
     const invitation = await this.prisma.invitation.findUnique({
-      where: { tokenHash: hashToken(token) }, include: { workshop: true },
+      where: { tokenHash: hashToken(token) },
+      include: { workshop: true },
     });
     assertPending(invitation, now);
     return {
-      workshopName: invitation.workshop.name, email: invitation.email, role: invitation.role, expiresAt: invitation.expiresAt,
+      workshopName: invitation.workshop.name,
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt,
     };
   }
 
@@ -120,25 +187,47 @@ export class InvitationsService {
    * Usuario, credencial, pertenencia y uso de la invitación forman una transacción.
    */
   async accept(dto: AcceptInvitationDto, now = new Date()) {
-    const invitation = await this.prisma.invitation.findUnique({ where: { tokenHash: hashToken(dto.token) } });
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { tokenHash: hashToken(dto.token) },
+    });
     assertPending(invitation, now);
     rejectPasswordEqualToEmail(dto.password, invitation.email);
     const passwordHash = await this.passwords.hash(dto.password);
     try {
-      await this.prisma.$transaction(async tx => {
-        const user = await tx.user.create({ data: { email: invitation.email, name: dto.name } });
+      await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: { email: invitation.email, name: dto.name },
+        });
         // El enlace llegó a ese buzón: el email queda verificado.
-        await tx.credential.create({ data: { userId: user.id, passwordHash, emailVerifiedAt: now } });
-        await tx.membership.create({ data: { workshopId: invitation.workshopId, userId: user.id, role: invitation.role } });
+        await tx.credential.create({
+          data: { userId: user.id, passwordHash, emailVerifiedAt: now },
+        });
+        await tx.membership.create({
+          data: {
+            workshopId: invitation.workshopId,
+            userId: user.id,
+            role: invitation.role,
+          },
+        });
         const used = await tx.invitation.updateMany({
-          where: { id: invitation.id, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
+          where: {
+            id: invitation.id,
+            usedAt: null,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
           data: { usedAt: now, acceptedById: user.id },
         });
         if (used.count !== 1) throw new BadRequestException(INVALID);
       });
     } catch (error) {
       if (isUniqueViolation(error) || error instanceof BadRequestException) {
-        assertPending(await this.prisma.invitation.findUnique({ where: { id: invitation.id } }), now);
+        assertPending(
+          await this.prisma.invitation.findUnique({
+            where: { id: invitation.id },
+          }),
+          now,
+        );
       }
       if (isUniqueViolation(error)) throw new ConflictException(UNAVAILABLE);
       throw error;

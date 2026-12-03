@@ -20,7 +20,8 @@ export class FileStorageService {
     if (!KEY_PATTERN.test(key)) throw new Error('Clave de archivo inválida');
     const root = resolve(this.config.filesDir);
     const full = resolve(root, key);
-    if (!full.startsWith(root + sep)) throw new Error('Clave de archivo inválida');
+    if (!full.startsWith(root + sep))
+      throw new Error('Clave de archivo inválida');
     return full;
   }
 

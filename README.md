@@ -20,16 +20,16 @@ La facturación electrónica con ARCA queda para una versión posterior. En el M
 
 ## Tecnologías y decisiones
 
-| Componente | Definición |
-| --- | --- |
-| Organización | Monorepo, confirmado por el equipo |
-| Gestor | pnpm 10.26.2, lockfile único en la raíz |
-| Runtime de contenedores | Node.js 22.23.4, imagen `node:22.23.4-bookworm-slim` |
-| Frontend | React 19.3.1 + Vite 7.3.7 + TypeScript 5.9 |
-| Backend | NestJS 11.2.8 + Prisma 6.19.3, confirmado por el equipo |
-| Base de datos | Imagen oficial `postgres:17.11-bookworm` |
-| Entorno local | Docker Engine + Docker Compose v2 |
-| Despliegue previsto | VPS; Coolify o Dokploy pendiente de definición, fuera de esta entrega |
+| Componente              | Definición                                                            |
+| ----------------------- | --------------------------------------------------------------------- |
+| Organización            | Monorepo, confirmado por el equipo                                    |
+| Gestor                  | pnpm 10.26.2, lockfile único en la raíz                               |
+| Runtime de contenedores | Node.js 22.23.4, imagen `node:22.23.4-bookworm-slim`                  |
+| Frontend                | React 19.3.1 + Vite 7.3.7 + TypeScript 5.9                            |
+| Backend                 | NestJS 11.2.8 + Prisma 6.19.3, confirmado por el equipo               |
+| Base de datos           | Imagen oficial `postgres:17.11-bookworm`                              |
+| Entorno local           | Docker Engine + Docker Compose v2                                     |
+| Despliegue previsto     | VPS; Coolify o Dokploy pendiente de definición, fuera de esta entrega |
 
 Las versiones resueltas de todas las dependencias están en `pnpm-lock.yaml`. Las imágenes fijan versión y distribución. La instalación usa `pnpm install --frozen-lockfile`. Prisma 6 mantiene su configuración de conexión en `schema.prisma`; una actualización mayor requiere revisar su configuración.
 
@@ -112,7 +112,7 @@ Para conectar Database Client de VS Code u otro cliente local a PostgreSQL, usar
 services:
   postgres:
     ports: !override
-      - "127.0.0.1:5433:5432"
+      - '127.0.0.1:5433:5432'
 ```
 
 En ese caso el cliente usa el puerto `5433`; la API sigue usando `postgres:5432`.
@@ -126,7 +126,7 @@ curl -i http://localhost:5173/api/health
 En Windows PowerShell clásico, usar `curl.exe` en lugar del alias `curl`.
 
 ```json
-{"status":"ok","database":"ok"}
+{ "status": "ok", "database": "ok" }
 ```
 
 Responde HTTP 200 después de ejecutar `SELECT 1` con Prisma. Si la consulta falla o supera 3 segundos, devuelve HTTP 503 y exactamente `{"status":"unavailable","database":"unavailable"}`. La URL de conexión acota conexión, espera del pool y socket a 2 segundos. Las consultas de salud simultáneas comparten una consulta pendiente para evitar acumulación. El frontend cancela la consulta a los 7 segundos, muestra el error ante HTTP 503, error de red o respuesta inválida y permite reintentar recargando. No se devuelven errores internos al navegador.
@@ -231,18 +231,18 @@ Recorrido local:
 3. Iniciar sesión en **/login**. En **/empleados**, el dueño invita por email con un rol, cambia roles, desactiva y reactiva accesos y revoca invitaciones pendientes.
 4. La persona invitada abre el enlace del email (**/invitacion**), elige nombre y contraseña, e inicia sesión.
 
-| Ruta de la API | Acceso |
-| --- | --- |
-| `POST /api/auth/register`, `/registration/preview`, `/registration/complete`, `/login` | Públicas, con límite por IP |
-| `POST /api/auth/logout`, `GET /api/auth/me` | Sesión |
-| `GET /api/employees`, `PATCH /api/employees/:id` | Dueño/Administrador |
-| `GET` y `POST /api/invitations`, `DELETE /api/invitations/:id` | Dueño/Administrador |
-| `POST /api/invitations/preview`, `/accept` | Públicas, con el token de la invitación y límite por IP |
-| `POST /api/auth/password/forgot`, `/password/reset/preview`, `/password/reset` | Públicas, con límite por IP (TS-20, AUTH-05) |
-| `GET /api/auth/options` | Pública: `{ "google": true \| false }` |
-| `GET /api/auth/google/start`, `/google/register/start`, `/google/callback` | Navegación completa del navegador, con límite por IP |
-| `GET` y `POST /api/auth/google/registration` | Validar el registro pendiente y completar el alta, con cookie temporal y límite por IP |
-| `GET /api/auth/google/link/start`, `DELETE /api/auth/google/link` | Sesión iniciada: vincular (navegación completa) y desvincular Google |
+| Ruta de la API                                                                         | Acceso                                                                                 |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `POST /api/auth/register`, `/registration/preview`, `/registration/complete`, `/login` | Públicas, con límite por IP                                                            |
+| `POST /api/auth/logout`, `GET /api/auth/me`                                            | Sesión                                                                                 |
+| `GET /api/employees`, `PATCH /api/employees/:id`                                       | Dueño/Administrador                                                                    |
+| `GET` y `POST /api/invitations`, `DELETE /api/invitations/:id`                         | Dueño/Administrador                                                                    |
+| `POST /api/invitations/preview`, `/accept`                                             | Públicas, con el token de la invitación y límite por IP                                |
+| `POST /api/auth/password/forgot`, `/password/reset/preview`, `/password/reset`         | Públicas, con límite por IP (TS-20, AUTH-05)                                           |
+| `GET /api/auth/options`                                                                | Pública: `{ "google": true \| false }`                                                 |
+| `GET /api/auth/google/start`, `/google/register/start`, `/google/callback`             | Navegación completa del navegador, con límite por IP                                   |
+| `GET` y `POST /api/auth/google/registration`                                           | Validar el registro pendiente y completar el alta, con cookie temporal y límite por IP |
+| `GET /api/auth/google/link/start`, `DELETE /api/auth/google/link`                      | Sesión iniciada: vincular (navegación completa) y desvincular Google                   |
 
 Reglas principales:
 
@@ -267,12 +267,12 @@ Para activar Google en local, crear un cliente OAuth de tipo «Aplicación web»
 
 AUTH-07 / CFG (TS-20). Un solo módulo para datos comerciales, logo y numeración; las decisiones están en [docs/decisiones/0002-recuperacion-configuracion-google.md](docs/decisiones/0002-recuperacion-configuracion-google.md).
 
-| Ruta de la API | Acceso |
-| --- | --- |
-| `GET /api/workshop-settings` | Dueño/Administrador (`settings.read`) |
-| `PUT /api/workshop-settings` | Dueño/Administrador (`settings.manage`) |
+| Ruta de la API                                                          | Acceso                                  |
+| ----------------------------------------------------------------------- | --------------------------------------- |
+| `GET /api/workshop-settings`                                            | Dueño/Administrador (`settings.read`)   |
+| `PUT /api/workshop-settings`                                            | Dueño/Administrador (`settings.manage`) |
 | `PUT /api/workshop-settings/logo`, `DELETE /api/workshop-settings/logo` | Dueño/Administrador (`settings.manage`) |
-| `GET /api/workshop-settings/logo` | Cualquier integrante activo del taller |
+| `GET /api/workshop-settings/logo`                                       | Cualquier integrante activo del taller  |
 
 Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y recibe los mismos campos, salvo `logo` y `updatedAt`:
 
@@ -287,8 +287,16 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
   "documentFooter": "Texto para presupuestos y comprobantes",
   "quoteValidityDays": 15,
   "defaultTerms": "Condiciones comerciales predeterminadas",
-  "numbering": { "workOrder": { "prefix": "OT-", "next": 42 }, "estimate": { "prefix": "PRE-", "next": 18 } },
-  "logo": { "contentType": "image/png", "size": 20480, "updatedAt": "…", "url": "/api/workshop-settings/logo" },
+  "numbering": {
+    "workOrder": { "prefix": "OT-", "next": 42 },
+    "estimate": { "prefix": "PRE-", "next": 18 }
+  },
+  "logo": {
+    "contentType": "image/png",
+    "size": 20480,
+    "updatedAt": "…",
+    "url": "/api/workshop-settings/logo"
+  },
   "updatedAt": "…"
 }
 ```

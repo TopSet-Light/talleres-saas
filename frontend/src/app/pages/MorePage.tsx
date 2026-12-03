@@ -9,32 +9,65 @@ const modules = [
   ['Productos y stock', 'Catálogo y movimientos'],
 ];
 
-function ModuleLabel({ title, description }: { title: string; description: string }) {
+function ModuleLabel({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
   return (
     <>
-      <span><strong>{title}</strong><small>{description}</small></span>
-      <span className="more-chevron" aria-hidden="true">›</span>
+      <span>
+        <strong>{title}</strong>
+        <small>{description}</small>
+      </span>
+      <span className="more-chevron" aria-hidden="true">
+        ›
+      </span>
     </>
   );
 }
 
 export function MorePage() {
   const me = useMe();
-  const settings = <ModuleLabel title="Configuración" description="Solo Dueño / Administrador" />;
+  const settings = (
+    <ModuleLabel
+      title="Configuración"
+      description="Solo Dueño / Administrador"
+    />
+  );
 
   return (
     <main className="more-page">
       <h1>Más</h1>
       <p>Accedé a los módulos del taller.</p>
       <ul className="more-modules" aria-label="Módulos del taller">
-        <li><Link className="more-module" to="/perfil"><ModuleLabel title="Mi perfil" description="Cuenta e inicio de sesión" /></Link></li>
+        <li>
+          <Link className="more-module" to="/perfil">
+            <ModuleLabel
+              title="Mi perfil"
+              description="Cuenta e inicio de sesión"
+            />
+          </Link>
+        </li>
         {modules.map(([title, description]) => (
-          <li key={title}><div className="more-module" aria-disabled="true"><ModuleLabel title={title} description={description} /></div></li>
+          <li key={title}>
+            <div className="more-module" aria-disabled="true">
+              <ModuleLabel title={title} description={description} />
+            </div>
+          </li>
         ))}
         <li>
-          {me?.permissions.includes('settings.read')
-            ? <Link className="more-module" to="/configuracion">{settings}</Link>
-            : <div className="more-module" aria-disabled="true">{settings}</div>}
+          {me?.permissions.includes('settings.read') ? (
+            <Link className="more-module" to="/configuracion">
+              {settings}
+            </Link>
+          ) : (
+            <div className="more-module" aria-disabled="true">
+              {settings}
+            </div>
+          )}
         </li>
       </ul>
     </main>

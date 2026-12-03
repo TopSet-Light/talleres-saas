@@ -7,5 +7,7 @@ export class HealthController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  check() { return this.health.check(); }
+  check() {
+    return this.health.check();
+  }
 }

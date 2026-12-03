@@ -13,28 +13,66 @@ const ids = {
 };
 
 async function seedDemo(prisma) {
-  await prisma.$transaction(async tx => {
+  await prisma.$transaction(async (tx) => {
     // Repetible y no destructivo: no restablece registros existentes.
-    for (const [id, name] of [[ids.workshopA, 'Taller ficticio A'], [ids.workshopB, 'Taller ficticio B']]) {
-      await tx.workshop.upsert({ where: { id }, update: {}, create: { id, name }, select: { id: true } });
+    for (const [id, name] of [
+      [ids.workshopA, 'Taller ficticio A'],
+      [ids.workshopB, 'Taller ficticio B'],
+    ]) {
+      await tx.workshop.upsert({
+        where: { id },
+        update: {},
+        create: { id, name },
+        select: { id: true },
+      });
     }
     const accounts = [
       [ids.ownerA, ids.workshopA, 'OWNER', 'dueno-a@example.invalid'],
-      [ids.receptionA, ids.workshopA, 'RECEPTION', 'recepcion-a@example.invalid'],
+      [
+        ids.receptionA,
+        ids.workshopA,
+        'RECEPTION',
+        'recepcion-a@example.invalid',
+      ],
       [ids.mechanicA, ids.workshopA, 'MECHANIC', 'mecanico-a@example.invalid'],
       [ids.ownerB, ids.workshopB, 'OWNER', 'dueno-b@example.invalid'],
     ];
     for (const [id, workshopId, role, email] of accounts) {
-      await tx.user.upsert({ where: { id }, update: {}, create: { id, email, name: `Usuario ficticio ${role}` } });
-      await tx.membership.upsert({ where: { userId: id }, update: {}, create: { userId: id, workshopId, role } });
+      await tx.user.upsert({
+        where: { id },
+        update: {},
+        create: { id, email, name: `Usuario ficticio ${role}` },
+      });
+      await tx.membership.upsert({
+        where: { userId: id },
+        update: {},
+        create: { userId: id, workshopId, role },
+      });
     }
-    for (const [id, workshopId] of [[ids.customerA, ids.workshopA], [ids.customerB, ids.workshopB]]) {
-      await tx.customer.upsert({ where: { id }, update: {}, create: { id, workshopId, phone: 'CONTACTO-FICTICIO', name: 'Cliente de demostración' } });
+    for (const [id, workshopId] of [
+      [ids.customerA, ids.workshopA],
+      [ids.customerB, ids.workshopB],
+    ]) {
+      await tx.customer.upsert({
+        where: { id },
+        update: {},
+        create: {
+          id,
+          workshopId,
+          phone: 'CONTACTO-FICTICIO',
+          name: 'Cliente de demostración',
+        },
+      });
     }
     for (const [id, workshopId, customerId] of [
-      [ids.vehicleA, ids.workshopA, ids.customerA], [ids.vehicleB, ids.workshopB, ids.customerB],
+      [ids.vehicleA, ids.workshopA, ids.customerA],
+      [ids.vehicleB, ids.workshopB, ids.customerB],
     ]) {
-      await tx.vehicle.upsert({ where: { id }, update: {}, create: { id, workshopId, customerId, plate: 'DEMO070' } });
+      await tx.vehicle.upsert({
+        where: { id },
+        update: {},
+        create: { id, workshopId, customerId, plate: 'DEMO070' },
+      });
     }
   });
 }

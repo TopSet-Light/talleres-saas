@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, Injectable, NestMiddleware } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NestMiddleware,
+} from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { SESSION_COOKIE } from './session-cookie';
@@ -19,9 +24,14 @@ export class OriginMiddleware implements NestMiddleware {
     if (SAFE_METHODS.has(req.method)) return next();
     const origin = req.headers.origin;
     const hasSession = typeof req.cookies?.[SESSION_COOKIE] === 'string';
-    if ((origin && origin !== this.config.appOrigin) || (!origin && hasSession)) {
+    if (
+      (origin && origin !== this.config.appOrigin) ||
+      (!origin && hasSession)
+    ) {
       throw new ForbiddenException({
-        statusCode: 403, code: 'ORIGIN_NOT_ALLOWED', message: 'Origen de la solicitud no permitido.',
+        statusCode: 403,
+        code: 'ORIGIN_NOT_ALLOWED',
+        message: 'Origen de la solicitud no permitido.',
       });
     }
     next();

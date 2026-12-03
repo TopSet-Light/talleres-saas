@@ -10,15 +10,19 @@ export class ApiError extends Error {
   }
 }
 
-export const NETWORK_ERROR = 'No pudimos conectar con el servidor. Revisá tu conexión y volvé a intentar.';
-const SERVER_ERROR = 'Ocurrió un error en el servidor. Volvé a intentar en unos minutos.';
+export const NETWORK_ERROR =
+  'No pudimos conectar con el servidor. Revisá tu conexión y volvé a intentar.';
+const SERVER_ERROR =
+  'Ocurrió un error en el servidor. Volvé a intentar en unos minutos.';
 const TIMEOUT_MS = 10_000;
 
 let onUnauthorized: ((startedIn: number) => void) | undefined;
 let sessionVersion = 0;
 
 /** La sesión registra cómo reaccionar si la API informa que la sesión venció. */
-export function setUnauthorizedHandler(handler: ((startedIn: number) => void) | undefined) {
+export function setUnauthorizedHandler(
+  handler: ((startedIn: number) => void) | undefined,
+) {
   onUnauthorized = handler;
 }
 
@@ -36,22 +40,36 @@ export function currentSessionVersion() {
 }
 
 export function toApiError(error: unknown) {
-  return error instanceof ApiError ? error : new ApiError(0, 'Ocurrió un error inesperado. Volvé a intentar.');
+  return error instanceof ApiError
+    ? error
+    : new ApiError(0, 'Ocurrió un error inesperado. Volvé a intentar.');
 }
 
 function readError(status: number, body: unknown) {
-  const data = typeof body === 'object' && body !== null ? body as Record<string, unknown> : {};
-  const message = typeof data.message === 'string' ? data.message : status >= 500 ? SERVER_ERROR : 'No pudimos completar la operación.';
+  const data =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)
+      : {};
+  const message =
+    typeof data.message === 'string'
+      ? data.message
+      : status >= 500
+        ? SERVER_ERROR
+        : 'No pudimos completar la operación.';
   const code = typeof data.code === 'string' ? data.code : undefined;
   const fields: Record<string, string> = {};
   if (typeof data.fields === 'object' && data.fields !== null) {
-    for (const [key, value] of Object.entries(data.fields)) if (typeof value === 'string') fields[key] = value;
+    for (const [key, value] of Object.entries(data.fields))
+      if (typeof value === 'string') fields[key] = value;
   }
   return new ApiError(status, message, code, fields);
 }
 
 /** Pedidos a rutas relativas /api; la cookie de sesión la envía el navegador. */
-export async function request<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function request<T>(
+  path: string,
+  options: { method?: string; body?: unknown } = {},
+): Promise<T> {
   const startedIn = sessionVersion;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -59,8 +77,16 @@ export async function request<T>(path: string, options: { method?: string; body?
   try {
     response = await fetch(`/api${path}`, {
       method: options.method ?? 'GET',
-      headers: options.body === undefined || options.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
-      body: options.body instanceof FormData ? options.body : options.body === undefined ? undefined : JSON.stringify(options.body),
+      headers:
+        options.body === undefined || options.body instanceof FormData
+          ? undefined
+          : { 'Content-Type': 'application/json' },
+      body:
+        options.body instanceof FormData
+          ? options.body
+          : options.body === undefined
+            ? undefined
+            : JSON.stringify(options.body),
       credentials: 'same-origin',
       signal: controller.signal,
     });
@@ -71,10 +97,15 @@ export async function request<T>(path: string, options: { method?: string; body?
   }
   if (response.status === 204) return undefined as T;
   let body: unknown;
-  try { body = await response.json(); } catch { body = undefined; }
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
   if (!response.ok) {
     const error = readError(response.status, body);
-    if (error.status === 401 && error.code === 'UNAUTHENTICATED') onUnauthorized?.(startedIn);
+    if (error.status === 401 && error.code === 'UNAUTHENTICATED')
+      onUnauthorized?.(startedIn);
     throw error;
   }
   return body as T;

@@ -26,7 +26,9 @@ export class GoogleOidcService {
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   isEnabled() {
-    return Boolean(this.config.googleClientId && this.config.googleClientSecret);
+    return Boolean(
+      this.config.googleClientId && this.config.googleClientSecret,
+    );
   }
 
   redirectUri() {
@@ -34,7 +36,12 @@ export class GoogleOidcService {
   }
 
   /** Pide solo identidad y email. PKCE (S256), state y nonce son obligatorios. */
-  authorizationUrl(params: { state: string; nonce: string; codeChallenge: string; registration: boolean }) {
+  authorizationUrl(params: {
+    state: string;
+    nonce: string;
+    codeChallenge: string;
+    registration: boolean;
+  }) {
     const query = new URLSearchParams({
       client_id: this.config.googleClientId!,
       redirect_uri: this.redirectUri(),
@@ -53,7 +60,10 @@ export class GoogleOidcService {
    * Cambia el código por tokens y verifica el ID token: firma de Google, audiencia (nuestro
    * client_id), emisor y vencimiento. El nonce se compara en GoogleAuthService.
    */
-  async exchange(params: { code: string; codeVerifier: string }): Promise<GoogleProfile> {
+  async exchange(params: {
+    code: string;
+    codeVerifier: string;
+  }): Promise<GoogleProfile> {
     const response = await fetch(TOKEN_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -67,16 +77,29 @@ export class GoogleOidcService {
       }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!response.ok) throw new Error('Google rechazó el código de autorización');
-    const { id_token: idToken } = await response.json() as { id_token?: string };
+    if (!response.ok)
+      throw new Error('Google rechazó el código de autorización');
+    const { id_token: idToken } = (await response.json()) as {
+      id_token?: string;
+    };
     if (!idToken) throw new Error('Google no devolvió un ID token');
-    this.verifier ??= new OAuth2Client({ clientId: this.config.googleClientId });
-    const ticket = await this.verifier.verifyIdToken({ idToken, audience: this.config.googleClientId });
+    this.verifier ??= new OAuth2Client({
+      clientId: this.config.googleClientId,
+    });
+    const ticket = await this.verifier.verifyIdToken({
+      idToken,
+      audience: this.config.googleClientId,
+    });
     const payload = ticket.getPayload();
-    if (!payload?.sub || !payload.email) throw new Error('ID token sin identidad');
+    if (!payload?.sub || !payload.email)
+      throw new Error('ID token sin identidad');
     return {
-      subject: payload.sub, email: payload.email, emailVerified: payload.email_verified === true,
-      nonce: payload.nonce, name: payload.name, hostedDomain: payload.hd,
+      subject: payload.sub,
+      email: payload.email,
+      emailVerified: payload.email_verified === true,
+      nonce: payload.nonce,
+      name: payload.name,
+      hostedDomain: payload.hd,
     };
   }
 }

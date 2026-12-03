@@ -1,7 +1,15 @@
 import type { IncomingMessage } from 'node:http';
 
-type ProxyRequest = { setHeader(name: string, value: string): void; removeHeader(name: string): void };
-type ProxyServer = { on(event: 'proxyReq', listener: (proxyReq: ProxyRequest, req: IncomingMessage) => void): unknown };
+type ProxyRequest = {
+  setHeader(name: string, value: string): void;
+  removeHeader(name: string): void;
+};
+type ProxyServer = {
+  on(
+    event: 'proxyReq',
+    listener: (proxyReq: ProxyRequest, req: IncomingMessage) => void,
+  ): unknown;
+};
 
 /**
  * La API limita intentos por IP. El proxy no conserva un X-Forwarded-For enviado por el
@@ -17,5 +25,10 @@ export function forwardClientAddress(proxy: ProxyServer) {
 }
 
 export const apiProxy = {
-  '/api': { target: 'http://api:3000', changeOrigin: true, xfwd: false, configure: forwardClientAddress },
+  '/api': {
+    target: 'http://api:3000',
+    changeOrigin: true,
+    xfwd: false,
+    configure: forwardClientAddress,
+  },
 };

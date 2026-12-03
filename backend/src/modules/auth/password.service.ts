@@ -3,7 +3,12 @@ import { randomBytes } from 'node:crypto';
 import { argon2id, argon2Verify } from 'hash-wasm';
 
 // Parámetros mínimos recomendados por OWASP para Argon2id.
-const PARAMS = { parallelism: 1, iterations: 2, memorySize: 19456, hashLength: 32 } as const;
+const PARAMS = {
+  parallelism: 1,
+  iterations: 2,
+  memorySize: 19456,
+  hashLength: 32,
+} as const;
 
 export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
@@ -13,11 +18,20 @@ export class PasswordService {
   private dummy?: Promise<string>;
 
   hash(password: string) {
-    return argon2id({ ...PARAMS, password, salt: randomBytes(16), outputType: 'encoded' });
+    return argon2id({
+      ...PARAMS,
+      password,
+      salt: randomBytes(16),
+      outputType: 'encoded',
+    });
   }
 
   async verify(password: string, hash: string) {
-    try { return await argon2Verify({ password, hash }); } catch { return false; }
+    try {
+      return await argon2Verify({ password, hash });
+    } catch {
+      return false;
+    }
   }
 
   /** Iguala el tiempo de respuesta cuando el email no existe. */

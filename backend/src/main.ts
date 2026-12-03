@@ -5,7 +5,9 @@ import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 
 async function bootstrap() {
-  const app = configureApp(await NestFactory.create<NestExpressApplication>(AppModule));
+  const app = configureApp(
+    await NestFactory.create<NestExpressApplication>(AppModule),
+  );
   app.enableShutdownHooks();
   await app.listen(3000, '0.0.0.0');
 }
