@@ -4,8 +4,8 @@ const testEnv = require('./test-env.cjs');
 const { mkdtempSync, rmSync, existsSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { isValidCuit } = require('../dist/common/tax-id');
 const {
-  isValidCuit,
   detectLogoFormat,
 } = require('../dist/modules/workshop-settings/validation');
 const {

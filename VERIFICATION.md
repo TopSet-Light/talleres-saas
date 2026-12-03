@@ -250,3 +250,9 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - PostgreSQL descartable: 67/67 pruebas de migraciones e integración, con correos capturados en memoria.
 - Compose: configuración válida con únicamente `frontend`, `api` y `postgres`. Lockfile validado con instalación congelada en modo `--lockfile-only`.
 - Pendiente: verificar la entrega real con Resend.
+
+## TS-26 · API de clientes (CLI-01 a CLI-04) — 3 de diciembre de 2026
+
+- Compilación y tipos aprobados con `pnpm build` y `pnpm --filter frontend typecheck`. `pnpm test` aprobó 45/45 pruebas de frontend y 17/17 de backend.
+- PostgreSQL real descartable: `pnpm --filter backend test:data`, 72/72. Las pruebas HTTP de clientes cubren alta con solo teléfono, alta de empresa, edición parcial, errores por campo con datos conservados, búsquedas por nombre o razón social, teléfono, DNI y CUIT, y vehículos activos e inactivos del titular actual. Con dos talleres comprobaron el aislamiento de búsqueda, ficha, edición y vehículos, y verificaron los permisos de dueño, recepción y mecánico.
+- Lockfile validado mediante `pnpm install --frozen-lockfile --lockfile-only --offline`.
