@@ -52,7 +52,7 @@ backend/
     common/               # Validación, control de Origin, cookie y tokens
     database/             # Módulo Prisma
     health/               # Módulo, controlador y servicio de salud
-    mail/                 # Emails por Resend (API HTTPS) o SMTP/Mailpit
+    mail/                 # Emails por la API HTTPS de Resend
     modules/auth/         # Registro, verificación, sesiones, guardia y permisos
     modules/users/        # Empleados e invitaciones
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
@@ -94,17 +94,19 @@ En macOS/Linux:
 cp .env.example .env
 ```
 
-Editar `.env` y reemplazar `POSTGRES_PASSWORD` por una contraseña local. Para esta URL interpolada usar letras, números, guiones y guiones bajos. Los demás valores ya tienen ejemplos funcionales. No usar credenciales de producción.
+Editar `.env` y reemplazar `POSTGRES_PASSWORD` por una contraseña local. Para esta URL interpolada usar letras, números, guiones y guiones bajos. Para iniciar la API, completar también `RESEND_API_KEY` con una clave de desarrollo y `MAIL_FROM` con un remitente del dominio verificado. Ver la [guía de Resend](docs/resend.md).
 
 ```sh
 docker compose up --build
 ```
 
+Si ya ejecutaste una versión anterior del entorno local, usá `docker compose up --build -d --remove-orphans` para retirar contenedores de servicios eliminados.
+
 En un clon nuevo o después de incorporar migraciones, aplicarlas antes de usar la aplicación: ver [Migraciones y datos de prueba](#migraciones-y-datos-de-prueba). Sin ellas, la salud responde, pero el registro y el login fallan.
 
-Abrir **http://localhost:5173**. Si se cambió `FRONTEND_PORT`, usar ese puerto. La primera construcción descarga las imágenes y dependencias. Para ejecutar en segundo plano usar `docker compose up --build -d`. Sin sesión, la aplicación muestra el login; el uso está en [Acceso y usuarios](#acceso-y-usuarios). Los emails de registro, invitación y recuperación de contraseña llegan a Mailpit, en **http://localhost:8025** (`MAILPIT_PORT`).
+Abrir **http://localhost:5173**. Si se cambió `FRONTEND_PORT`, usar ese puerto. La primera construcción descarga las imágenes y dependencias. Para ejecutar en segundo plano usar `docker compose up --build -d`. Sin sesión, la aplicación muestra el login; el uso está en [Acceso y usuarios](#acceso-y-usuarios). Resend entrega los emails de registro, invitación y recuperación de contraseña en las casillas indicadas. Usá direcciones que controle el equipo para probar.
 
-La pantalla de salud está en **http://localhost:5173/estado**: pasa de «Consultando…» a «Conexión correcta» y muestra la respuesta real. El navegador llama a `/api/health`; Vite reenvía a `http://api:3000`. `api` y `postgres` se resuelven dentro de Compose, no desde el navegador. El frontend, PostgreSQL y la interfaz de Mailpit publican sus puertos ligados a `127.0.0.1`, solo para acceso desde la máquina local; la API y el SMTP de Mailpit no publican puertos.
+La pantalla de salud está en **http://localhost:5173/estado**: pasa de «Consultando…» a «Conexión correcta» y muestra la respuesta real. El navegador llama a `/api/health`; Vite reenvía a `http://api:3000`. `api` y `postgres` se resuelven dentro de Compose, no desde el navegador. El frontend y PostgreSQL publican sus puertos ligados a `127.0.0.1`, solo para acceso desde la máquina local; la API solo es accesible desde la red de Compose.
 
 Para conectar Database Client de VS Code u otro cliente local a PostgreSQL, usar host `127.0.0.1`, puerto `5432`, SSL desactivado y los valores `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` del `.env` como usuario, contraseña y base. El ejemplo usa `talleres` para usuario y base. La API conserva su conexión interna a `postgres:5432`. Después de agregar o cambiar la publicación del puerto, aplicar con `docker compose up -d postgres`; se conserva el volumen de datos. El puerto local `5432` debe estar libre. Si la máquina ya tiene otro PostgreSQL en ese puerto, crear un `docker-compose.override.yml` local (Compose lo aplica solo) y excluirlo de Git con `.git/info/exclude`:
 
@@ -142,15 +144,14 @@ pnpm format:check
 ```
 
 ESLint revisa JavaScript y TypeScript en ambos paquetes, incluidas las reglas
-de Hooks en React. `pnpm format:check` comprueba todo el repositorio. Para verificar
-archivos concretos, usá `pnpm exec prettier --check eslint.config.mjs package.json`.
-Pasá a `pnpm format` los archivos que quieras formatear. Por ejemplo,
-`pnpm format frontend/src/main.tsx`. El código existente se puede formatear
-por archivo conforme se edite.
+de Hooks en React. `pnpm format:check` comprueba el formato de los archivos que
+Prettier admite y que no están excluidos en `.prettierignore`. Ejecutá
+`pnpm format .` para aplicar el formato a todo el repositorio o
+`pnpm format frontend/src/main.tsx` para formatear un archivo concreto.
 
 ```sh
 docker compose ps
-docker compose logs -f frontend api postgres mailpit
+docker compose logs -f frontend api postgres
 docker compose exec frontend pnpm typecheck
 docker compose exec frontend pnpm build
 docker compose exec frontend pnpm test
@@ -227,7 +228,7 @@ Implementa AUTH-01 a AUTH-07 (TS-19, TS-20 y TS-21). Las decisiones y la matriz 
 Recorrido local:
 
 1. En **/registro**, cargar el nombre del taller, el del dueño/administrador y el email. No se pide contraseña ni se crea la cuenta todavía.
-2. Abrir el email en Mailpit (**http://localhost:8025**) y seguir el enlace. Ahí se elige la contraseña (12 a 128 caracteres) y recién entonces se crean el taller y la cuenta. El enlace vence a las 24 horas; registrarse de nuevo envía otro sin anular los anteriores, hasta 3 por hora por email.
+2. Abrir el email en la casilla usada para el registro y seguir el enlace. Ahí se elige la contraseña (12 a 128 caracteres) y recién entonces se crean el taller y la cuenta. El enlace vence a las 24 horas; registrarse de nuevo envía otro sin anular los anteriores, hasta 3 por hora por email.
 3. Iniciar sesión en **/login**. En **/empleados**, el dueño invita por email con un rol, cambia roles, desactiva y reactiva accesos y revoca invitaciones pendientes.
 4. La persona invitada abre el enlace del email (**/invitacion**), elige nombre y contraseña, e inicia sesión.
 
@@ -312,11 +313,9 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 
 ## CI y pull requests en GitHub
 
-## CI y pull requests en GitHub
+El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
 
-El workflow [CI](.github/workflows/ci.yml) verifica instalación reproducible, esquema Prisma, tipos, compilación y pruebas de ambas aplicaciones en PRs hacia `main` y pushes a `main`. Usa Node y pnpm alineados con el entorno local, sin necesitar secretos ni un servidor propio. Las pruebas actuales sustituyen la consulta de PostgreSQL; la integración real sigue siendo una comprobación local.
-
-La [guía de CI y colaboración](docs/ci-github.md) explica cómo subir esta configuración, exigir PR y CI correcto para `main`, y **activar una aprobación obligatoria al final**, después de integrar este primer cambio. Incluye recomendaciones de merges, permisos y mantenimiento. Las reglas se activan en GitHub; el workflow por sí solo no bloquea pushes directos. No hay despliegue configurado.
+La protección de `main` se administra con las reglas de GitHub. El job `Quality` reúne todos los controles del workflow.
 
 ## Caída y recuperación
 
@@ -381,11 +380,11 @@ En el entorno descartable usar `docker compose -p talleres-persistencia down --v
 
 ## Configuración y secretos
 
-`.env` está ignorado por Git y excluido del contexto Docker; no se copia a imágenes. Solo `api` recibe `DATABASE_URL` y solo `postgres` recibe las variables `POSTGRES_*`. La API recibe además `APP_URL` (URL pública para los enlaces y el control de `Origin`), `MAIL_TRANSPORT` (`smtp` por defecto o `resend`), `RESEND_API_KEY`, `MAIL_FROM` y las opciones `SMTP_*`; opcionalmente acepta `AUTH_RATE_LIMIT`, `TRUST_PROXY_HOPS`, `COOKIE_SECURE`, `FILES_DIR`, `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (los dos de Google van juntos o la API no arranca). Con `APP_URL` en `https` la cookie se marca `Secure` automáticamente.
+`.env` está ignorado por Git y excluido del contexto Docker; no se copia a imágenes. Solo `api` recibe `DATABASE_URL` y solo `postgres` recibe las variables `POSTGRES_*`. La API recibe además `APP_URL` (URL pública para los enlaces y el control de `Origin`), `RESEND_API_KEY` y `MAIL_FROM`; opcionalmente acepta `AUTH_RATE_LIMIT`, `TRUST_PROXY_HOPS`, `COOKIE_SECURE`, `FILES_DIR`, `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (los dos de Google van juntos o la API no arranca). Con `APP_URL` en `https` la cookie se marca `Secure` automáticamente.
 
-**Email en producción (TS-22).** El proveedor elegido es **Resend mediante su API HTTPS**: configurar `MAIL_TRANSPORT=resend`, `RESEND_API_KEY`, `MAIL_FROM` de un dominio verificado y `APP_URL` pública HTTPS. Registro, invitaciones y recuperación usan el mismo servicio; no requieren cambios en las pantallas. La [guía de configuración de Resend](docs/resend.md) detalla dominio, DNS, clave, prueba local y pasos antes del despliegue. Mailpit sigue como opción predeterminada de desarrollo: captura los emails y no los entrega. Con `NODE_ENV=production` la API rechaza enlaces HTTP, cookies inseguras y SMTP sin proveedor y credenciales explícitos.
+**Correo transaccional (TS-22).** Registro, invitaciones y recuperación usan la API HTTPS de Resend en desarrollo y producción. Con `NODE_ENV=production`, `APP_URL` debe ser pública y usar HTTPS con cookie segura. La [guía de Resend](docs/resend.md) detalla el dominio, el DNS, las claves y la prueba de entrega.
 
-El transporte SMTP anterior sigue disponible con `MAIL_TRANSPORT=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` y `SMTP_PASSWORD`. Con credenciales se exige TLS desde la conexión o STARTTLS; usuario y contraseña van juntos o la API no arranca. Con Resend por API no hacen falta variables SMTP. Los secretos no van en Git, imágenes ni variables `VITE_*`. El frontend no recibe credenciales. Evitar compartir la salida de `docker compose config`, que contiene la configuración interpolada.
+Los secretos no van en Git, imágenes ni variables `VITE_*`. El frontend no recibe credenciales. Evitar compartir la salida de `docker compose config`, que contiene la configuración interpolada.
 
 ## Verificaciones de esta entrega
 

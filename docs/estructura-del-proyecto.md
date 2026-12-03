@@ -14,10 +14,9 @@ Se conserva el monorepo confirmado: frontend React + Vite + TypeScript, backend 
 ├── AGENTS.md                         Instrucciones de trabajo para Codex
 ├── VERIFICATION.md                   Evidencia de verificaciones y pendientes
 ├── .github/
-│   ├── workflows/ci.yml              Instalación, Prisma, compilación y pruebas
+│   ├── workflows/ci.yml              Instalación, lint, formato, Prisma, compilación y pruebas
 │   └── pull_request_template.md      Descripción y verificación del cambio
 ├── docs/
-│   ├── ci-github.md                  CI, protección de main y colaboración
 │   ├── estructura-del-proyecto.md    Este mapa de carpetas y responsabilidades
 │   └── requeriments/
 │       └── Requerimientos-SaaS-Talleres (1).pdf
@@ -40,7 +39,7 @@ Actualmente existen la pantalla de salud en `frontend/src/App.tsx`, su prueba y 
 
 El punto 08 (TS-19) incorpora en el frontend `src/app/` (rutas y layout), `src/features/auth/`, `src/features/users/` y `src/shared/`; la pantalla de salud se conserva en `App.tsx` y se muestra en la ruta `/estado`. En el backend agrega `src/config/`, `src/common/`, `src/mail/`, `src/modules/auth/` y `src/modules/users/`. Por ahora el alta del taller vive en `modules/auth/` porque se crea junto con su dueño; `modules/workshops/` se creará cuando haya operaciones propias del taller. Las decisiones están en `docs/decisiones/0001-acceso.md`. TS-20 agrega `src/modules/workshop-settings/` (configuración comercial, logo y numeración por taller) y `src/modules/files/` (almacenamiento privado en disco), y suma al módulo de acceso la recuperación de contraseña y el ingreso con Google (`docs/decisiones/0002-recuperacion-configuracion-google.md`). Los endpoints de clientes, vehículos y órdenes siguen pendientes.
 
-TS-22 incorpora Resend por API HTTPS dentro de `src/mail/`, conservando SMTP/Mailpit para desarrollo. El mismo servicio envía registro, invitaciones y recuperación; la configuración está en [resend.md](resend.md).
+TS-22 usa la API HTTPS de Resend dentro de `src/mail/` en desarrollo y producción. El mismo servicio envía registro, invitaciones y recuperación; la configuración está en [resend.md](resend.md).
 
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso, sin mover el código existente en esta entrega.
 
@@ -237,4 +236,4 @@ AUTH-07 y CFG describen la misma configuración comercial desde distintos criter
 - Flujo completo de navegador: cuando se incorpore un runner E2E, alojar escenarios en `frontend/e2e/`, contra frontend, API y PostgreSQL del entorno de pruebas. La herramienta todavía no está elegida ni configurada.
 - Seeds y fixtures: datos ficticios con dos talleres separados; no datos reales de clientes. Los fixtures de pruebas no son configuración inicial obligatoria de producción.
 - Decisiones de arquitectura: crear `docs/decisiones/` cuando se registren decisiones concretas. Guías operativas de despliegue, backups y restauración podrán ir en `docs/operacion/` al abordar esas tareas.
-- CI (parte de TEC-08) está configurado en `.github/workflows/ci.yml`; `docs/ci-github.md` explica su alcance y la activación de reglas en GitHub. Despliegue, backups y monitoreo (TEC-08 a TEC-10) siguen pendientes; no se incluye configuración de VPS.
+- CI (parte de TEC-08) está configurado en `.github/workflows/ci.yml` y sus controles se describen en la [sección de CI del README](../README.md#ci-y-pull-requests-en-github). El despliegue, los backups y el monitoreo (TEC-08 a TEC-10) siguen pendientes.

@@ -44,6 +44,12 @@ jobs:
       - name: Instalar dependencias reproducibles
         run: pnpm install --frozen-lockfile
 
+      - name: Ejecutar ESLint
+        run: pnpm lint
+
+      - name: Verificar formato con Prettier
+        run: pnpm format:check
+
       - name: Validar esquema Prisma
         run: pnpm --filter backend exec prisma validate
 

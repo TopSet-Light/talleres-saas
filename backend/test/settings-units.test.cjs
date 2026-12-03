@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const testEnv = require('./test-env.cjs');
 const { mkdtempSync, rmSync, existsSync } = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -63,7 +64,9 @@ test('numeración: prefijo y al menos cuatro dígitos', () => {
 test('almacenamiento: guarda, lee y borra dentro de su carpeta y rechaza rutas maliciosas', async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'talleres-files-'));
   try {
-    const storage = new FileStorageService(loadConfig({ FILES_DIR: dir }));
+    const storage = new FileStorageService(
+      loadConfig({ ...testEnv, FILES_DIR: dir }),
+    );
     await storage.save('workshops/abc/logo-1.png', Buffer.from('contenido'));
     assert.equal(
       (await storage.read('workshops/abc/logo-1.png')).toString(),

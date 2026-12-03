@@ -1,6 +1,7 @@
 // Utilidades compartidas por las pruebas HTTP de integración. Cada archivo de prueba corre en
 // su propio proceso y su propio esquema de la base descartable creada por scripts/test-data.cjs.
 const assert = require('node:assert/strict');
+const testEnv = require('../test-env.cjs');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
@@ -45,6 +46,7 @@ function setup(schema, env = {}) {
   const databaseUrl = schemaUrl(schema);
   deploy(databaseUrl);
   Object.assign(process.env, {
+    ...testEnv,
     DATABASE_URL: databaseUrl,
     APP_URL: ORIGIN,
     ...env,
@@ -59,7 +61,7 @@ function setup(schema, env = {}) {
       await NestFactory.create(AppModule, { logger: false }),
     );
     const outbox = [];
-    // Correo capturado en memoria: la prueba lee los enlaces sin un servidor SMTP.
+    // Correo capturado en memoria: la prueba lee los enlaces sin contactar al proveedor.
     app.get(MailService).send = async (message) => {
       outbox.push(message);
       return true;
