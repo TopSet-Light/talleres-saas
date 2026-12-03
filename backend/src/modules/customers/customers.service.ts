@@ -1,7 +1,9 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -31,6 +33,31 @@ const summary = {
 } satisfies Prisma.CustomerSelect;
 
 type CustomerSummary = Prisma.CustomerGetPayload<{ select: typeof summary }>;
+type CustomerProfile = Prisma.CustomerGetPayload<{ select: typeof profile }>;
+type DuplicateMatch = Pick<CustomerProfile, 'id' | 'name' | 'active'> & {
+  matchedFields: ('phone' | 'taxId' | 'email')[];
+};
+
+export const CUSTOMER_HISTORY_READERS = Symbol('CUSTOMER_HISTORY_READERS');
+type HistoryReader = (
+  access: Access,
+  customerId: string,
+) => Promise<readonly object[]>;
+export type CustomerHistoryReaders = Partial<
+  Record<'workOrders' | 'estimates' | 'payments', HistoryReader>
+>;
+
+async function readHistory(
+  reader: HistoryReader | undefined,
+  access: Access,
+  customerId: string,
+) {
+  if (!reader) return { status: 'unavailable' } as const;
+  return {
+    status: 'available',
+    items: await reader(access, customerId),
+  } as const;
+}
 
 function customerNotFound() {
   return new NotFoundException({
@@ -42,13 +69,20 @@ function customerNotFound() {
 
 @Injectable()
 export class CustomersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(CUSTOMER_HISTORY_READERS)
+    private readonly historyReaders: CustomerHistoryReaders = {},
+  ) {}
 
-  create(access: Access, dto: CreateCustomerDto) {
-    return this.prisma.customer.create({
-      data: { ...dto, workshopId: access.workshopId },
-      select: profile,
-    });
+  create({ workshopId }: Access, dto: CreateCustomerDto) {
+    return this.saveWithDuplicateWarnings(workshopId, (tx) =>
+      tx.customer.create({
+        data: { ...dto, workshopId },
+        select: profile,
+      }),
+    );
   }
 
   list({ workshopId }: Access, query?: string) {
@@ -97,10 +131,45 @@ export class CustomersService {
         fields: { body: 'Enviá al menos un campo para editar.' },
       });
     }
+    return this.saveWithDuplicateWarnings(workshopId, (tx) =>
+      this.updateProfile(tx, workshopId, id, dto),
+    );
+  }
+
+  archive({ workshopId }: Access, id: string) {
+    return this.updateProfile(this.prisma, workshopId, id, { active: false });
+  }
+
+  async getHistory(access: Access, id: string) {
+    const customer = await this.prisma.customer.findUnique({
+      where: { workshopId_id: { workshopId: access.workshopId, id } },
+      select: { id: true },
+    });
+    if (!customer) throw customerNotFound();
+    const { workOrders, estimates, payments } = this.historyReaders;
+    const [orderHistory, estimateHistory, paymentHistory] = await Promise.all([
+      readHistory(workOrders, access, customer.id),
+      readHistory(estimates, access, customer.id),
+      readHistory(payments, access, customer.id),
+    ]);
+    return {
+      customerId: customer.id,
+      workOrders: orderHistory,
+      estimates: estimateHistory,
+      payments: paymentHistory,
+    };
+  }
+
+  private async updateProfile(
+    db: Prisma.TransactionClient,
+    workshopId: string,
+    id: string,
+    data: UpdateCustomerDto,
+  ) {
     try {
-      return await this.prisma.customer.update({
+      return await db.customer.update({
         where: { workshopId_id: { workshopId, id } },
-        data: dto,
+        data,
         select: profile,
       });
     } catch (error) {
@@ -112,6 +181,56 @@ export class CustomersService {
       }
       throw error;
     }
+  }
+
+  private saveWithDuplicateWarnings(
+    workshopId: string,
+    save: (tx: Prisma.TransactionClient) => Promise<CustomerProfile>,
+  ) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Serializa altas y ediciones del taller. La segunda escritura concurrente
+        // compara contra lo que la primera ya guardó.
+        await tx.$queryRaw`
+          SELECT id FROM taller WHERE id = ${workshopId}::uuid FOR NO KEY UPDATE
+        `;
+        const customer = await save(tx);
+        const matches = await this.findDuplicates(tx, workshopId, customer);
+        if (!matches.length) return customer;
+        return {
+          ...customer,
+          warnings: [{ code: 'POSSIBLE_DUPLICATE', matches }],
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+  }
+
+  private findDuplicates(
+    tx: Prisma.TransactionClient,
+    workshopId: string,
+    { id, phone, taxId, email }: CustomerProfile,
+  ) {
+    const phoneDigits = phone.replace(/\D/g, '');
+    const taxIdDigits = taxId?.replace(/[.\s-]/g, '') ?? '';
+    const normalizedEmail = email?.trim().toLowerCase() ?? '';
+    return tx.$queryRaw<DuplicateMatch[]>`
+      SELECT id, name, active, "matchedFields"
+      FROM (
+        SELECT id, name, active, array_remove(ARRAY[
+          CASE WHEN regexp_replace(phone, '[^0-9]', '', 'g') = NULLIF(${phoneDigits}, '')
+            THEN 'phone' END,
+          CASE WHEN regexp_replace(dni_cuit, '[.[:space:]-]', '', 'g') = NULLIF(${taxIdDigits}, '')
+            THEN 'taxId' END,
+          CASE WHEN lower(btrim(email)) = NULLIF(${normalizedEmail}, '')
+            THEN 'email' END
+        ], NULL) AS "matchedFields"
+        FROM cliente
+        WHERE taller_id = ${workshopId}::uuid AND id <> ${id}::uuid
+      ) AS candidates
+      WHERE cardinality("matchedFields") > 0
+      ORDER BY name ASC, id ASC
+    `;
   }
 
   async listVehicles({ workshopId }: Access, id: string) {

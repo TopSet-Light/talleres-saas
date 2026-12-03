@@ -256,3 +256,9 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - Compilación y tipos aprobados con `pnpm build` y `pnpm --filter frontend typecheck`. `pnpm test` aprobó 45/45 pruebas de frontend y 17/17 de backend.
 - PostgreSQL real descartable: `pnpm --filter backend test:data`, 72/72. Las pruebas HTTP de clientes cubren alta con solo teléfono, alta de empresa, edición parcial, errores por campo con datos conservados, búsquedas por nombre o razón social, teléfono, DNI y CUIT, y vehículos activos e inactivos del titular actual. Con dos talleres comprobaron el aislamiento de búsqueda, ficha, edición y vehículos, y verificaron los permisos de dueño, recepción y mecánico.
 - Lockfile validado mediante `pnpm install --frozen-lockfile --lockfile-only --offline`.
+
+## TS-28 · Historial, archivado y duplicados de clientes — 3 de diciembre de 2026
+
+- Compilación de frontend y backend, ESLint, Prettier y `git diff --check` aprobados. `pnpm test` aprobó 45/45 pruebas de frontend y 18/18 de backend.
+- La prueba unitaria de CLI-05 usa lectores simulados para distinguir una categoría disponible con operaciones, una disponible sin operaciones y una sin módulo. Órdenes, Presupuestos y Cobros quedan pendientes de integración real.
+- PostgreSQL descartable: `pnpm --filter backend test:data`, 76/76. Las pruebas HTTP cubren permisos y aislamiento de historial y archivo entre dos talleres, conservación de ficha, vehículos e historial de titularidad, y advertencias de duplicados en alta y edición. Incluyen fichas archivadas, exclusión de la ficha editada, registros de otro taller y altas concurrentes.

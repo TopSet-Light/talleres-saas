@@ -41,7 +41,9 @@ El punto 08 (TS-19) incorpora en el frontend `src/app/` (rutas y layout), `src/f
 
 TS-22 usa la API HTTPS de Resend dentro de `src/mail/` en desarrollo y producción. El mismo servicio envía registro, invitaciones y recuperación; la configuración está en [resend.md](resend.md).
 
-TS-26 agrega `backend/src/modules/customers/` para el alta, la búsqueda, la ficha y la lectura de vehículos asociados (CLI-01 a CLI-04). La consulta usa la relación de titularidad actual de Prisma y devuelve identificadores y datos de ficha compatibles con EP-03. El contrato está en la [API de clientes](../README.md#api-de-clientes--ts-26).
+TS-26 agrega `backend/src/modules/customers/` para el alta, la búsqueda, la ficha y la lectura de vehículos asociados (CLI-01 a CLI-04). La consulta usa la relación de titularidad actual de Prisma y devuelve identificadores y datos de ficha compatibles con EP-03. TS-28 agrega el archivado, las advertencias de duplicados y la disponibilidad del historial comercial por categoría en el mismo módulo. El contrato está en la [API de clientes](../README.md#api-de-clientes).
+
+Los módulos comerciales podrán integrar su lectura mediante `CUSTOMER_HISTORY_READERS`. Clientes verifica la ficha con el taller de la sesión antes de invocar a cada lector. Cada lector recibe el contexto autenticado y el ID del cliente para aplicar los permisos de su módulo y limitar la consulta a ese cliente y taller.
 
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso, sin mover el código existente en esta entrega.
 
