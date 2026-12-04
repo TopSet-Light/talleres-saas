@@ -4,7 +4,7 @@ Aplicación web para talleres mecánicos argentinos. La orden de trabajo reúne 
 
 ## Estado del proyecto
 
-Etapa inicial de desarrollo. Están implementados los puntos 04, 05 y 06 (estructura, aplicaciones base y entorno local), el 07 (modelos, migraciones e integridad de datos) y el 08 (acceso: registro de talleres, sesiones, invitaciones, roles y bajas; TS-19). TS-26 incorpora el backend de alta, búsqueda, ficha de clientes y consulta de sus vehículos (CLI-01 a CLI-04). TS-28 agrega archivado, advertencias de duplicados y el endpoint de historial con disponibilidad por módulo (CLI-05 a CLI-07).
+Etapa inicial de desarrollo. Están implementados los puntos 04, 05 y 06 (estructura, aplicaciones base y entorno local), el 07 (modelos, migraciones e integridad de datos) y el 08 (acceso: registro de talleres, sesiones, invitaciones, roles y bajas; TS-19). TS-26 y TS-27 incorporan la API y las pantallas de alta, búsqueda, ficha de clientes y consulta de sus vehículos (CLI-01 a CLI-04). TS-28 agrega archivado, advertencias de duplicados y el endpoint de historial con disponibilidad por módulo (CLI-05 a CLI-07).
 
 Decisiones confirmadas: base compartida con aislamiento por taller, una sucursal por taller y ARS en el MVP; cada usuario tiene una sola pertenencia y cada taller puede tener varios usuarios. Las instrucciones de datos están en [Migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
 
@@ -42,7 +42,9 @@ frontend/
   src/                    # React y pruebas de pantalla (*.test.tsx)
     app/                  # Rutas y layout con la sesión
     features/auth/        # Registro, login, verificación e invitación
+    features/customers/   # Listado, ficha, vehículos asociados y formulario
     features/users/       # Gestión de empleados e invitaciones
+    features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
   Dockerfile              # Servidor Vite para desarrollo local
   vite.config.ts          # Proxy /api y recarga por polling
@@ -311,6 +313,12 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 - `next` no puede ser menor que el valor actual, para no repetir números. Los errores llegan por campo, por ejemplo `numbering.workOrder.next`.
 - **Numeración:** los correlativos son por taller y por tipo. Los futuros módulos de órdenes y presupuestos los asignan con `NumberingService.allocate` dentro de la transacción del alta: un `UPDATE` atómico que no repite números entre altas simultáneas y no consume número si la transacción se revierte. El formato visible es prefijo más al menos 4 dígitos, por ejemplo `OT-0042`.
 - **Logo:** se sube como `multipart/form-data` en el campo `logo`. Acepta PNG, JPEG o WebP de hasta 2 MB, validados por el contenido del archivo y no por el nombre (SVG se rechaza). Más grande responde 413 con `code: FILE_TOO_LARGE`. Se guarda en el volumen privado `workshop_files` (`FILES_DIR`), nunca como archivo estático: la API lo entrega con `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`, y un taller no puede leer el de otro. Reemplazarlo o borrarlo elimina el archivo anterior. El volumen debe respaldarse junto con la base de datos.
+
+## Clientes en la aplicación
+
+En escritorio, abrí **Clientes** en el menú lateral. En móvil, abrí **Más → Clientes**. Buscá por nombre o razón social, teléfono, DNI o CUIT y seleccioná un resultado para abrir su ficha y consultar los vehículos asociados.
+
+Dueño/Administrador y Recepción pueden usar **Nuevo cliente** con solo el teléfono y completar la ficha luego, desde **Editar cliente**. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
 
 ## API de clientes
 

@@ -1,0 +1,109 @@
+.workspace-layout main.workshop-settings h1 {
+  margin: 0;
+  font:
+    700 25px/35px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+
+.workshop-logo-preview {
+  display: block;
+  max-width: min(100%, 180px);
+  max-height: 120px;
+  object-fit: contain;
+}
+
+.settings-grid {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+.settings-card {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 20px;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  background: white;
+  display: grid;
+  gap: 16px;
+}
+.settings-card legend {
+  padding: 0 6px;
+}
+.settings-card textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 12px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+.numbering-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.logo-card {
+  max-width: 700px;
+}
+@media (min-width: 900px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
+.settings-title-desktop {
+  display: none;
+}
+.settings-card textarea:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+.settings-card textarea[aria-invalid='true'] {
+  border-color: #b34135;
+}
+@media (min-width: 900px) {
+  .settings-title-desktop {
+    display: inline;
+  }
+  .settings-title-mobile {
+    display: none;
+  }
+  .workspace-home main.workshop-settings {
+    max-width: 1200px;
+    padding: 0 32px 48px;
+  }
+}
+.workshop-settings {
+  font-size: 14px;
+  line-height: 20px;
+}
+.workshop-settings .field > label,
+.workshop-settings label.field {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.workshop-settings :is(input, textarea) {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.workshop-settings .settings-card {
+  padding: 16px;
+}
+.workshop-settings .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workshop-settings .button-link {
+  justify-self: start;
+}
+@media (max-width: 899px) {
+  .workspace-home main.workshop-settings {
+    margin-top: 20px;
+  }
+}
