@@ -45,6 +45,10 @@ TS-26 agrega `backend/src/modules/customers/` para el alta, la búsqueda, la fic
 
 TS-27 agrega `frontend/src/features/customers/` con el listado, la ficha y el formulario de alta y edición. Las rutas `/clientes` usan el layout autenticado y los permisos de lectura y escritura de la sesión. Los pedidos a TS-26 usan el cliente HTTP compartido.
 
+TS-29 suma el historial, el archivado y la revisión de duplicados al módulo de Clientes usando TS-28. El formulario conserva los datos al revisar coincidencias y continúa sobre el identificador devuelto por el guardado. Los componentes de historial y revisión viven en `components/` y usan `styles/customer-operations.css`.
+
+El historial presenta los campos de cada movimiento cuando vienen informados. Usa el número o título como encabezado y el identificador como respaldo. El detalle admite descripción, fecha, estado e importe.
+
 Acceso, Clientes, Empleados y Configuración del taller agrupan sus pantallas en `pages/`, sus operaciones HTTP en `api/`, sus estilos en `styles/` y sus pruebas en `tests/`. Acceso conserva el proveedor y los hooks de sesión en `providers/session.tsx`. Clientes reúne sus etiquetas y el formato en `lib/format.ts`.
 
 En Acceso, `pages/local/` agrupa el ingreso por email y contraseña, el registro, la verificación del correo y la recuperación. `pages/google/` contiene el paso para completar el alta con Google. `pages/account/` reúne Mi perfil y la confirmación de cierre de sesión. `pages/invitations/` contiene la aceptación de invitaciones. El botón compartido de Google vive en `components/GoogleAccess.tsx` y aparece tanto en el ingreso como en el registro.

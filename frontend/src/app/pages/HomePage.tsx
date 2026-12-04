@@ -23,7 +23,7 @@ export function HomePage() {
   return (
     <main className="home-page">
       <div className="home-toolbar">
-        <p>Taller SaaS / Inicio</p>
+        <p>{me.workshop.name} / Inicio</p>
         <label className="home-search">
           <span aria-hidden="true">⌕</span>
           <input

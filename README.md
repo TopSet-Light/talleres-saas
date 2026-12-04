@@ -316,9 +316,15 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 
 ## Clientes en la aplicación
 
-En escritorio, abrí **Clientes** en el menú lateral. En móvil, abrí **Más → Clientes**. Buscá por nombre o razón social, teléfono, DNI o CUIT y seleccioná un resultado para abrir su ficha y consultar los vehículos asociados.
+En escritorio, abrí **Clientes** en el menú lateral. En móvil, abrí **Menú → Clientes**. Buscá por nombre o razón social, teléfono, DNI o CUIT y seleccioná un resultado para abrir su ficha y consultar los vehículos asociados.
+
+Desde una ficha, el alta o la edición, **Volver a clientes** regresa al listado con la búsqueda y el filtro seleccionados.
 
 Dueño/Administrador y Recepción pueden usar **Nuevo cliente** con solo el teléfono y completar la ficha luego, desde **Editar cliente**. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
+
+TS-29 incorpora el **Historial** de órdenes de trabajo, presupuestos y pagos a la ficha. Cada categoría indica si tiene movimientos, está vacía o su módulo aún no está disponible. Una falla de consulta permite reintentar el historial desde la ficha. En esta versión, los tres módulos comerciales informan que aún no están disponibles.
+
+Dueño/Administrador y Recepción pueden elegir **Archivar cliente** y confirmar desde la ficha. Los usuarios con acceso de lectura pueden seguir consultando la ficha archivada y sus vínculos. Si se detectan posibles duplicados al guardar, la pantalla muestra las coincidencias y permite abrir las fichas existentes en otra pestaña o volver a editar los datos ingresados. El siguiente guardado actualiza la ficha guardada.
 
 ## API de clientes
 

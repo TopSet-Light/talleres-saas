@@ -5,6 +5,6 @@ export const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = {
   COMPANY: 'Empresa',
 };
 
-export function customerName(customer: CustomerSummary) {
+export function customerName(customer: Pick<CustomerSummary, 'name'>) {
   return customer.name ?? 'Contacto sin nombre';
 }

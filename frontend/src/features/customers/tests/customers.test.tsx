@@ -6,7 +6,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
+import {
+  calls,
+  json,
+  mockApi as mockHttp,
+  owner,
+  renderAt,
+} from '../../../test-utils';
 import type { Customer } from '../api/customers';
 
 afterEach(() => {
@@ -19,6 +25,19 @@ const me = {
   permissions: [...owner.permissions, 'customers.read', 'customers.write'],
 };
 const path = '/api/customers/cliente-a';
+
+function mockApi(handlers: Parameters<typeof mockHttp>[0]) {
+  return mockHttp({
+    [`GET ${path}/history`]: () =>
+      json(200, {
+        customerId: 'cliente-a',
+        workOrders: { status: 'unavailable' },
+        estimates: { status: 'unavailable' },
+        payments: { status: 'unavailable' },
+      }),
+    ...handlers,
+  });
+}
 const profile: Customer = {
   id: 'cliente-a',
   name: 'Persona de prueba',
@@ -112,7 +131,9 @@ describe('Clientes · TS-27', () => {
       await screen.findByRole('heading', { name: profile.name! }),
     ).toBeVisible();
     fireEvent.click(
-      within(screen.getByRole('main')).getByRole('link', { name: 'Clientes' }),
+      within(screen.getByRole('main')).getByRole('link', {
+        name: 'Volver a clientes',
+      }),
     );
     expect(await screen.findByRole('searchbox')).toHaveValue(queries.at(-1));
 
@@ -130,6 +151,35 @@ describe('Clientes · TS-27', () => {
     expect(screen.queryByText(empty)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText(empty)).toBeVisible();
+  });
+
+  it('vuelve al listado desde alta y edición con la búsqueda y el filtro anteriores', async () => {
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => json(200, me),
+      'GET /api/customers?q=Persona': () => json(200, [profile]),
+      [`GET ${path}`]: () => json(200, profile),
+      [`GET ${path}/vehicles`]: () => json(200, []),
+    });
+    renderAt('/clientes?q=Persona&estado=activos');
+    fireEvent.click(
+      await screen.findByRole('link', { name: /nuevo cliente/i }),
+    );
+    expect(await screen.findByLabelText('Teléfono / WhatsApp')).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'Volver a clientes' }));
+    expect(await screen.findByRole('searchbox')).toHaveValue('Persona');
+    expect(screen.getByLabelText('Estado del cliente')).toHaveValue('activos');
+    fireEvent.click(await screen.findByRole('link', { name: profile.name! }));
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Editar cliente' }),
+    );
+    expect(await screen.findByLabelText('Teléfono / WhatsApp')).toHaveValue(
+      profile.phone,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Volver a clientes' }));
+    expect(await screen.findByRole('searchbox')).toHaveValue('Persona');
+    expect(screen.getByLabelText('Estado del cliente')).toHaveValue('activos');
+    expect(calls(fetchMock, 'POST /api/customers')).toHaveLength(0);
+    expect(calls(fetchMock, `PATCH ${path}`)).toHaveLength(0);
   });
 
   it('conserva el formulario y muestra el error de campo hasta corregirlo y guardar', async () => {

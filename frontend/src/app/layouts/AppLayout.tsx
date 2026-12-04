@@ -6,10 +6,7 @@ import {
 } from '../../features/auth/providers/session';
 import { GoogleFeedback } from '../../features/auth/components/GoogleAccess';
 import { ROLE_LABELS } from '../../shared/lib/format';
-import customersIcon from './assets/customers.svg';
-import vehiclesIcon from './assets/vehicles.svg';
-import estimatesIcon from './assets/estimates.svg';
-import inventoryIcon from './assets/inventory.svg';
+import { MenuIcon } from './MenuIcon';
 
 const modules = [
   ['▤', 'Órdenes de trabajo', 'workOrders.diagnose'],
@@ -19,48 +16,6 @@ const modules = [
   ['$', 'Liquidaciones y cobros', 'payments.register'],
   ['box', 'Productos y stock', 'inventory.consume'],
 ];
-
-const iconPaths: Record<string, string | undefined> = {
-  person:
-    'M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2 14v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1Z',
-  car: 'M2.5 11H1V8.5l2-1 2-3h5l2 3 3 1V11h-1.5M5.5 11h5M3 7.5h9M7.5 4.5v3M5.5 11a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM13.5 11a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z',
-  document: 'M3 1h6l4 4v10H3ZM9 1v4h4M5.5 8h5m-5 3h5',
-  box: 'M1 4l7-3 7 3v8l-7 3-7-3ZM1 4l7 3 7-3M8 7v8M4.5 2.5l7 3',
-};
-
-const customerNavIcons: Record<string, string | undefined> = {
-  person: customersIcon,
-  car: vehiclesIcon,
-  document: estimatesIcon,
-  box: inventoryIcon,
-};
-
-function MenuIcon({ name, customers }: { name: string; customers?: boolean }) {
-  const path = iconPaths[name];
-  const asset = customers ? customerNavIcons[name] : undefined;
-  return (
-    <span className="desktop-menu-icon" aria-hidden="true">
-      {asset ? (
-        <img alt="" src={asset} />
-      ) : path ? (
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d={path} />
-        </svg>
-      ) : (
-        name
-      )}
-    </span>
-  );
-}
 
 function Header({
   home,
@@ -179,13 +134,16 @@ function Header({
         </aside>
         <nav className="home-mobile-nav" aria-label="Principal">
           <NavLink to="/" end>
-            <span aria-hidden="true">⌂</span>Inicio
+            <MenuIcon className="mobile-nav-icon" name="home" />
+            Inicio
           </NavLink>
           <button type="button" disabled>
-            <span aria-hidden="true">▤</span>Órdenes
+            <MenuIcon className="mobile-nav-icon" name="orders" />
+            Órdenes
           </button>
           <button type="button" disabled>
-            <span aria-hidden="true">⌕</span>Buscar
+            <MenuIcon className="mobile-nav-icon" name="search" />
+            Buscar
           </button>
           <NavLink
             to="/mas"
@@ -194,7 +152,8 @@ function Header({
               showAccount || customers ? 'account-nav-active' : undefined
             }
           >
-            <span aria-hidden="true">···</span>Más
+            <MenuIcon className="mobile-nav-icon" name="menu" />
+            Menú
           </NavLink>
         </nav>
       </>

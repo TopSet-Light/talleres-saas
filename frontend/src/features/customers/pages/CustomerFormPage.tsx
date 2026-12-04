@@ -9,8 +9,10 @@ import {
   updateCustomer,
   type Customer,
   type CustomerType,
+  type DuplicateMatch,
 } from '../api/customers';
 import { CustomerBack } from '../components/CustomerBack';
+import { CustomerDuplicateReview } from '../components/CustomerDuplicateReview';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { useCustomerQuery } from '../hooks/useCustomerQuery';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
@@ -40,19 +42,26 @@ function CustomerForm({
   const navigate = useNavigate();
   const { search } = useLocation();
   const controlId = useId();
-  const [initial] = useState(() => formValues(customer));
+  const [initial, setInitial] = useState(() => formValues(customer));
   const [values, setValues] = useState(initial);
+  const [stored, setStored] = useState(customer);
+  const [matches, setMatches] = useState<DuplicateMatch[]>([]);
+  const [reviewing, setReviewing] = useState(false);
   const [message, setMessage] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const mounted = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
     };
   }, []);
+  useEffect(() => {
+    if (!reviewing && matches.length) heading.current?.focus();
+  }, [reviewing, matches]);
   const changed = (field: keyof FormValues) =>
     values[field].trim() !== initial[field].trim();
   const hasChanges =
@@ -70,7 +79,7 @@ function CustomerForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || (customer && !hasChanges)) return;
+    if (saving || (stored && !hasChanges)) return;
     setMessage('');
     setErrors({});
     const phone = values.phone.trim();
@@ -85,24 +94,32 @@ function CustomerForm({
     const optional = Object.fromEntries(
       textFields
         .filter((field) =>
-          customer ? changed(field) : Boolean(values[field].trim()),
+          stored ? changed(field) : Boolean(values[field].trim()),
         )
         .map((field) => [field, values[field].trim() || null]),
     );
     const type = values.type !== initial.type ? { type: values.type } : {};
     setSaving(true);
     try {
-      const saved = customer
-        ? await updateCustomer(customer.id, {
+      const saved = stored
+        ? await updateCustomer(stored.id, {
             ...optional,
             ...type,
             ...(changed('phone') ? { phone } : {}),
           })
         : await createCustomer({ ...optional, ...type, phone });
       if (!mounted.current) return;
+      const warnings = saved.warnings?.flatMap(({ matches }) => matches) ?? [];
+      if (warnings.length) {
+        setStored(saved);
+        setInitial(values);
+        setMatches(warnings);
+        setReviewing(true);
+        return;
+      }
       void navigate(`/clientes/${saved.id}${search}`, {
         replace: true,
-        state: { customerSaved: customer ? 'updated' : 'created' },
+        state: { customerSaved: stored ? 'updated' : 'created' },
       });
     } catch (error) {
       if (!mounted.current) return;
@@ -122,142 +139,194 @@ function CustomerForm({
     }
   }
 
+  const savedTo = stored ? `/clientes/${stored.id}${search}` : cancelTo;
+  if (reviewing) {
+    return (
+      <CustomerDuplicateReview
+        matches={matches}
+        savedTo={savedTo}
+        onReturn={() => {
+          setExpanded(true);
+          setReviewing(false);
+        }}
+      />
+    );
+  }
+
   return (
-    <form
-      className={`customer-panel customer-form ${customer ? 'customer-form-edit' : 'customer-form-new'}`}
-      data-expanded={expanded}
-      onSubmit={submit}
-      noValidate
-    >
-      <h2>
-        <span className="customer-desktop">Datos</span>
-        <span className="customer-mobile">Datos de contacto</span>
-      </h2>
-      {message && <Alert tone="error">{message}</Alert>}
-      <fieldset id={`${controlId}-fields`} disabled={saving}>
-        <div className="field customer-form-type">
-          <label htmlFor={`${controlId}-type`}>Tipo de cliente</label>
-          <select
-            id={`${controlId}-type`}
-            name="type"
-            value={values.type}
-            aria-invalid={errors.type ? true : undefined}
-            aria-describedby={
-              errors.type ? `${controlId}-type-error` : undefined
-            }
-            onChange={(event) =>
-              setField('type', event.target.value as CustomerType)
-            }
-          >
-            <option value="INDIVIDUAL">Particular</option>
-            <option value="COMPANY">Empresa</option>
-          </select>
-          {errors.type && (
-            <p className="field-error" id={`${controlId}-type-error`}>
-              {errors.type}
-            </p>
-          )}
+    <>
+      <header className="customer-heading">
+        <div>
+          <p className="customer-eyebrow">Gestión / Formulario</p>
+          <h1 ref={heading} tabIndex={-1}>
+            <span className="customer-desktop">Alta y edición de cliente</span>
+            <span className="customer-mobile">
+              {stored ? 'Editar cliente' : 'Nuevo cliente'}
+            </span>
+          </h1>
+          <p>
+            {stored
+              ? `${customerName(stored)} · ${CUSTOMER_TYPE_LABEL[stored.type]}`
+              : 'El teléfono alcanza para registrar el contacto inicial.'}
+          </p>
         </div>
-        <Field
-          label="Nombre o razón social"
-          name="name"
-          value={values.name}
-          maxLength={160}
-          autoComplete={values.type === 'COMPANY' ? 'organization' : 'name'}
-          error={errors.name}
-          onChange={(event) => setField('name', event.target.value)}
-        />
-        <Field
-          label="Teléfono / WhatsApp"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
-          required
-          value={values.phone}
-          maxLength={40}
-          error={errors.phone}
-          onChange={(event) => setField('phone', event.target.value)}
-        />
-        <div className="customer-form-row">
-          <Field
-            label="DNI / CUIT"
-            name="taxId"
-            value={values.taxId}
-            maxLength={20}
-            placeholder="Opcional"
-            error={errors.taxId}
-            onChange={(event) => setField('taxId', event.target.value)}
-          />
-          <Field
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={values.email}
-            maxLength={254}
-            placeholder="Opcional"
-            error={errors.email}
-            onChange={(event) => setField('email', event.target.value)}
-          />
-        </div>
-        <div className="customer-form-row customer-extra-fields">
-          <Field
-            label="Dirección"
-            name="address"
-            autoComplete="street-address"
-            value={values.address}
-            maxLength={300}
-            placeholder="Opcional"
-            error={errors.address}
-            onChange={(event) => setField('address', event.target.value)}
-          />
-          <div className="field">
-            <label htmlFor={`${controlId}-notes`}>Notas</label>
-            <textarea
-              id={`${controlId}-notes`}
-              name="notes"
-              rows={2}
-              placeholder="Opcional"
-              value={values.notes}
-              aria-invalid={errors.notes ? true : undefined}
+      </header>
+      <form
+        className={`customer-panel customer-form ${stored ? 'customer-form-edit' : 'customer-form-new'}`}
+        data-expanded={expanded}
+        onSubmit={submit}
+        noValidate
+      >
+        <h2>
+          <span className="customer-desktop">Datos</span>
+          <span className="customer-mobile">Datos de contacto</span>
+        </h2>
+        {message && <Alert tone="error">{message}</Alert>}
+        {matches.length > 0 && (
+          <div className="customer-review-warning">
+            <p>La ficha ya está guardada con posibles coincidencias.</p>
+            <div className="customer-review-actions">
+              <button
+                className="secondary"
+                type="button"
+                disabled={saving}
+                onClick={() => setReviewing(true)}
+              >
+                Revisar coincidencias
+              </button>
+              <Link className="button-link" to={savedTo} replace>
+                Ver ficha guardada
+              </Link>
+            </div>
+          </div>
+        )}
+        <fieldset id={`${controlId}-fields`} disabled={saving}>
+          <div className="field customer-form-type">
+            <label htmlFor={`${controlId}-type`}>Tipo de cliente</label>
+            <select
+              id={`${controlId}-type`}
+              name="type"
+              value={values.type}
+              aria-invalid={errors.type ? true : undefined}
               aria-describedby={
-                errors.notes ? `${controlId}-notes-error` : undefined
+                errors.type ? `${controlId}-type-error` : undefined
               }
-              onChange={(event) => setField('notes', event.target.value)}
-            />
-            {errors.notes && (
-              <p className="field-error" id={`${controlId}-notes-error`}>
-                {errors.notes}
+              onChange={(event) =>
+                setField('type', event.target.value as CustomerType)
+              }
+            >
+              <option value="INDIVIDUAL">Particular</option>
+              <option value="COMPANY">Empresa</option>
+            </select>
+            {errors.type && (
+              <p className="field-error" id={`${controlId}-type-error`}>
+                {errors.type}
               </p>
             )}
           </div>
+          <Field
+            label="Nombre o razón social"
+            name="name"
+            value={values.name}
+            maxLength={160}
+            autoComplete={values.type === 'COMPANY' ? 'organization' : 'name'}
+            error={errors.name}
+            onChange={(event) => setField('name', event.target.value)}
+          />
+          <Field
+            label="Teléfono / WhatsApp"
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            required
+            value={values.phone}
+            maxLength={40}
+            error={errors.phone}
+            onChange={(event) => setField('phone', event.target.value)}
+          />
+          <div className="customer-form-row">
+            <Field
+              label="DNI / CUIT"
+              name="taxId"
+              value={values.taxId}
+              maxLength={20}
+              placeholder="Opcional"
+              error={errors.taxId}
+              onChange={(event) => setField('taxId', event.target.value)}
+            />
+            <Field
+              label="Email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={values.email}
+              maxLength={254}
+              placeholder="Opcional"
+              error={errors.email}
+              onChange={(event) => setField('email', event.target.value)}
+            />
+          </div>
+          <div className="customer-form-row customer-extra-fields">
+            <Field
+              label="Dirección"
+              name="address"
+              autoComplete="street-address"
+              value={values.address}
+              maxLength={300}
+              placeholder="Opcional"
+              error={errors.address}
+              onChange={(event) => setField('address', event.target.value)}
+            />
+            <div className="field">
+              <label htmlFor={`${controlId}-notes`}>Notas</label>
+              <textarea
+                id={`${controlId}-notes`}
+                name="notes"
+                rows={2}
+                placeholder="Opcional"
+                value={values.notes}
+                aria-invalid={errors.notes ? true : undefined}
+                aria-describedby={
+                  errors.notes ? `${controlId}-notes-error` : undefined
+                }
+                onChange={(event) => setField('notes', event.target.value)}
+              />
+              {errors.notes && (
+                <p className="field-error" id={`${controlId}-notes-error`}>
+                  {errors.notes}
+                </p>
+              )}
+            </div>
+          </div>
+        </fieldset>
+        <div className="customer-form-actions">
+          <button
+            type="submit"
+            disabled={saving || (Boolean(stored) && !hasChanges)}
+          >
+            {saving
+              ? 'Guardando…'
+              : stored
+                ? 'Guardar cambios'
+                : 'Guardar cliente'}
+          </button>
+          {!matches.length && (
+            <Link className="button-link" to={cancelTo}>
+              Cancelar
+            </Link>
+          )}
+          <button
+            className="customer-form-more"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={`${controlId}-fields`}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? 'Menos datos' : 'Más datos'}
+          </button>
         </div>
-      </fieldset>
-      <div className="customer-form-actions">
-        <button
-          type="submit"
-          disabled={saving || (Boolean(customer) && !hasChanges)}
-        >
-          {saving
-            ? 'Guardando…'
-            : customer
-              ? 'Guardar cambios'
-              : 'Guardar cliente'}
-        </button>
-        <Link className="button-link" to={cancelTo}>
-          Cancelar
-        </Link>
-        <button
-          className="customer-form-more"
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={`${controlId}-fields`}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? 'Menos datos' : 'Más datos'}
-        </button>
-      </div>
-    </form>
+      </form>
+    </>
   );
 }
 
@@ -266,17 +335,7 @@ export function NewCustomerPage() {
   const back = `/clientes${search}`;
   return (
     <main className="customers-page">
-      <CustomerBack to={back}>Clientes</CustomerBack>
-      <header className="customer-heading">
-        <div>
-          <p className="customer-eyebrow">Gestión / Formulario</p>
-          <h1>
-            <span className="customer-desktop">Alta y edición de cliente</span>
-            <span className="customer-mobile">Nuevo cliente</span>
-          </h1>
-          <p>El teléfono alcanza para registrar el contacto inicial.</p>
-        </div>
-      </header>
+      <CustomerBack to={back}>Volver a clientes</CustomerBack>
       <CustomerForm cancelTo={back} />
     </main>
   );
@@ -285,26 +344,11 @@ export function NewCustomerPage() {
 export function EditCustomerPage() {
   const { id = '' } = useParams();
   const { search } = useLocation();
-  const back = `/clientes/${id}${search}`;
+  const detail = `/clientes/${id}${search}`;
   const { result, retry } = useCustomerQuery(getCustomer, id);
   return (
     <main className="customers-page">
-      <CustomerBack to={back}>Cliente</CustomerBack>
-      <header className="customer-heading">
-        <div>
-          <p className="customer-eyebrow">Gestión / Formulario</p>
-          <h1>
-            <span className="customer-desktop">Alta y edición de cliente</span>
-            <span className="customer-mobile">Editar cliente</span>
-          </h1>
-          {result.status === 'success' && (
-            <p>
-              {customerName(result.data)} ·{' '}
-              {CUSTOMER_TYPE_LABEL[result.data.type]}
-            </p>
-          )}
-        </div>
-      </header>
+      <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
       {result.status === 'loading' && <p role="status">Cargando ficha…</p>}
       {result.status === 'error' && (
         <CustomerQueryError
@@ -314,7 +358,7 @@ export function EditCustomerPage() {
         />
       )}
       {result.status === 'success' && (
-        <CustomerForm key={id} customer={result.data} cancelTo={back} />
+        <CustomerForm key={id} customer={result.data} cancelTo={detail} />
       )}
     </main>
   );
