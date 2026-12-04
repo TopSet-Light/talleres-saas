@@ -1,4 +1,4 @@
-import { useMe } from '../../features/auth/session';
+import { useMe } from '../../features/auth/providers/session';
 
 const indicators = [
   'Vehículos en el taller',

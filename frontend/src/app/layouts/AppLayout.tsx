@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { SessionProvider, useSession } from '../../features/auth/session';
-import { GoogleFeedback } from '../../features/auth/GoogleAccess';
+import {
+  SessionProvider,
+  useSession,
+} from '../../features/auth/providers/session';
+import { GoogleFeedback } from '../../features/auth/components/GoogleAccess';
 import { ROLE_LABELS } from '../../shared/lib/format';
+import customersIcon from './assets/customers.svg';
+import vehiclesIcon from './assets/vehicles.svg';
+import estimatesIcon from './assets/estimates.svg';
+import inventoryIcon from './assets/inventory.svg';
 
-const upcoming = [
+const modules = [
   ['▤', 'Órdenes de trabajo', 'workOrders.diagnose'],
   ['person', 'Clientes', 'customers.read'],
   ['car', 'Vehículos', 'customers.read'],
@@ -21,11 +28,21 @@ const iconPaths: Record<string, string | undefined> = {
   box: 'M1 4l7-3 7 3v8l-7 3-7-3ZM1 4l7 3 7-3M8 7v8M4.5 2.5l7 3',
 };
 
-function MenuIcon({ name }: { name: string }) {
+const customerNavIcons: Record<string, string | undefined> = {
+  person: customersIcon,
+  car: vehiclesIcon,
+  document: estimatesIcon,
+  box: inventoryIcon,
+};
+
+function MenuIcon({ name, customers }: { name: string; customers?: boolean }) {
   const path = iconPaths[name];
+  const asset = customers ? customerNavIcons[name] : undefined;
   return (
     <span className="desktop-menu-icon" aria-hidden="true">
-      {path ? (
+      {asset ? (
+        <img alt="" src={asset} />
+      ) : path ? (
         <svg
           width="10"
           height="10"
@@ -48,9 +65,11 @@ function MenuIcon({ name }: { name: string }) {
 function Header({
   home,
   showAccount,
+  customers,
 }: {
   home: boolean;
   showAccount: boolean;
+  customers: boolean;
 }) {
   const { state } = useSession();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -84,7 +103,7 @@ function Header({
             <span className="taller-symbol" aria-hidden="true">
               T
             </span>
-            {showAccount ? (
+            {showAccount || customers ? (
               <span className="mobile-account-brand">
                 Tsgarage<small>{me.workshop.name}</small>
               </span>
@@ -92,18 +111,27 @@ function Header({
               me.workshop.name
             )}
           </span>
-          <details
-            className="home-mobile-account"
-            onToggle={(event) => setAccountOpen(event.currentTarget.open)}
-          >
-            <summary className="home-role">{ROLE_LABELS[me.role]}</summary>
-            {accountOpen && (
-              <div className="home-mobile-account-panel">
-                <div className="home-account-details">{accountActions}</div>
-                {logoutButton}
-              </div>
-            )}
-          </details>
+          {customers ? (
+            <div className="customer-mobile-account">
+              <Link className="home-role" to="/perfil">
+                {ROLE_LABELS[me.role]}
+              </Link>
+              {logoutButton}
+            </div>
+          ) : (
+            <details
+              className="home-mobile-account"
+              onToggle={(event) => setAccountOpen(event.currentTarget.open)}
+            >
+              <summary className="home-role">{ROLE_LABELS[me.role]}</summary>
+              {accountOpen && (
+                <div className="home-mobile-account-panel">
+                  <div className="home-account-details">{accountActions}</div>
+                  {logoutButton}
+                </div>
+              )}
+            </details>
+          )}
         </header>
         <aside className="home-sidebar">
           <NavLink to="/" className="taller-brand">
@@ -123,18 +151,25 @@ function Header({
             <NavLink to="/" end>
               <MenuIcon name="⌂" /> Inicio
             </NavLink>
-            {upcoming
+            {modules
               .filter(([, , permission]) => me.permissions.includes(permission))
-              .map(([icon, label]) => (
-                <span
-                  className="home-unavailable"
-                  aria-disabled="true"
-                  key={label}
-                >
-                  <MenuIcon name={icon} />
-                  {label}
-                </span>
-              ))}
+              .map(([icon, label]) =>
+                icon === 'person' ? (
+                  <NavLink to="/clientes" key={label}>
+                    <MenuIcon name={icon} customers={customers} />
+                    {label}
+                  </NavLink>
+                ) : (
+                  <span
+                    className="home-unavailable"
+                    aria-disabled="true"
+                    key={label}
+                  >
+                    <MenuIcon name={icon} customers={customers} />
+                    {label}
+                  </span>
+                ),
+              )}
             {settingsLink}
           </nav>
           <div className="home-sidebar-account">
@@ -155,7 +190,9 @@ function Header({
           <NavLink
             to="/mas"
             end
-            className={showAccount ? 'account-nav-active' : undefined}
+            className={
+              showAccount || customers ? 'account-nav-active' : undefined
+            }
           >
             <span aria-hidden="true">···</span>Más
           </NavLink>
@@ -207,7 +244,9 @@ function LayoutContent() {
   const { pathname, search } = useLocation();
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
+  const customers = /^\/clientes(?:\/|$)/i.test(pathname);
   const home =
+    customers ||
     showAccount ||
     pathname === '/' ||
     /^\/(mas|configuracion)\/?$/i.test(pathname);
@@ -215,11 +254,13 @@ function LayoutContent() {
     <div
       className={
         authenticated
-          ? `workspace-layout${home ? ' workspace-home' : ''}`
+          ? `workspace-layout${home ? ' workspace-home' : ''}${customers ? ' workspace-customers' : ''}`
           : undefined
       }
     >
-      {authenticated && <Header home={home} showAccount={showAccount} />}
+      {authenticated && (
+        <Header home={home} showAccount={showAccount} customers={customers} />
+      )}
       <div className="workspace-content">
         {authenticated &&
           pathname === '/' &&

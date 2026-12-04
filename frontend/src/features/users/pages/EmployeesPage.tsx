@@ -16,8 +16,8 @@ import {
   listInvitations,
   revokeInvitation,
   updateEmployee,
-} from '../api';
-import { useMe } from '../../auth/session';
+} from '../api/users';
+import { useMe } from '../../auth/providers/session';
 
 type Data = { employees: Employee[]; invitations: Invitation[] };
 type Feedback = { tone: 'success' | 'error' | 'info'; message: string } | null;

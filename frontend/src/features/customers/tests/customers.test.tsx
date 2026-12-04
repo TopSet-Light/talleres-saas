@@ -1,0 +1,272 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
+import type { Customer } from '../api/customers';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const me = {
+  ...owner,
+  permissions: [...owner.permissions, 'customers.read', 'customers.write'],
+};
+const path = '/api/customers/cliente-a';
+const profile: Customer = {
+  id: 'cliente-a',
+  name: 'Persona de prueba',
+  type: 'INDIVIDUAL',
+  phone: '1100000027',
+  taxId: null,
+  email: null,
+  address: null,
+  notes: null,
+  active: true,
+  createdAt: '2026-12-04T12:00:00Z',
+};
+
+describe('Clientes · TS-27', () => {
+  it('crea un contacto con solo el teléfono y abre la ficha confirmando el alta', async () => {
+    const saved = { ...profile, name: null };
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => json(200, me),
+      'GET /api/customers': () => json(200, []),
+      'POST /api/customers': () => json(201, saved),
+      [`GET ${path}`]: () => json(200, saved),
+      [`GET ${path}/vehicles`]: () => json(200, []),
+    });
+
+    renderAt('/mas');
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Clientes Personas y empresas' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('link', { name: /nuevo cliente/i }),
+    );
+    fireEvent.change(screen.getByLabelText('Teléfono / WhatsApp'), {
+      target: { value: saved.phone },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cliente' }));
+
+    expect(
+      await screen.findByText('Cliente guardado correctamente.'),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Contacto sin nombre' }),
+    ).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Este cliente todavía no tiene vehículos asociados.',
+      ),
+    ).toBeVisible();
+    expect(calls(fetchMock, 'POST /api/customers')).toEqual([
+      { phone: saved.phone },
+    ]);
+  });
+
+  it('consulta por los campos admitidos, distingue los estados y reintenta', async () => {
+    const queries = [
+      'Flota de prueba',
+      '0000-0027',
+      '12.345.678',
+      '20-12345678-6',
+    ];
+    let attempts = 0;
+    const routes: Parameters<typeof mockApi>[0] = {
+      'GET /api/auth/me': () => json(200, me),
+      'GET /api/customers': () => json(200, []),
+      'GET /api/customers?q=ausente': () => json(200, []),
+      'GET /api/customers?q=fallo': () =>
+        attempts++ === 0
+          ? json(503, { message: 'No disponible.' })
+          : json(200, []),
+      [`GET ${path}`]: () => json(200, profile),
+      [`GET ${path}/vehicles`]: () => json(200, []),
+    };
+    for (const q of queries) {
+      const query = new URLSearchParams({ q });
+      routes[`GET /api/customers?${query}`] = () => json(200, [profile]);
+    }
+    const fetchMock = mockApi(routes);
+    renderAt('/clientes');
+    const search = await screen.findByRole('searchbox');
+    for (const q of queries) {
+      fireEvent.change(search, { target: { value: q } });
+      expect(screen.getByText('Cargando clientes…')).toBeVisible();
+      expect(
+        await screen.findByRole('link', { name: profile.name! }),
+      ).toBeVisible();
+      expect(
+        calls(fetchMock, `GET /api/customers?${new URLSearchParams({ q })}`),
+      ).toHaveLength(1);
+    }
+    fireEvent.click(screen.getByRole('link', { name: profile.name! }));
+    expect(
+      await screen.findByRole('heading', { name: profile.name! }),
+    ).toBeVisible();
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Clientes' }),
+    );
+    expect(await screen.findByRole('searchbox')).toHaveValue(queries.at(-1));
+
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'ausente' },
+    });
+    const empty = 'No encontramos clientes que coincidan con la búsqueda.';
+    expect(await screen.findByText(empty)).toBeVisible();
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'fallo' },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos cargar los clientes.',
+    );
+    expect(screen.queryByText(empty)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText(empty)).toBeVisible();
+  });
+
+  it('conserva el formulario y muestra el error de campo hasta corregirlo y guardar', async () => {
+    let stored = profile;
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => json(200, me),
+      [`GET ${path}`]: () => json(200, stored),
+      [`GET ${path}/vehicles`]: () => json(200, []),
+      [`PATCH ${path}`]: (body) => {
+        const changes = body as Partial<Customer>;
+        if (changes.email === 'inválido') {
+          return json(400, {
+            code: 'VALIDATION_ERROR',
+            message: 'Revisá los datos ingresados.',
+            fields: { email: 'Ingresá un email válido.' },
+          });
+        }
+        stored = { ...stored, ...changes };
+        return json(200, stored);
+      },
+    });
+
+    const router = renderAt('/clientes/cliente-a');
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Editar cliente' }),
+    );
+    const name = await screen.findByLabelText('Nombre o razón social');
+    const email = screen.getByLabelText('Email');
+    const type = screen.getByLabelText('Tipo de cliente');
+    const address = screen.getByLabelText('Dirección');
+    fireEvent.change(type, { target: { value: 'COMPANY' } });
+    fireEvent.change(name, { target: { value: 'Flota de prueba SRL' } });
+    fireEvent.change(email, { target: { value: 'inválido' } });
+    fireEvent.change(address, { target: { value: 'Dirección de prueba' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(await screen.findByText('Ingresá un email válido.')).toBeVisible();
+    expect(email).toHaveAccessibleDescription('Ingresá un email válido.');
+    expect(email).toHaveValue('inválido');
+    expect(type).toHaveValue('COMPANY');
+    expect(name).toHaveValue('Flota de prueba SRL');
+    expect(address).toHaveValue('Dirección de prueba');
+    expect(stored).toEqual(profile);
+
+    fireEvent.change(email, { target: { value: 'flota@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    expect(
+      await screen.findByText('Cambios guardados correctamente.'),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Flota de prueba SRL' }),
+    ).toBeVisible();
+    expect(screen.getByText('flota@example.test')).toBeVisible();
+    expect(screen.getByText('Dirección de prueba')).toBeVisible();
+    expect(calls(fetchMock, `PATCH ${path}`).at(-1)).toEqual({
+      type: 'COMPANY',
+      name: 'Flota de prueba SRL',
+      email: 'flota@example.test',
+      address: 'Dirección de prueba',
+    });
+    await router.navigate('/clientes/cliente-a/editar');
+    expect(await screen.findByLabelText('Email')).toHaveValue(
+      'flota@example.test',
+    );
+  });
+
+  it('reintenta la consulta de vehículos sin perder la ficha y muestra todos los resultados', async () => {
+    let resolveVehicles: ((response: Response) => void) | undefined;
+    let attempts = 0;
+    mockApi({
+      'GET /api/auth/me': () => json(200, me),
+      [`GET ${path}`]: () => json(200, profile),
+      [`GET ${path}/vehicles`]: () => {
+        if (attempts++ === 0)
+          return new Promise((resolve) => {
+            resolveVehicles = resolve;
+          });
+        return json(200, [
+          {
+            id: 'v1',
+            brand: 'Fiat',
+            model: 'Cronos',
+            plate: 'AB123CD',
+            mileage: 68420,
+            active: true,
+          },
+          {
+            id: 'v2',
+            brand: 'VW',
+            model: 'Gol',
+            plate: null,
+            mileage: null,
+            active: false,
+          },
+        ]);
+      },
+    });
+    renderAt('/clientes/cliente-a');
+    expect(await screen.findByText('Cargando vehículos…')).toBeVisible();
+    await waitFor(() => expect(resolveVehicles).toBeDefined());
+    resolveVehicles?.(json(503, { message: 'No disponible.' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No pudimos cargar los vehículos.',
+    );
+    expect(
+      screen.queryByText('Este cliente todavía no tiene vehículos asociados.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: profile.name! })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(
+      await screen.findByText('Fiat Cronos', { exact: false }),
+    ).toBeVisible();
+    expect(screen.getByText('VW Gol', { exact: false })).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Vehículos' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('permite al mecánico consultar y bloquea las rutas de escritura', async () => {
+    mockApi({
+      'GET /api/auth/me': () =>
+        json(200, { ...me, role: 'MECHANIC', permissions: ['customers.read'] }),
+      [`GET ${path}`]: () => json(200, profile),
+      [`GET ${path}/vehicles`]: () => json(200, []),
+    });
+    const router = renderAt('/clientes/cliente-a');
+    expect(
+      await screen.findByRole('heading', { name: profile.name! }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Editar cliente' }),
+    ).not.toBeInTheDocument();
+    await router.navigate('/clientes/cliente-a/editar');
+    expect(
+      await screen.findByRole('heading', { name: 'Acceso denegado' }),
+    ).toBeVisible();
+  });
+});

@@ -1,21 +1,26 @@
 import { Link, RouteObject } from 'react-router';
 import { App } from '../App';
-import { AcceptInvitationPage } from '../features/auth/pages/AcceptInvitationPage';
-import { LoginPage } from '../features/auth/pages/LoginPage';
-import { RegisterPage } from '../features/auth/pages/RegisterPage';
-import { RecoveryPage } from '../features/auth/pages/RecoveryPage';
-import { WorkshopSettingsPage } from '../features/auth/pages/WorkshopSettingsPage';
-import { CompleteRegistrationPage } from '../features/auth/pages/CompleteRegistrationPage';
-import { GoogleRegistrationPage } from '../features/auth/pages/GoogleRegistrationPage';
-import {
-  ConfirmLogoutPage,
-  ProfilePage,
-} from '../features/auth/pages/AccountPages';
+import { AcceptInvitationPage } from '../features/auth/pages/invitations/AcceptInvitationPage';
+import { LoginPage } from '../features/auth/pages/local/LoginPage';
+import { RegisterPage } from '../features/auth/pages/local/RegisterPage';
+import { RecoveryPage } from '../features/auth/pages/local/RecoveryPage';
+import { WorkshopSettingsPage } from '../features/workshop-settings/pages/WorkshopSettingsPage';
+import { CompleteRegistrationPage } from '../features/auth/pages/local/CompleteRegistrationPage';
+import { GoogleRegistrationPage } from '../features/auth/pages/google/GoogleRegistrationPage';
+import { ConfirmLogoutPage } from '../features/auth/pages/account/ConfirmLogoutPage';
+import { ProfilePage } from '../features/auth/pages/account/ProfilePage';
 import {
   ExpiredSessionPage,
   RequireSession,
-} from '../features/auth/RequireSession';
+} from '../features/auth/components/RequireSession';
 import { EmployeesPage } from '../features/users/pages/EmployeesPage';
+import { CustomersLayout } from '../features/customers/CustomersLayout';
+import { CustomersPage } from '../features/customers/pages/CustomersPage';
+import { CustomerPage } from '../features/customers/pages/CustomerPage';
+import {
+  EditCustomerPage,
+  NewCustomerPage,
+} from '../features/customers/pages/CustomerFormPage';
 import { AppLayout } from './layouts/AppLayout';
 import { HomePage } from './pages/HomePage';
 import { MorePage } from './pages/MorePage';
@@ -50,6 +55,34 @@ export const routes: RouteObject[] = [
             <MorePage />
           </RequireSession>
         ),
+      },
+      {
+        path: 'clientes',
+        element: (
+          <RequireSession permission="customers.read">
+            <CustomersLayout />
+          </RequireSession>
+        ),
+        children: [
+          { index: true, element: <CustomersPage /> },
+          {
+            path: 'nuevo',
+            element: (
+              <RequireSession permission="customers.write">
+                <NewCustomerPage />
+              </RequireSession>
+            ),
+          },
+          { path: ':id', element: <CustomerPage /> },
+          {
+            path: ':id/editar',
+            element: (
+              <RequireSession permission="customers.write">
+                <EditCustomerPage />
+              </RequireSession>
+            ),
+          },
+        ],
       },
       {
         path: 'empleados',

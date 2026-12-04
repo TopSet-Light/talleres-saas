@@ -43,9 +43,15 @@ TS-22 usa la API HTTPS de Resend dentro de `src/mail/` en desarrollo y producci�
 
 TS-26 agrega `backend/src/modules/customers/` para el alta, la búsqueda, la ficha y la lectura de vehículos asociados (CLI-01 a CLI-04). La consulta usa la relación de titularidad actual de Prisma y devuelve identificadores y datos de ficha compatibles con EP-03. TS-28 agrega el archivado, las advertencias de duplicados y la disponibilidad del historial comercial por categoría en el mismo módulo. El contrato está en la [API de clientes](../README.md#api-de-clientes).
 
+TS-27 agrega `frontend/src/features/customers/` con el listado, la ficha y el formulario de alta y edición. Las rutas `/clientes` usan el layout autenticado y los permisos de lectura y escritura de la sesión. Los pedidos a TS-26 usan el cliente HTTP compartido.
+
+Acceso, Clientes, Empleados y Configuración del taller agrupan sus pantallas en `pages/`, sus operaciones HTTP en `api/`, sus estilos en `styles/` y sus pruebas en `tests/`. Acceso conserva el proveedor y los hooks de sesión en `providers/session.tsx`. Clientes reúne sus etiquetas y el formato en `lib/format.ts`.
+
+En Acceso, `pages/local/` agrupa el ingreso por email y contraseña, el registro, la verificación del correo y la recuperación. `pages/google/` contiene el paso para completar el alta con Google. `pages/account/` reúne Mi perfil y la confirmación de cierre de sesión. `pages/invitations/` contiene la aceptación de invitaciones. El botón compartido de Google vive en `components/GoogleAccess.tsx` y aparece tanto en el ingreso como en el registro.
+
 Los módulos comerciales podrán integrar su lectura mediante `CUSTOMER_HISTORY_READERS`. Clientes verifica la ficha con el taller de la sesión antes de invocar a cada lector. Cada lector recibe el contexto autenticado y el ID del cliente para aplicar los permisos de su módulo y limitar la consulta a ese cliente y taller.
 
-Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso, sin mover el código existente en esta entrega.
+Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend
 
@@ -97,7 +103,7 @@ frontend/
         └── assets/                   Recursos estáticos importados por la app
 ```
 
-Dentro de una funcionalidad, usar según necesidad `pages/`, `components/`, `api/`, `hooks/` y `types/`, con pruebas `*.test.tsx` o `*.test.ts` próximas al código. No crear cinco capas para una pantalla simple. Los contratos HTTP describen respuestas públicas, no entidades internas de la base. Las pantallas muestran carga, vacío, error y éxito reales.
+Dentro de una funcionalidad, usar según necesidad `pages/`, `components/`, `api/`, `hooks/`, `lib/`, `styles/` y `tests/`. Las pruebas `*.test.tsx` o `*.test.ts` se agrupan por funcionalidad. Los contratos HTTP describen respuestas públicas, no entidades internas de la base. Las pantallas muestran carga, vacío, error y éxito reales.
 
 El menú futuro se compone en `app/layouts/`: Inicio, Órdenes de trabajo, Clientes, Vehículos, Presupuestos, Liquidaciones y cobros, Productos y stock, Configuración. El historial de un vehículo vive en su ficha y el historial de estados en la OT; no requieren duplicar páginas o almacenamiento en un módulo genérico de historial. `audit/` corresponde a consultas transversales autorizadas. Ocultar un menú por rol no sustituye la autorización de la API.
 

@@ -1,0 +1,337 @@
+main.auth-screen {
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.auth-identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 16px;
+  background: #0f172a;
+  color: white;
+}
+.mobile-access-label {
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: #334155;
+  font-size: 11px;
+  font-weight: 600;
+}
+.desktop-brand-label,
+.auth-badge {
+  display: none;
+}
+.auth-card {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 18px 16px;
+}
+.auth-heading {
+  display: grid;
+  gap: 4px;
+}
+.auth-card h1 {
+  margin: 0;
+  font:
+    700 25px/35px Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+}
+.auth-card p,
+.auth-card .alert {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.auth-form {
+  display: grid;
+  justify-items: start;
+  width: 100%;
+  margin: 0;
+  padding: 14px;
+  gap: 10px;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  background: white;
+}
+.auth-form .field,
+.auth-field-pair,
+.google-button {
+  width: 100%;
+}
+.auth-form .field label {
+  font-size: 12px;
+}
+.auth-field-pair {
+  display: grid;
+  gap: 10px;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  color: var(--taller-muted);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--taller-line);
+}
+.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.auth-screen-card .auth-card,
+.auth-screen-notice .auth-card {
+  background: white;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+}
+.auth-screen-card .auth-heading,
+.auth-screen-notice .auth-heading {
+  gap: 14px;
+}
+.auth-screen-card .auth-form,
+.auth-screen-notice .auth-form {
+  border: 0;
+  padding: 0;
+  gap: 14px;
+}
+.auth-screen-card .auth-badge,
+.auth-screen-notice .auth-badge {
+  display: inline-block;
+  justify-self: start;
+  border-radius: 20px;
+  background-color: #dbeafe;
+  color: #1e40af;
+  padding: 4px 9px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+@media (max-width: 639px) {
+  main.auth-screen-card,
+  main.auth-screen-notice {
+    padding: 16px;
+  }
+  .auth-screen-card .auth-card,
+  .auth-screen-notice .auth-card {
+    margin-top: 16px;
+    padding: 20px 16px;
+  }
+  .auth-screen-card .auth-card h1,
+  .auth-screen-notice .auth-card h1 {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .auth-screen-card .auth-identity,
+  .auth-screen-notice .auth-identity {
+    min-height: 60px;
+    border-radius: 10px;
+  }
+  .auth-screen-card .desktop-brand-label,
+  .auth-screen-notice .desktop-brand-label {
+    display: inline;
+  }
+  .auth-screen-card .mobile-access-label,
+  .auth-screen-notice .mobile-access-label {
+    display: none;
+  }
+  .auth-screen-card .taller-symbol,
+  .auth-screen-notice .taller-symbol {
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 640px) {
+  main.auth-screen {
+    max-width: 530px;
+    padding: 46px 0;
+    width: calc(100% - 32px);
+  }
+  .auth-identity {
+    margin-bottom: 20px;
+    min-height: 60px;
+    padding: 0 18px;
+    border-radius: 14px;
+  }
+  .desktop-brand-label {
+    display: inline;
+    margin-left: -9px;
+  }
+  .mobile-access-label {
+    display: none;
+  }
+  .auth-card {
+    padding: 20px;
+    background: white;
+    border: 1px solid var(--taller-line);
+    border-radius: 12px;
+  }
+  .auth-heading {
+    gap: 14px;
+  }
+  .auth-badge {
+    display: inline-block;
+    justify-self: start;
+    padding: 4px 9px;
+    border-radius: 20px;
+    background: #dbeafe;
+    color: #1e40af;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .auth-form {
+    padding: 0;
+    border: 0;
+    gap: 14px;
+  }
+  .auth-field-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .auth-identity {
+    border-radius: 10px;
+  }
+  .auth-identity .taller-symbol {
+    width: auto;
+    height: auto;
+    background: none;
+    font-size: 17px;
+  }
+  .auth-identity .desktop-brand-label {
+    margin-left: 0;
+  }
+  .auth-screen .auth-card h1 {
+    font-size: 30px;
+    line-height: 42px;
+  }
+  .auth-screen .form-section-title {
+    display: none;
+  }
+}
+.auth-screen .auth-badge-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+.auth-screen .auth-badge-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.auth-screen .auth-badge-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.account-feedback {
+  padding: 0 16px;
+}
+.workspace-layout main.account-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 80px;
+  font-size: 14px;
+}
+.account-page h1 {
+  margin: 18px 0 4px;
+  letter-spacing: 0;
+}
+.account-page > p {
+  margin: 0 0 16px;
+}
+.workspace-layout .account-page-panel {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 732px;
+  margin: 16px 0 0;
+  padding: 16px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.account-page-panel h2,
+.account-page-panel p {
+  margin: 0;
+}
+.account-page-panel h2 {
+  font-size: 17px;
+}
+.account-logout-notice {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+}
+.account-logout-notice p {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.account-logout-link {
+  background: #643848;
+  border-color: #643848;
+  color: white;
+}
+.account-page .account-eyebrow {
+  margin: 18px 0 0;
+  color: var(--taller-primary);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.account-eyebrow + h1 {
+  margin-top: 6px;
+}
+.auth-card .access-denied-mobile {
+  display: none;
+}
+@media (max-width: 639px) {
+  .access-denied .auth-identity,
+  .access-denied .auth-badge,
+  .auth-card .access-denied-desktop {
+    display: none;
+  }
+  .auth-card .access-denied-mobile {
+    display: inline-flex;
+  }
+  .auth-card .access-denied-panel {
+    display: block;
+    width: 100%;
+  }
+  .access-denied-panel .alert p {
+    margin-top: 4px;
+  }
+  .access-denied .auth-card {
+    border: 0;
+    background: transparent;
+    margin: 0;
+    padding: 10px 0 60px;
+  }
+}
+@media (min-width: 900px) {
+  .workspace-layout:has(.access-denied) {
+    display: block;
+  }
+  .workspace-layout:has(.access-denied) :is(.home-sidebar, .topbar) {
+    display: none;
+  }
+  .workspace-layout main.account-page {
+    margin-left: 0;
+    padding: 32px;
+  }
+}

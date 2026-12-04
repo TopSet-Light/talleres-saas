@@ -1,8 +1,7 @@
 import { Link } from 'react-router';
-import { useMe } from '../../features/auth/session';
+import { useMe } from '../../features/auth/providers/session';
 
 const modules = [
-  ['Clientes', 'Personas y empresas'],
   ['Vehículos', 'Patentes, titularidad e historial'],
   ['Presupuestos', 'Cotizaciones y conversiones a OT'],
   ['Liquidaciones y cobros', 'Anticipos, pagos y saldos'],
@@ -50,6 +49,17 @@ export function MorePage() {
               description="Cuenta e inicio de sesión"
             />
           </Link>
+        </li>
+        <li>
+          {me?.permissions.includes('customers.read') ? (
+            <Link className="more-module" to="/clientes">
+              <ModuleLabel title="Clientes" description="Personas y empresas" />
+            </Link>
+          ) : (
+            <div className="more-module" aria-disabled="true">
+              <ModuleLabel title="Clientes" description="Personas y empresas" />
+            </div>
+          )}
         </li>
         {modules.map(([title, description]) => (
           <li key={title}>
