@@ -26,7 +26,7 @@ const registration = {
   expiresAt: '2026-11-11T12:00:00.000Z',
 };
 
-it('abre Más como pantalla y reserva el acceso a Configuración para el dueño', async () => {
+it('abre Menú como pantalla y reserva el acceso a Configuración para el dueño', async () => {
   mockApi({
     'GET /api/auth/me': () =>
       json(200, {
@@ -36,15 +36,25 @@ it('abre Más como pantalla y reserva el acceso a Configuración para el dueño'
       }),
   });
   const router = renderAt('/');
-  fireEvent.click(await screen.findByRole('link', { name: 'Más' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Menú' }));
   expect(
-    await screen.findByRole('heading', { name: 'Más' }),
+    await screen.findByRole('heading', { name: 'Menú' }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/mas');
-  expect(screen.getByRole('link', { name: 'Más' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Menú' })).toHaveAttribute(
     'aria-current',
     'page',
   );
+  const navigation = screen.getByRole('navigation', { name: 'Principal' });
+  expect(
+    navigation.querySelectorAll('.mobile-nav-icon[aria-hidden="true"] svg'),
+  ).toHaveLength(4);
+  const rows = screen.getByRole('list', { name: 'Módulos del taller' });
+  for (const row of rows.children) {
+    const icon = row.querySelector('.more-module-icon[aria-hidden="true"]');
+    expect(icon).toBeInTheDocument();
+    expect(icon?.firstChild).not.toBeNull();
+  }
   expect(
     screen.getByText('Configuración').closest('[aria-disabled]'),
   ).toHaveAttribute('aria-disabled', 'true');
@@ -74,6 +84,9 @@ it('inicia sesión y muestra el taller y el menú del dueño', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
   expect(
     await screen.findByRole('heading', { name: 'Inicio' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(`${owner.workshop.name} / Inicio`),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole('link', { name: 'Empleados' }),

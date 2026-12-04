@@ -41,7 +41,7 @@ export function CustomersPage() {
 
   return (
     <main className="customers-page customer-list-page">
-      <CustomerBack to="/mas">Más</CustomerBack>
+      <CustomerBack to="/mas">Menú</CustomerBack>
       <header className="customer-heading">
         <div>
           <p className="customer-eyebrow">Contactos</p>

@@ -1,9 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { Alert } from '../../../shared/ui/Alert';
-import { getCustomer, listCustomerVehicles } from '../api/customers';
+import {
+  getCustomer,
+  listCustomerVehicles,
+  type Customer,
+} from '../api/customers';
+import { CustomerArchiveConfirmation } from '../components/CustomerArchiveConfirmation';
 import { CustomerBack } from '../components/CustomerBack';
+import { CustomerHistory } from '../components/CustomerHistory';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
 import { useCustomerQuery } from '../hooks/useCustomerQuery';
@@ -14,7 +20,6 @@ const kilometers = new Intl.NumberFormat('es-AR');
 export function CustomerPage() {
   const { id = '' } = useParams();
   const { search, state } = useLocation();
-  const me = useMe();
   const { result, retry } = useCustomerQuery(getCustomer, id);
   const notice =
     state?.customerSaved === 'created'
@@ -25,8 +30,7 @@ export function CustomerPage() {
 
   return (
     <main className="customers-page">
-      <CustomerBack to={`/clientes${search}`}>Clientes</CustomerBack>
-      {notice && <Alert tone="success">{notice}</Alert>}
+      <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
       {result.status === 'loading' && <p role="status">Cargando ficha…</p>}
       {result.status === 'error' && (
         <CustomerQueryError
@@ -36,73 +40,140 @@ export function CustomerPage() {
         />
       )}
       {result.status === 'success' && (
-        <div className="customer-detail">
-          <header className="customer-heading">
-            <div>
-              <p className="customer-eyebrow">Clientes / Ficha</p>
-              <h1>{customerName(result.data)}</h1>
-              <p>
-                {CUSTOMER_TYPE_LABEL[result.data.type]} ·{' '}
-                <span className="customer-desktop">{result.data.phone}</span>
-                <span className="customer-mobile">
-                  {result.data.active ? 'Cliente activo' : 'Cliente archivado'}
-                </span>
-              </p>
-            </div>
-          </header>
-          <div className="customer-detail-grid">
-            <section
-              className="customer-panel customer-contact"
-              aria-labelledby="customer-contact-title"
-            >
-              <h2 id="customer-contact-title">Datos de contacto</h2>
-              <CustomerStatus active={result.data.active} />
-              <dl>
-                <div className="customer-contact-phone">
-                  <dt>Teléfono / WhatsApp</dt>
-                  <dd>{result.data.phone}</dd>
-                </div>
-                <div
-                  className={
-                    result.data.taxId ? undefined : 'customer-empty-tax-id'
-                  }
-                >
-                  <dt>DNI/CUIT</dt>
-                  <dd>{result.data.taxId ?? 'Sin informar'}</dd>
-                </div>
-                {result.data.email && (
-                  <div>
-                    <dt>Email</dt>
-                    <dd>{result.data.email}</dd>
-                  </div>
-                )}
-                {result.data.address && (
-                  <div>
-                    <dt>Dirección</dt>
-                    <dd>{result.data.address}</dd>
-                  </div>
-                )}
-                {result.data.notes && (
-                  <div className="customer-notes">
-                    <dt>Notas</dt>
-                    <dd>{result.data.notes}</dd>
-                  </div>
-                )}
-              </dl>
-              {me?.permissions.includes('customers.write') && (
-                <Link
-                  className="button-link customer-edit"
-                  to={`/clientes/${id}/editar${search}`}
-                >
-                  Editar cliente
-                </Link>
-              )}
-            </section>
-            <CustomerVehicles id={id} />
-          </div>
-        </div>
+        <CustomerDetail key={id} profile={result.data} notice={notice} />
       )}
     </main>
+  );
+}
+
+function CustomerDetail({
+  profile,
+  notice,
+}: {
+  profile: Customer;
+  notice?: string;
+}) {
+  const me = useMe();
+  const { search } = useLocation();
+  const [customer, setCustomer] = useState(profile);
+  const [confirming, setConfirming] = useState(false);
+  const [archiveSuccess, setArchiveSuccess] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef(false);
+  const canWrite = me?.permissions.includes('customers.write');
+
+  useEffect(() => {
+    if (confirming || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    heading.current?.focus();
+  }, [confirming]);
+
+  if (confirming && canWrite) {
+    return (
+      <CustomerArchiveConfirmation
+        customer={customer}
+        onCancel={() => setConfirming(false)}
+        onArchived={(archived) => {
+          setCustomer(archived);
+          setConfirming(false);
+          setArchiveSuccess(true);
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      {notice && !archiveSuccess && <Alert tone="success">{notice}</Alert>}
+      <div className="customer-detail">
+        <header className="customer-heading">
+          <div>
+            <p className="customer-eyebrow">Clientes / Ficha</p>
+            <h1 ref={heading} tabIndex={-1}>
+              {customerName(customer)}
+            </h1>
+            <p>
+              {CUSTOMER_TYPE_LABEL[customer.type]} ·{' '}
+              <span className="customer-desktop">{customer.phone}</span>
+              <span className="customer-mobile">
+                {customer.active ? 'Cliente activo' : 'Cliente archivado'}
+              </span>
+            </p>
+          </div>
+        </header>
+        {archiveSuccess && (
+          <div className="customer-archive-success">
+            <Alert tone="success">
+              <strong>Cliente archivado</strong>
+              <p>Podés seguir consultando su ficha, vehículos e historial.</p>
+            </Alert>
+          </div>
+        )}
+        <div className="customer-detail-grid">
+          <section
+            className="customer-panel customer-contact"
+            aria-labelledby="customer-contact-title"
+          >
+            <h2 id="customer-contact-title">Datos de contacto</h2>
+            <CustomerStatus active={customer.active} />
+            <dl>
+              <div className="customer-contact-phone">
+                <dt>Teléfono / WhatsApp</dt>
+                <dd>{customer.phone}</dd>
+              </div>
+              <div
+                className={customer.taxId ? undefined : 'customer-empty-tax-id'}
+              >
+                <dt>DNI/CUIT</dt>
+                <dd>{customer.taxId ?? 'Sin informar'}</dd>
+              </div>
+              {customer.email && (
+                <div>
+                  <dt>Email</dt>
+                  <dd>{customer.email}</dd>
+                </div>
+              )}
+              {customer.address && (
+                <div>
+                  <dt>Dirección</dt>
+                  <dd>{customer.address}</dd>
+                </div>
+              )}
+              {customer.notes && (
+                <div className="customer-notes">
+                  <dt>Notas</dt>
+                  <dd>{customer.notes}</dd>
+                </div>
+              )}
+            </dl>
+            {canWrite && (
+              <Link
+                className="button-link customer-edit"
+                to={`/clientes/${customer.id}/editar${search}`}
+              >
+                Editar cliente
+              </Link>
+            )}
+            {canWrite && customer.active && (
+              <button
+                className="customer-danger customer-archive"
+                type="button"
+                onClick={() => {
+                  restoreFocus.current = true;
+                  setConfirming(true);
+                }}
+              >
+                Archivar cliente
+              </button>
+            )}
+          </section>
+          <div className="customer-detail-operations">
+            <CustomerVehicles id={customer.id} />
+            <CustomerHistory id={customer.id} />
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

@@ -207,7 +207,8 @@
 }
 
 .customer-detail,
-.customer-detail-grid {
+.customer-detail-grid,
+.customer-detail-operations {
   display: grid;
   gap: 14px;
 }
@@ -468,7 +469,8 @@
     gap: 22px;
   }
 
-  .customers-page :is(.customer-back, .customer-mobile, .customer-chevron) {
+  .customer-list-page .customer-back,
+  .customers-page :is(.customer-mobile, .customer-chevron) {
     display: none;
   }
 
@@ -594,10 +596,14 @@
   }
 
   .workspace-layout .customer-vehicles {
-    grid-column: 1;
-    grid-row: 1;
     border: 1px solid var(--taller-line);
     background: white;
+    gap: 16px;
+  }
+
+  .customer-detail-operations {
+    grid-column: 1;
+    grid-row: 1;
     gap: 16px;
   }
 

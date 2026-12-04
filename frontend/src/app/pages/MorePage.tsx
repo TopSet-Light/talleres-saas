@@ -1,23 +1,27 @@
 import { Link } from 'react-router';
 import { useMe } from '../../features/auth/providers/session';
+import { MenuIcon } from '../layouts/MenuIcon';
 
 const modules = [
-  ['Vehículos', 'Patentes, titularidad e historial'],
-  ['Presupuestos', 'Cotizaciones y conversiones a OT'],
-  ['Liquidaciones y cobros', 'Anticipos, pagos y saldos'],
-  ['Productos y stock', 'Catálogo y movimientos'],
+  ['car', 'Vehículos', 'Patentes, titularidad e historial'],
+  ['document', 'Presupuestos', 'Cotizaciones y conversiones a OT'],
+  ['$', 'Liquidaciones y cobros', 'Anticipos, pagos y saldos'],
+  ['box', 'Productos y stock', 'Catálogo y movimientos'],
 ];
 
 function ModuleLabel({
+  icon,
   title,
   description,
 }: {
+  icon: string;
   title: string;
   description: string;
 }) {
   return (
     <>
-      <span>
+      <MenuIcon name={icon} className="more-module-icon" />
+      <span className="more-module-label">
         <strong>{title}</strong>
         <small>{description}</small>
       </span>
@@ -32,6 +36,7 @@ export function MorePage() {
   const me = useMe();
   const settings = (
     <ModuleLabel
+      icon="⚙"
       title="Configuración"
       description="Solo Dueño / Administrador"
     />
@@ -39,12 +44,13 @@ export function MorePage() {
 
   return (
     <main className="more-page">
-      <h1>Más</h1>
+      <h1>Menú</h1>
       <p>Accedé a los módulos del taller.</p>
       <ul className="more-modules" aria-label="Módulos del taller">
         <li>
           <Link className="more-module" to="/perfil">
             <ModuleLabel
+              icon="person"
               title="Mi perfil"
               description="Cuenta e inicio de sesión"
             />
@@ -53,18 +59,30 @@ export function MorePage() {
         <li>
           {me?.permissions.includes('customers.read') ? (
             <Link className="more-module" to="/clientes">
-              <ModuleLabel title="Clientes" description="Personas y empresas" />
+              <ModuleLabel
+                icon="person"
+                title="Clientes"
+                description="Personas y empresas"
+              />
             </Link>
           ) : (
             <div className="more-module" aria-disabled="true">
-              <ModuleLabel title="Clientes" description="Personas y empresas" />
+              <ModuleLabel
+                icon="person"
+                title="Clientes"
+                description="Personas y empresas"
+              />
             </div>
           )}
         </li>
-        {modules.map(([title, description]) => (
+        {modules.map(([icon, title, description]) => (
           <li key={title}>
             <div className="more-module" aria-disabled="true">
-              <ModuleLabel title={title} description={description} />
+              <ModuleLabel
+                icon={icon}
+                title={title}
+                description={description}
+              />
             </div>
           </li>
         ))}

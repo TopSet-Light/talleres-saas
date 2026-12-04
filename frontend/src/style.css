@@ -465,9 +465,11 @@ main.home-page {
   background: #dbeafe;
   color: var(--taller-primary);
 }
-.home-mobile-nav span {
-  font-size: 17px;
-  line-height: 1;
+.mobile-nav-icon,
+.mobile-nav-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 .workspace-logout {
   display: inline-flex;
@@ -830,7 +832,6 @@ main.more-page {
 .more-module {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   min-height: 58px;
   padding: 9px 12px;
@@ -839,6 +840,27 @@ main.more-page {
   background: white;
   color: #0f172a;
   text-decoration: none;
+}
+.more-module-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+.more-module-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.more-module-label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 .more-module strong,
 .more-module small {
@@ -854,6 +876,7 @@ main.more-page {
   font-size: 12px;
 }
 .more-chevron {
+  flex-shrink: 0;
   color: #64748b;
   font-size: 21px;
   line-height: 1;

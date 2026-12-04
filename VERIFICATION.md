@@ -274,3 +274,11 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 
 - La compilación, ESLint, Prettier y `git diff --check` pasaron. Vitest ejecutó 50/50 pruebas en 7 archivos, con recuperación y configuración del taller en suites propias.
 - Chrome mostró resultados visuales idénticos antes y después a 1440 px y 390 px en inicio de sesión, recuperación, perfil, empleados, configuración, acceso denegado y clientes. La comparación usó respuestas HTTP simuladas.
+
+## TS-29 · Historial, archivado y duplicados en Clientes — 4 de diciembre de 2026
+
+- Vitest aprobó 55/55 pruebas. Las cinco pruebas nuevas simulan el historial con movimientos, vacío, indisponible o fallido, la cancelación y falla del archivado, y la revisión de coincidencias en alta y edición con los datos preservados.
+- Compilación, ESLint, Prettier y `git diff --check` aprobados.
+- Chrome a 1440 y 390 px contra NestJS y PostgreSQL descartable. Se comprobó el aviso real de duplicado, la apertura de la ficha coincidente en otra pestaña, la vuelta al formulario, el guardado sobre el mismo ID y la cancelación y confirmación del archivado. Se verificó la consulta de historial desde la ficha archivada. La API real devolvió `unavailable` en las tres categorías comerciales.
+- Se compararon las pantallas de revisión, confirmación y ficha con los frames de Figma. Las vistas móviles de confirmación y revisión adaptan los frames de escritorio al layout móvil de Clientes.
+- La vuelta al listado desde ficha, alta y edición se verificó en Chrome a 1440 y 390 px con respuestas HTTP simuladas. El enlace se mantuvo visible en ambos tamaños y conservó la búsqueda y el filtro. La suite del frontend pasó 56/56.
