@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
@@ -38,8 +38,8 @@ export function WorkshopSettingsPage() {
       .then((value) => {
         if (active) setSettings(value);
       })
-      .catch((caught) => {
-        if (active) setError(toApiError(caught));
+      .catch((error_) => {
+        if (active) setError(toApiError(error_));
       });
     return () => {
       active = false;
@@ -82,17 +82,20 @@ export function WorkshopSettingsPage() {
       setPreview(undefined);
       setLogoInput((value) => value + 1);
       setMessage(remove ? 'Logo eliminado.' : 'Logo guardado.');
-    } catch (caught) {
-      setLogoError(toApiError(caught).message);
+    } catch (error_) {
+      setLogoError(toApiError(error_).message);
     } finally {
       setBusy(false);
     }
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const value = (name: string) => String(form.get(name) ?? '').trim();
+    const value = (name: string) => {
+      const entry = form.get(name);
+      return typeof entry === 'string' ? entry.trim() : '';
+    };
     const nullable = (name: string) => value(name) || null;
     const numbering = (kind: 'workOrder' | 'estimate') => ({
       prefix: value('numbering.' + kind + '.prefix'),
@@ -127,14 +130,28 @@ export function WorkshopSettingsPage() {
           workshop: { ...me.workshop, name: saved.workshopName },
         });
       setMessage('Configuración guardada.');
-    } catch (caught) {
-      setError(toApiError(caught));
+    } catch (error_) {
+      setError(toApiError(error_));
     } finally {
       setBusy(false);
     }
   }
 
   const fields = error?.fields ?? {};
+  const settingsFallback = error ? (
+    <button
+      type="button"
+      onClick={() => {
+        setError(undefined);
+        setAttempt((value) => value + 1);
+      }}
+    >
+      Reintentar
+    </button>
+  ) : (
+    <output>Cargando configuración…</output>
+  );
+
   return (
     <>
       <div className="home-toolbar">
@@ -152,19 +169,7 @@ export function WorkshopSettingsPage() {
         {error && <Alert tone="error">{error.message}</Alert>}
         {message && <Alert tone="success">{message}</Alert>}
         {!settings ? (
-          error ? (
-            <button
-              type="button"
-              onClick={() => {
-                setError(undefined);
-                setAttempt((value) => value + 1);
-              }}
-            >
-              Reintentar
-            </button>
-          ) : (
-            <p role="status">Cargando configuración…</p>
-          )
+          settingsFallback
         ) : (
           <>
             {!editable && (
@@ -238,7 +243,7 @@ export function WorkshopSettingsPage() {
                   error={fields.quoteValidityDays}
                 />
                 <label className="field">
-                  Condiciones predeterminadas
+                  <span>Condiciones predeterminadas</span>
                   <textarea
                     name="defaultTerms"
                     maxLength={2000}
@@ -250,7 +255,7 @@ export function WorkshopSettingsPage() {
                   )}
                 </label>
                 <label className="field">
-                  Pie de los documentos
+                  <span>Pie de los documentos</span>
                   <textarea
                     name="documentFooter"
                     defaultValue={settings.documentFooter ?? ''}
@@ -289,7 +294,7 @@ export function WorkshopSettingsPage() {
                 ))}
                 <p className="field-hint">La numeración no puede retroceder.</p>
                 {editable && (
-                  <button disabled={busy}>
+                  <button type="submit" disabled={busy}>
                     {busy ? 'Guardando…' : 'Guardar configuración'}
                   </button>
                 )}

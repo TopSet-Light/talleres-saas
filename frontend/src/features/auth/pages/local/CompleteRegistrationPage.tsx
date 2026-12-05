@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import { formatDateTime, tokenFromHash } from '../../../../shared/lib/format';
@@ -40,21 +40,25 @@ export function CompleteRegistrationPage() {
       .then((registration) => {
         if (active) setState({ kind: 'ready', registration });
       })
-      .catch((caught) => {
+      .catch((error_) => {
         if (active)
-          setState({ kind: 'invalid', message: toApiError(caught).message });
+          setState({ kind: 'invalid', message: toApiError(error_).message });
       });
     return () => {
       active = false;
     };
   }, [token]);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
     const form = new FormData(event.currentTarget);
-    const password = String(form.get('password') ?? '');
-    if (password !== String(form.get('passwordConfirm') ?? '')) {
+    const passwordEntry = form.get('password');
+    const confirmationEntry = form.get('passwordConfirm');
+    const password = typeof passwordEntry === 'string' ? passwordEntry : '';
+    const confirmation =
+      typeof confirmationEntry === 'string' ? confirmationEntry : '';
+    if (password !== confirmation) {
       setError(
         new ApiError(400, 'Revisá los datos ingresados.', 'VALIDATION_ERROR', {
           passwordConfirm: 'Las contraseñas no coinciden.',
@@ -69,8 +73,8 @@ export function CompleteRegistrationPage() {
         kind: 'done',
         message: (await completeRegistration(token, password)).message,
       });
-    } catch (caught) {
-      setError(toApiError(caught));
+    } catch (error_) {
+      setError(toApiError(error_));
     } finally {
       setSubmitting(false);
     }

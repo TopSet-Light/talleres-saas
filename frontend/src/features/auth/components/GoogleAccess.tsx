@@ -1,7 +1,9 @@
 import { Alert } from '../../../shared/ui/Alert';
 import googleIcon from '../assets/google.svg';
 
-export function GoogleAccess({ register = false }: { register?: boolean }) {
+export function GoogleAccess({
+  register = false,
+}: Readonly<{ register?: boolean }>) {
   return (
     <>
       <div className="auth-divider" aria-hidden="true">
@@ -39,7 +41,7 @@ const messages: Record<string, string> = {
   error: 'No pudimos completar el acceso con Google. Volvé a intentar.',
 };
 
-export function GoogleFeedback({ search }: { search: string }) {
+export function GoogleFeedback({ search }: Readonly<{ search: string }>) {
   const result = new URLSearchParams(search).get('google');
   if (result === 'linked')
     return <Alert tone="success">Tu cuenta de Google quedó vinculada.</Alert>;

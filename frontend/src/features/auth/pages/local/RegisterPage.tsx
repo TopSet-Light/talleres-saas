@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import { Alert } from '../../../../shared/ui/Alert';
@@ -22,10 +22,13 @@ export function RegisterPage() {
 
   if (state.status === 'authenticated') return <Navigate to="/" replace />;
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const value = (name: string) => String(form.get(name) ?? '');
+    const value = (name: string) => {
+      const entry = form.get(name);
+      return typeof entry === 'string' ? entry : '';
+    };
     await send({
       ...readWorkshopDetails(form),
       ownerName: value('ownerName'),
@@ -41,8 +44,8 @@ export function RegisterPage() {
       await register(details);
       setResent(sent !== null);
       setSent(details);
-    } catch (caught) {
-      setError(toApiError(caught));
+    } catch (error_) {
+      setError(toApiError(error_));
     } finally {
       setSubmitting(false);
     }
@@ -66,10 +69,10 @@ export function RegisterPage() {
         </p>
         {error && <Alert tone="error">{error.message}</Alert>}
         {resent && (
-          <p role="status">
+          <output>
             Si el email puede registrarse, solicitamos otro enlace para esa
             dirección.
-          </p>
+          </output>
         )}
         <div className="auth-actions">
           <button

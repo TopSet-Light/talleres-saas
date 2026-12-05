@@ -27,11 +27,11 @@ export function MenuIcon({
   name,
   customers,
   className = 'desktop-menu-icon',
-}: {
+}: Readonly<{
   name: string;
   customers?: boolean;
   className?: string;
-}) {
+}>) {
   const path = iconPaths[name];
   const asset = customers ? customerNavIcons[name] : undefined;
   return (

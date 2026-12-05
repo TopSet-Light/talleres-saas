@@ -16,9 +16,9 @@ export function ConfirmLogoutPage() {
     setError(undefined);
     try {
       await logout();
-      navigate('/login', { replace: true });
-    } catch (caught) {
-      setError(toApiError(caught).message);
+      void navigate('/login', { replace: true });
+    } catch (error_) {
+      setError(toApiError(error_).message);
       setBusy(false);
     }
   }

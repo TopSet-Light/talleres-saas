@@ -286,6 +286,12 @@
   gap: 6px;
 }
 
+.customer-vehicle-link {
+  color: inherit;
+  font-weight: 600;
+  justify-self: start;
+}
+
 .customer-vehicles p {
   color: var(--taller-muted);
   font-size: 13px;

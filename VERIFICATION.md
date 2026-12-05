@@ -288,3 +288,16 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - Con Node 22.23.4 y pnpm 10.26.2 pasaron la instalación congelada, TypeScript, `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 56/56 pruebas de frontend y 18/18 de backend.
 - `pnpm --filter backend test:data` aprobó 81/81 pruebas en PostgreSQL descartable. La API HTTP verificó la ficha incompleta, búsqueda por VIN sin patente, normalización, rechazo de altas simultáneas con igual patente, permisos y aislamiento de vehículos y clientes entre dos talleres.
 - Con una tabla de ingresos de prueba en PostgreSQL se verificaron lecturas independientes por ingreso, cliente histórico conservado después de un cambio de titular y rollback de la ficha y de un ingreso ante una segunda escritura fallida en la misma transacción. La API HTTP actual informa `unavailable`; la variante `available` con y sin órdenes se probó con un lector de prueba. La integración con órdenes reales queda pendiente de EP-04.
+
+## TS-31 · Frontend de Vehículos (VEH-01 a VEH-05, HIS-02) — 5 de diciembre de 2026
+
+- Las suites aprobaron 61 pruebas de frontend y 18 de backend. Las cinco pruebas nuevas usan respuestas HTTP simuladas y cubren el alta con solo titular, la patente duplicada, la búsqueda y sus estados, la edición de kilometraje, el acceso desde Clientes, el historial y los permisos.
+- La compilación de ambas aplicaciones, ESLint y `git diff --check` pasaron.
+- Se revisaron en Chrome el listado, la ficha, el alta, la edición y el ingreso a 1440 px y 390 px contra respuestas HTTP ficticias. Los cinco recorridos cargaron en ambos tamaños sin desbordamiento horizontal. Los cuatro iconos compartidos del menú de escritorio cargaron con sus dimensiones nativas.
+- El formulario de ingreso muestra la última lectura y separa el kilometraje de la visita. La confirmación, la actualización desde la visita y el acceso a la OT quedan pendientes de la integración con EP-04.
+
+### Revalidación tras los ajustes de Sonar
+
+- `pnpm test` aprobó 64 pruebas de frontend y 18 de backend. También pasaron la compilación, ESLint, Prettier y `git diff --check`.
+- Se corrigió el contenedor de las alertas y se agregó una prueba que comprueba que el cliente HTTP limpia su temporizador cuando falla la serialización antes de enviar el pedido.
+- Chrome comprobó las cinco pantallas de Vehículos y la alerta de búsqueda fallida a 1440 px y 390 px, con respuestas HTTP simuladas.

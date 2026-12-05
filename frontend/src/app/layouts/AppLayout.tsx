@@ -21,11 +21,11 @@ function Header({
   home,
   showAccount,
   customers,
-}: {
+}: Readonly<{
   home: boolean;
   showAccount: boolean;
   customers: boolean;
-}) {
+}>) {
   const { state } = useSession();
   const [accountOpen, setAccountOpen] = useState(false);
   const me = state.status === 'authenticated' ? state.me : null;
@@ -109,8 +109,11 @@ function Header({
             {modules
               .filter(([, , permission]) => me.permissions.includes(permission))
               .map(([icon, label]) =>
-                icon === 'person' ? (
-                  <NavLink to="/clientes" key={label}>
+                icon === 'person' || icon === 'car' ? (
+                  <NavLink
+                    to={icon === 'person' ? '/clientes' : '/vehiculos'}
+                    key={label}
+                  >
                     <MenuIcon name={icon} customers={customers} />
                     {label}
                   </NavLink>
@@ -203,7 +206,7 @@ function LayoutContent() {
   const { pathname, search } = useLocation();
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
-  const customers = /^\/clientes(?:\/|$)/i.test(pathname);
+  const customers = /^\/(clientes|vehiculos)(?:\/|$)/i.test(pathname);
   const home =
     customers ||
     showAccount ||

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { Alert } from '../../../shared/ui/Alert';
@@ -14,7 +14,7 @@ import {
 import { CustomerBack } from '../components/CustomerBack';
 import { CustomerDuplicateReview } from '../components/CustomerDuplicateReview';
 import { CustomerQueryError } from '../components/CustomerQueryError';
-import { useCustomerQuery } from '../hooks/useCustomerQuery';
+import { useQuery } from '../../../shared/api/useQuery';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 
 function formValues(customer?: Customer) {
@@ -35,10 +35,10 @@ const textFields = ['name', 'taxId', 'email', 'address', 'notes'] as const;
 function CustomerForm({
   customer,
   cancelTo,
-}: {
+}: Readonly<{
   customer?: Customer;
   cancelTo: string;
-}) {
+}>) {
   const navigate = useNavigate();
   const { search } = useLocation();
   const controlId = useId();
@@ -77,7 +77,7 @@ function CustomerForm({
     setErrors((current) => ({ ...current, [field]: '' }));
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || (stored && !hasChanges)) return;
     setMessage('');
@@ -345,11 +345,11 @@ export function EditCustomerPage() {
   const { id = '' } = useParams();
   const { search } = useLocation();
   const detail = `/clientes/${id}${search}`;
-  const { result, retry } = useCustomerQuery(getCustomer, id);
+  const { result, retry } = useQuery(getCustomer, id);
   return (
     <main className="customers-page">
       <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
-      {result.status === 'loading' && <p role="status">Cargando ficha…</p>}
+      {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
         <CustomerQueryError
           title="No pudimos cargar la ficha."

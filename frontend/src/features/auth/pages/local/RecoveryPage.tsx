@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import { Alert } from '../../../../shared/ui/Alert';
@@ -29,15 +29,16 @@ function RecoveryForm() {
   const [error, setError] = useState<ApiError>();
   const [message, setMessage] = useState<string>();
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get('email') ?? '');
+    const emailEntry = new FormData(event.currentTarget).get('email');
+    const email = typeof emailEntry === 'string' ? emailEntry : '';
     setBusy(true);
     setError(undefined);
     try {
       setMessage((await forgotPassword(email)).message);
-    } catch (caught) {
-      setError(toApiError(caught));
+    } catch (error_) {
+      setError(toApiError(error_));
     } finally {
       setBusy(false);
     }
@@ -78,7 +79,7 @@ function RecoveryForm() {
             required
             error={error?.fields.email}
           />
-          <button disabled={busy}>
+          <button type="submit" disabled={busy}>
             {busy ? 'Enviando…' : 'Enviar enlace'}
           </button>
         </form>
@@ -90,7 +91,7 @@ function RecoveryForm() {
   );
 }
 
-function ResetForm({ token }: { token: string }) {
+function ResetForm({ token }: Readonly<{ token: string }>) {
   const { reload } = useSession();
   const [preview, setPreview] = useState<Preview>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -105,18 +106,19 @@ function ResetForm({ token }: { token: string }) {
       .then((value) => {
         if (active) setPreview({ kind: 'ready', email: value.email });
       })
-      .catch((caught) => {
-        if (active) setPreview({ kind: 'error', error: toApiError(caught) });
+      .catch((error_) => {
+        if (active) setPreview({ kind: 'error', error: toApiError(error_) });
       });
     return () => {
       active = false;
     };
   }, [token, attempt]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const password = String(form.get('password') ?? '');
+    const passwordEntry = form.get('password');
+    const password = typeof passwordEntry === 'string' ? passwordEntry : '';
     if (password !== form.get('passwordConfirm')) {
       setError(
         new ApiError(400, 'Revisá los datos ingresados.', 'VALIDATION_ERROR', {
@@ -130,8 +132,8 @@ function ResetForm({ token }: { token: string }) {
     try {
       setMessage((await resetPassword(token, password)).message);
       await reload();
-    } catch (caught) {
-      const failure = toApiError(caught);
+    } catch (error_) {
+      const failure = toApiError(error_);
       if (failure.code === 'INVALID_TOKEN')
         setPreview({ kind: 'error', error: failure });
       else setError(failure);
@@ -143,73 +145,74 @@ function ResetForm({ token }: { token: string }) {
   const invalid =
     !token ||
     (preview.kind === 'error' && preview.error.code === 'INVALID_TOKEN');
-  return (
-    <AuthScreen
-      title={
-        message
-          ? 'Contraseña actualizada'
-          : invalid
-            ? 'El enlace no es válido'
-            : 'Elegí una nueva contraseña'
-      }
-      badge="Recuperación de acceso"
-    >
-      {message ? (
-        <Alert tone="success">{message}</Alert>
-      ) : invalid ? (
-        <>
-          <Alert tone="error">
-            El enlace no es válido, ya se usó o venció.
-          </Alert>
-          <Link className="button-link" to="/recuperar-contrasena">
-            Solicitar otro enlace
-          </Link>
-        </>
-      ) : preview.kind === 'loading' ? (
-        <p role="status">Revisando el enlace…</p>
-      ) : preview.kind === 'error' ? (
-        <>
-          <Alert tone="error">{preview.error.message}</Alert>
-          <button
-            type="button"
-            onClick={() => {
-              setPreview({ kind: 'loading' });
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Reintentar
+  let title = 'Elegí una nueva contraseña';
+  let content;
+  if (message) {
+    title = 'Contraseña actualizada';
+    content = <Alert tone="success">{message}</Alert>;
+  } else if (invalid) {
+    title = 'El enlace no es válido';
+    content = (
+      <>
+        <Alert tone="error">El enlace no es válido, ya se usó o venció.</Alert>
+        <Link className="button-link" to="/recuperar-contrasena">
+          Solicitar otro enlace
+        </Link>
+      </>
+    );
+  } else if (preview.kind === 'loading') {
+    content = <output>Revisando el enlace…</output>;
+  } else if (preview.kind === 'error') {
+    content = (
+      <>
+        <Alert tone="error">{preview.error.message}</Alert>
+        <button
+          type="button"
+          onClick={() => {
+            setPreview({ kind: 'loading' });
+            setAttempt((value) => value + 1);
+          }}
+        >
+          Reintentar
+        </button>
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <p>Cuenta de {preview.email}</p>
+        {error && <Alert tone="error">{error.message}</Alert>}
+        <form className="auth-form" onSubmit={submit} noValidate>
+          <Field
+            label="Nueva contraseña"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={12}
+            maxLength={128}
+            hint={PASSWORD_HINT}
+            error={error?.fields.password}
+          />
+          <Field
+            label="Repetí la contraseña"
+            name="passwordConfirm"
+            type="password"
+            autoComplete="new-password"
+            required
+            error={error?.fields.passwordConfirm}
+          />
+          <button type="submit" disabled={busy}>
+            {busy ? 'Guardando…' : 'Guardar contraseña'}
           </button>
-        </>
-      ) : (
-        <>
-          <p>Cuenta de {preview.email}</p>
-          {error && <Alert tone="error">{error.message}</Alert>}
-          <form className="auth-form" onSubmit={submit} noValidate>
-            <Field
-              label="Nueva contraseña"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={12}
-              maxLength={128}
-              hint={PASSWORD_HINT}
-              error={error?.fields.password}
-            />
-            <Field
-              label="Repetí la contraseña"
-              name="passwordConfirm"
-              type="password"
-              autoComplete="new-password"
-              required
-              error={error?.fields.passwordConfirm}
-            />
-            <button disabled={busy}>
-              {busy ? 'Guardando…' : 'Guardar contraseña'}
-            </button>
-          </form>
-        </>
-      )}
+        </form>
+      </>
+    );
+  }
+
+  return (
+    <AuthScreen title={title} badge="Recuperación de acceso">
+      {content}
       <Link className="button-link" to="/login">
         Volver al inicio de sesión
       </Link>

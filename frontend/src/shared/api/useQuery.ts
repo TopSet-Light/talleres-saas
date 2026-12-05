@@ -1,12 +1,12 @@
 import { useEffect, useReducer, useState } from 'react';
-import { toApiError } from '../../../shared/api/http';
+import { toApiError } from './http';
 
 type Result<T> =
   | { status: 'loading' }
   | { status: 'success'; data: T }
   | { status: 'error'; message: string };
 
-export function useCustomerQuery<T>(
+export function useQuery<T>(
   read: (key: string) => Promise<T>,
   key: string,
   delay = 0,

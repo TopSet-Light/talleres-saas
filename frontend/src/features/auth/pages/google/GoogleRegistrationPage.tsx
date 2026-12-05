@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import { Alert } from '../../../../shared/ui/Alert';
@@ -28,8 +28,8 @@ export function GoogleRegistrationPage() {
       .then(() => {
         if (active) setReady(true);
       })
-      .catch((caught) => {
-        if (active) setError(toApiError(caught));
+      .catch((error_) => {
+        if (active) setError(toApiError(error_));
       });
     return () => {
       active = false;
@@ -38,16 +38,16 @@ export function GoogleRegistrationPage() {
 
   if (state.status === 'authenticated') return <Navigate to="/" replace />;
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const details = readWorkshopDetails(new FormData(event.currentTarget));
     setSubmitting(true);
     setError(null);
     try {
       setMe(await completeGoogleRegistration(details));
-      navigate('/', { replace: true });
-    } catch (caught) {
-      setError(toApiError(caught));
+      void navigate('/', { replace: true });
+    } catch (error_) {
+      setError(toApiError(error_));
     } finally {
       setSubmitting(false);
     }

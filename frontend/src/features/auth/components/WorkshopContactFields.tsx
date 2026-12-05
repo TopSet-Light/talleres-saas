@@ -2,19 +2,24 @@ import { Field } from '../../../shared/ui/Field';
 import type { WorkshopDetails } from '../api/auth';
 
 export function readWorkshopDetails(form: FormData): WorkshopDetails {
+  const readText = (name: string) => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value : '';
+  };
+
   return {
-    workshopName: String(form.get('workshopName') ?? ''),
-    contactPhone: String(form.get('contactPhone') ?? ''),
-    locality: String(form.get('locality') ?? ''),
-    address: String(form.get('address') ?? ''),
+    workshopName: readText('workshopName'),
+    contactPhone: readText('contactPhone'),
+    locality: readText('locality'),
+    address: readText('address'),
   };
 }
 
 export function WorkshopContactFields({
   errors,
-}: {
+}: Readonly<{
   errors?: Record<string, string>;
-}) {
+}>) {
   return (
     <>
       <Field

@@ -1,4 +1,5 @@
 import { request } from '../../../shared/api/http';
+import type { Vehicle } from '../../vehicles/api/vehicles';
 
 export type CustomerType = 'INDIVIDUAL' | 'COMPANY';
 
@@ -48,18 +49,6 @@ type CustomerHistory = {
   payments: HistoryCategory;
 };
 
-export type CustomerVehicle = {
-  id: string;
-  customerId: string;
-  plate: string | null;
-  brand: string | null;
-  model: string | null;
-  year: number | null;
-  vin: string | null;
-  mileage: number | null;
-  active: boolean;
-};
-
 type CustomerChanges = Pick<
   Customer,
   'type' | 'name' | 'phone' | 'taxId' | 'email' | 'address' | 'notes'
@@ -87,9 +76,7 @@ export function archiveCustomer(id: string) {
 }
 
 export function listCustomerVehicles(id: string) {
-  return request<CustomerVehicle[]>(
-    `/customers/${encodeURIComponent(id)}/vehicles`,
-  );
+  return request<Vehicle[]>(`/customers/${encodeURIComponent(id)}/vehicles`);
 }
 
 export function createCustomer(

@@ -22,8 +22,8 @@ export function ProfilePage() {
     try {
       await unlinkGoogle();
       setMe({ ...me, googleLinked: false });
-    } catch (caught) {
-      setError(toApiError(caught).message);
+    } catch (error_) {
+      setError(toApiError(error_).message);
     } finally {
       setBusy(false);
     }
@@ -52,7 +52,7 @@ export function ProfilePage() {
           {error && <Alert tone="error">{error}</Alert>}
           {me.googleLinked ? (
             <>
-              <p role="status">Google vinculado</p>
+              <output>Google vinculado</output>
               {me.passwordConfigured ? (
                 <button
                   className="secondary"

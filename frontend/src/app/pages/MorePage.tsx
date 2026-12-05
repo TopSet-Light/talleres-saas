@@ -13,11 +13,11 @@ function ModuleLabel({
   icon,
   title,
   description,
-}: {
+}: Readonly<{
   icon: string;
   title: string;
   description: string;
-}) {
+}>) {
   return (
     <>
       <MenuIcon name={icon} className="more-module-icon" />
@@ -34,6 +34,7 @@ function ModuleLabel({
 
 export function MorePage() {
   const me = useMe();
+  const canReadCustomers = me?.permissions.includes('customers.read');
   const settings = (
     <ModuleLabel
       icon="⚙"
@@ -57,7 +58,7 @@ export function MorePage() {
           </Link>
         </li>
         <li>
-          {me?.permissions.includes('customers.read') ? (
+          {canReadCustomers ? (
             <Link className="more-module" to="/clientes">
               <ModuleLabel
                 icon="person"
@@ -77,13 +78,23 @@ export function MorePage() {
         </li>
         {modules.map(([icon, title, description]) => (
           <li key={title}>
-            <div className="more-module" aria-disabled="true">
-              <ModuleLabel
-                icon={icon}
-                title={title}
-                description={description}
-              />
-            </div>
+            {icon === 'car' && canReadCustomers ? (
+              <Link className="more-module" to="/vehiculos">
+                <ModuleLabel
+                  icon={icon}
+                  title={title}
+                  description={description}
+                />
+              </Link>
+            ) : (
+              <div className="more-module" aria-disabled="true">
+                <ModuleLabel
+                  icon={icon}
+                  title={title}
+                  description={description}
+                />
+              </div>
+            )}
           </li>
         ))}
         <li>

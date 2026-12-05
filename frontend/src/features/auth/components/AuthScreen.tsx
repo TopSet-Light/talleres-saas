@@ -8,14 +8,14 @@ export function AuthScreen({
   variant = 'access',
   tone = 'info',
   children,
-}: {
+}: Readonly<{
   title: string;
   description?: ReactNode;
   badge?: string;
   variant?: 'access' | 'card' | 'notice';
   tone?: 'info' | 'warning' | 'danger' | 'success';
   children: ReactNode;
-}) {
+}>) {
   return (
     <main className={`auth-screen auth-screen-${variant}`}>
       <header className="auth-identity">
@@ -24,8 +24,8 @@ export function AuthScreen({
             T
           </span>
           <span>
-            Tsgarage
-            <span className="desktop-brand-label"> · Espacio de trabajo</span>
+            Tsgarage{' '}
+            <span className="desktop-brand-label">· Espacio de trabajo</span>
           </span>
         </Link>
         <span className="mobile-access-label">Acceso</span>
