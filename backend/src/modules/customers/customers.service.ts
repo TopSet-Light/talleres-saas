@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
+import { vehicleProfile } from '../vehicles/vehicle-profile';
 import type { CreateCustomerDto, UpdateCustomerDto } from './dto';
 
 const profile = {
@@ -238,17 +239,7 @@ export class CustomersService {
       where: { workshopId_id: { workshopId, id } },
       select: {
         vehicles: {
-          select: {
-            id: true,
-            customerId: true,
-            plate: true,
-            brand: true,
-            model: true,
-            year: true,
-            vin: true,
-            mileage: true,
-            active: true,
-          },
+          select: vehicleProfile,
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         },
       },

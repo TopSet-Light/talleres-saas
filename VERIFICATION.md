@@ -282,3 +282,9 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - Chrome a 1440 y 390 px contra NestJS y PostgreSQL descartable. Se comprobó el aviso real de duplicado, la apertura de la ficha coincidente en otra pestaña, la vuelta al formulario, el guardado sobre el mismo ID y la cancelación y confirmación del archivado. Se verificó la consulta de historial desde la ficha archivada. La API real devolvió `unavailable` en las tres categorías comerciales.
 - Se compararon las pantallas de revisión, confirmación y ficha con los frames de Figma. Las vistas móviles de confirmación y revisión adaptan los frames de escritorio al layout móvil de Clientes.
 - La vuelta al listado desde ficha, alta y edición se verificó en Chrome a 1440 y 390 px con respuestas HTTP simuladas. El enlace se mantuvo visible en ambos tamaños y conservó la búsqueda y el filtro. La suite del frontend pasó 56/56.
+
+## TS-30 · API de vehículos e integración de ingresos — 4 de diciembre de 2026
+
+- Con Node 22.23.4 y pnpm 10.26.2 pasaron la instalación congelada, TypeScript, `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 56/56 pruebas de frontend y 18/18 de backend.
+- `pnpm --filter backend test:data` aprobó 81/81 pruebas en PostgreSQL descartable. La API HTTP verificó la ficha incompleta, búsqueda por VIN sin patente, normalización, rechazo de altas simultáneas con igual patente, permisos y aislamiento de vehículos y clientes entre dos talleres.
+- Con una tabla de ingresos de prueba en PostgreSQL se verificaron lecturas independientes por ingreso, cliente histórico conservado después de un cambio de titular y rollback de la ficha y de un ingreso ante una segunda escritura fallida en la misma transacción. La API HTTP actual informa `unavailable`; la variante `available` con y sin órdenes se probó con un lector de prueba. La integración con órdenes reales queda pendiente de EP-04.

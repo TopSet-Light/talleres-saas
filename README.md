@@ -8,6 +8,8 @@ Etapa inicial de desarrollo. Están implementados los puntos 04, 05 y 06 (estruc
 
 Decisiones confirmadas: base compartida con aislamiento por taller, una sucursal por taller y ARS en el MVP; cada usuario tiene una sola pertenencia y cada taller puede tener varios usuarios. Las instrucciones de datos están en [Migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
 
+TS-30 incorpora la API de vehículos (VEH-01 a VEH-05 y HIS-02). El registro de ingresos y la lectura de órdenes reales se conectan con EP-04.
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -58,6 +60,7 @@ backend/
     modules/auth/         # Registro, verificación, sesiones, guardia y permisos
     modules/users/        # Empleados e invitaciones
     modules/customers/    # Clientes y consulta de vehículos asociados
+    modules/vehicles/     # Alta, edición, búsqueda e historial de vehículos
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
   test/integration/       # Datos y acceso HTTP contra PostgreSQL real
   prisma/schema.prisma    # Taller, usuarios, acceso, cliente, vehículo y titularidad
@@ -349,6 +352,28 @@ Las rutas usan la sesión para resolver el taller. Dueño/Administrador, Recepci
 - **Advertir posibles duplicados.** El alta y la edición conservan sus respuestas 201 y 200. Si hay coincidencias, la ficha devuelta incluye `warnings: [{ code: 'POSSIBLE_DUPLICATE', matches: [...] }]`. Cada coincidencia trae `id`, `name`, `active` y `matchedFields` con los campos coincidentes. El guardado ya se realizó cuando llega la advertencia. Cada ficha conserva su propio identificador.
 
 La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo sin separadores y el email completo sin distinguir mayúsculas ni espacios exteriores. Basta que coincida uno de esos campos. Los documentos y emails vacíos se omiten. En una edición se compara la ficha resultante con las demás, incluidas las archivadas, dentro del mismo taller. Una ficha inexistente o ajena devuelve 404 en archivado e historial.
+
+## API de vehículos
+
+Las rutas resuelven el taller desde la sesión. Dueño/Administrador, Recepción y Mecánico pueden consultar con `customers.read`. Dueño/Administrador y Recepción pueden registrar y editar con `customers.write`.
+
+| Método y ruta                   | Resultado                                                                                                                                                                                                 |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/vehicles`            | Devuelve 201 con la ficha. El único campo obligatorio es `customerId`, de un cliente del taller.                                                                                                          |
+| `GET /api/vehicles?q=...`       | Devuelve fichas con coincidencias parciales por patente o VIN/chasis. Sin `q` lista el taller completo. Incluye vehículos inactivos después de los activos. Una búsqueda sin coincidencias devuelve `[]`. |
+| `GET /api/vehicles/:id`         | Devuelve 200 con la ficha.                                                                                                                                                                                |
+| `PATCH /api/vehicles/:id`       | Aplica los campos enviados y devuelve 200 con la ficha actualizada.                                                                                                                                       |
+| `GET /api/vehicles/:id/history` | Devuelve 200 con `vehicleId` y `workOrders`.                                                                                                                                                              |
+
+La ficha usa los mismos campos que `GET /api/customers/:id/vehicles`: `id`, `customerId`, `plate`, `brand`, `model`, `year`, `vin`, `mileage` y `active`. Los campos editables son `plate`, `brand`, `model`, `year`, `vin` y `mileage`. Todos admiten `null`; los textos en blanco también se guardan como `null`. El cambio de titular corresponde a VEH-07.
+
+La patente se normaliza a mayúsculas y sin espacios ni guiones, y admite hasta 20 caracteres alfanuméricos. Marca y modelo admiten 80 y 100 caracteres respectivamente. El VIN o número de chasis admite hasta 30 caracteres, se guarda recortado y en mayúsculas, y se busca sin distinguir mayúsculas. El año admite enteros de 1886 a 9999 y el kilometraje admite enteros entre 0 y 2147483647. El parámetro `q` admite hasta 160 caracteres.
+
+La API devuelve 400 con `VALIDATION_ERROR` y mensajes en `fields` ante una entrada inválida, incluso si el cliente no está en el taller. Una patente ya en uso por un vehículo activo del taller devuelve 409 con `VEHICLE_PLATE_IN_USE` y `fields.plate`. Una ficha ajena o inexistente devuelve 404.
+
+Mientras EP-04 esté pendiente, `workOrders` devuelve `{ "status": "unavailable" }`. Con el lector de Órdenes integrado, devolverá `{ "status": "available", "items": [...] }`, con `items: []` cuando no haya historial. Cada ítem contiene el ID de la OT en `id`, el cliente registrado al ingreso en `customerId`, la fecha ISO de ingreso en `receivedAt` y la lectura de ese ingreso en `mileage`. El lector recibe el contexto de acceso y el ID del vehículo, y debe filtrar por ambos.
+
+EP-04 puede usar `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. La función que guarda la OT recibe el cliente transaccional de Prisma, el taller de la sesión, el vehículo y el kilometraje. Si la escritura falla, PostgreSQL revierte la actualización de la ficha.
 
 ## CI y pull requests en GitHub
 
