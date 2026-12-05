@@ -24,6 +24,14 @@ import {
 import { AppLayout } from './layouts/AppLayout';
 import { HomePage } from './pages/HomePage';
 import { MorePage } from './pages/MorePage';
+import { VehiclesLayout } from '../features/vehicles/VehiclesLayout';
+import { VehiclesPage } from '../features/vehicles/pages/VehiclesPage';
+import { VehiclePage } from '../features/vehicles/pages/VehiclePage';
+import {
+  EditVehiclePage,
+  NewVehiclePage,
+} from '../features/vehicles/pages/VehicleFormPage';
+import { VehicleIntakePage } from '../features/vehicles/pages/VehicleIntakePage';
 
 function NotFound() {
   return (
@@ -79,6 +87,42 @@ export const routes: RouteObject[] = [
             element: (
               <RequireSession permission="customers.write">
                 <EditCustomerPage />
+              </RequireSession>
+            ),
+          },
+        ],
+      },
+      {
+        path: 'vehiculos',
+        element: (
+          <RequireSession permission="customers.read">
+            <VehiclesLayout />
+          </RequireSession>
+        ),
+        children: [
+          { index: true, element: <VehiclesPage /> },
+          { path: ':id', element: <VehiclePage /> },
+          {
+            path: 'nuevo',
+            element: (
+              <RequireSession permission="customers.write">
+                <NewVehiclePage />
+              </RequireSession>
+            ),
+          },
+          {
+            path: ':id/editar',
+            element: (
+              <RequireSession permission="customers.write">
+                <EditVehiclePage />
+              </RequireSession>
+            ),
+          },
+          {
+            path: ':id/ingreso',
+            element: (
+              <RequireSession permission="workOrders.open">
+                <VehicleIntakePage />
               </RequireSession>
             ),
           },

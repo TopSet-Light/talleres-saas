@@ -92,6 +92,29 @@ it('rechaza enlaces vencidos o usados sin ofrecer el formulario', async () => {
   ).toHaveAttribute('href', '/recuperar-contrasena');
 });
 
+it('permite reintentar la revisión del enlace tras un error temporal', async () => {
+  const preview = vi
+    .fn()
+    .mockImplementation(() =>
+      json(429, { message: 'Esperá antes de reintentar.' }),
+    );
+  mockApi({
+    'GET /api/auth/me': anonymous,
+    'POST /api/auth/password/reset/preview': preview,
+  });
+  renderAt('/restablecer-contrasena#token=' + TOKEN);
+  expect(
+    await screen.findByText('Esperá antes de reintentar.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText('Nueva contraseña')).not.toBeInTheDocument();
+
+  preview.mockImplementation(() =>
+    json(200, { email: 'prueba@example.invalid' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByLabelText('Nueva contraseña')).toBeInTheDocument();
+});
+
 it('un enlace que vence al guardar deja de ofrecer el formulario', async () => {
   mockApi({
     'GET /api/auth/me': anonymous,

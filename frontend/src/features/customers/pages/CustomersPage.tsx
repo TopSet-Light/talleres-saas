@@ -5,7 +5,7 @@ import { listCustomers, type CustomerSummary } from '../api/customers';
 import { CustomerBack } from '../components/CustomerBack';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
-import { useCustomerQuery } from '../hooks/useCustomerQuery';
+import { useQuery } from '../../../shared/api/useQuery';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 
 const SEARCH_LABEL = 'Buscar por nombre, teléfono, DNI o CUIT';
@@ -16,7 +16,7 @@ export function CustomersPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const status = params.get('estado') ?? '';
-  const { result, retry } = useCustomerQuery(listCustomers, query.trim(), 250);
+  const { result, retry } = useQuery(listCustomers, query.trim(), 250);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -85,7 +85,7 @@ export function CustomersPage() {
           + Nuevo cliente
         </Link>
       )}
-      {result.status === 'loading' && <p role="status">Cargando clientes…</p>}
+      {result.status === 'loading' && <output>Cargando clientes…</output>}
       {result.status === 'error' && (
         <CustomerQueryError
           title="No pudimos cargar los clientes."
@@ -97,11 +97,11 @@ export function CustomersPage() {
         (customers.length ? (
           <CustomerResults customers={customers} search={search} />
         ) : (
-          <p className="customer-empty" role="status">
+          <output className="customer-empty">
             {query.trim() || status
               ? 'No encontramos clientes que coincidan con la búsqueda.'
               : 'Todavía no hay clientes registrados.'}
-          </p>
+          </output>
         ))}
     </main>
   );
@@ -110,10 +110,10 @@ export function CustomersPage() {
 function CustomerResults({
   customers,
   search,
-}: {
+}: Readonly<{
   customers: CustomerSummary[];
   search: string;
-}) {
+}>) {
   return (
     <div className="customer-results">
       <table aria-label="Clientes">

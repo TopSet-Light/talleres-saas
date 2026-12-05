@@ -12,11 +12,11 @@ export function RequireSession({
   permission,
   workshopOwner,
   children,
-}: {
+}: Readonly<{
   permission?: string;
   workshopOwner?: boolean;
   children: ReactNode;
-}) {
+}>) {
   const { state, reload } = useSession();
   const location = useLocation();
   if (state.status === 'loading')

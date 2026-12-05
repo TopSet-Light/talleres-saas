@@ -50,12 +50,9 @@ function readError(status: number, body: unknown) {
     typeof body === 'object' && body !== null
       ? (body as Record<string, unknown>)
       : {};
-  const message =
-    typeof data.message === 'string'
-      ? data.message
-      : status >= 500
-        ? SERVER_ERROR
-        : 'No pudimos completar la operación.';
+  let message = 'No pudimos completar la operación.';
+  if (typeof data.message === 'string') message = data.message;
+  else if (status >= 500) message = SERVER_ERROR;
   const code = typeof data.code === 'string' ? data.code : undefined;
   const fields: Record<string, string> = {};
   if (typeof data.fields === 'object' && data.fields !== null) {
@@ -75,18 +72,19 @@ export async function request<T>(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let response: Response;
   try {
+    const payload = options.body;
+    const isFormData = payload instanceof FormData;
+    let body: BodyInit | undefined;
+    if (isFormData) body = payload;
+    else if (payload !== undefined) body = JSON.stringify(payload);
+
     response = await fetch(`/api${path}`, {
       method: options.method ?? 'GET',
       headers:
-        options.body === undefined || options.body instanceof FormData
+        payload === undefined || isFormData
           ? undefined
           : { 'Content-Type': 'application/json' },
-      body:
-        options.body instanceof FormData
-          ? options.body
-          : options.body === undefined
-            ? undefined
-            : JSON.stringify(options.body),
+      body,
       credentials: 'same-origin',
       signal: controller.signal,
     });

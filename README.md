@@ -10,6 +10,8 @@ Decisiones confirmadas: base compartida con aislamiento por taller, una sucursal
 
 TS-30 incorpora la API de vehículos (VEH-01 a VEH-05 y HIS-02). El registro de ingresos y la lectura de órdenes reales se conectan con EP-04.
 
+TS-31 incorpora las pantallas de Vehículos en escritorio y móvil, con búsqueda por patente o VIN, ficha, edición, alta con titular y acceso desde Clientes.
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -45,6 +47,7 @@ frontend/
     app/                  # Rutas y layout con la sesión
     features/auth/        # Registro, login, verificación e invitación
     features/customers/   # Listado, ficha, vehículos asociados y formulario
+    features/vehicles/    # Búsqueda, ficha, historial y formularios de vehículos
     features/users/       # Gestión de empleados e invitaciones
     features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
@@ -352,6 +355,14 @@ Las rutas usan la sesión para resolver el taller. Dueño/Administrador, Recepci
 - **Advertir posibles duplicados.** El alta y la edición conservan sus respuestas 201 y 200. Si hay coincidencias, la ficha devuelta incluye `warnings: [{ code: 'POSSIBLE_DUPLICATE', matches: [...] }]`. Cada coincidencia trae `id`, `name`, `active` y `matchedFields` con los campos coincidentes. El guardado ya se realizó cuando llega la advertencia. Cada ficha conserva su propio identificador.
 
 La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo sin separadores y el email completo sin distinguir mayúsculas ni espacios exteriores. Basta que coincida uno de esos campos. Los documentos y emails vacíos se omiten. En una edición se compara la ficha resultante con las demás, incluidas las archivadas, dentro del mismo taller. Una ficha inexistente o ajena devuelve 404 en archivado e historial.
+
+## Pantallas de Vehículos (TS-31)
+
+Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en móvil. La ficha también se abre desde los vehículos asociados al cliente. Recepción y Dueño pueden crear y editar vehículos. Mecánica puede consultar. Para el alta alcanza con elegir un titular y el formulario señala los errores junto a los campos.
+
+El historial distingue un error recuperable, una consulta vacía y Órdenes de trabajo pendiente de integración. Cuando hay datos, muestra la fecha de ingreso, el identificador de la orden y el cliente registrado. **Nuevo ingreso** permite ingresar la lectura de la visita con el último kilometraje como referencia. La confirmación transaccional, el número visible de OT y la navegación a la orden quedan pendientes de EP-04.
+
+Referencias de Figma [listado de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=12-144) y [listado móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-431).
 
 ## API de vehículos
 

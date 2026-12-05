@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import { Alert } from '../../../../shared/ui/Alert';
@@ -41,21 +41,23 @@ export function LoginPage() {
   }
   const from = (location.state as { from?: string } | null)?.from ?? '/';
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const email = form.get('email');
+    const password = form.get('password');
     setSubmitting(true);
     setError(null);
     try {
       setMe(
         await login(
-          String(form.get('email') ?? ''),
-          String(form.get('password') ?? ''),
+          typeof email === 'string' ? email : '',
+          typeof password === 'string' ? password : '',
         ),
       );
-      navigate(from, { replace: true });
-    } catch (caught) {
-      setError(toApiError(caught));
+      await navigate(from, { replace: true });
+    } catch (error_) {
+      setError(toApiError(error_));
     } finally {
       setSubmitting(false);
     }

@@ -57,6 +57,8 @@ Los módulos comerciales podrán integrar su lectura mediante `CUSTOMER_HISTORY_
 
 TS-30 agrega `backend/src/modules/vehicles/` para el alta, la ficha, la búsqueda y el historial de vehículos. Comparte la proyección de ficha con la consulta de vehículos de Clientes y usa el esquema de patente y titularidad existente. EP-04 conectará su lector mediante `VEHICLE_HISTORY_READER` en el módulo de Vehículos y guardará la orden mediante `VehiclesService.recordIntake`. El [contrato de la API](../README.md#api-de-vehículos) describe los estados del historial y el límite de la transacción.
 
+TS-31 agrega `frontend/src/features/vehicles/` con las pantallas de listado, ficha, alta, edición y lectura de kilometraje de la visita. La ruta `/vehiculos` se integra con la navegación y la ficha de Clientes. El hook de consultas que usaba Clientes se comparte en `src/shared/api/useQuery.ts`.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

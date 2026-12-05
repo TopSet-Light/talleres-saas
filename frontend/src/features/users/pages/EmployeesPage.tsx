@@ -1,4 +1,10 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type SubmitEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ApiError, toApiError } from '../../../shared/api/http';
 import {
   formatDateTime,
@@ -66,19 +72,22 @@ export function EmployeesPage() {
     }
   }
 
-  async function onInvite(event: FormEvent<HTMLFormElement>) {
+  async function onInvite(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const email = String(form.get('email') ?? '');
+    const emailValue = form.get('email');
+    const email = typeof emailValue === 'string' ? emailValue : '';
+    const role = form.get('role');
     setInviteError(null);
+    if (typeof role !== 'string' || !ROLES.includes(role as Role)) {
+      setInviteError(toApiError(new Error('Seleccioná un rol válido.')));
+      return;
+    }
     setBusy('invite');
     setFeedback(null);
     try {
-      const invitation = await createInvitation(
-        email,
-        String(form.get('role')) as Role,
-      );
+      const invitation = await createInvitation(email, role as Role);
       formElement.reset();
       setFeedback(
         invitation.emailSent
@@ -126,83 +135,88 @@ export function EmployeesPage() {
       <section aria-labelledby="equipo">
         <h2 id="equipo">Equipo del taller</h2>
         <ul className="list">
-          {data.employees.map((employee) => (
-            <li
-              key={employee.id}
-              className={
-                employee.status === 'INACTIVE' ? 'row inactive' : 'row'
-              }
-            >
-              <div className="row-main">
-                <strong>
-                  {employee.name}
-                  {employee.isCurrentUser && ' (vos)'}
-                </strong>
-                <span className="muted">{employee.email}</span>
-                {employee.status === 'INACTIVE' && (
-                  <span className="badge">Acceso desactivado</span>
-                )}
-              </div>
-              {employee.isCurrentUser ? (
-                <span className="muted">{ROLE_LABELS[employee.role]}</span>
-              ) : (
-                <div className="row-actions">
-                  <label
-                    className="visually-hidden"
-                    htmlFor={`rol-${employee.id}`}
-                  >
-                    Rol de {employee.name}
-                  </label>
-                  <select
-                    id={`rol-${employee.id}`}
-                    value={employee.role}
-                    disabled={busy !== null || !canChangeRole}
-                    onChange={(event) => {
-                      const role = event.target.value as Role;
-                      void run(employee.id, async () => {
-                        await updateEmployee(employee.id, { role });
-                        return `${employee.name} ahora tiene el rol ${ROLE_LABELS[role]}.`;
-                      });
-                    }}
-                  >
-                    {ROLES.map((role) => (
-                      <option key={role} value={role}>
-                        {ROLE_LABELS[role]}
-                      </option>
-                    ))}
-                  </select>
-                  {canDeactivate && (
-                    <button
-                      type="button"
-                      className={
-                        employee.status === 'ACTIVE' ? 'danger' : 'secondary'
-                      }
-                      disabled={busy !== null}
-                      onClick={() => {
-                        if (employee.status === 'ACTIVE') {
-                          setEmployeeToDeactivate(employee);
-                          confirmation.current?.showModal();
-                        } else {
-                          void run(employee.id, async () => {
-                            await updateEmployee(employee.id, {
-                              status: 'ACTIVE',
-                            });
-                            return `Reactivaste el acceso de ${employee.name}.`;
-                          });
-                        }
-                      }}
-                    >
-                      {busy === employee.id
-                        ? 'Guardando…'
-                        : employee.status === 'ACTIVE'
-                          ? 'Desactivar acceso'
-                          : 'Reactivar acceso'}
-                    </button>
+          {data.employees.map((employee) => {
+            let accessButtonLabel = 'Reactivar acceso';
+            if (busy === employee.id) {
+              accessButtonLabel = 'Guardando…';
+            } else if (employee.status === 'ACTIVE') {
+              accessButtonLabel = 'Desactivar acceso';
+            }
+
+            return (
+              <li
+                key={employee.id}
+                className={
+                  employee.status === 'INACTIVE' ? 'row inactive' : 'row'
+                }
+              >
+                <div className="row-main">
+                  <strong>
+                    {employee.name}
+                    {employee.isCurrentUser && ' (vos)'}
+                  </strong>
+                  <span className="muted">{employee.email}</span>
+                  {employee.status === 'INACTIVE' && (
+                    <span className="badge">Acceso desactivado</span>
                   )}
                 </div>
-              )}
-            </li>
-          ))}
+                {employee.isCurrentUser ? (
+                  <span className="muted">{ROLE_LABELS[employee.role]}</span>
+                ) : (
+                  <div className="row-actions">
+                    <label
+                      className="visually-hidden"
+                      htmlFor={`rol-${employee.id}`}
+                    >
+                      Rol de {employee.name}
+                    </label>
+                    <select
+                      id={`rol-${employee.id}`}
+                      value={employee.role}
+                      disabled={busy !== null || !canChangeRole}
+                      onChange={(event) => {
+                        const role = event.target.value as Role;
+                        void run(employee.id, async () => {
+                          await updateEmployee(employee.id, { role });
+                          return `${employee.name} ahora tiene el rol ${ROLE_LABELS[role]}.`;
+                        });
+                      }}
+                    >
+                      {ROLES.map((role) => (
+                        <option key={role} value={role}>
+                          {ROLE_LABELS[role]}
+                        </option>
+                      ))}
+                    </select>
+                    {canDeactivate && (
+                      <button
+                        type="button"
+                        className={
+                          employee.status === 'ACTIVE' ? 'danger' : 'secondary'
+                        }
+                        disabled={busy !== null}
+                        onClick={() => {
+                          if (employee.status === 'ACTIVE') {
+                            setEmployeeToDeactivate(employee);
+                            confirmation.current?.showModal();
+                          } else {
+                            void run(employee.id, async () => {
+                              await updateEmployee(employee.id, {
+                                status: 'ACTIVE',
+                              });
+                              return `Reactivaste el acceso de ${employee.name}.`;
+                            });
+                          }
+                        }}
+                      >
+                        {accessButtonLabel}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
       <dialog

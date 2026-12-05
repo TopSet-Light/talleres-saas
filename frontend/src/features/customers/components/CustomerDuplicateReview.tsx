@@ -14,11 +14,11 @@ export function CustomerDuplicateReview({
   matches,
   savedTo,
   onReturn,
-}: {
+}: Readonly<{
   matches: DuplicateMatch[];
   savedTo: string;
   onReturn: () => void;
-}) {
+}>) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -62,9 +62,8 @@ export function CustomerDuplicateReview({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Ver ficha existente
+                Ver ficha existente{' '}
                 <span className="visually-hidden">
-                  {' '}
                   de {customerName(match)} (nueva pestaña)
                 </span>
               </Link>

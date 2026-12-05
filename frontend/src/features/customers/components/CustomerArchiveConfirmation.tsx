@@ -9,9 +9,9 @@ export function CustomerArchiveConfirmation({
   onCancel,
   onArchived,
 }: {
-  customer: Customer;
-  onCancel: () => void;
-  onArchived: (customer: Customer) => void;
+  readonly customer: Customer;
+  readonly onCancel: () => void;
+  readonly onArchived: (customer: Customer) => void;
 }) {
   const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState('');
@@ -27,8 +27,8 @@ export function CustomerArchiveConfirmation({
     setError('');
     try {
       onArchived(await archiveCustomer(customer.id));
-    } catch (caught) {
-      setError(toApiError(caught).message);
+    } catch (error_) {
+      setError(toApiError(error_).message);
       setArchiving(false);
     }
   }

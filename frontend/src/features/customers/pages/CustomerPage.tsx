@@ -12,7 +12,7 @@ import { CustomerBack } from '../components/CustomerBack';
 import { CustomerHistory } from '../components/CustomerHistory';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
-import { useCustomerQuery } from '../hooks/useCustomerQuery';
+import { useQuery } from '../../../shared/api/useQuery';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 
 const kilometers = new Intl.NumberFormat('es-AR');
@@ -20,18 +20,18 @@ const kilometers = new Intl.NumberFormat('es-AR');
 export function CustomerPage() {
   const { id = '' } = useParams();
   const { search, state } = useLocation();
-  const { result, retry } = useCustomerQuery(getCustomer, id);
-  const notice =
-    state?.customerSaved === 'created'
-      ? 'Cliente guardado correctamente.'
-      : state?.customerSaved === 'updated'
-        ? 'Cambios guardados correctamente.'
-        : undefined;
+  const { result, retry } = useQuery(getCustomer, id);
+  let notice: string | undefined;
+  if (state?.customerSaved === 'created') {
+    notice = 'Cliente guardado correctamente.';
+  } else if (state?.customerSaved === 'updated') {
+    notice = 'Cambios guardados correctamente.';
+  }
 
   return (
     <main className="customers-page">
       <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
-      {result.status === 'loading' && <p role="status">Cargando ficha…</p>}
+      {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
         <CustomerQueryError
           title="No pudimos cargar la ficha."
@@ -49,10 +49,10 @@ export function CustomerPage() {
 function CustomerDetail({
   profile,
   notice,
-}: {
+}: Readonly<{
   profile: Customer;
   notice?: string;
-}) {
+}>) {
   const me = useMe();
   const { search } = useLocation();
   const [customer, setCustomer] = useState(profile);
@@ -177,9 +177,11 @@ function CustomerDetail({
   );
 }
 
-function CustomerVehicles({ id }: { id: string }) {
-  const { result, retry } = useCustomerQuery(listCustomerVehicles, id);
-  const { hash } = useLocation();
+function CustomerVehicles({ id }: Readonly<{ id: string }>) {
+  const me = useMe();
+  const { result, retry } = useQuery(listCustomerVehicles, id);
+  const { hash, search } = useLocation();
+  const source = { sourceCustomerId: id, customerSearch: search };
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -194,7 +196,7 @@ function CustomerVehicles({ id }: { id: string }) {
       <h2 id="vehiculos" ref={heading} tabIndex={-1}>
         Vehículos
       </h2>
-      {result.status === 'loading' && <p role="status">Cargando vehículos…</p>}
+      {result.status === 'loading' && <output>Cargando vehículos…</output>}
       {result.status === 'error' && (
         <CustomerQueryError
           title="No pudimos cargar los vehículos."
@@ -216,10 +218,14 @@ function CustomerVehicles({ id }: { id: string }) {
                   : `${kilometers.format(vehicle.mileage)} km`;
               return (
                 <li key={vehicle.id}>
-                  <strong>
+                  <Link
+                    className="customer-vehicle-link"
+                    to={`/vehiculos/${vehicle.id}`}
+                    state={source}
+                  >
                     {name || 'Vehículo'}
                     <span className="customer-desktop"> · {plate}</span>
-                  </strong>
+                  </Link>
                   <p>
                     <span className="customer-mobile">{plate} · </span>
                     {[mileage, vehicle.active ? 'Activo' : 'Inactivo']
@@ -231,10 +237,19 @@ function CustomerVehicles({ id }: { id: string }) {
             })}
           </ul>
         ) : (
-          <p role="status">
-            Este cliente todavía no tiene vehículos asociados.
-          </p>
+          <output>Este cliente todavía no tiene vehículos asociados.</output>
         ))}
+      {me?.permissions.includes('customers.write') && (
+        <div>
+          <Link
+            className="button-link"
+            to={`/vehiculos/nuevo?cliente=${encodeURIComponent(id)}`}
+            state={source}
+          >
+            + Asociar vehículo
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

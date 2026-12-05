@@ -32,7 +32,9 @@ type Session = {
 const SessionContext = createContext<Session | null>(null);
 
 /** Conoce al usuario solo a través de /api/auth/me: la cookie no es legible desde JavaScript. */
-export function SessionProvider({ children }: { children: ReactNode }) {
+export function SessionProvider({
+  children,
+}: Readonly<{ children: ReactNode }>) {
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   // Cada cambio de sesión incrementa la versión. Una respuesta iniciada antes (por ejemplo,
   // un 401 del /auth/me inicial que llega después de un login exitoso) se descarta.

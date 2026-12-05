@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { type SubmitEvent, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import {
@@ -30,9 +30,9 @@ export function AcceptInvitationPage() {
 
 function InvitationForm({
   token,
-}: {
+}: Readonly<{
   token: ReturnType<typeof tokenFromHash>;
-}) {
+}>) {
   const [state, setState] = useState<State>(
     token
       ? { kind: 'loading' }
@@ -56,20 +56,24 @@ function InvitationForm({
       .then((invitation) => {
         if (active) setState({ kind: 'ready', invitation });
       })
-      .catch((caught) => {
-        if (active) setState({ kind: 'invalid', error: toApiError(caught) });
+      .catch((error_) => {
+        if (active) setState({ kind: 'invalid', error: toApiError(error_) });
       });
     return () => {
       active = false;
     };
   }, [token, attempt]);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
     const form = new FormData(event.currentTarget);
-    const value = (name: string) => String(form.get(name) ?? '');
-    if (value('password') !== value('passwordConfirm')) {
+    const readText = (name: string) => {
+      const value = form.get(name);
+      return typeof value === 'string' ? value : '';
+    };
+    const password = readText('password');
+    if (password !== readText('passwordConfirm')) {
       setError(
         new ApiError(400, 'Revisá los datos ingresados.', 'VALIDATION_ERROR', {
           passwordConfirm: 'Las contraseñas no coinciden.',
@@ -85,13 +89,13 @@ function InvitationForm({
         message: (
           await acceptInvitation({
             token,
-            name: value('name'),
-            password: value('password'),
+            name: readText('name'),
+            password,
           })
         ).message,
       });
-    } catch (caught) {
-      const failure = toApiError(caught);
+    } catch (error_) {
+      const failure = toApiError(error_);
       if (
         ['INVALID_TOKEN', 'INVITATION_EXPIRED', 'INVITATION_USED'].includes(
           failure.code ?? '',
@@ -107,13 +111,13 @@ function InvitationForm({
   }
 
   if (state.kind === 'invalid') {
-    const expired = state.error.code === 'INVITATION_EXPIRED';
     const used = state.error.code === 'INVITATION_USED';
-    const title = expired
-      ? 'Invitación vencida'
-      : used
-        ? 'Invitación ya utilizada'
-        : 'Invitación no disponible';
+    let title = 'Invitación no disponible';
+    if (state.error.code === 'INVITATION_EXPIRED') {
+      title = 'Invitación vencida';
+    } else if (used) {
+      title = 'Invitación ya utilizada';
+    }
     return (
       <AuthScreen
         variant="notice"

@@ -9,6 +9,7 @@ import {
   renderAt,
   TOKEN,
 } from '../../../test-utils';
+import { readWorkshopDetails } from '../components/WorkshopContactFields';
 
 afterEach(() => {
   cleanup();
@@ -117,6 +118,20 @@ it('muestra el error genérico del login', async () => {
   expect(
     await screen.findByText('Email o contraseña incorrectos.'),
   ).toBeInTheDocument();
+});
+
+it('lee los datos del taller como texto y deja vacíos los archivos y campos ausentes', () => {
+  const form = new FormData();
+  form.set('workshopName', new File(['Taller ficticio'], 'taller.txt'));
+  form.set('contactPhone', '+54 11 2345-6789');
+  form.set('locality', 'Córdoba');
+
+  expect(readWorkshopDetails(form)).toEqual({
+    workshopName: '',
+    contactPhone: '+54 11 2345-6789',
+    locality: 'Córdoba',
+    address: '',
+  });
 });
 
 it('registro: pide solo los datos del taller, muestra errores de la API y luego pide revisar el email', async () => {
@@ -288,7 +303,10 @@ it('una invitación vencida o usada muestra el motivo', async () => {
   });
   renderAt(`/invitacion#token=${'b'.repeat(43)}`);
   expect(
-    await screen.findByText('La invitación no es válida, ya se usó o venció.'),
+    await screen.findByRole('heading', { name: 'Invitación no disponible' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText('La invitación no es válida, ya se usó o venció.'),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Aceptar invitación' }),
