@@ -301,3 +301,9 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - `pnpm test` aprobó 64 pruebas de frontend y 18 de backend. También pasaron la compilación, ESLint, Prettier y `git diff --check`.
 - Se corrigió el contenedor de las alertas y se agregó una prueba que comprueba que el cliente HTTP limpia su temporizador cuando falla la serialización antes de enviar el pedido.
 - Chrome comprobó las cinco pantallas de Vehículos y la alerta de búsqueda fallida a 1440 px y 390 px, con respuestas HTTP simuladas.
+
+## Compose de producción para Coolify — 6 de diciembre de 2026
+
+- `bash scripts/test-production.sh` compiló las imágenes y levantó Nginx, NestJS y PostgreSQL real en un proyecto Docker descartable. Se verificaron las nueve migraciones, la recarga de `/clientes`, los 404 de un activo y una ruta API inexistentes, y `/api/health` con 200, 503 tras detener PostgreSQL y 200 después de recrear la base y la API. Los datos de prueba de PostgreSQL y del volumen de archivos se conservaron al recrear los contenedores.
+- Las suites en contenedores aprobaron 56/56 pruebas del frontend y 18/18 del backend en la revisión inicial. Sobre `origin/main` con TS-31 integrado, volvieron a pasar la prueba de Compose con PostgreSQL real y las 64/64 pruebas del frontend. La pantalla de estado se probó con respuestas simuladas en Vitest. La integración de Compose usó los estados HTTP reales y una clave de correo ficticia.
+- Queda pendiente verificar el enrutamiento de Traefik, la IP utilizada por el límite de autenticación, el TLS y la entrega real de Resend en Coolify.
