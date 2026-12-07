@@ -24,16 +24,16 @@ La facturación electrónica con ARCA queda para una versión posterior. En el M
 
 ## Tecnologías y decisiones
 
-| Componente              | Definición                                                            |
-| ----------------------- | --------------------------------------------------------------------- |
-| Organización            | Monorepo, confirmado por el equipo                                    |
-| Gestor                  | pnpm 10.26.2, lockfile único en la raíz                               |
-| Runtime de contenedores | Node.js 22.23.4, imagen `node:22.23.4-bookworm-slim`                  |
-| Frontend                | React 19.3.1 + Vite 7.3.7 + TypeScript 5.9                            |
-| Backend                 | NestJS 11.2.8 + Prisma 6.19.3, confirmado por el equipo               |
-| Base de datos           | Imagen oficial `postgres:17.11-bookworm`                              |
-| Entorno local           | Docker Engine + Docker Compose v2                                     |
-| Despliegue previsto     | VPS; Coolify o Dokploy pendiente de definición, fuera de esta entrega |
+| Componente              | Definición                                              |
+| ----------------------- | ------------------------------------------------------- |
+| Organización            | Monorepo, confirmado por el equipo                      |
+| Gestor                  | pnpm 10.26.2, lockfile único en la raíz                 |
+| Runtime de contenedores | Node.js 22.23.4, imagen `node:22.23.4-bookworm-slim`    |
+| Frontend                | React 19.3.1 + Vite 7.3.7 + TypeScript 5.9              |
+| Backend                 | NestJS 11.2.8 + Prisma 6.19.3, confirmado por el equipo |
+| Base de datos           | Imagen oficial `postgres:17.11-bookworm`                |
+| Entorno local           | Docker Engine + Docker Compose v2                       |
+| Despliegue previsto     | DigitalOcean con Coolify autohospedado                  |
 
 Las versiones resueltas de todas las dependencias están en `pnpm-lock.yaml`. Las imágenes fijan versión y distribución. La instalación usa `pnpm install --frozen-lockfile`. Prisma 6 mantiene su configuración de conexión en `schema.prisma`; una actualización mayor requiere revisar su configuración.
 
@@ -51,7 +51,8 @@ frontend/
     features/users/       # Gestión de empleados e invitaciones
     features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
-  Dockerfile              # Servidor Vite para desarrollo local
+  Dockerfile              # Vite en desarrollo y Nginx en producción
+  nginx.conf              # React compilado y proxy /api en producción
   vite.config.ts          # Proxy /api y recarga por polling
 backend/
   src/
@@ -73,6 +74,7 @@ backend/
   Dockerfile
 .dockerignore             # Ambos Dockerfiles compilan desde la raíz del monorepo
 docker-compose.yml
+docker-compose.prod.yml
 .env.example
 pnpm-workspace.yaml
 pnpm-lock.yaml
@@ -81,6 +83,29 @@ README.md
 ```
 
 El código de las aplicaciones va en su `src/`; las migraciones están en `backend/prisma/migrations/`. El punto 07 impide relaciones cruzadas en la base; desde el 08, la API resuelve taller y rol desde la sesión y cada módulo de negocio debe filtrar por ese taller. No se ejecuta ninguna migración para comprobar `SELECT 1`. No se crea `infra/` sin archivos que lo justifiquen.
+
+## Despliegue en Coolify
+
+En el proyecto **TS Garage**, crear una aplicación desde el repositorio Git, con build pack **Docker Compose**, directorio base `/` y archivo `/docker-compose.prod.yml`. Seleccionar una rama aprobada que incluya el archivo. Asignar `https://tsgarage.com.ar` al servicio `frontend` en su puerto interno `80`. Traefik termina HTTPS. Nginx sirve React y conserva `/api` al reenviar a NestJS. PostgreSQL usa una red privada y el stack no publica puertos directamente en el anfitrión.
+
+Agregar `tsgarage.com.ar` como zona en Cloudflare (plan Free). En NIC Argentina, delegar el dominio a los dos nameservers asignados por Cloudflare. En **DNS → Records**, agregar `A` con nombre `@`, la IPv4 pública del Droplet, TTL `Auto` y proxy **DNS only**. Esperar a que la zona figure activa y que el dominio resuelva a la IPv4 del Droplet antes de verificar el certificado público que obtiene Coolify. La landing corporativa tiene su propia zona DNS.
+
+Omitir la importación de `.env.example`. Cargar estos valores en **Environment Variables** de la aplicación de Coolify como variables de ejecución:
+
+| Variable                                    | Valor                                                                                                                                                       |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER` y `POSTGRES_DB`             | `talleres` en ambas para una base nueva                                                                                                                     |
+| `POSTGRES_PASSWORD`                         | Valor exclusivo de producción generado con `openssl rand -hex 32`, guardado en el gestor de contraseñas                                                     |
+| `APP_URL`                                   | `https://tsgarage.com.ar`                                                                                                                                   |
+| `RESEND_API_KEY`                            | Clave privada de envío del dominio verificado                                                                                                               |
+| `MAIL_FROM`                                 | Remitente de un dominio verificado en Resend. Si elegís `notificaciones.tsgarage.com.ar`, copiar en Cloudflare los DNS que indique [Resend](docs/resend.md) |
+| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Opcionales, completar ambos si se usa Google. El callback es `{APP_URL}/api/auth/google/callback`                                                           |
+
+El Compose arma `DATABASE_URL` y fija `NODE_ENV=production`, `FILES_DIR` y `TRUST_PROXY_HOPS=2`. Los dos saltos corresponden a Traefik y Nginx. Traefik debe validar las cabeceras reenviadas y agregar la IP del cliente. Mantener el registro DNS en **DNS only** si se administra en Cloudflare. Antes de agregar otro proxy externo, revisar la cadena de IPs y volver a comprobar los límites de autenticación. La publicación directa del puerto de Nginx cambiaría esta cadena.
+
+Al arrancar una única instancia de la API, Prisma aplica las migraciones versionadas con `migrate deploy` antes de aceptar solicitudes. Una migración fallida impide el arranque y queda registrada en los logs de la API. Antes de desplegar una actualización con migraciones, respaldar PostgreSQL y `workshop_files` fuera del servidor y probar su restauración. Mantener el mismo recurso de Coolify entre despliegues para conservar sus volúmenes.
+
+Después de desplegar, comprobar `curl -fsS https://tsgarage.com.ar/api/health`, abrir `/estado` y probar el recorrido de registro con una casilla controlada. Para verificar localmente el stack de producción con PostgreSQL real, ejecutar `bash scripts/test-production.sh`. La prueba crea y limpia su propio proyecto Compose con datos ficticios y usa un puerto temporal ligado a loopback.
 
 ## Arranque desde un clon limpio
 
@@ -261,7 +286,7 @@ Reglas principales:
 - Taller y rol salen siempre de la sesión o de la invitación guardada. Un id de otro taller responde 404 y los campos no previstos se rechazan con 400.
 - Las operaciones de cambio con un `Origin` distinto de `APP_URL` se rechazan con 403. Por eso la aplicación debe abrirse en la URL de `APP_URL` (en local, `http://localhost:5173`, no `127.0.0.1`).
 - El formulario de registro solo guarda una solicitud y envía el enlace: la contraseña la elige quien controla el buzón, así nadie puede apropiarse de un email ajeno. Completar un registro anula las demás solicitudes de ese email.
-- Las rutas públicas de registro, login e invitaciones admiten 10 pedidos por minuto por IP (`AUTH_RATE_LIMIT`). La IP sale de la última entrada de `X-Forwarded-For`, que agrega el proxy: la API confía en `TRUST_PROXY_HOPS` proxies (1 por defecto) y Vite reemplaza el encabezado que envía el cliente. En producción, el proxy del servidor también debe reemplazarlo. El login además se bloquea 15 minutos tras 5 intentos fallidos para un email. Los contadores viven en memoria y se reinician con la API.
+- Las rutas públicas de registro, login e invitaciones admiten 10 pedidos por minuto por IP (`AUTH_RATE_LIMIT`). La API obtiene la IP de `X-Forwarded-For` según `TRUST_PROXY_HOPS`. Vite reemplaza el encabezado que envía el cliente y usa un salto. En producción, la cadena Traefik → Nginx usa dos saltos. El login además se bloquea 15 minutos tras 5 intentos fallidos para un email. Los contadores viven en memoria y se reinician con la API.
 - Las contraseñas se guardan con Argon2id (`hash-wasm`, sin binarios nativos). Los mensajes de error no revelan si un email existe ni si pertenece a otro taller.
 - Limitación del MVP: la pertenencia única incluye las inactivas, así que un empleado dado de baja no puede sumarse a otro taller con el mismo email.
 - El registro acepta además `contactPhone`, `locality` y `address` opcionales (formulario de TS-21), que pasan a la configuración del taller al completarlo.

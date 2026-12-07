@@ -23,6 +23,7 @@ Se conserva el monorepo confirmado: frontend React + Vite + TypeScript, backend 
 ├── frontend/                         Aplicación web
 ├── backend/                          API y esquema Prisma
 ├── docker-compose.yml               Frontend, API, PostgreSQL y volumen local
+├── docker-compose.prod.yml          Despliegue en Coolify
 ├── .dockerignore                     Contexto raíz de ambos Dockerfiles
 ├── .env.example                      Variables de ejemplo sin secretos reales
 ├── .gitignore
@@ -31,7 +32,7 @@ Se conserva el monorepo confirmado: frontend React + Vite + TypeScript, backend 
 └── pnpm-lock.yaml                    Dependencias reproducibles
 ```
 
-Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al repositorio. No crear otra copia en `docs/requisitos/`. No se necesita `infra/` por ahora: Compose y los Dockerfiles existentes resuelven el entorno local. Cuando se trabaje en despliegue o backups, su configuración concreta podrá justificar esa carpeta. Tampoco hay un paquete compartido obligatorio: extraer contratos solo si hay una necesidad real, sin exponer tipos de Prisma al navegador.
+Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al repositorio. No crear otra copia en `docs/requisitos/`. La configuración de despliegue está en `docker-compose.prod.yml`, `frontend/Dockerfile` y `frontend/nginx.conf`. Los pasos para Coolify están en el [README](../README.md#despliegue-en-coolify). Extraer contratos compartidos cuando haya una necesidad real, sin exponer tipos de Prisma al navegador.
 
 ## Estado actual y crecimiento
 
@@ -66,6 +67,7 @@ Las carpetas que aparecen a continuación y no están en el repositorio son **pr
 ```text
 frontend/
 ├── Dockerfile
+├── nginx.conf                        Proxy /api y rutas React en producción
 ├── package.json
 ├── index.html
 ├── vite.config.ts                    Servidor local y proxy /api
