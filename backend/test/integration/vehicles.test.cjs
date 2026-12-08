@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const sharp = require('sharp');
 const { PrismaService } = require('../../dist/database/prisma.service');
 const {
   R2VehiclePhotoStorage,
@@ -8,6 +9,9 @@ const {
   VehiclesService,
 } = require('../../dist/modules/vehicles/vehicles.service');
 const {
+  VehiclePhotosService,
+} = require('../../dist/modules/vehicles/vehicle-photos.service');
+const {
   setup,
   Browser,
   registerOwner,
@@ -15,6 +19,17 @@ const {
 } = require('./http-helpers.cjs');
 
 const { startApi } = setup('vehicles_http');
+
+const makePhoto = (format) =>
+  sharp({ create: { width: 16, height: 16, channels: 3, background: '#456' } })
+    .toFormat(format)
+    .toBuffer();
+
+function uploadPhoto(browser, route, bytes) {
+  const body = new FormData();
+  body.append('photo', new Blob([bytes], { type: 'image/png' }), 'photo.png');
+  return browser.raw('POST', route, { body });
+}
 
 test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) => {
   const api = await startApi();
@@ -273,19 +288,11 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
       const photosRoute = `${route}/photos`;
       const storage = api.app.get(R2VehiclePhotoStorage);
       const objects = new Map();
-      const png = Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQImWNgAAAAAgAB9HFkpgAAAABJRU5ErkJggg==',
-        'base64',
+      const [png, jpeg, webp] = await Promise.all(
+        ['png', 'jpeg', 'webp'].map(makePhoto),
       );
-      const upload = (browser, bytes) => {
-        const body = new FormData();
-        body.append(
-          'photo',
-          new Blob([bytes], { type: 'image/png' }),
-          'photo.png',
-        );
-        return browser.raw('POST', photosRoute, { body });
-      };
+      const upload = (browser, bytes) =>
+        uploadPhoto(browser, photosRoute, bytes);
 
       const unavailable = await upload(reception, png);
       assert.equal(unavailable.status, 503);
@@ -293,6 +300,7 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
         (await unavailable.json()).code,
         'PHOTO_STORAGE_NOT_CONFIGURED',
       );
+      t.mock.method(storage, 'assertConfigured', () => {});
       t.mock.method(storage, 'save', async (key, content) => {
         objects.set(key, content);
       });
@@ -307,6 +315,17 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
         (await upload(reception, Buffer.from('<svg/>'))).status,
         400,
       );
+      const corruptPng = Buffer.from(png);
+      const firstImageData = corruptPng.indexOf('IDAT') + 4;
+      corruptPng[firstImageData] ^= 0xff;
+      for (const invalid of [
+        corruptPng,
+        ...[png, jpeg, webp].map((bytes) => bytes.subarray(0, -1)),
+      ]) {
+        const rejected = await upload(reception, invalid);
+        assert.equal(rejected.status, 400);
+        assert.ok((await rejected.json()).fields.photo);
+      }
       const maxSize = 2 * 1024 * 1024;
       const oversized = await upload(
         reception,
@@ -315,6 +334,10 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
       assert.equal(oversized.status, 413);
       assert.equal((await oversized.json()).code, 'FILE_TOO_LARGE');
       assert.equal(storage.save.mock.callCount(), 0);
+      assert.equal(
+        await prisma.vehiclePhoto.count({ where: { vehicleId } }),
+        0,
+      );
 
       const uploaded = await upload(reception, png);
       assert.equal(uploaded.status, 201);
@@ -344,6 +367,129 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
       assert.equal(limit.status, 201);
       assert.equal((await limit.json()).size, maxSize);
       assert.equal(objects.size, 2);
+
+      for (const [bytes, type] of [
+        [jpeg, 'image/jpeg'],
+        [webp, 'image/webp'],
+      ]) {
+        const accepted = await upload(reception, bytes);
+        assert.equal(accepted.status, 201);
+        assert.equal((await accepted.json()).contentType, type);
+      }
+    },
+  );
+
+  await t.test(
+    'conserva la clave si falla PostgreSQL tras subir a R2 y reintenta su limpieza',
+    async (t) => {
+      const photosRoute = `${route}/photos`;
+      const storage = api.app.get(R2VehiclePhotoStorage);
+      const photos = api.app.get(VehiclePhotosService);
+      const objects = new Map();
+      const png = await makePhoto('png');
+      let pending;
+      const before = (await a.get(photosRoute)).body;
+
+      t.mock.method(storage, 'assertConfigured', () => {});
+      t.mock.method(storage, 'save', async (key, content) => {
+        pending = await prisma.vehiclePhoto.findUniqueOrThrow({
+          where: { objectKey: key },
+        });
+        assert.equal(pending.status, 'PENDING');
+        const removalCount = storage.remove.mock.callCount();
+        await photos.reconcilePendingUploads();
+        assert.equal(storage.remove.mock.callCount(), removalCount);
+        objects.set(key, content);
+      });
+      let failCleanup = true;
+      t.mock.method(storage, 'remove', async (key) => {
+        if (failCleanup) throw new Error('R2 temporalmente inaccesible');
+        objects.delete(key);
+      });
+      let failStage = true;
+      let failConfirm = false;
+      let loseConfirmation = false;
+      photos.prisma = prisma.$extends({
+        query: {
+          vehiclePhoto: {
+            create({ args, query }) {
+              if (failStage)
+                throw new Error('PostgreSQL temporalmente inaccesible');
+              return query(args);
+            },
+            async update({ args, query }) {
+              if (failConfirm)
+                throw new Error('PostgreSQL temporalmente inaccesible');
+              const result = await query(args);
+              if (loseConfirmation)
+                throw new Error('Se perdió la respuesta de PostgreSQL');
+              return result;
+            },
+            findUnique({ args, query }) {
+              if (failConfirm)
+                throw new Error('PostgreSQL temporalmente inaccesible');
+              return query(args);
+            },
+          },
+        },
+      });
+      t.after(() => {
+        photos.prisma = prisma;
+      });
+      const dbDownBeforeUpload = await uploadPhoto(reception, photosRoute, png);
+      assert.equal(dbDownBeforeUpload.status, 503);
+      assert.equal(storage.save.mock.callCount(), 0);
+
+      failStage = false;
+      failConfirm = true;
+      const dbDownAfterUpload = await uploadPhoto(reception, photosRoute, png);
+      assert.equal(dbDownAfterUpload.status, 503);
+      assert.equal(
+        (await dbDownAfterUpload.json()).code,
+        'PHOTO_STORAGE_UNAVAILABLE',
+      );
+      failConfirm = false;
+
+      const where = { id: pending.id };
+      assert.ok(objects.has(pending.objectKey));
+      assert.equal(
+        (await prisma.vehiclePhoto.findUniqueOrThrow({ where })).status,
+        'PENDING',
+      );
+      assert.deepEqual((await a.get(photosRoute)).body, before);
+      assert.equal((await a.get(`${photosRoute}/${pending.id}`)).status, 404);
+
+      const expire = () =>
+        prisma.vehiclePhoto.update({
+          where,
+          data: { cleanupAfter: new Date(0) },
+        });
+      await expire();
+      await photos.reconcilePendingUploads();
+      assert.ok(objects.has(pending.objectKey));
+      assert.equal(
+        (await prisma.vehiclePhoto.findUniqueOrThrow({ where })).status,
+        'DELETING',
+      );
+
+      failCleanup = false;
+      await expire();
+      await Promise.all([
+        photos.reconcilePendingUploads(),
+        photos.reconcilePendingUploads(),
+      ]);
+      assert.equal(storage.remove.mock.callCount(), 2);
+      assert.equal(await prisma.vehiclePhoto.findUnique({ where }), null);
+      assert.equal(objects.size, 0);
+      assert.deepEqual((await a.get(photosRoute)).body, before);
+
+      loseConfirmation = true;
+      const alreadyConfirmed = await uploadPhoto(reception, photosRoute, png);
+      assert.equal(alreadyConfirmed.status, 201);
+      assert.equal((await alreadyConfirmed.json()).id, pending.id);
+      await photos.reconcilePendingUploads();
+      assert.ok(objects.has(pending.objectKey));
+      assert.equal(storage.remove.mock.callCount(), 2);
     },
   );
 

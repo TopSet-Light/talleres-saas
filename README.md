@@ -14,6 +14,8 @@ TS-31 incorpora las pantallas de Vehículos en escritorio y móvil, con búsqued
 
 TS-33 incorpora la edición de observaciones, las fotos y el cambio de titular desde la ficha de Vehículos.
 
+TS-34 incorpora el alta y la consulta de órdenes de trabajo en la API (EP-04, OT-01 a OT-03).
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -67,6 +69,7 @@ backend/
     modules/users/        # Empleados e invitaciones
     modules/customers/    # Clientes y consulta de vehículos asociados
     modules/vehicles/     # Alta, edición, búsqueda e historial de vehículos
+    modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
   test/integration/       # Datos y acceso HTTP contra PostgreSQL real
   prisma/schema.prisma    # Taller, usuarios, acceso, cliente, vehículo y titularidad
@@ -346,7 +349,7 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 - Los textos vacíos se guardan como `null`. `quoteValidityDays` va de 1 a 365.
 - Los prefijos admiten hasta 10 letras mayúsculas o guiones, **sin dígitos**, para que el número visible sea inequívoco: con dígitos, `OT-1` + 0001 y `OT-` + 10001 darían el mismo `OT-10001`. La regla se valida en la API y en SQL.
 - `next` no puede ser menor que el valor actual, para no repetir números. Los errores llegan por campo, por ejemplo `numbering.workOrder.next`.
-- **Numeración:** los correlativos son por taller y por tipo. Los futuros módulos de órdenes y presupuestos los asignan con `NumberingService.allocate` dentro de la transacción del alta: un `UPDATE` atómico que no repite números entre altas simultáneas y no consume número si la transacción se revierte. El formato visible es prefijo más al menos 4 dígitos, por ejemplo `OT-0042`.
+- **Numeración.** Los correlativos son por taller y tipo de documento. El alta de órdenes usa `NumberingService.allocate` en la misma transacción para asignar un número distinto a cada alta simultánea y devolver el correlativo si la transacción se revierte. El formato visible combina el prefijo con al menos cuatro dígitos, como `OT-0042`.
 - **Logo:** se sube como `multipart/form-data` en el campo `logo`. Acepta PNG, JPEG o WebP de hasta 2 MB, validados por el contenido del archivo y no por el nombre (SVG se rechaza). Más grande responde 413 con `code: FILE_TOO_LARGE`. Se guarda en el volumen privado `workshop_files` (`FILES_DIR`), nunca como archivo estático: la API lo entrega con `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`, y un taller no puede leer el de otro. Reemplazarlo o borrarlo elimina el archivo anterior. El volumen debe respaldarse junto con la base de datos.
 
 ## Clientes en la aplicación
@@ -426,9 +429,11 @@ El cambio de titular y el cierre y apertura de períodos ocurren en la misma esc
 
 - `POST /api/vehicles/:id/photos` admite un archivo por solicitud en `multipart/form-data`, campo `photo`, con permiso `customers.write`. Devuelve 201 con `id`, `contentType`, `size` en bytes y `createdAt`.
 - `GET /api/vehicles/:id/photos` lista esos metadatos para usuarios con `customers.read`. `GET /api/vehicles/:id/photos/:photoId` devuelve la imagen con ese mismo permiso y sin caché.
-- El servidor detecta JPEG, PNG y WebP por la firma del archivo y admite hasta **2 MB (2.097.152 bytes) inclusive**. Un formato no admitido devuelve 400, el exceso de tamaño devuelve 413 y los recursos ajenos devuelven 404. La ficha de vehículos usa estas rutas desde TS-33.
+- El servidor verifica la firma, el cierre del archivo y la decodificación de JPEG, PNG y WebP. Admite hasta **2 MB (2.097.152 bytes) inclusive** y **24 megapíxeles decodificados**. Una imagen dañada, truncada o en un formato incompatible devuelve 400. Una foto que supera el tamaño en bytes devuelve 413 y un recurso ajeno devuelve 404. La ficha de vehículos usa estas rutas desde TS-33.
 
 La API conserva los metadatos y la clave privada del objeto en PostgreSQL y escribe el archivo en un bucket privado de Cloudflare R2 Standard. Creá un bucket para cada entorno que necesite fotos, mantené deshabilitados el acceso `r2.dev` y los dominios públicos, y usá un token **Object Read & Write** limitado a ese bucket. Cargá `R2_ACCOUNT_ID`, `R2_VEHICLE_PHOTOS_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en el entorno privado de la API. Con las cuatro variables vacías, la carga devuelve 503 y el resto de la API puede iniciar. [Credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/)
+
+Cada carga se registra como pendiente antes de escribir en R2 y se vuelve visible cuando PostgreSQL confirma el alta. Con R2 configurado, la API revisa las cargas pendientes al arrancar y cada minuto. Si una carga sigue pendiente después de cinco minutos, elimina el objeto y luego el registro. Si PostgreSQL o R2 están indisponibles, vuelve a intentar la limpieza en un ciclo posterior. Aplicar `202612080002_vehicle_photo_uploads` conserva como disponibles las fotos registradas previamente.
 
 Para habilitar la funcionalidad local con Docker Compose, compilá la API y aplicá la migración que agrega la tabla de metadatos antes de iniciar el contenedor nuevo:
 
@@ -440,7 +445,24 @@ docker compose up -d --no-deps api
 
 Mientras EP-04 esté pendiente, `workOrders` devuelve `{ "status": "unavailable" }`. Con el lector de Órdenes integrado, devolverá `{ "status": "available", "items": [...] }`, con `items: []` cuando no haya historial. Cada ítem contiene el ID de la OT en `id`, el cliente registrado al ingreso en `customerId`, la fecha ISO de ingreso en `receivedAt` y la lectura de ese ingreso en `mileage`. El lector recibe el contexto de acceso y el ID del vehículo, y debe filtrar por ambos.
 
-EP-04 puede usar `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. La función que guarda la OT recibe el cliente transaccional de Prisma, el taller de la sesión, el vehículo y el kilometraje. Si la escritura falla, PostgreSQL revierte la actualización de la ficha.
+TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. Los lectores de historial de clientes y vehículos quedan pendientes de integración.
+
+## API de órdenes de trabajo
+
+TS-34 cubre OT-01 a OT-03. Dueño/Administrador y Recepción pueden abrir órdenes con `workOrders.open`. Dueño/Administrador, Recepción y Mecánico pueden consultar con `workOrders.read`.
+
+| Método y ruta              | Resultado                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| `POST /api/work-orders`    | Devuelve 201 con la orden creada en estado `RECEIVED` (Ingresado).                                 |
+| `GET /api/work-orders/:id` | Devuelve 200 con la orden del taller autenticado. Devuelve 404 si la orden es ajena o inexistente. |
+
+Para el alta, enviá `customerId` o un objeto `customer` con los mismos campos de `POST /api/customers`. Enviá también `vehicleId` o un objeto `vehicle` con los datos opcionales `plate`, `brand`, `model`, `year` y `vin`. Un vehículo nuevo queda a nombre del cliente indicado. Para un vehículo existente, la OT registra el cliente del ingreso y conserva la titularidad vigente.
+
+El cuerpo requiere `mileage` como entero entre 0 y 2147483647 y `reportedIssue` como texto de hasta 2000 caracteres. `receivedAt` acepta fecha y hora ISO 8601 con segundos y zona horaria, por ejemplo `2026-12-08T08:30:00-03:00`. Si se omite, usa la hora de recepción de la solicitud. Los datos inválidos devuelven 400 con errores por campo. Los identificadores de clientes o vehículos ajenos se tratan como fichas inexistentes y devuelven 404.
+
+La respuesta incluye `id`, `number`, `status`, `customerId`, `vehicleId`, `createdById`, `receivedAt`, `mileage`, `reportedIssue` y `createdAt`. El alta puede incluir las advertencias de duplicados si se creó un cliente. El número visible se conserva aunque cambie el prefijo del taller. Cada OT guarda su kilometraje histórico y la ficha del vehículo refleja la última escritura del ingreso. PostgreSQL revierte el número, las fichas nuevas, la titularidad inicial y el kilometraje si falla la creación de la OT.
+
+Aplicá la migración `202612080001_work_orders` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar las rutas.
 
 ## CI y pull requests en GitHub
 

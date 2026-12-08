@@ -77,12 +77,19 @@ export class CustomersService {
     private readonly historyReaders: CustomerHistoryReaders = {},
   ) {}
 
-  create({ workshopId }: Access, dto: CreateCustomerDto) {
-    return this.saveWithDuplicateWarnings(workshopId, (tx) =>
-      tx.customer.create({
-        data: { ...dto, workshopId },
-        select: profile,
-      }),
+  create(
+    { workshopId }: Access,
+    dto: CreateCustomerDto,
+    tx?: Prisma.TransactionClient,
+  ) {
+    return this.saveWithDuplicateWarnings(
+      workshopId,
+      (tx) =>
+        tx.customer.create({
+          data: { ...dto, workshopId },
+          select: profile,
+        }),
+      tx,
     );
   }
 
@@ -114,8 +121,12 @@ export class CustomersService {
     `;
   }
 
-  async get({ workshopId }: Access, id: string) {
-    const customer = await this.prisma.customer.findUnique({
+  async get(
+    { workshopId }: Access,
+    id: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const customer = await db.customer.findUnique({
       where: { workshopId_id: { workshopId, id } },
       select: profile,
     });
@@ -187,24 +198,26 @@ export class CustomersService {
   private saveWithDuplicateWarnings(
     workshopId: string,
     save: (tx: Prisma.TransactionClient) => Promise<CustomerProfile>,
+    transaction?: Prisma.TransactionClient,
   ) {
-    return this.prisma.$transaction(
-      async (tx) => {
-        // Serializa altas y ediciones del taller. La segunda escritura concurrente
-        // compara contra lo que la primera ya guardó.
-        await tx.$queryRaw`
+    const saveAndCheck = async (tx: Prisma.TransactionClient) => {
+      // Serializa altas y ediciones del taller. La segunda escritura concurrente
+      // compara contra lo que la primera ya guardó.
+      await tx.$queryRaw`
           SELECT id FROM taller WHERE id = ${workshopId}::uuid FOR NO KEY UPDATE
         `;
-        const customer = await save(tx);
-        const matches = await this.findDuplicates(tx, workshopId, customer);
-        if (!matches.length) return customer;
-        return {
-          ...customer,
-          warnings: [{ code: 'POSSIBLE_DUPLICATE', matches }],
-        };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-    );
+      const customer = await save(tx);
+      const matches = await this.findDuplicates(tx, workshopId, customer);
+      if (!matches.length) return customer;
+      return {
+        ...customer,
+        warnings: [{ code: 'POSSIBLE_DUPLICATE', matches }],
+      };
+    };
+    if (transaction) return saveAndCheck(transaction);
+    return this.prisma.$transaction(saveAndCheck, {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+    });
   }
 
   private findDuplicates(

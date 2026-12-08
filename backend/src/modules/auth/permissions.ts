@@ -17,6 +17,7 @@ export const PERMISSIONS = {
   'customers.read': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'customers.write': ['OWNER', 'RECEPTION'],
   'workOrders.open': ['OWNER', 'RECEPTION'],
+  'workOrders.read': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'workOrders.diagnose': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'inventory.consume': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'pricing.manage': ['OWNER', 'RECEPTION'],
