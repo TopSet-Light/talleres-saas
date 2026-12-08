@@ -28,17 +28,28 @@ enum DocumentKind {
   ESTIMATE
 }
 
+enum WorkOrderStatus {
+  RECEIVED
+}
+
+enum VehiclePhotoStatus {
+  PENDING
+  READY
+  DELETING
+}
+
 // `name` es el nombre comercial; los demás datos comerciales están en WorkshopSettings.
 model Workshop {
-  id          String       @id @default(uuid()) @db.Uuid
-  name        String       @db.VarChar(160)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  id          String              @id @default(uuid()) @db.Uuid
+  name        String              @db.VarChar(160)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   memberships Membership[]
   customers   Customer[]
   vehicles    Vehicle[]
   invitations Invitation[]
   settings    WorkshopSettings?
   numbering   DocumentNumbering[]
+  workOrders  WorkOrder[]
 
   @@map("taller")
 }
@@ -62,16 +73,17 @@ model User {
 }
 
 model Membership {
-  id              String           @id @default(uuid()) @db.Uuid
-  workshopId      String           @map("taller_id") @db.Uuid
+  id                String           @id @default(uuid()) @db.Uuid
+  workshopId        String           @map("taller_id") @db.Uuid
   // MVP: una sola pertenencia por usuario, incluso si está inactiva.
-  userId          String           @unique @map("usuario_id") @db.Uuid
-  role            Role
-  status          MembershipStatus @default(ACTIVE)
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  workshop        Workshop         @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  user            User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sentInvitations Invitation[]
+  userId            String           @unique @map("usuario_id") @db.Uuid
+  role              Role
+  status            MembershipStatus @default(ACTIVE)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  workshop          Workshop         @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sentInvitations   Invitation[]
+  createdWorkOrders WorkOrder[]
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -94,6 +106,7 @@ model Customer {
   workshop         Workshop           @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   vehicles         Vehicle[]
   ownershipHistory VehicleOwnership[]
+  workOrders       WorkOrder[]
 
   @@unique([workshopId, id])
   @@index([workshopId, phone])
@@ -119,6 +132,7 @@ model Vehicle {
   customer         Customer           @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   ownershipHistory VehicleOwnership[]
   photos           VehiclePhoto[]
+  workOrders       WorkOrder[]
 
   // El índice parcial de patente activa y los triggers están en SQL versionado.
   @@unique([workshopId, id])
@@ -127,17 +141,47 @@ model Vehicle {
   @@map("vehiculo")
 }
 
+model WorkOrder {
+  id            String          @id @default(uuid()) @db.Uuid
+  workshopId    String          @map("taller_id") @db.Uuid
+  customerId    String          @map("cliente_id") @db.Uuid
+  vehicleId     String          @map("vehiculo_id") @db.Uuid
+  createdById   String          @map("creada_por_id") @db.Uuid
+  sequence      Int             @map("correlativo")
+  number        String          @map("numero") @db.VarChar(20)
+  status        WorkOrderStatus @default(RECEIVED) @map("estado")
+  receivedAt    DateTime        @map("ingreso_at") @db.Timestamptz(3)
+  mileage       Int
+  reportedIssue String          @map("problema_informado")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  workshop      Workshop        @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer      Customer        @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle       Vehicle         @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     Membership      @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, id])
+  @@unique([workshopId, sequence])
+  @@unique([workshopId, number])
+  @@index([workshopId, vehicleId])
+  @@index([workshopId, customerId])
+  @@index([workshopId, createdById])
+  @@map("orden_trabajo")
+}
+
 model VehiclePhoto {
-  id          String   @id @default(uuid()) @db.Uuid
-  workshopId  String   @map("taller_id") @db.Uuid
-  vehicleId   String   @map("vehiculo_id") @db.Uuid
-  objectKey   String   @unique @map("clave_objeto") @db.VarChar(200)
-  contentType String   @map("tipo_contenido") @db.VarChar(20)
-  size        Int      @map("bytes")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  vehicle     Vehicle  @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  id           String             @id @default(uuid()) @db.Uuid
+  workshopId   String             @map("taller_id") @db.Uuid
+  vehicleId    String             @map("vehiculo_id") @db.Uuid
+  objectKey    String             @unique @map("clave_objeto") @db.VarChar(200)
+  contentType  String             @map("tipo_contenido") @db.VarChar(20)
+  size         Int                @map("bytes")
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  status       VehiclePhotoStatus @default(READY) @map("estado")
+  cleanupAfter DateTime?          @map("limpieza_desde") @db.Timestamptz(3)
+  vehicle      Vehicle            @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([workshopId, vehicleId, createdAt, id])
+  @@index([cleanupAfter])
   @@map("foto_vehiculo")
 }
 

@@ -109,6 +109,9 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             seventh,
             '202611180003_google_registration',
             '202611220001_review_ts21_integrity',
+            '202612070001_vehicle_photos',
+            '202612080001_work_orders',
+            '202612080002_vehicle_photo_uploads',
           ],
         );
       },
@@ -268,6 +271,13 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
         await mainUpgrade.$executeRaw`INSERT INTO registro_google (id, token_hash, sub, email, nombre_dueno, expira_at, usada_at)
         VALUES (${oldId}::uuid, ${'b'.repeat(64)}, 'sub-anterior', 'anterior@gmail.com', 'Dueña anterior', ${expiry}, ${expiry})`;
 
+        copyMigration('202611220001_review_ts21_integrity');
+        copyMigration('202612070001_vehicle_photos');
+        deploy('main_upgrade', schemaFile);
+        const oldPhotoId = randomUUID();
+        await mainUpgrade.$executeRaw`INSERT INTO foto_vehiculo (id, taller_id, vehiculo_id, clave_objeto, tipo_contenido, bytes)
+        VALUES (${oldPhotoId}::uuid, ${ids.workshopA}::uuid, ${ids.vehicleA}::uuid, 'foto-de-prueba.png', 'image/png', 100)`;
+
         deploy('main_upgrade');
         deploy('main_upgrade');
         const after =
@@ -297,6 +307,11 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
         assert.equal(old.createdAt.getTime(), expiry.getTime() - 30 * 60000);
         assert.deepEqual(old.usedAt, expiry);
         assert.deepEqual(old.expiresAt, expiry);
+        const oldPhoto = await mainUpgrade.vehiclePhoto.findUniqueOrThrow({
+          where: { id: oldPhotoId },
+        });
+        assert.equal(oldPhoto.status, 'READY');
+        assert.equal(oldPhoto.cleanupAfter, null);
         const duplicates =
           await mainUpgrade.$queryRaw`SELECT table_name, column_name FROM information_schema.columns
         WHERE table_schema = 'main_upgrade' AND (

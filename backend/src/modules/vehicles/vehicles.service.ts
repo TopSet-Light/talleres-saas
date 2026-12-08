@@ -93,9 +93,10 @@ export class VehiclesService {
   async create(
     { workshopId }: Access,
     { customerId, ...dto }: CreateVehicleDto,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     try {
-      return await this.prisma.vehicle.create({
+      return await db.vehicle.create({
         data: {
           ...dto,
           workshop: { connect: { id: workshopId } },
@@ -264,6 +265,7 @@ export class VehiclesService {
       tx: Prisma.TransactionClient,
       intake: VehicleIntake,
     ) => Promise<T>,
+    transaction?: Prisma.TransactionClient,
   ) {
     if (!hasPermission(access.role, 'workOrders.open')) {
       throw new ForbiddenException({
@@ -278,7 +280,7 @@ export class VehiclesService {
       });
     }
     const { workshopId } = access;
-    return this.prisma.$transaction(async (tx) => {
+    const save = async (tx: Prisma.TransactionClient) => {
       // El UPDATE toma el bloqueo de la ficha y serializa los ingresos del vehículo.
       const { count } = await tx.vehicle.updateMany({
         where: { workshopId, id: vehicleId },
@@ -286,6 +288,7 @@ export class VehiclesService {
       });
       if (!count) throw vehicleNotFound();
       return saveIntake(tx, { workshopId, vehicleId, mileage });
-    });
+    };
+    return transaction ? save(transaction) : this.prisma.$transaction(save);
   }
 }

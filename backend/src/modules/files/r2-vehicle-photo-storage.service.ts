@@ -36,6 +36,14 @@ export class R2VehiclePhotoStorage {
     });
   }
 
+  get isConfigured() {
+    return Boolean(this.client && this.bucket);
+  }
+
+  assertConfigured() {
+    this.connection();
+  }
+
   private connection() {
     if (!this.client || !this.bucket) {
       throw new ServiceUnavailableException({

@@ -79,13 +79,17 @@ En Acceso, `pages/local/` agrupa el ingreso por email y contraseña, el registro
 
 Los módulos comerciales podrán integrar su lectura mediante `CUSTOMER_HISTORY_READERS`. Clientes verifica la ficha con el taller de la sesión antes de invocar a cada lector. Cada lector recibe el contexto autenticado y el ID del cliente para aplicar los permisos de su módulo y limitar la consulta a ese cliente y taller.
 
-TS-30 agrega `backend/src/modules/vehicles/` para el alta, la ficha, la búsqueda y el historial de vehículos. Comparte la proyección de ficha con la consulta de vehículos de Clientes y usa el esquema de patente y titularidad existente. EP-04 conectará su lector mediante `VEHICLE_HISTORY_READER` en el módulo de Vehículos y guardará la orden mediante `VehiclesService.recordIntake`. El [contrato de la API](../README.md#api-de-vehículos) describe los estados del historial y el límite de la transacción.
+TS-30 agrega `backend/src/modules/vehicles/` para el alta, la ficha, la búsqueda y el historial de vehículos. Comparte la proyección de ficha con la consulta de vehículos de Clientes y usa el esquema de patente y titularidad existente. EP-04 prevé conectar su lector mediante `VEHICLE_HISTORY_READER` en el módulo de Vehículos. El [contrato de la API](../README.md#api-de-vehículos) describe los estados del historial.
 
 TS-32 mantiene las observaciones, los períodos de titularidad y las rutas de fotos en `backend/src/modules/vehicles/`. `backend/src/modules/files/` contiene el adaptador de R2 y el detector de formato compartido con los logos. La tabla `foto_vehiculo` guarda metadatos y vincula cada objeto al vehículo y al taller. [Contrato de fotos y configuración](../README.md#fotos-de-vehículos-ts-32)
 
 TS-31 agrega `frontend/src/features/vehicles/` con las pantallas de listado, ficha, alta, edición y lectura de kilometraje de la visita. La ruta `/vehiculos` se integra con la navegación y la ficha de Clientes. El hook de consultas que usaba Clientes se comparte en `src/shared/api/useQuery.ts`.
 
 TS-33 incorpora las secciones de observaciones, fotos y titularidad en `frontend/src/features/vehicles/components/`. El alta y el cambio de titular comparten el selector de clientes. Las miniaturas se cargan desde la ruta privada de la API con la sesión del navegador.
+
+La API valida la decodificación de las fotos con Sharp en `backend/src/modules/vehicles/vehicle-photo-image.ts`. El servicio de fotos registra los intentos de carga en `foto_vehiculo` antes de escribir en R2 y retira las cargas interrumpidas cuando se recuperan PostgreSQL y R2.
+
+TS-34 incorpora `backend/src/modules/work-orders/` y la tabla `orden_trabajo`. El alta coordina los servicios de Clientes y Vehículos, `VehiclesService.recordIntake` y `NumberingService.allocate` dentro de una transacción. Las claves compuestas de PostgreSQL vinculan el cliente, el vehículo y el creador con el mismo taller de la orden. [Contrato de la API de órdenes de trabajo](../README.md#api-de-órdenes-de-trabajo)
 
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 

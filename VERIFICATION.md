@@ -307,3 +307,16 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - `bash scripts/test-production.sh` compiló las imágenes y levantó Nginx, NestJS y PostgreSQL real en un proyecto Docker descartable. Se verificaron las nueve migraciones, la recarga de `/clientes`, los 404 de un activo y una ruta API inexistentes, y `/api/health` con 200, 503 tras detener PostgreSQL y 200 después de recrear la base y la API. Los datos de prueba de PostgreSQL y del volumen de archivos se conservaron al recrear los contenedores.
 - Las suites en contenedores aprobaron 56/56 pruebas del frontend y 18/18 del backend en la revisión inicial. Sobre `origin/main` con TS-31 integrado, volvieron a pasar la prueba de Compose con PostgreSQL real y las 64/64 pruebas del frontend. La pantalla de estado se probó con respuestas simuladas en Vitest. La integración de Compose usó los estados HTTP reales y una clave de correo ficticia.
 - Queda pendiente verificar el enrutamiento de Traefik, la IP utilizada por el límite de autenticación, el TLS y la entrega real de Resend en Coolify.
+
+## TS-34 · Ingreso de vehículos y órdenes de trabajo · 8 de diciembre de 2026
+
+- En macOS con Node.js 22.23.4 y pnpm 10.26.2 pasaron la instalación con lockfile congelado, la validación de Prisma con URL ficticia, el chequeo de tipos del frontend, la compilación, ESLint, Prettier y `git diff --check`.
+- `pnpm test` aprobó 67 pruebas del frontend y 18 del backend.
+- `pnpm --filter backend test:data` aprobó 89 pruebas contra PostgreSQL 17.11 descartable. Incluye instalación y reaplicación de migraciones, permisos de lectura y alta, aislamiento entre dos talleres, altas concurrentes y reversión del correlativo, fichas, titularidad y kilometraje ante un fallo real al insertar la OT.
+- La migración `202612080001_work_orders` se aplicó únicamente en las bases de prueba descartables.
+
+### Correcciones de fotos de vehículos
+
+- `pnpm --filter backend test:data` aprobó 90 pruebas. Los casos HTTP usan PostgreSQL descartable, simulan las fallas puntuales de confirmación y sustituyen R2 por almacenamiento en memoria. Se verificaron el registro previo a la subida, la invisibilidad de las cargas pendientes, el reintento de limpieza y la conservación de fotos cuya confirmación ya se había guardado.
+- La API aceptó muestras válidas de JPEG, PNG y WebP, y rechazó los tres formatos con el último byte truncado. También rechazó un PNG con datos de imagen corruptos y aceptó una carga de exactamente 2 MB.
+- La prueba de migración verificó que una foto anterior conserva su disponibilidad. La imagen Linux de la API se construyó correctamente y decodificó una foto con Sharp dentro del contenedor.

@@ -41,7 +41,7 @@ function NullableText(
   );
 }
 
-export class UpdateVehicleDto {
+export class VehicleIntakeDetailsDto {
   @NullableText('patente', 20, normalizePlate)
   @Matches(/^[A-Z0-9]+$/, { message: 'Ingresá una patente alfanumérica.' })
   plate?: string | null;
@@ -60,7 +60,9 @@ export class UpdateVehicleDto {
 
   @NullableText('VIN o chasis', 30, (text) => text.toUpperCase())
   vin?: string | null;
+}
 
+export class UpdateVehicleDto extends VehicleIntakeDetailsDto {
   @IsOptional()
   @IsInt({ message: 'Ingresá el kilometraje como un número entero.' })
   @Min(0, { message: 'El kilometraje debe ser mayor o igual a cero.' })
