@@ -326,3 +326,21 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - `pnpm build`, `pnpm test`, ESLint, Prettier y `git diff --check` aprobados. Pasaron 70 pruebas del frontend y 18 del backend.
 - Las pruebas del frontend cubren búsqueda y selección de fichas, alta conjunta, referencia de kilometraje, conservación de los datos ante una validación fallida, bloqueo de envíos repetidos y acceso de Mecánico a la ficha.
 - Chrome verificó el recorrido desde Inicio hasta la confirmación y la recarga de la ficha a 1440 y 390 px con respuestas HTTP simuladas. Se comprobaron las vistas contra los marcos de Figma y se reutilizaron los cuatro íconos existentes de navegación tras verificar que coinciden con los archivos del diseño.
+
+## TS-36 · Gestión operativa, tablero e historial de estados · 8 de diciembre de 2026
+
+Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+
+- Pasaron el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier y `git diff --check`.
+- `pnpm test` aprobó 70 pruebas del frontend y 21 del backend. Las 3 nuevas del backend cubren estados, transiciones y roles.
+- `pnpm --filter backend test:data` aprobó 99 pruebas contra PostgreSQL descartable. Cubren:
+  - la actualización desde órdenes existentes, con su historial inicial, y los rechazos de triggers y CHECK;
+  - el diagnóstico separado del problema informado;
+  - la asignación solo de mecánicos activos del taller;
+  - el recorrido completo de estados, con historial por usuario y observación, y los rechazos sin efectos;
+  - dos cambios simultáneos sobre el mismo estado, donde uno gana y el otro recibe 409;
+  - el tablero con filtros y la visibilidad del Mecánico, en dos talleres;
+  - los ítems idempotentes, con reintentos secuenciales y simultáneos, y su anulación;
+  - el bloqueo de órdenes entregadas.
+- Las migraciones `202612080003_work_order_statuses` y `202612080004_work_order_management` se aplicaron solo en bases descartables.
+- No se probó con un navegador: el frontend de TS-36 queda a cargo de otra persona.

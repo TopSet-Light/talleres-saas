@@ -453,7 +453,7 @@ TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la
 
 Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla.
 
-Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. Dueño/Administrador, Recepción y Mecánico pueden abrir una ficha desde su URL. El tablero queda para la etapa de gestión operativa.
+Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. Dueño/Administrador, Recepción y Mecánico pueden abrir una ficha desde su URL. El tablero tiene su API en TS-36 y la pantalla está pendiente.
 
 Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-126), [ingreso móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=9-152), [ficha en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-239) y [ficha móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-148).
 
@@ -473,6 +473,76 @@ El cuerpo requiere `mileage` como entero entre 0 y 2147483647 y `reportedIssue` 
 La respuesta incluye `id`, `number`, `status`, `customerId`, `vehicleId`, `createdById`, `receivedAt`, `mileage`, `reportedIssue` y `createdAt`. El alta puede incluir las advertencias de duplicados si se creó un cliente. El número visible se conserva aunque cambie el prefijo del taller. Cada OT guarda su kilometraje histórico y la ficha del vehículo refleja la última escritura del ingreso. PostgreSQL revierte el número, las fichas nuevas, la titularidad inicial y el kilometraje si falla la creación de la OT.
 
 Aplicá la migración `202612080001_work_orders` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar las rutas.
+
+### Gestión operativa (TS-36)
+
+TS-36 cubre OT-04 a OT-08, OT-12, OT-13 y HIS-03, solo en el backend. Las reglas y su justificación están en [0003 · Gestión operativa de la OT](docs/decisiones/0003-gestion-operativa-ot.md).
+
+Resumen de reglas:
+
+- Hay ocho estados.
+- El Mecánico hace las transiciones técnicas. Dueño y Recepción hacen también las de gestión: aprobación, cancelación, entrega y reapertura.
+- El Mecánico ve sus órdenes y las que no tienen mecánico.
+- Las órdenes de otro taller o asignadas a otro mecánico responden 404.
+
+| Método y ruta                                  | Permiso               | Resultado                                                             |
+| ---------------------------------------------- | --------------------- | --------------------------------------------------------------------- |
+| `GET /api/work-orders`                         | `workOrders.read`     | 200 con `{ items, truncated }` para el tablero.                       |
+| `PUT /api/work-orders/:id/diagnosis`           | `workOrders.diagnose` | 200 con la ficha. Guarda el diagnóstico y las observaciones técnicas. |
+| `PUT /api/work-orders/:id/mechanic`            | `workOrders.assign`   | 200 con la ficha. Asigna o quita el mecánico. Solo Dueño y Recepción. |
+| `POST /api/work-orders/:id/status`             | `workOrders.diagnose` | 200 con la ficha. Cambia el estado y registra el historial.           |
+| `GET /api/work-orders/:id/history`             | `workOrders.read`     | 200 con los cambios de estado, del más antiguo al más reciente.       |
+| `POST /api/work-orders/:id/items`              | `inventory.consume`   | 201 con la línea nueva, o 200 con la existente si es un reintento.    |
+| `POST /api/work-orders/:id/items/:itemId/void` | `inventory.consume`   | 200 con la línea anulada.                                             |
+
+**Ficha** (`GET /api/work-orders/:id` y respuestas de las acciones): además de los campos de TS-34, incluye:
+
+- `diagnosis`, `technicalNotes`, `diagnosisAt` y `diagnosisBy`;
+- `mechanic`;
+- `statusChangedAt`, `finishedAt`, `deliveredAt` y `cancelledAt`;
+- `items`;
+- `allowedTransitions`, la lista de estados que puede elegir el usuario de la sesión. Usala para mostrar u ocultar opciones.
+
+Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuario.
+
+**Tablero**. Parámetros de consulta, todos opcionales:
+
+- `status`: lista separada por comas. Si se omite, devuelve los seis estados activos.
+- `mechanicId`: UUID de un mecánico, o `unassigned` para las órdenes sin mecánico.
+- `receivedFrom` y `receivedTo`: fecha ISO 8601.
+- `limit`: entre 1 y 500. Por defecto, 200.
+
+Cada elemento trae `id`, `number`, `status`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
+
+**Cuerpos**:
+
+- Diagnóstico: `{ "diagnosis": "…", "technicalNotes": "…" | null }`. `diagnosis` es obligatorio. Cada campo admite hasta 4000 caracteres.
+- Mecánico: `{ "mechanicId": "<uuid de usuario>" | null }`. Si el usuario no es un Mecánico activo del taller, la respuesta es 400 en `fields.mechanicId`.
+- Estado: `{ "expectedStatus": "IN_REPAIR", "status": "IN_TESTING", "note": "…" }`.
+  - `expectedStatus` es el estado que muestra la pantalla.
+  - `note` admite hasta 1000 caracteres y es obligatoria para `CANCELLED`.
+- Ítem: `{ "operationId": "<uuid>", "type": "SERVICE" | "PART", "description": "…", "code": "FR-021", "quantity": "1.5" }`.
+  - Generá el `operationId` una vez por carga y reutilizalo en los reintentos.
+  - `quantity` acepta número o texto, mayor que cero, con hasta 3 decimales. Se devuelve como texto.
+  - No hay precios.
+- Anulación: `{ "reason": "…" }`, hasta 500 caracteres.
+
+**Errores**:
+
+| Código                | Estado | Causa                                                                                    |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`    | 400    | Error en un campo. El detalle viene en `fields`.                                         |
+| `FORBIDDEN`           | 403    | Transición de gestión pedida por un Mecánico.                                            |
+| `STATUS_CHANGED`      | 409    | El estado cambió mientras el usuario lo veía. Incluye `currentStatus`: recargá la ficha. |
+| `INVALID_TRANSITION`  | 409    | Desde el estado actual no se puede pasar al estado pedido.                               |
+| `WORK_ORDER_CLOSED`   | 409    | La orden está entregada o cancelada.                                                     |
+| `OPERATION_ID_REUSED` | 409    | El `operationId` ya se usó con otros datos.                                              |
+| `ITEM_ALREADY_VOIDED` | 409    | La línea ya estaba anulada.                                                              |
+| `ITEM_NOT_FOUND`      | 404    | La línea no existe en esa orden.                                                         |
+
+Antes de usar estas rutas, aplicá las migraciones `202612080003_work_order_statuses` y `202612080004_work_order_management`. La segunda crea la fila inicial del historial para las órdenes existentes.
+
+**Nota para el frontend**: `frontend/src/features/work-orders/api/work-orders.ts` tipa `status` como `'RECEIVED'`. Ampliá ese tipo a los ocho estados al construir el tablero.
 
 ## CI y pull requests en GitHub
 
