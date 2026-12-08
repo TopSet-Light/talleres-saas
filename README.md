@@ -88,6 +88,8 @@ El código de las aplicaciones va en su `src/`; las migraciones están en `backe
 
 ## Despliegue en Coolify
 
+El [diagrama de arquitectura de producción](docs/estructura-del-proyecto.md#arquitectura-de-producción) muestra la infraestructura activa, las integraciones y los pendientes de operación.
+
 En el proyecto **TS Garage**, crear una aplicación desde el repositorio Git, con build pack **Docker Compose**, directorio base `/` y archivo `/docker-compose.prod.yml`. Seleccionar una rama aprobada que incluya el archivo. Asignar `https://tsgarage.com.ar` al servicio `frontend` en su puerto interno `80`. Traefik termina HTTPS. Nginx sirve React y conserva `/api` al reenviar a NestJS. PostgreSQL usa una red privada y el stack no publica puertos directamente en el anfitrión.
 
 Agregar `tsgarage.com.ar` como zona en Cloudflare (plan Free). En NIC Argentina, delegar el dominio a los dos nameservers asignados por Cloudflare. En **DNS → Records**, agregar `A` con nombre `@`, la IPv4 pública del Droplet, TTL `Auto` y proxy **DNS only**. Esperar a que la zona figure activa y que el dominio resuelva a la IPv4 del Droplet antes de verificar el certificado público que obtiene Coolify. La landing corporativa tiene su propia zona DNS.

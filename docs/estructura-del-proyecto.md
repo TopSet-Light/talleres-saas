@@ -34,6 +34,29 @@ Se conserva el monorepo confirmado: frontend React + Vite + TypeScript, backend 
 
 Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al repositorio. No crear otra copia en `docs/requisitos/`. La configuración de despliegue está en `docker-compose.prod.yml`, `frontend/Dockerfile` y `frontend/nginx.conf`. Los pasos para Coolify están en el [README](../README.md#despliegue-en-coolify). Extraer contratos compartidos cuando haya una necesidad real, sin exponer tipos de Prisma al navegador.
 
+## Arquitectura de producción
+
+![Arquitectura de TS Garage en DigitalOcean con Coolify, tráfico HTTPS, redes Docker, volúmenes y pendientes de operación](imagenes/arquitectura-produccion.png)
+
+- **Dominio y tráfico.** NIC Argentina delega `tsgarage.com.ar` a Cloudflare. El registro `A` está en **Solo DNS** y el navegador se conecta por HTTPS al Droplet `topset-prod-01`. Traefik, gestionado por Coolify, termina HTTPS con Let’s Encrypt. El puerto `80` sirve para la validación HTTP del certificado y la redirección a HTTPS. La landing `topset-software.com.ar` se aloja en Vercel.
+- **Aplicación y almacenamiento.** Nginx sirve React compilado y reenvía `/api` a NestJS en el puerto interno `3000`. Prisma aplica las migraciones al arrancar la API y se conecta a PostgreSQL 17 en una red privada. El volumen `postgres_data` conserva la base y `workshop_files` conserva los logos privados. Coolify publica el dominio del frontend a través de Traefik.
+- **Entrega y administración.** La GitHub App da acceso al repositorio. Coolify toma `main` al iniciar un despliegue manual. El panel se administra por túnel SSH. **Deployment Logs** muestra los despliegues, **Runtime Logs** muestra los contenedores y **Proxy → Logs** muestra Traefik y la emisión de certificados.
+- **Integraciones.** Google OAuth usa `https://tsgarage.com.ar/api/auth/google/callback`. Resend se usa para correos de acceso, invitación y recuperación. El 7 de diciembre de 2026 se verificaron el DNS público, el certificado HTTPS y la respuesta `200` de `/api/health` con PostgreSQL disponible.
+
+TS-32 incorpora Cloudflare R2 como almacenamiento opcional para fotos de vehículos. Al habilitarlo, la API guarda las imágenes en un bucket privado y conserva sus metadatos en PostgreSQL. El Compose de producción admite las variables de R2 descritas en la [configuración de fotos](../README.md#fotos-de-vehículos-ts-32).
+
+### Pendientes de configuración o verificación
+
+| Prioridad                    | Pendiente                                                                                                                    | Cómo comprobarlo                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Antes de cargar datos reales | Copias externas de PostgreSQL, `workshop_files` y la configuración de Coolify. Guardar el `APP_KEY` de Coolify por separado. | Restaurar la base y los archivos en un entorno descartable y comprobar que la aplicación pueda leerlos. |
+| Antes de abrir el piloto     | Verificar los correos de alta, invitación y recuperación con casillas controladas.                                           | Confirmar la entrega en Resend y completar cada recorrido desde `tsgarage.com.ar`.                      |
+| Operación del VPS            | Monitoreo externo de `/api/health`, alertas de disco y memoria y revisión de la rotación de logs.                            | Comprobar la recepción de alertas y la retención de logs sin afectar el servidor de producción.         |
+| Seguridad del acceso         | Confirmar 2FA del panel, SSH limitado a la IP de administración y actualizaciones de seguridad de Ubuntu.                    | Revisar la configuración efectiva en Coolify, el firewall de DigitalOcean y el Droplet.                 |
+| Si se quiere automatizar     | Activar **Deploy on push** y configurar un webhook HTTPS accesible desde GitHub con el panel protegido.                      | Tras un merge a `main`, comprobar la entrega del evento y el commit en **Deployment Logs**.             |
+
+El proxy y WAF de Cloudflare, un sistema de reporte de excepciones como Sentry y la publicación de imágenes en GHCR son ampliaciones opcionales del diagrama inicial. Coolify compila desde el repositorio y el tráfico web llega al VPS con TLS gestionado por Traefik. Si se activa el proxy de Cloudflare, revisar TLS y la cadena de IP que usa la API para limitar intentos de autenticación.
+
 ## Estado actual y crecimiento
 
 Actualmente existen la pantalla de salud en `frontend/src/App.tsx`, su prueba y estilos, y los módulos `health/` y `database/` directamente en `backend/src/`. El punto 07 incorpora taller, usuario, pertenencia, cliente, vehículo y titularidad en `backend/prisma/schema.prisma`, migraciones SQL, seed explícito de demostración y pruebas de integración en `backend/test/integration/`, con lanzador en `backend/scripts/test-data.cjs`. Se conservan las ubicaciones de los módulos actuales.
