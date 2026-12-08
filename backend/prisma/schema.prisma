@@ -28,8 +28,22 @@ enum DocumentKind {
   ESTIMATE
 }
 
+// TS-36: estado operativo de la OT, separado del saldo y del cobro. Transiciones en
+// src/modules/work-orders/status.ts; historial en WorkOrderStatusChange.
 enum WorkOrderStatus {
   RECEIVED
+  IN_DIAGNOSIS
+  AWAITING_APPROVAL
+  IN_REPAIR
+  IN_TESTING
+  READY_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum WorkOrderItemType {
+  SERVICE
+  PART
 }
 
 enum VehiclePhotoStatus {
@@ -73,17 +87,22 @@ model User {
 }
 
 model Membership {
-  id                String           @id @default(uuid()) @db.Uuid
-  workshopId        String           @map("taller_id") @db.Uuid
+  id                   String                  @id @default(uuid()) @db.Uuid
+  workshopId           String                  @map("taller_id") @db.Uuid
   // MVP: una sola pertenencia por usuario, incluso si está inactiva.
-  userId            String           @unique @map("usuario_id") @db.Uuid
-  role              Role
-  status            MembershipStatus @default(ACTIVE)
-  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  workshop          Workshop         @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  user              User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  sentInvitations   Invitation[]
-  createdWorkOrders WorkOrder[]
+  userId               String                  @unique @map("usuario_id") @db.Uuid
+  role                 Role
+  status               MembershipStatus        @default(ACTIVE)
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  workshop             Workshop                @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user                 User                    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sentInvitations      Invitation[]
+  createdWorkOrders    WorkOrder[]
+  assignedWorkOrders   WorkOrder[]             @relation("WorkOrderMechanic")
+  diagnosedWorkOrders  WorkOrder[]             @relation("WorkOrderDiagnosis")
+  statusChanges        WorkOrderStatusChange[]
+  loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
+  voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -142,22 +161,37 @@ model Vehicle {
 }
 
 model WorkOrder {
-  id            String          @id @default(uuid()) @db.Uuid
-  workshopId    String          @map("taller_id") @db.Uuid
-  customerId    String          @map("cliente_id") @db.Uuid
-  vehicleId     String          @map("vehiculo_id") @db.Uuid
-  createdById   String          @map("creada_por_id") @db.Uuid
-  sequence      Int             @map("correlativo")
-  number        String          @map("numero") @db.VarChar(20)
-  status        WorkOrderStatus @default(RECEIVED) @map("estado")
-  receivedAt    DateTime        @map("ingreso_at") @db.Timestamptz(3)
-  mileage       Int
-  reportedIssue String          @map("problema_informado")
-  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
-  workshop      Workshop        @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  customer      Customer        @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  vehicle       Vehicle         @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy     Membership      @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  id              String                  @id @default(uuid()) @db.Uuid
+  workshopId      String                  @map("taller_id") @db.Uuid
+  customerId      String                  @map("cliente_id") @db.Uuid
+  vehicleId       String                  @map("vehiculo_id") @db.Uuid
+  createdById     String                  @map("creada_por_id") @db.Uuid
+  sequence        Int                     @map("correlativo")
+  number          String                  @map("numero") @db.VarChar(20)
+  status          WorkOrderStatus         @default(RECEIVED) @map("estado")
+  receivedAt      DateTime                @map("ingreso_at") @db.Timestamptz(3)
+  mileage         Int
+  reportedIssue   String                  @map("problema_informado")
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  // TS-36. El diagnóstico es un dato separado del problema informado al ingreso.
+  mechanicId      String?                 @map("mecanico_id") @db.Uuid
+  diagnosis       String?                 @map("diagnostico")
+  technicalNotes  String?                 @map("observaciones_tecnicas")
+  diagnosisById   String?                 @map("diagnostico_por_id") @db.Uuid
+  diagnosisAt     DateTime?               @map("diagnostico_at") @db.Timestamptz(3)
+  statusChangedAt DateTime                @default(now()) @map("estado_actualizado_at") @db.Timestamptz(3)
+  finishedAt      DateTime?               @map("finalizada_at") @db.Timestamptz(3)
+  deliveredAt     DateTime?               @map("entregada_at") @db.Timestamptz(3)
+  cancelledAt     DateTime?               @map("cancelada_at") @db.Timestamptz(3)
+  workshop        Workshop                @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer        Customer                @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle         Vehicle                 @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy       Membership              @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  // Mecánico y autor del diagnóstico: siempre del mismo taller (claves compuestas).
+  mechanic        Membership?             @relation("WorkOrderMechanic", fields: [workshopId, mechanicId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  diagnosisBy     Membership?             @relation("WorkOrderDiagnosis", fields: [workshopId, diagnosisById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  statusChanges   WorkOrderStatusChange[]
+  items           WorkOrderItem[]
 
   @@unique([workshopId, id])
   @@unique([workshopId, sequence])
@@ -165,7 +199,52 @@ model WorkOrder {
   @@index([workshopId, vehicleId])
   @@index([workshopId, customerId])
   @@index([workshopId, createdById])
+  @@index([workshopId, status, statusChangedAt])
+  @@index([workshopId, mechanicId])
   @@map("orden_trabajo")
+}
+
+// HIS-03 / OT-12. Solo se agrega; un trigger impide modificar o borrar filas.
+model WorkOrderStatusChange {
+  id          String           @id @default(uuid()) @db.Uuid
+  workshopId  String           @map("taller_id") @db.Uuid
+  workOrderId String           @map("orden_id") @db.Uuid
+  // null en el registro de creación de la orden.
+  fromStatus  WorkOrderStatus? @map("estado_anterior")
+  toStatus    WorkOrderStatus  @map("estado_nuevo")
+  userId      String           @map("usuario_id") @db.Uuid
+  note        String?          @map("observacion")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  workOrder   WorkOrder        @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  user        Membership       @relation(fields: [workshopId, userId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([workshopId, workOrderId, createdAt])
+  @@map("historial_estado_ot")
+}
+
+// OT-08. Servicios y repuestos usados; sin precios (se liquidan en otro módulo).
+// operationId hace idempotente la carga: un reintento no duplica la línea.
+model WorkOrderItem {
+  id          String            @id @default(uuid()) @db.Uuid
+  workshopId  String            @map("taller_id") @db.Uuid
+  workOrderId String            @map("orden_id") @db.Uuid
+  operationId String            @map("operacion_id") @db.Uuid
+  type        WorkOrderItemType @map("tipo")
+  description String            @map("descripcion") @db.VarChar(300)
+  code        String?           @map("codigo") @db.VarChar(60)
+  quantity    Decimal           @map("cantidad") @db.Decimal(12, 3)
+  loadedById  String            @map("cargado_por_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt    DateTime?         @map("anulado_at") @db.Timestamptz(3)
+  voidedById  String?           @map("anulado_por_id") @db.Uuid
+  voidReason  String?           @map("motivo_anulacion") @db.VarChar(500)
+  workOrder   WorkOrder         @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  loadedBy    Membership        @relation("WorkOrderItemLoadedBy", fields: [workshopId, loadedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy    Membership?       @relation("WorkOrderItemVoidedBy", fields: [workshopId, voidedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, operationId])
+  @@index([workshopId, workOrderId, createdAt])
+  @@map("item_ot")
 }
 
 model VehiclePhoto {

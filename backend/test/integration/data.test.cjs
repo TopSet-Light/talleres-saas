@@ -7,6 +7,7 @@ const {
   mkdirSync,
   copyFileSync,
   readFileSync,
+  readdirSync,
   rmSync,
 } = require('node:fs');
 const os = require('node:os');
@@ -112,6 +113,8 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612070001_vehicle_photos',
             '202612080001_work_orders',
             '202612080002_vehicle_photo_uploads',
+            '202612080003_work_order_statuses',
+            '202612080004_work_order_management',
           ],
         );
       },
@@ -738,6 +741,97 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
         await rejects(prisma.customer.delete({ where: { id: ids.customerA } }));
         await rejects(prisma.vehicle.delete({ where: { id } }));
         await rejects(prisma.workshop.delete({ where: { id: ids.workshopA } }));
+      },
+    );
+
+    await t.test(
+      'TS-36 conserva las órdenes existentes y les crea el historial inicial',
+      async () => {
+        const ts36 = client('ts36_upgrade');
+        try {
+          const baseline = path.join(temp, 'ts36');
+          mkdirSync(path.join(baseline, 'migrations'), { recursive: true });
+          const schemaFile = path.join(baseline, 'schema.prisma');
+          copyFileSync(path.join(backend, 'prisma/schema.prisma'), schemaFile);
+          copyFileSync(
+            path.join(backend, 'prisma/migrations/migration_lock.toml'),
+            path.join(baseline, 'migrations/migration_lock.toml'),
+          );
+          const previous = readdirSync(path.join(backend, 'prisma/migrations'))
+            .filter((name) => /^\d{12}_/.test(name) && name < '202612080003')
+            .sort();
+          for (const name of previous) {
+            mkdirSync(path.join(baseline, 'migrations', name), {
+              recursive: true,
+            });
+            copyFileSync(
+              path.join(backend, 'prisma/migrations', name, 'migration.sql'),
+              path.join(baseline, 'migrations', name, 'migration.sql'),
+            );
+          }
+          deploy('ts36_upgrade', schemaFile);
+          await seedDemo(ts36);
+          const orderId = randomUUID();
+          const createdAt = new Date('2026-12-01T10:00:00Z');
+          await ts36.$executeRaw`INSERT INTO orden_trabajo
+            (id, taller_id, cliente_id, vehiculo_id, creada_por_id, correlativo, numero, ingreso_at, mileage, problema_informado, created_at)
+            VALUES (${orderId}::uuid, ${ids.workshopA}::uuid, ${ids.customerA}::uuid, ${ids.vehicleA}::uuid, ${ids.ownerA}::uuid,
+              1, 'OT-0001', ${createdAt}, 1000, 'Ruido al frenar', ${createdAt})`;
+
+          deploy('ts36_upgrade');
+          const [order] =
+            await ts36.$queryRaw`SELECT estado::text AS estado, problema_informado, estado_actualizado_at, mecanico_id, diagnostico
+            FROM orden_trabajo WHERE id = ${orderId}::uuid`;
+          assert.deepEqual(
+            {
+              ...order,
+              estado_actualizado_at: order.estado_actualizado_at.getTime(),
+            },
+            {
+              estado: 'RECEIVED',
+              problema_informado: 'Ruido al frenar',
+              estado_actualizado_at: createdAt.getTime(),
+              mecanico_id: null,
+              diagnostico: null,
+            },
+          );
+          const history =
+            await ts36.$queryRaw`SELECT estado_anterior::text AS desde, estado_nuevo::text AS hacia, usuario_id, created_at
+            FROM historial_estado_ot WHERE orden_id = ${orderId}::uuid`;
+          assert.deepEqual(
+            history.map((row) => ({
+              ...row,
+              created_at: row.created_at.getTime(),
+            })),
+            [
+              {
+                desde: null,
+                hacia: 'RECEIVED',
+                usuario_id: ids.ownerA,
+                created_at: createdAt.getTime(),
+              },
+            ],
+          );
+          // El historial solo se agrega y las líneas solo se anulan.
+          await rejects(
+            ts36.$executeRaw`DELETE FROM historial_estado_ot WHERE orden_id = ${orderId}::uuid`,
+          );
+          await rejects(
+            ts36.$executeRaw`UPDATE historial_estado_ot SET observacion = 'cambiada' WHERE orden_id = ${orderId}::uuid`,
+          );
+          await rejects(
+            ts36.$executeRaw`UPDATE orden_trabajo SET estado = 'DELIVERED' WHERE id = ${orderId}::uuid`,
+            undefined,
+          );
+          await rejects(
+            ts36.$executeRaw`UPDATE orden_trabajo SET taller_id = ${ids.workshopB}::uuid WHERE id = ${orderId}::uuid`,
+          );
+          await rejects(
+            ts36.$executeRaw`UPDATE orden_trabajo SET mecanico_id = ${ids.ownerB}::uuid WHERE id = ${orderId}::uuid`,
+          );
+        } finally {
+          await ts36.$disconnect();
+        }
       },
     );
   } finally {
