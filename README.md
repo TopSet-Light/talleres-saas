@@ -12,6 +12,8 @@ TS-30 incorpora la API de vehículos (VEH-01 a VEH-05 y HIS-02). El registro de 
 
 TS-31 incorpora las pantallas de Vehículos en escritorio y móvil, con búsqueda por patente o VIN, ficha, edición, alta con titular y acceso desde Clientes.
 
+TS-33 incorpora la edición de observaciones, las fotos y el cambio de titular desde la ficha de Vehículos.
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -381,11 +383,13 @@ Las rutas usan la sesión para resolver el taller. Dueño/Administrador, Recepci
 
 La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo sin separadores y el email completo sin distinguir mayúsculas ni espacios exteriores. Basta que coincida uno de esos campos. Los documentos y emails vacíos se omiten. En una edición se compara la ficha resultante con las demás, incluidas las archivadas, dentro del mismo taller. Una ficha inexistente o ajena devuelve 404 en archivado e historial.
 
-## Pantallas de Vehículos (TS-31)
+## Pantallas de Vehículos (TS-31 y TS-33)
 
 Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en móvil. La ficha también se abre desde los vehículos asociados al cliente. Recepción y Dueño pueden crear y editar vehículos. Mecánica puede consultar. Para el alta alcanza con elegir un titular y el formulario señala los errores junto a los campos.
 
-El historial distingue un error recuperable, una consulta vacía y Órdenes de trabajo pendiente de integración. Cuando hay datos, muestra la fecha de ingreso, el identificador de la orden y el cliente registrado. **Nuevo ingreso** permite ingresar la lectura de la visita con el último kilometraje como referencia. La confirmación transaccional, el número visible de OT y la navegación a la orden quedan pendientes de EP-04.
+El historial distingue un error recuperable, una consulta vacía y Órdenes de trabajo pendiente de integración. Cuando hay datos, muestra la fecha de ingreso, el identificador de la orden y el cliente registrado. La confirmación del ingreso, el número visible de OT y la navegación a la orden quedan pendientes de EP-04.
+
+Desde la ficha, Dueño/Administrador y Recepción pueden guardar observaciones, adjuntar una foto JPEG, PNG o WebP de hasta 2 MB por vez y cambiar el titular. Las fotos y el editor de observaciones están juntos debajo del historial. Si falla una carga, se puede reintentar con el archivo seleccionado y se conserva el borrador de observaciones. La confirmación muestra el titular actual y el nuevo. Después de guardar, la ficha actualiza la titularidad y sus períodos anteriores. Las listas de los clientes afectados se vuelven a consultar al abrir sus fichas. Mecánico puede consultar las observaciones, fotografías y titularidad.
 
 Referencias de Figma [listado de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=12-144) y [listado móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-431).
 
@@ -420,7 +424,7 @@ El cambio de titular y el cierre y apertura de períodos ocurren en la misma esc
 
 - `POST /api/vehicles/:id/photos` admite un archivo por solicitud en `multipart/form-data`, campo `photo`, con permiso `customers.write`. Devuelve 201 con `id`, `contentType`, `size` en bytes y `createdAt`.
 - `GET /api/vehicles/:id/photos` lista esos metadatos para usuarios con `customers.read`. `GET /api/vehicles/:id/photos/:photoId` devuelve la imagen con ese mismo permiso y sin caché.
-- El servidor detecta JPEG, PNG y WebP por la firma del archivo y admite hasta **2 MB (2.097.152 bytes) inclusive**. Un formato no admitido devuelve 400, el exceso de tamaño devuelve 413 y los recursos ajenos devuelven 404. La pantalla de carga y consulta corresponde a TS-33.
+- El servidor detecta JPEG, PNG y WebP por la firma del archivo y admite hasta **2 MB (2.097.152 bytes) inclusive**. Un formato no admitido devuelve 400, el exceso de tamaño devuelve 413 y los recursos ajenos devuelven 404. La ficha de vehículos usa estas rutas desde TS-33.
 
 La API conserva los metadatos y la clave privada del objeto en PostgreSQL y escribe el archivo en un bucket privado de Cloudflare R2 Standard. Creá un bucket para cada entorno que necesite fotos, mantené deshabilitados el acceso `r2.dev` y los dominios públicos, y usá un token **Object Read & Write** limitado a ese bucket. Cargá `R2_ACCOUNT_ID`, `R2_VEHICLE_PHOTOS_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en el entorno privado de la API. Con las cuatro variables vacías, la carga devuelve 503 y el resto de la API puede iniciar. [Credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/)
 

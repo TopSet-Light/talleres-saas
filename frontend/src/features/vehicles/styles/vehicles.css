@@ -123,6 +123,7 @@
 }
 
 .vehicle-detail-grid,
+.vehicle-detail-primary,
 .vehicle-history,
 .vehicle-repairs,
 .vehicle-form,
@@ -147,7 +148,8 @@
 
 .vehicle-owner h2,
 .vehicle-history h2,
-.vehicle-form h2 {
+.vehicle-form h2,
+.vehicle-evidence h2 {
   color: var(--taller-muted);
   font-size: 12px;
   line-height: 17px;
@@ -157,6 +159,90 @@
 .vehicle-caption {
   color: var(--taller-muted);
   font-size: 12px;
+}
+
+.vehicle-evidence,
+.vehicle-detail-form,
+.vehicle-detail-form fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vehicle-evidence > button,
+.vehicle-detail-form > button {
+  justify-self: start;
+}
+
+.vehicle-detail-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vehicle-detail-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
+.vehicle-detail-form textarea:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.vehicle-note-text {
+  white-space: pre-wrap;
+}
+
+.vehicle-notes-disclosure summary {
+  width: fit-content;
+  color: var(--taller-primary);
+  cursor: pointer;
+}
+
+.vehicle-notes-disclosure form {
+  margin-top: 10px;
+}
+
+.vehicle-transfer-summary,
+.vehicle-photo-error {
+  padding: 10px 12px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+}
+
+.vehicle-ownership-periods ul,
+.vehicle-photo-grid {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.vehicle-ownership-periods li {
+  padding-top: 8px;
+  border-top: 1px solid var(--taller-line);
+}
+
+.vehicle-photo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+}
+
+.vehicle-photo-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.vehicle-photo-error button {
+  margin-top: 8px;
 }
 
 .vehicle-repairs {
@@ -280,24 +366,25 @@
     line-height: 45px;
   }
 
-  .vehicle-list .vehicle-heading,
-  .vehicle-page:has(.vehicle-edit) .vehicle-heading {
+  .vehicle-list .vehicle-heading {
     padding-right: 172px;
   }
 
-  .vehicle-create,
-  .vehicle-edit.button-link {
+  .vehicle-create {
     position: absolute;
     top: 47px;
     right: 32px;
   }
 
-  .vehicle-page:has(> :not(.vehicle-mobile) > .customer-back) .vehicle-edit,
-  .vehicle-page:has(> [role='status'].vehicle-panel) .vehicle-edit {
-    position: static;
+  .vehicle-detail-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
   }
 
   .vehicle-edit.button-link {
+    flex-shrink: 0;
     border-color: var(--taller-primary);
     color: white;
     background: var(--taller-primary);
@@ -345,20 +432,15 @@
   }
 
   .workspace-layout .vehicle-history {
-    grid-column: 1;
-    grid-row: 1;
     border: 1px solid var(--taller-line);
     border-radius: 12px;
     background: white;
   }
 
-  .vehicle-owner {
-    grid-column: 2;
-  }
-
   .vehicle-owner h2,
   .vehicle-history h2,
-  .vehicle-form h2 {
+  .vehicle-form h2,
+  .vehicle-evidence h2 {
     color: inherit;
     font-size: 17px;
     line-height: 24px;

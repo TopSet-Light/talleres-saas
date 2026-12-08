@@ -30,6 +30,22 @@ type VehicleHistory = {
     { status: 'unavailable' } | { status: 'available'; items: VehicleRepair[] };
 };
 
+export type VehicleOwnershipPeriod = {
+  id: string;
+  customerId: string;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type VehiclePhoto = {
+  id: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+};
+
+type VehicleNotes = { notes: string | null };
+
 const vehiclePath = (id: string) => `/vehicles/${encodeURIComponent(id)}`;
 
 export function listVehicles(query: string) {
@@ -51,4 +67,43 @@ export function createVehicle(body: VehicleChanges & { customerId: string }) {
 
 export function updateVehicle(id: string, body: VehicleChanges) {
   return request<Vehicle>(vehiclePath(id), { method: 'PATCH', body });
+}
+
+export function getVehicleNotes(id: string) {
+  return request<VehicleNotes>(`${vehiclePath(id)}/notes`);
+}
+
+export function updateVehicleNotes(id: string, notes: string | null) {
+  return request<VehicleNotes>(`${vehiclePath(id)}/notes`, {
+    method: 'PUT',
+    body: { notes },
+  });
+}
+
+export function getVehicleOwnership(id: string) {
+  return request<VehicleOwnershipPeriod[]>(`${vehiclePath(id)}/ownership`);
+}
+
+export function changeVehicleOwner(id: string, customerId: string) {
+  return request<{ customerId: string }>(`${vehiclePath(id)}/ownership`, {
+    method: 'PUT',
+    body: { customerId },
+  });
+}
+
+export function listVehiclePhotos(id: string) {
+  return request<VehiclePhoto[]>(`${vehiclePath(id)}/photos`);
+}
+
+export function addVehiclePhoto(id: string, photo: File) {
+  const body = new FormData();
+  body.append('photo', photo);
+  return request<VehiclePhoto>(`${vehiclePath(id)}/photos`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function vehiclePhotoUrl(id: string, photoId: string) {
+  return `/api${vehiclePath(id)}/photos/${encodeURIComponent(photoId)}`;
 }

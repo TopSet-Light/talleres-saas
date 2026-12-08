@@ -10,9 +10,7 @@ import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
-import { listCustomers } from '../../customers/api/customers';
 import { CustomerBack } from '../../customers/components/CustomerBack';
-import { customerName } from '../../customers/lib/format';
 import {
   createVehicle,
   getVehicle,
@@ -21,6 +19,7 @@ import {
 } from '../api/vehicles';
 import { VehicleQueryError } from '../components/VehicleQueryError';
 import { CurrentVehicleOwner } from '../components/CurrentVehicleOwner';
+import { VehicleOwnerSelect } from '../components/VehicleOwnerSelect';
 import { vehicleName, vehiclePlate } from '../lib/format';
 
 const maxMileage = 2_147_483_647;
@@ -187,7 +186,7 @@ function VehicleForm({
             {vehicle ? (
               <CurrentVehicleOwner id={vehicle.customerId} />
             ) : (
-              <OwnerSelect
+              <VehicleOwnerSelect
                 value={customerId}
                 onChange={setCustomerId}
                 error={fields.customerId}
@@ -279,56 +278,5 @@ function VehicleForm({
         </div>
       </form>
     </main>
-  );
-}
-
-function OwnerSelect({
-  value,
-  onChange,
-  error,
-}: {
-  readonly value: string;
-  readonly onChange: (id: string) => void;
-  readonly error?: string;
-}) {
-  const { result, retry } = useQuery(listCustomers, '');
-  return (
-    <div className="field">
-      <label htmlFor="vehicle-owner-select">Titular</label>
-      <select
-        id="vehicle-owner-select"
-        name="customerId"
-        required
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? 'vehicle-owner-error' : undefined}
-      >
-        <option value="">Elegí un cliente</option>
-        {result.status === 'success' &&
-          result.data.map((customer) => (
-            <option key={customer.id} value={customer.id}>
-              {customerName(customer)} · {customer.phone}
-              {customer.active ? '' : ' · Archivado'}
-            </option>
-          ))}
-      </select>
-      {result.status === 'loading' && <output>Cargando clientes…</output>}
-      {result.status === 'error' && (
-        <VehicleQueryError
-          title="No pudimos cargar los clientes."
-          message={result.message}
-          retry={retry}
-        />
-      )}
-      {result.status === 'success' && !result.data.length && (
-        <output>Registrá un cliente para asociarle el vehículo.</output>
-      )}
-      {error && (
-        <p id="vehicle-owner-error" className="field-error">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
