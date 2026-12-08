@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { Vehicle } from '../api/vehicles';
@@ -24,6 +30,9 @@ const customer = {
 const vehiclePath = `/api/vehicles/${vehicle.id}`;
 const customerPath = `/api/customers/${customer.id}`;
 const historyPath = `${vehiclePath}/history`;
+const notesPath = `${vehiclePath}/notes`;
+const photosPath = `${vehiclePath}/photos`;
+const ownershipPath = `${vehiclePath}/ownership`;
 const unavailable = { status: 'unavailable' };
 const reception = {
   ...owner,
@@ -34,11 +43,257 @@ const session = {
   'GET /api/auth/me': () => json(200, reception),
   [`GET ${customerPath}`]: () => json(200, customer),
   'GET /api/customers': () => json(200, [customer]),
+  [`GET ${notesPath}`]: () => json(200, { notes: null }),
+  [`GET ${photosPath}`]: () => json(200, []),
+  [`GET ${ownershipPath}`]: () => json(200, []),
 };
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('TS-33 vehicle evidence and ownership', () => {
+  it('preserves unsaved notes when upload fails and restores saved evidence on return', async () => {
+    const photo = {
+      id: 'photo-a',
+      size: 3,
+      contentType: 'image/png',
+      createdAt: '2026-12-07T12:00:00Z',
+    };
+    let attempts = 0;
+    let notes = 'Observaciones anteriores';
+    const fetchMock = mockApi({
+      ...session,
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+      'GET /api/vehicles': () => json(200, [vehicle]),
+      [`GET ${notesPath}`]: () => json(200, { notes }),
+      [`PUT ${notesPath}`]: (body) => {
+        notes = (body as { notes: string }).notes;
+        return json(200, { notes });
+      },
+      [`GET ${photosPath}`]: () => json(200, attempts === 2 ? [photo] : []),
+      [`POST ${photosPath}`]: (body) => {
+        expect((body as FormData).get('photo')).toMatchObject({
+          name: 'prueba.png',
+        });
+        if (++attempts === 1) return json(503, { message: 'R2 no responde.' });
+        return json(201, photo);
+      },
+    });
+    const router = renderAt(`/vehiculos/${vehicle.id}`);
+    const evidence = await screen.findByRole('region', {
+      name: 'Fotos y observaciones',
+    });
+    fireEvent.click(await within(evidence).findByText('Editar observaciones'));
+    const editor = await screen.findByRole('textbox', {
+      name: 'Observaciones del vehículo',
+    });
+    const fileInput = screen.getByLabelText('Elegí una foto');
+    fireEvent.change(editor, { target: { value: 'Observaciones nuevas' } });
+    fireEvent.change(fileInput, {
+      target: {
+        files: [
+          new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'grande.png', {
+            type: 'image/png',
+          }),
+        ],
+      },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'La foto puede pesar hasta 2 MB.',
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Adjuntar foto' }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(fileInput, {
+      target: {
+        files: [new File(['abc'], 'prueba.png', { type: 'image/png' })],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Adjuntar foto' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'R2 no responde.',
+    );
+    expect(editor).toHaveValue('Observaciones nuevas');
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }));
+    const image = await screen.findByRole('img', {
+      name: 'Foto 1 del vehículo',
+    });
+    expect(image).toHaveAttribute('src', `${photosPath}/${photo.id}`);
+    expect(editor).toHaveValue('Observaciones nuevas');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Guardar observaciones' }),
+    );
+    await screen.findByText('Observaciones guardadas.');
+    expect(calls(fetchMock, `PUT ${notesPath}`)).toEqual([
+      { notes: 'Observaciones nuevas' },
+    ]);
+    await act(async () => {
+      await router.navigate('/vehiculos');
+    });
+    await act(async () => {
+      await router.navigate(`/vehiculos/${vehicle.id}`);
+    });
+    fireEvent.click(await screen.findByText('Editar observaciones'));
+    expect(
+      await screen.findByRole('textbox', {
+        name: 'Observaciones del vehículo',
+      }),
+    ).toHaveValue('Observaciones nuevas');
+    expect(
+      await screen.findByRole('img', { name: 'Foto 1 del vehículo' }),
+    ).toBeInTheDocument();
+  });
+
+  it('confirms both owners, keeps the old one on failure, and refreshes both customer lists after success', async () => {
+    const next = {
+      ...customer,
+      id: 'cliente-b',
+      name: 'Titular nuevo',
+      phone: '1100000002',
+    };
+    const current = {
+      id: 'period-a',
+      customerId: customer.id,
+      startedAt: '2026-11-05T12:00:00Z',
+      endedAt: null,
+    };
+    const changedAt = '2026-12-07T12:00:00Z';
+    let customerId = customer.id;
+    let attempts = 0;
+    const fetchMock = mockApi({
+      ...session,
+      'GET /api/customers': () => json(200, [customer, next]),
+      [`GET /api/customers/${next.id}`]: () => json(200, next),
+      [`GET ${customerPath}/vehicles`]: () =>
+        json(200, customerId === customer.id ? [vehicle] : []),
+      [`GET /api/customers/${next.id}/vehicles`]: () =>
+        json(200, customerId === next.id ? [{ ...vehicle, customerId }] : []),
+      [`GET ${vehiclePath}`]: () => json(200, { ...vehicle, customerId }),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+      [`GET ${ownershipPath}`]: () =>
+        json(
+          200,
+          customerId === customer.id
+            ? [current]
+            : [
+                {
+                  id: 'period-b',
+                  customerId,
+                  startedAt: changedAt,
+                  endedAt: null,
+                },
+                { ...current, endedAt: changedAt },
+              ],
+        ),
+      [`PUT ${ownershipPath}`]: (body) => {
+        if (++attempts === 1)
+          return json(400, {
+            fields: { customerId: 'Revisá el cliente elegido.' },
+          });
+        customerId = (body as { customerId: string }).customerId;
+        return json(200, { customerId });
+      },
+    });
+    const router = renderAt(`/vehiculos/${vehicle.id}`);
+    const ownership = await screen.findByRole('region', {
+      name: 'Titularidad',
+    });
+    fireEvent.click(
+      await within(ownership).findByRole('button', { name: 'Cambiar titular' }),
+    );
+    await within(ownership).findByRole('option', { name: /Titular nuevo/ });
+    fireEvent.change(within(ownership).getByLabelText('Nuevo titular'), {
+      target: { value: next.id },
+    });
+    expect(within(ownership).getByText('Titular actual:')).toHaveTextContent(
+      customer.name,
+    );
+    expect(within(ownership).getByText('Nuevo titular:')).toHaveTextContent(
+      next.name,
+    );
+    expect(calls(fetchMock, `PUT ${ownershipPath}`)).toEqual([]);
+    fireEvent.click(
+      within(ownership).getByRole('button', { name: 'Confirmar cambio' }),
+    );
+    expect(await within(ownership).findByRole('alert')).toHaveTextContent(
+      'Revisá el cliente elegido.',
+    );
+    expect(
+      within(ownership).getByRole('link', { name: customer.name }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(ownership).getByRole('button', { name: 'Confirmar cambio' }),
+    );
+    expect(
+      await within(ownership).findByRole('link', { name: next.name }),
+    ).toBeInTheDocument();
+    expect(
+      await within(ownership).findByRole('heading', {
+        name: 'Titulares anteriores',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      await within(ownership).findByRole('link', { name: customer.name }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      await router.navigate(`/clientes/${customer.id}#vehiculos`);
+    });
+    expect(
+      await screen.findByText(
+        'Este cliente todavía no tiene vehículos asociados.',
+      ),
+    ).toBeInTheDocument();
+    await act(async () => {
+      await router.navigate(`/clientes/${next.id}#vehiculos`);
+    });
+    expect(
+      await screen.findByRole('link', { name: /Fiat Cronos/ }),
+    ).toHaveAttribute('href', `/vehiculos/${vehicle.id}`);
+  });
+
+  it('displays notes and photos without write controls for a read-only account', async () => {
+    mockApi({
+      ...session,
+      'GET /api/auth/me': () =>
+        json(200, {
+          ...reception,
+          role: 'MECHANIC',
+          permissions: ['customers.read'],
+        }),
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+      [`GET ${notesPath}`]: () =>
+        json(200, { notes: 'Observaciones guardadas' }),
+      [`GET ${photosPath}`]: () =>
+        json(200, [
+          {
+            id: 'photo-a',
+            size: 3,
+            contentType: 'image/png',
+            createdAt: '2026-12-07T12:00:00Z',
+          },
+        ]),
+    });
+    renderAt(`/vehiculos/${vehicle.id}`);
+    expect(await screen.findByText('Observaciones guardadas')).toBeVisible();
+    expect(
+      await screen.findByRole('img', { name: 'Foto 1 del vehículo' }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: customer.name }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Observaciones del vehículo' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Elegí una foto')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Cambiar titular' }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe('TS-31 · Vehículos', () => {
@@ -167,7 +422,7 @@ describe('TS-31 · Vehículos', () => {
       [`GET ${historyPath}`]: () =>
         json(200, { workOrders: { status: 'available', items: [] } }),
     });
-    renderAt(`/vehiculos/${vehicle.id}/editar`);
+    const router = renderAt(`/vehiculos/${vehicle.id}/editar`);
     const input = await screen.findByLabelText('Kilometraje');
     expect(input).toHaveValue('68420');
     const save = screen.getByRole('button', { name: 'Guardar cambios' });
@@ -191,7 +446,12 @@ describe('TS-31 · Vehículos', () => {
     expect(calls(fetchMock, `PATCH ${vehiclePath}`)[0]).not.toHaveProperty(
       'customerId',
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Nuevo ingreso' }));
+    expect(
+      screen.queryByRole('link', { name: 'Nuevo ingreso' }),
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      await router.navigate(`/vehiculos/${vehicle.id}/ingreso`);
+    });
     const intake = await screen.findByRole('spinbutton', {
       name: 'Kilometraje de la visita',
     });

@@ -62,6 +62,8 @@ TS-32 mantiene las observaciones, los períodos de titularidad y las rutas de fo
 
 TS-31 agrega `frontend/src/features/vehicles/` con las pantallas de listado, ficha, alta, edición y lectura de kilometraje de la visita. La ruta `/vehiculos` se integra con la navegación y la ficha de Clientes. El hook de consultas que usaba Clientes se comparte en `src/shared/api/useQuery.ts`.
 
+TS-33 incorpora las secciones de observaciones, fotos y titularidad en `frontend/src/features/vehicles/components/`. El alta y el cambio de titular comparten el selector de clientes. Las miniaturas se cargan desde la ruta privada de la API con la sesión del navegador.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

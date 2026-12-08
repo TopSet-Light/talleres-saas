@@ -1,7 +1,7 @@
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useMe } from '../../auth/providers/session';
-import { getCustomer, listCustomers } from '../../customers/api/customers';
+import { listCustomers } from '../../customers/api/customers';
 import { CustomerBack } from '../../customers/components/CustomerBack';
 import { customerName } from '../../customers/lib/format';
 import {
@@ -11,6 +11,9 @@ import {
   type VehicleRepair,
 } from '../api/vehicles';
 import { VehicleQueryError } from '../components/VehicleQueryError';
+import { VehicleNotes } from '../components/VehicleNotes';
+import { VehicleOwnership } from '../components/VehicleOwnership';
+import { VehiclePhotos } from '../components/VehiclePhotos';
 import { vehicleMileage, vehicleName, vehiclePlate } from '../lib/format';
 
 const repairDate = new Intl.DateTimeFormat('es-AR', {
@@ -44,7 +47,9 @@ export function VehiclePage() {
           retry={retry}
         />
       )}
-      {result.status === 'success' && <VehicleDetail vehicle={result.data} />}
+      {result.status === 'success' && (
+        <VehicleDetail key={id} vehicle={result.data} />
+      )}
     </main>
   );
 }
@@ -52,7 +57,7 @@ export function VehiclePage() {
 function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
   const me = useMe();
   const { search, state } = useLocation();
-  const { result: owner, retry } = useQuery(getCustomer, vehicle.customerId);
+  const canWrite = me?.permissions.includes('customers.write') ?? false;
   const name = vehicleName(vehicle);
   const plate = vehiclePlate(vehicle.plate);
   const facts = [
@@ -61,7 +66,7 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
     vehicle.vin ? `VIN ${vehicle.vin}` : 'VIN pendiente',
     !vehicle.active && 'Inactivo',
   ];
-  const edit = me?.permissions.includes('customers.write') && (
+  const edit = canWrite && (
     <Link
       to={`/vehiculos/${vehicle.id}/editar${search}`}
       state={state}
@@ -80,7 +85,7 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
             : 'Cambios guardados correctamente.'}
         </output>
       )}
-      <header className="vehicle-heading">
+      <header className="vehicle-heading vehicle-detail-heading">
         <div>
           <p className="vehicle-eyebrow">Vehículos / Ficha</p>
           <h1>
@@ -92,55 +97,26 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
             {facts.filter(Boolean).join(' · ')}
           </p>
         </div>
+        {edit}
       </header>
       <div className="vehicle-detail-grid">
-        <section
-          className="vehicle-panel vehicle-owner"
-          aria-labelledby="vehicle-owner-title"
-        >
-          <h2 id="vehicle-owner-title">Titularidad</h2>
-          {owner.status === 'loading' && <output>Cargando titular…</output>}
-          {owner.status === 'error' && (
-            <VehicleQueryError
-              title="No pudimos cargar el titular."
-              message={owner.message}
-              retry={retry}
-            />
-          )}
-          {owner.status === 'success' && (
-            <>
-              <Link
-                className="vehicle-card-link"
-                to={`/clientes/${vehicle.customerId}#vehiculos`}
-              >
-                {customerName(owner.data)}
-                <span
-                  className="vehicle-mobile vehicle-chevron"
-                  aria-hidden="true"
-                >
-                  ›
-                </span>
-              </Link>
-              <p className="vehicle-caption">Titular actual</p>
-            </>
-          )}
-        </section>
-        <VehicleHistory id={vehicle.id} />
-      </div>
-      {(edit || me?.permissions.includes('workOrders.open')) && (
-        <div className="vehicle-actions">
-          {edit}
-          {me?.permissions.includes('workOrders.open') && (
-            <Link
-              className="button-link"
-              to={`/vehiculos/${vehicle.id}/ingreso${search}`}
-              state={state}
-            >
-              Nuevo ingreso
-            </Link>
-          )}
+        <div className="vehicle-detail-primary">
+          <VehicleHistory id={vehicle.id} />
+          <section
+            className="vehicle-panel vehicle-evidence"
+            aria-labelledby="vehicle-evidence-title"
+          >
+            <h2 id="vehicle-evidence-title">Fotos y observaciones</h2>
+            <VehiclePhotos vehicleId={vehicle.id} canWrite={canWrite} />
+            <VehicleNotes vehicleId={vehicle.id} canWrite={canWrite} />
+          </section>
         </div>
-      )}
+        <VehicleOwnership
+          vehicleId={vehicle.id}
+          customerId={vehicle.customerId}
+          canWrite={canWrite}
+        />
+      </div>
     </>
   );
 }
