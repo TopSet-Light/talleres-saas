@@ -220,7 +220,12 @@ export class VehiclesService {
             { startedAt: 'desc' },
             { id: 'asc' },
           ],
-          select: { id: true, customerId: true, startedAt: true, endedAt: true },
+          select: {
+            id: true,
+            customerId: true,
+            startedAt: true,
+            endedAt: true,
+          },
         },
       },
     });
@@ -241,7 +246,9 @@ export class VehiclesService {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2025') throw vehicleNotFound();
         if (error.code === 'P2003') {
-          throw validationError({ customerId: 'Elegí un cliente de tu taller.' });
+          throw validationError({
+            customerId: 'Elegí un cliente de tu taller.',
+          });
         }
       }
       throw error;
