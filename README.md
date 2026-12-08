@@ -407,6 +407,31 @@ La patente se normaliza a mayúsculas y sin espacios ni guiones, y admite hasta 
 
 La API devuelve 400 con `VALIDATION_ERROR` y mensajes en `fields` ante una entrada inválida, incluso si el cliente no está en el taller. Una patente ya en uso por un vehículo activo del taller devuelve 409 con `VEHICLE_PLATE_IN_USE` y `fields.plate`. Una ficha ajena o inexistente devuelve 404.
 
+TS-32 incorpora las observaciones y el cambio de titular en la API. La lectura requiere `customers.read` y la edición, `customers.write`.
+
+- `GET /api/vehicles/:id/notes` devuelve `{ notes }`.
+- `PUT /api/vehicles/:id/notes` reemplaza `notes` y devuelve el texto guardado. Admite hasta 2000 caracteres. Se recortan los extremos y se guarda `null` para borrar o cuando el texto queda vacío.
+- `GET /api/vehicles/:id/ownership` devuelve períodos con `id`, `customerId`, `startedAt` y `endedAt`. El período vigente se muestra primero y tiene `endedAt: null`.
+- `PUT /api/vehicles/:id/ownership` cambia el titular y devuelve `{ customerId }`. Repetir el titular vigente conserva el historial. Si el cliente no pertenece al taller, devuelve 400 y conserva el titular vigente.
+
+El cambio de titular y el cierre y apertura de períodos ocurren en la misma escritura de PostgreSQL.
+
+### Fotos de vehículos (TS-32)
+
+- `POST /api/vehicles/:id/photos` admite un archivo por solicitud en `multipart/form-data`, campo `photo`, con permiso `customers.write`. Devuelve 201 con `id`, `contentType`, `size` en bytes y `createdAt`.
+- `GET /api/vehicles/:id/photos` lista esos metadatos para usuarios con `customers.read`. `GET /api/vehicles/:id/photos/:photoId` devuelve la imagen con ese mismo permiso y sin caché.
+- El servidor detecta JPEG, PNG y WebP por la firma del archivo y admite hasta **2 MB (2.097.152 bytes) inclusive**. Un formato no admitido devuelve 400, el exceso de tamaño devuelve 413 y los recursos ajenos devuelven 404. La pantalla de carga y consulta corresponde a TS-33.
+
+La API conserva los metadatos y la clave privada del objeto en PostgreSQL y escribe el archivo en un bucket privado de Cloudflare R2 Standard. Creá un bucket para cada entorno que necesite fotos, mantené deshabilitados el acceso `r2.dev` y los dominios públicos, y usá un token **Object Read & Write** limitado a ese bucket. Cargá `R2_ACCOUNT_ID`, `R2_VEHICLE_PHOTOS_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en el entorno privado de la API. Con las cuatro variables vacías, la carga devuelve 503 y el resto de la API puede iniciar. [Credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/)
+
+Para habilitar la funcionalidad local con Docker Compose, compilá la API y aplicá la migración que agrega la tabla de metadatos antes de iniciar el contenedor nuevo:
+
+```bash
+docker compose build api
+docker compose run --rm --no-deps api pnpm db:migrate
+docker compose up -d --no-deps api
+```
+
 Mientras EP-04 esté pendiente, `workOrders` devuelve `{ "status": "unavailable" }`. Con el lector de Órdenes integrado, devolverá `{ "status": "available", "items": [...] }`, con `items: []` cuando no haya historial. Cada ítem contiene el ID de la OT en `id`, el cliente registrado al ingreso en `customerId`, la fecha ISO de ingreso en `receivedAt` y la lectura de ese ingreso en `mileage`. El lector recibe el contexto de acceso y el ID del vehículo, y debe filtrar por ambos.
 
 EP-04 puede usar `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. La función que guarda la OT recibe el cliente transaccional de Prisma, el taller de la sesión, el vehículo y el kilometraje. Si la escritura falla, PostgreSQL revierte la actualización de la ficha.

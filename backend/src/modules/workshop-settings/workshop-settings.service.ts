@@ -14,9 +14,9 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { Access } from '../auth/access';
 import { FileStorageService } from '../files/file-storage.service';
+import { detectImageFormat } from '../files/image-format';
 import { UpdateWorkshopSettingsDto } from './dto';
 import { initializeWorkshopSettings } from './numbering.service';
-import { detectLogoFormat } from './validation';
 
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -157,7 +157,7 @@ export class WorkshopSettingsService {
         fields: { logo: 'Elegí un archivo de logo.' },
       });
     }
-    const format = detectLogoFormat(content);
+    const format = detectImageFormat(content);
     if (!format || content.length > LOGO_MAX_BYTES) {
       throw new BadRequestException({
         statusCode: 400,

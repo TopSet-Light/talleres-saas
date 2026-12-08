@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { isValidCuit } = require('../dist/common/tax-id');
 const {
-  detectLogoFormat,
-} = require('../dist/modules/workshop-settings/validation');
+  detectImageFormat: detectLogoFormat,
+} = require('../dist/modules/files/image-format');
 const {
   formatDocumentNumber,
 } = require('../dist/modules/workshop-settings/numbering.service');

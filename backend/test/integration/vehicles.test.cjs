@@ -2,6 +2,9 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { PrismaService } = require('../../dist/database/prisma.service');
 const {
+  R2VehiclePhotoStorage,
+} = require('../../dist/modules/files/r2-vehicle-photo-storage.service');
+const {
   VehiclesService,
 } = require('../../dist/modules/vehicles/vehicles.service');
 const {
@@ -234,6 +237,117 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
   );
 
   await t.test(
+    'VEH-06 saves and clears notes only within the authorized workshop',
+    async () => {
+      const notesRoute = `${route}/notes`;
+      assert.deepEqual((await a.get(notesRoute)).body, { notes: null });
+      assert.equal(
+        (await mechanic.put(notesRoute, { notes: 'Denied' })).status,
+        403,
+      );
+      assert.equal((await b.get(notesRoute)).status, 404);
+      assert.equal((await b.put(notesRoute, { notes: 'Denied' })).status, 404);
+      assert.equal((await reception.put(notesRoute, {})).status, 400);
+      assert.equal(
+        (await reception.put(notesRoute, { notes: 'a'.repeat(2001) })).status,
+        400,
+      );
+      const saved = await reception.put(notesRoute, {
+        notes: '  Nota de prueba  ',
+      });
+      assert.equal(saved.status, 200);
+      assert.deepEqual(saved.body, { notes: 'Nota de prueba' });
+      assert.deepEqual((await mechanic.get(notesRoute)).body, saved.body);
+      assert.deepEqual(
+        (await reception.put(notesRoute, { notes: null })).body,
+        {
+          notes: null,
+        },
+      );
+    },
+  );
+
+  await t.test(
+    'VEH-06 validates photo uploads and restricts metadata and content by workshop',
+    async (t) => {
+      const photosRoute = `${route}/photos`;
+      const storage = api.app.get(R2VehiclePhotoStorage);
+      const objects = new Map();
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVQImWNgAAAAAgAB9HFkpgAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      const upload = (browser, bytes) => {
+        const body = new FormData();
+        body.append(
+          'photo',
+          new Blob([bytes], { type: 'image/png' }),
+          'photo.png',
+        );
+        return browser.raw('POST', photosRoute, { body });
+      };
+
+      const unavailable = await upload(reception, png);
+      assert.equal(unavailable.status, 503);
+      assert.equal(
+        (await unavailable.json()).code,
+        'PHOTO_STORAGE_NOT_CONFIGURED',
+      );
+      t.mock.method(storage, 'save', async (key, content) => {
+        objects.set(key, content);
+      });
+      t.mock.method(storage, 'read', async (key) => objects.get(key));
+      t.mock.method(storage, 'remove', async (key) => objects.delete(key));
+
+      assert.equal((await upload(b, png)).status, 404);
+      assert.equal((await upload(mechanic, png)).status, 403);
+      assert.equal((await b.get(photosRoute)).status, 404);
+      assert.deepEqual((await a.get(photosRoute)).body, []);
+      assert.equal(
+        (await upload(reception, Buffer.from('<svg/>'))).status,
+        400,
+      );
+      const maxSize = 2 * 1024 * 1024;
+      const oversized = await upload(
+        reception,
+        Buffer.concat([png, Buffer.alloc(maxSize + 1 - png.length)]),
+      );
+      assert.equal(oversized.status, 413);
+      assert.equal((await oversized.json()).code, 'FILE_TOO_LARGE');
+      assert.equal(storage.save.mock.callCount(), 0);
+
+      const uploaded = await upload(reception, png);
+      assert.equal(uploaded.status, 201);
+      const metadata = await uploaded.json();
+      assert.deepEqual(Object.keys(metadata).sort(), [
+        'contentType',
+        'createdAt',
+        'id',
+        'size',
+      ]);
+      assert.equal(metadata.contentType, 'image/png');
+      assert.equal(metadata.size, png.length);
+      assert.deepEqual((await mechanic.get(photosRoute)).body, [metadata]);
+      const photoRoute = `${photosRoute}/${metadata.id}`;
+      assert.equal((await b.get(photoRoute)).status, 404);
+      assert.equal(storage.read.mock.callCount(), 0);
+      const photo = await mechanic.raw('GET', photoRoute);
+      assert.equal(photo.status, 200);
+      assert.equal(photo.headers.get('content-type'), 'image/png');
+      assert.equal(photo.headers.get('cache-control'), 'private, no-store');
+      assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
+
+      const limit = await upload(
+        reception,
+        Buffer.concat([png, Buffer.alloc(maxSize - png.length)]),
+      );
+      assert.equal(limit.status, 201);
+      assert.equal((await limit.json()).size, maxSize);
+      assert.equal(objects.size, 2);
+    },
+  );
+
+  await t.test(
     'VEH-04 y VEH-05 · historial, cliente de la OT y rollback de una escritura real',
     async () => {
       const access = { workshopId, role: 'OWNER' };
@@ -305,9 +419,39 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
 
       const nextCustomer = await a.post('/customers', { phone: '0000-0033' });
       assert.equal(nextCustomer.status, 201);
-      await prisma.vehicle.update({
-        where: { workshopId_id: { workshopId, id: vehicleId } },
-        data: { customerId: nextCustomer.body.id },
+      const ownershipRoute = `${route}/ownership`;
+      const change = { customerId: nextCustomer.body.id };
+      const foreignChange = { customerId: foreignCustomerId };
+      const original = await a.get(ownershipRoute);
+      assert.equal(original.status, 200);
+      assert.equal(original.body.length, 1);
+      assert.equal(original.body[0].customerId, customerId);
+      assert.equal(original.body[0].endedAt, null);
+      assert.equal((await b.get(ownershipRoute)).status, 404);
+      assert.equal((await b.put(ownershipRoute, foreignChange)).status, 404);
+      assert.equal((await mechanic.put(ownershipRoute, change)).status, 403);
+      const rejected = await reception.put(ownershipRoute, foreignChange);
+      assert.equal(rejected.status, 400);
+      assert.ok(rejected.body.fields.customerId);
+      assert.deepEqual((await a.get(ownershipRoute)).body, original.body);
+
+      const changes = await Promise.all([
+        reception.put(ownershipRoute, change),
+        a.put(ownershipRoute, change),
+      ]);
+      for (const result of changes) {
+        assert.equal(result.status, 200);
+        assert.deepEqual(result.body, change);
+      }
+      const periods = await mechanic.get(ownershipRoute);
+      assert.equal(periods.status, 200);
+      assert.equal(periods.body.length, 2);
+      const [current, previous] = periods.body;
+      assert.equal(current.customerId, change.customerId);
+      assert.equal(current.endedAt, null);
+      assert.deepEqual(previous, {
+        ...original.body[0],
+        endedAt: current.startedAt,
       });
       assert.equal((await a.get(route)).body.customerId, nextCustomer.body.id);
       const { workOrders } = await withOrders.getHistory(access, vehicleId);
