@@ -3,6 +3,13 @@ import { isEmail } from 'class-validator';
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
+type R2Config = {
+  accountId: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+};
+
 export interface AppConfig {
   /** URL pública desde la que el navegador usa la aplicación, sin barra final. */
   appUrl: string;
@@ -25,6 +32,25 @@ export interface AppConfig {
   trustProxyHops: number;
   /** Carpeta privada de archivos subidos (logos). Nunca se sirve de forma estática. */
   filesDir: string;
+  vehiclePhotosR2?: R2Config;
+}
+
+function loadVehiclePhotosR2(env: NodeJS.ProcessEnv): R2Config | undefined {
+  const accountId = env.R2_ACCOUNT_ID?.trim();
+  const bucket = env.R2_VEHICLE_PHOTOS_BUCKET?.trim();
+  const accessKeyId = env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim();
+  if (!accountId && !bucket && !accessKeyId && !secretAccessKey)
+    return undefined;
+  if (!accountId || !bucket || !accessKeyId || !secretAccessKey) {
+    throw new Error('Completá las cuatro variables R2 para fotos de vehículos');
+  }
+  if (!/^[a-f0-9]{32}$/.test(accountId)) {
+    throw new Error(
+      'R2_ACCOUNT_ID debe ser un identificador válido de Cloudflare',
+    );
+  }
+  return { accountId, bucket, accessKeyId, secretAccessKey };
 }
 
 function integer(
@@ -98,5 +124,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     authRateLimit: positiveInteger(env.AUTH_RATE_LIMIT, 10, 'AUTH_RATE_LIMIT'),
     trustProxyHops: integer(env.TRUST_PROXY_HOPS, 1, 'TRUST_PROXY_HOPS', 0),
     filesDir: resolve(env.FILES_DIR || 'data/files'),
+    vehiclePhotosR2: loadVehiclePhotosR2(env),
   };
 }

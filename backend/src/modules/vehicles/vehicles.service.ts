@@ -176,6 +176,78 @@ export class VehiclesService {
     };
   }
 
+  async getNotes({ workshopId }: Access, id: string) {
+    const vehicle = await this.prisma.vehicle.findUnique({
+      where: { workshopId_id: { workshopId, id } },
+      select: { notes: true },
+    });
+    if (!vehicle) throw vehicleNotFound();
+    return vehicle;
+  }
+
+  async updateNotes(
+    { workshopId }: Access,
+    id: string,
+    notes: string | null | undefined,
+  ) {
+    if (notes === undefined) {
+      throw validationError({ notes: 'Enviá las observaciones del vehículo.' });
+    }
+    try {
+      return await this.prisma.vehicle.update({
+        where: { workshopId_id: { workshopId, id } },
+        data: { notes },
+        select: { notes: true },
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw vehicleNotFound();
+      }
+      throw error;
+    }
+  }
+
+  async getOwnership({ workshopId }: Access, id: string) {
+    const vehicle = await this.prisma.vehicle.findUnique({
+      where: { workshopId_id: { workshopId, id } },
+      select: {
+        ownershipHistory: {
+          orderBy: [
+            { endedAt: { sort: 'desc', nulls: 'first' } },
+            { startedAt: 'desc' },
+            { id: 'asc' },
+          ],
+          select: { id: true, customerId: true, startedAt: true, endedAt: true },
+        },
+      },
+    });
+    if (!vehicle) throw vehicleNotFound();
+    return vehicle.ownershipHistory;
+  }
+
+  async changeOwner({ workshopId }: Access, id: string, customerId: string) {
+    try {
+      // La FK compuesta valida el taller y el trigger actualiza los períodos
+      // en la misma escritura, incluso si hay solicitudes concurrentes.
+      return await this.prisma.vehicle.update({
+        where: { workshopId_id: { workshopId, id } },
+        data: { customerId },
+        select: { customerId: true },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025') throw vehicleNotFound();
+        if (error.code === 'P2003') {
+          throw validationError({ customerId: 'Elegí un cliente de tu taller.' });
+        }
+      }
+      throw error;
+    }
+  }
+
   // EP-04 guarda la OT con la lectura recibida usando esta misma transacción.
   recordIntake<T>(
     access: Access,

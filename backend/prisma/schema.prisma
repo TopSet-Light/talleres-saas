@@ -118,12 +118,27 @@ model Vehicle {
   workshop         Workshop           @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   customer         Customer           @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   ownershipHistory VehicleOwnership[]
+  photos           VehiclePhoto[]
 
   // El índice parcial de patente activa y los triggers están en SQL versionado.
   @@unique([workshopId, id])
   @@index([workshopId, customerId])
   @@index([workshopId, vin])
   @@map("vehiculo")
+}
+
+model VehiclePhoto {
+  id          String   @id @default(uuid()) @db.Uuid
+  workshopId  String   @map("taller_id") @db.Uuid
+  vehicleId   String   @map("vehiculo_id") @db.Uuid
+  objectKey   String   @unique @map("clave_objeto") @db.VarChar(200)
+  contentType String   @map("tipo_contenido") @db.VarChar(20)
+  size        Int      @map("bytes")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  vehicle     Vehicle  @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([workshopId, vehicleId, createdAt, id])
+  @@map("foto_vehiculo")
 }
 
 model VehicleOwnership {

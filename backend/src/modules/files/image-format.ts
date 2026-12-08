@@ -1,4 +1,4 @@
-export type LogoFormat = {
+type ImageFormat = {
   contentType: 'image/png' | 'image/jpeg' | 'image/webp';
   extension: 'png' | 'jpg' | 'webp';
 };
@@ -7,7 +7,7 @@ export type LogoFormat = {
  * Formato por el contenido (firma del archivo), no por el nombre ni el tipo que declara el
  * navegador. SVG no se acepta: puede contener scripts.
  */
-export function detectLogoFormat(content: Buffer): LogoFormat | null {
+export function detectImageFormat(content: Buffer): ImageFormat | null {
   if (
     content.length >= 8 &&
     content

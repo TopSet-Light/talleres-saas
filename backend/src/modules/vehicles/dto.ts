@@ -73,6 +73,16 @@ export class CreateVehicleDto extends UpdateVehicleDto {
   customerId!: string;
 }
 
+export class UpdateVehicleNotesDto {
+  @NullableText('observaciones', 2_000)
+  notes?: string | null;
+}
+
+export class ChangeVehicleOwnerDto {
+  @IsUUID(undefined, { message: 'Elegí un cliente válido.' })
+  customerId!: string;
+}
+
 export class ListVehiclesDto {
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
