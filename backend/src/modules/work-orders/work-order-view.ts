@@ -1,0 +1,112 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import type { Access } from '../auth/access';
+import { allowedTransitions } from './status';
+
+const person = {
+  select: { userId: true, user: { select: { name: true } } },
+} as const;
+
+/** Ficha de la OT: mismos campos al crear, consultar y modificar. */
+export const workOrderDetails = {
+  id: true,
+  number: true,
+  status: true,
+  customerId: true,
+  vehicleId: true,
+  createdById: true,
+  receivedAt: true,
+  mileage: true,
+  reportedIssue: true,
+  createdAt: true,
+  diagnosis: true,
+  technicalNotes: true,
+  diagnosisAt: true,
+  statusChangedAt: true,
+  finishedAt: true,
+  deliveredAt: true,
+  cancelledAt: true,
+  mechanic: person,
+  diagnosisBy: person,
+  items: {
+    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      operationId: true,
+      type: true,
+      description: true,
+      code: true,
+      quantity: true,
+      createdAt: true,
+      voidedAt: true,
+      voidReason: true,
+      loadedBy: person,
+      voidedBy: person,
+    },
+  },
+} satisfies Prisma.WorkOrderSelect;
+
+export type WorkOrderRecord = Prisma.WorkOrderGetPayload<{
+  select: typeof workOrderDetails;
+}>;
+type Person = { userId: string; user: { name: string } } | null;
+
+export const toPerson = (member: Person) =>
+  member ? { id: member.userId, name: member.user.name } : null;
+
+export function toItem(item: WorkOrderRecord['items'][number]) {
+  const { loadedBy, voidedBy, quantity, ...rest } = item;
+  // Cantidad como texto decimal exacto (hasta 3 decimales), sin pasar por float.
+  return {
+    ...rest,
+    quantity: quantity.toString(),
+    loadedBy: toPerson(loadedBy),
+    voidedBy: toPerson(voidedBy),
+  };
+}
+
+export function toDetail(access: Access, order: WorkOrderRecord) {
+  const { mechanic, diagnosisBy, items, ...rest } = order;
+  return {
+    ...rest,
+    mechanic: toPerson(mechanic),
+    diagnosisBy: toPerson(diagnosisBy),
+    items: items.map(toItem),
+    // Próximos estados que el usuario de la sesión puede elegir (vacío si no puede actuar).
+    allowedTransitions: canAct(access, order.mechanic?.userId ?? null)
+      ? allowedTransitions(access.role, order.status)
+      : [],
+  };
+}
+
+/**
+ * Alcance del mecánico (decisión 0003): ve y trabaja sus órdenes asignadas y las que no tienen
+ * mecánico. Dueño y Recepción ven todas las del taller.
+ */
+export function visibleTo(access: Access): Prisma.WorkOrderWhereInput {
+  return access.role === 'MECHANIC'
+    ? { OR: [{ mechanicId: access.userId }, { mechanicId: null }] }
+    : {};
+}
+
+export function canAct(access: Access, mechanicId: string | null) {
+  return (
+    access.role !== 'MECHANIC' ||
+    mechanicId === null ||
+    mechanicId === access.userId
+  );
+}
+
+export const workOrderNotFound = () =>
+  new NotFoundException({
+    statusCode: 404,
+    code: 'WORK_ORDER_NOT_FOUND',
+    message: 'No se encontró la orden de trabajo.',
+  });
+
+export const forbidden = () =>
+  new ForbiddenException({
+    statusCode: 403,
+    code: 'FORBIDDEN',
+    message: 'No tenés permiso para realizar esta acción.',
+  });

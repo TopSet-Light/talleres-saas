@@ -1,28 +1,16 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { CustomersService } from '../customers/customers.service';
 import { VehiclesService } from '../vehicles/vehicles.service';
 import { NumberingService } from '../workshop-settings/numbering.service';
 import type { CreateWorkOrderDto } from './dto';
-
-const workOrderDetails = {
-  id: true,
-  number: true,
-  status: true,
-  customerId: true,
-  vehicleId: true,
-  createdById: true,
-  receivedAt: true,
-  mileage: true,
-  reportedIssue: true,
-  createdAt: true,
-} satisfies Prisma.WorkOrderSelect;
+import {
+  toDetail,
+  visibleTo,
+  workOrderDetails,
+  workOrderNotFound,
+} from './work-order-view';
 
 function selectOrCreate<T>(
   id: string | undefined,
@@ -91,8 +79,8 @@ export class WorkOrdersService {
         access,
         vehicleId,
         dto.mileage,
-        (db, intake) =>
-          db.workOrder.create({
+        async (db, intake) => {
+          const created = await db.workOrder.create({
             data: {
               ...intake,
               customerId: customer.id,
@@ -102,28 +90,40 @@ export class WorkOrdersService {
               sequence: value,
               number,
             },
+            select: { id: true, createdAt: true },
+          });
+          // HIS-03: el historial empieza con la creación, en la misma transacción.
+          await db.workOrderStatusChange.create({
+            data: {
+              workshopId,
+              workOrderId: created.id,
+              fromStatus: null,
+              toStatus: 'RECEIVED',
+              userId,
+              createdAt: created.createdAt,
+            },
+          });
+          return db.workOrder.findUniqueOrThrow({
+            where: { id: created.id },
             select: workOrderDetails,
-          }),
+          });
+        },
         tx,
       );
+      const detail = toDetail(access, order);
       return 'warnings' in customer
-        ? { ...order, warnings: customer.warnings }
-        : order;
+        ? { ...detail, warnings: customer.warnings }
+        : detail;
     });
   }
 
-  async get({ workshopId }: Access, id: string) {
-    const order = await this.prisma.workOrder.findUnique({
-      where: { workshopId_id: { workshopId, id } },
+  /** Un mecánico solo ve sus órdenes y las sin asignar; las demás responden 404. */
+  async get(access: Access, id: string) {
+    const order = await this.prisma.workOrder.findFirst({
+      where: { workshopId: access.workshopId, id, ...visibleTo(access) },
       select: workOrderDetails,
     });
-    if (!order) {
-      throw new NotFoundException({
-        statusCode: 404,
-        code: 'WORK_ORDER_NOT_FOUND',
-        message: 'No se encontró la orden de trabajo.',
-      });
-    }
-    return order;
+    if (!order) throw workOrderNotFound();
+    return toDetail(access, order);
   }
 }

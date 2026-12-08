@@ -1,5 +1,8 @@
 import { Type, Transform } from 'class-transformer';
 import {
+  IsArray,
+  IsDefined,
+  IsIn,
   IsInt,
   IsISO8601,
   IsNotEmpty,
@@ -63,4 +66,169 @@ export class CreateWorkOrderDto {
   })
   @MaxLength(2000, { message: 'El problema admite hasta 2000 caracteres.' })
   reportedIssue!: string;
+}
+
+// --- TS-36 · Gestión operativa ---------------------------------------------------------------
+
+const STATUSES = [
+  'RECEIVED',
+  'IN_DIAGNOSIS',
+  'AWAITING_APPROVAL',
+  'IN_REPAIR',
+  'IN_TESTING',
+  'READY_FOR_DELIVERY',
+  'DELIVERED',
+  'CANCELLED',
+] as const;
+type Status = (typeof STATUSES)[number];
+const STATUS_MESSAGE = 'Elegí un estado válido de la orden.';
+
+/** Texto opcional: recorta espacios y guarda null si queda vacío. */
+const optionalText = ({ value }: { value: unknown }) => {
+  const text = trimText(value);
+  return text === '' ? null : text;
+};
+
+/** Tablero (OT-07). Sin `status` devuelve las órdenes activas (sin Entregado ni Cancelado). */
+export class ListWorkOrdersQuery {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((status) => status.trim())
+          .filter(Boolean)
+      : value,
+  )
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsArray({ message: STATUS_MESSAGE })
+  @IsIn(STATUSES, { each: true, message: STATUS_MESSAGE })
+  status?: Status[];
+
+  // UUID de un mecánico del taller o «unassigned» para las órdenes sin mecánico.
+  @ValidateIf(
+    (_, value: unknown) => value !== undefined && value !== 'unassigned',
+  )
+  @IsUUID(undefined, { message: 'Elegí un mecánico válido.' })
+  mechanicId?: string;
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsISO8601({ strict: true }, { message: 'Ingresá una fecha válida.' })
+  receivedFrom?: string;
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsISO8601({ strict: true }, { message: 'Ingresá una fecha válida.' })
+  receivedTo?: string;
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @Type(() => Number)
+  @IsInt({ message: 'El límite debe ser un número entero.' })
+  @Min(1, { message: 'El límite debe ser entre 1 y 500.' })
+  @Max(500, { message: 'El límite debe ser entre 1 y 500.' })
+  limit?: number;
+}
+
+/** OT-04 y OT-05. El problema informado al ingreso no se modifica acá. */
+export class UpdateDiagnosisDto {
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString({ message: 'Ingresá el diagnóstico.' })
+  @IsNotEmpty({ message: 'Ingresá el diagnóstico.' })
+  @NotContains('\u0000', {
+    message: 'El diagnóstico contiene un carácter inválido.',
+  })
+  @MaxLength(4000, { message: 'El diagnóstico admite hasta 4000 caracteres.' })
+  diagnosis!: string;
+
+  @Transform(optionalText)
+  @ValidateIf((_, value: unknown) => value !== null && value !== undefined)
+  @IsString({ message: 'Ingresá las observaciones técnicas.' })
+  @NotContains('\u0000', {
+    message: 'Las observaciones contienen un carácter inválido.',
+  })
+  @MaxLength(4000, {
+    message: 'Las observaciones admiten hasta 4000 caracteres.',
+  })
+  technicalNotes?: string | null;
+}
+
+/** Asignación de mecánico; null la quita. */
+export class AssignMechanicDto {
+  @IsDefined({ message: 'Elegí un mecánico o null para quitarlo.' })
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsUUID(undefined, { message: 'Elegí un mecánico válido.' })
+  mechanicId!: string | null;
+}
+
+/**
+ * OT-06, OT-12 y OT-13. `expectedStatus` es el estado que el usuario está viendo: si otra
+ * persona lo cambió mientras tanto, la API responde 409 en lugar de pisar ese cambio.
+ */
+export class ChangeStatusDto {
+  @IsIn(STATUSES, { message: STATUS_MESSAGE })
+  status!: Status;
+
+  @IsIn(STATUSES, { message: STATUS_MESSAGE })
+  expectedStatus!: Status;
+
+  // Obligatoria para cancelar (motivo); opcional en los demás cambios.
+  @Transform(optionalText)
+  @ValidateIf((_, value: unknown) => value !== null && value !== undefined)
+  @IsString({ message: 'Ingresá la observación.' })
+  @NotContains('\u0000', {
+    message: 'La observación contiene un carácter inválido.',
+  })
+  @MaxLength(1000, { message: 'La observación admite hasta 1000 caracteres.' })
+  note?: string | null;
+}
+
+/**
+ * OT-08. `operationId` lo genera el cliente una vez por carga: un reintento con el mismo id
+ * devuelve la línea ya guardada en lugar de duplicarla.
+ */
+export class CreateWorkOrderItemDto {
+  @IsUUID(undefined, { message: 'Enviá un identificador de operación válido.' })
+  operationId!: string;
+
+  @IsIn(['SERVICE', 'PART'], {
+    message: 'Elegí si es un servicio o un repuesto.',
+  })
+  type!: 'SERVICE' | 'PART';
+
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString({ message: 'Ingresá la descripción.' })
+  @IsNotEmpty({ message: 'Ingresá la descripción.' })
+  @NotContains('\u0000', {
+    message: 'La descripción contiene un carácter inválido.',
+  })
+  @MaxLength(300, { message: 'La descripción admite hasta 300 caracteres.' })
+  description!: string;
+
+  @Transform(optionalText)
+  @ValidateIf((_, value: unknown) => value !== null && value !== undefined)
+  @IsString({ message: 'Ingresá el código.' })
+  @NotContains('\u0000', {
+    message: 'El código contiene un carácter inválido.',
+  })
+  @MaxLength(60, { message: 'El código admite hasta 60 caracteres.' })
+  code?: string | null;
+
+  // Número o texto decimal exacto, mayor que cero, con hasta 3 decimales.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'number' && Number.isFinite(value) ? String(value) : value,
+  )
+  @IsString({ message: 'Ingresá la cantidad.' })
+  @Matches(/^(?!0+(?:\.0+)?$)\d{1,9}(?:\.\d{1,3})?$/, {
+    message: 'Ingresá una cantidad mayor que cero, con hasta 3 decimales.',
+  })
+  quantity!: string;
+}
+
+export class VoidWorkOrderItemDto {
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString({ message: 'Ingresá el motivo de la anulación.' })
+  @IsNotEmpty({ message: 'Ingresá el motivo de la anulación.' })
+  @NotContains('\u0000', {
+    message: 'El motivo contiene un carácter inválido.',
+  })
+  @MaxLength(500, { message: 'El motivo admite hasta 500 caracteres.' })
+  reason!: string;
 }

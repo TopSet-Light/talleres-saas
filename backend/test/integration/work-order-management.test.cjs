@@ -1,0 +1,657 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { PrismaService } = require('../../dist/database/prisma.service');
+const {
+  setup,
+  Browser,
+  registerOwner,
+  inviteAndAccept,
+} = require('./http-helpers.cjs');
+
+const { startApi } = setup('work_order_management_http');
+const route = '/work-orders';
+
+async function ok(promise, status = 200) {
+  const response = await promise;
+  assert.equal(response.status, status, response.text);
+  return response.body;
+}
+
+test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) => {
+  const api = await startApi();
+  t.after(() => api.app.close());
+  const prisma = api.app.get(PrismaService);
+
+  const { browser: owner, me } = await registerOwner(api, {
+    workshopName: 'Taller A',
+    ownerName: 'Dueño A',
+    email: 'gestion-a@example.test',
+  });
+  const { browser: other } = await registerOwner(api, {
+    workshopName: 'Taller B',
+    ownerName: 'Dueño B',
+    email: 'gestion-b@example.test',
+  });
+  const reception = await inviteAndAccept(api, owner, {
+    name: 'Recepción A',
+    email: 'gestion-recepcion@example.test',
+    role: 'RECEPTION',
+  });
+  const mechanic = await inviteAndAccept(api, owner, {
+    name: 'Mecánico Uno',
+    email: 'gestion-mecanico1@example.test',
+    role: 'MECHANIC',
+  });
+  const mechanic2 = await inviteAndAccept(api, owner, {
+    name: 'Mecánico Dos',
+    email: 'gestion-mecanico2@example.test',
+    role: 'MECHANIC',
+  });
+  const foreignMechanic = await inviteAndAccept(api, other, {
+    name: 'Mecánico B',
+    email: 'gestion-mecanico-b@example.test',
+    role: 'MECHANIC',
+  });
+  const userId = async (browser) => (await ok(browser.get('/auth/me'))).user.id;
+  const ids = {
+    owner: me.user.id,
+    reception: await userId(reception),
+    mechanic: await userId(mechanic),
+    mechanic2: await userId(mechanic2),
+    foreignMechanic: await userId(foreignMechanic),
+  };
+
+  const customer = await ok(
+    owner.post('/customers', { phone: '0000-0036' }),
+    201,
+  );
+  const vehicle = await ok(
+    owner.post('/vehicles', { customerId: customer.id, plate: 'AB036CD' }),
+    201,
+  );
+  const foreignCustomer = await ok(
+    other.post('/customers', { phone: '0000-0136' }),
+    201,
+  );
+  const foreignVehicle = await ok(
+    other.post('/vehicles', { customerId: foreignCustomer.id }),
+    201,
+  );
+  const open = (browser = reception, reportedIssue = 'No arranca') =>
+    ok(
+      browser.post(route, {
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+        reportedIssue,
+        mileage: 10000,
+      }),
+      201,
+    );
+  const move = (browser, order, expectedStatus, status, note) =>
+    browser.post(`${route}/${order.id}/status`, {
+      expectedStatus,
+      status,
+      ...(note === undefined ? {} : { note }),
+    });
+  const historyOf = (browser, order) =>
+    ok(browser.get(`${route}/${order.id}/history`));
+
+  await t.test(
+    'el alta deja el historial inicial y la ficha expone los nuevos campos',
+    async () => {
+      const order = await open();
+      assert.equal(order.statusChangedAt, order.createdAt);
+      assert.equal(order.mechanic, null);
+      assert.deepEqual(order.items, []);
+      const history = await historyOf(owner, order);
+      assert.deepEqual(history, [
+        {
+          id: history[0].id,
+          fromStatus: null,
+          toStatus: 'RECEIVED',
+          note: null,
+          createdAt: order.createdAt,
+          user: { id: ids.reception, name: 'Recepción A' },
+        },
+      ]);
+    },
+  );
+
+  await t.test(
+    'OT-04/05: el diagnóstico se guarda aparte del problema informado',
+    async () => {
+      const order = await open(reception, 'Ruido en el tren delantero');
+      const url = `${route}/${order.id}/diagnosis`;
+      const updated = await ok(
+        mechanic.put(url, {
+          diagnosis: '  Bujes de parrilla gastados  ',
+          technicalNotes: 'Revisar rótulas en la próxima visita',
+        }),
+      );
+      assert.equal(updated.reportedIssue, 'Ruido en el tren delantero');
+      assert.equal(updated.diagnosis, 'Bujes de parrilla gastados');
+      assert.equal(
+        updated.technicalNotes,
+        'Revisar rótulas en la próxima visita',
+      );
+      assert.deepEqual(updated.diagnosisBy, {
+        id: ids.mechanic,
+        name: 'Mecánico Uno',
+      });
+      // El mecánico que trabaja una orden sin asignar la toma.
+      assert.deepEqual(updated.mechanic, {
+        id: ids.mechanic,
+        name: 'Mecánico Uno',
+      });
+      assert.ok(updated.diagnosisAt);
+      // Sin cambios de estado: el diagnóstico no toca el historial.
+      assert.equal((await historyOf(owner, order)).length, 1);
+
+      const cleared = await ok(
+        owner.put(url, { diagnosis: 'Bujes y rótulas', technicalNotes: null }),
+      );
+      assert.equal(cleared.technicalNotes, null);
+      assert.deepEqual(cleared.diagnosisBy, { id: ids.owner, name: 'Dueño A' });
+
+      for (const body of [
+        {},
+        { diagnosis: '   ' },
+        { diagnosis: 'x'.repeat(4001) },
+        { diagnosis: 'ok', technicalNotes: 'x'.repeat(4001) },
+        { diagnosis: 'ok', workshopId: me.workshop.id },
+      ]) {
+        assert.equal((await owner.put(url, body)).status, 400);
+      }
+      assert.equal((await other.put(url, { diagnosis: 'Ajeno' })).status, 404);
+      assert.equal(
+        (await new Browser(api).put(url, { diagnosis: 'Anónimo' })).status,
+        401,
+      );
+    },
+  );
+
+  await t.test(
+    'asigna solo mecánicos activos del mismo taller y solo Dueño o Recepción',
+    async () => {
+      const order = await open();
+      const url = `${route}/${order.id}/mechanic`;
+      const assigned = await ok(
+        reception.put(url, { mechanicId: ids.mechanic2 }),
+      );
+      assert.deepEqual(assigned.mechanic, {
+        id: ids.mechanic2,
+        name: 'Mecánico Dos',
+      });
+      assert.equal(
+        (await mechanic.put(url, { mechanicId: ids.mechanic })).status,
+        403,
+      );
+
+      for (const mechanicId of [
+        ids.foreignMechanic,
+        ids.reception,
+        ids.owner,
+        randomUUID(),
+      ]) {
+        const rejected = await owner.put(url, { mechanicId });
+        assert.equal(rejected.status, 400, rejected.text);
+        assert.ok(rejected.body.fields.mechanicId);
+      }
+      assert.equal((await owner.put(url, {})).status, 400);
+      assert.equal((await owner.put(url, { mechanicId: 'x' })).status, 400);
+      assert.equal(
+        (await other.put(url, { mechanicId: ids.foreignMechanic })).status,
+        404,
+      );
+
+      // Un mecánico desactivado ya no se puede asignar.
+      const employees = await ok(owner.get('/employees'));
+      const membership = employees.find(
+        (e) => e.email === 'gestion-mecanico2@example.test',
+      );
+      await ok(
+        owner.patch(`/employees/${membership.id}`, { status: 'INACTIVE' }),
+      );
+      assert.equal(
+        (await owner.put(url, { mechanicId: ids.mechanic2 })).status,
+        400,
+      );
+      await ok(
+        owner.patch(`/employees/${membership.id}`, { status: 'ACTIVE' }),
+      );
+
+      const unassigned = await ok(owner.put(url, { mechanicId: null }));
+      assert.equal(unassigned.mechanic, null);
+    },
+  );
+
+  await t.test(
+    'OT-06/12/13: transiciones válidas con historial; las rechazadas no cambian nada',
+    async () => {
+      const order = await open();
+      const url = `${route}/${order.id}`;
+      const snapshot = async () => ({
+        order: await ok(owner.get(url)),
+        history: await historyOf(owner, order),
+      });
+
+      // Transición inválida, estado esperado viejo, rol sin permiso y cancelación sin motivo.
+      const before = await snapshot();
+      const invalid = await move(owner, order, 'RECEIVED', 'DELIVERED');
+      assert.equal(invalid.status, 409);
+      assert.equal(invalid.body.code, 'INVALID_TRANSITION');
+      const stale = await move(owner, order, 'IN_REPAIR', 'IN_TESTING');
+      assert.equal(stale.status, 409);
+      assert.equal(stale.body.code, 'STATUS_CHANGED');
+      assert.equal(stale.body.currentStatus, 'RECEIVED');
+      assert.equal(
+        (await move(mechanic, order, 'RECEIVED', 'CANCELLED', 'No')).status,
+        403,
+      );
+      const noReason = await move(owner, order, 'RECEIVED', 'CANCELLED');
+      assert.equal(noReason.status, 400);
+      assert.ok(noReason.body.fields.note);
+      assert.equal((await move(owner, order, 'RECEIVED', 'NOPE')).status, 400);
+      assert.equal(
+        (await move(other, order, 'RECEIVED', 'IN_DIAGNOSIS')).status,
+        404,
+      );
+      assert.deepEqual(await snapshot(), before);
+
+      // Recorrido completo: el mecánico hace las técnicas y Recepción las de gestión.
+      let current = await ok(move(mechanic, order, 'RECEIVED', 'IN_DIAGNOSIS'));
+      assert.equal(current.status, 'IN_DIAGNOSIS');
+      assert.deepEqual(current.mechanic, {
+        id: ids.mechanic,
+        name: 'Mecánico Uno',
+      });
+      // Las opciones dependen del rol de quien consulta.
+      assert.deepEqual(current.allowedTransitions, ['IN_REPAIR']);
+      assert.deepEqual((await ok(reception.get(url))).allowedTransitions, [
+        'IN_REPAIR',
+        'AWAITING_APPROVAL',
+        'CANCELLED',
+      ]);
+      assert.equal(
+        (await move(mechanic, order, 'IN_DIAGNOSIS', 'AWAITING_APPROVAL'))
+          .status,
+        403,
+      );
+      await ok(
+        move(
+          reception,
+          order,
+          'IN_DIAGNOSIS',
+          'AWAITING_APPROVAL',
+          'Presupuesto enviado',
+        ),
+      );
+      await ok(
+        move(
+          reception,
+          order,
+          'AWAITING_APPROVAL',
+          'IN_REPAIR',
+          'Aprobado por teléfono',
+        ),
+      );
+      await ok(move(mechanic, order, 'IN_REPAIR', 'IN_TESTING'));
+      current = await ok(
+        move(mechanic, order, 'IN_TESTING', 'READY_FOR_DELIVERY'),
+      );
+      assert.ok(current.finishedAt);
+      assert.equal(current.deliveredAt, null);
+      // Reabrir quita la finalización y volver a terminar la renueva.
+      current = await ok(
+        move(owner, order, 'READY_FOR_DELIVERY', 'IN_REPAIR', 'Pierde aceite'),
+      );
+      assert.equal(current.finishedAt, null);
+      await ok(move(mechanic, order, 'IN_REPAIR', 'READY_FOR_DELIVERY'));
+      assert.equal(
+        (await move(mechanic, order, 'READY_FOR_DELIVERY', 'DELIVERED')).status,
+        403,
+      );
+      current = await ok(
+        move(reception, order, 'READY_FOR_DELIVERY', 'DELIVERED'),
+      );
+      assert.equal(current.status, 'DELIVERED');
+      assert.ok(current.finishedAt && current.deliveredAt);
+      assert.equal(current.statusChangedAt, current.deliveredAt);
+      assert.deepEqual(current.allowedTransitions, []);
+
+      const history = await historyOf(mechanic, order);
+      assert.deepEqual(
+        history.map((h) => [h.fromStatus, h.toStatus, h.user.id, h.note]),
+        [
+          [null, 'RECEIVED', ids.reception, null],
+          ['RECEIVED', 'IN_DIAGNOSIS', ids.mechanic, null],
+          [
+            'IN_DIAGNOSIS',
+            'AWAITING_APPROVAL',
+            ids.reception,
+            'Presupuesto enviado',
+          ],
+          [
+            'AWAITING_APPROVAL',
+            'IN_REPAIR',
+            ids.reception,
+            'Aprobado por teléfono',
+          ],
+          ['IN_REPAIR', 'IN_TESTING', ids.mechanic, null],
+          ['IN_TESTING', 'READY_FOR_DELIVERY', ids.mechanic, null],
+          ['READY_FOR_DELIVERY', 'IN_REPAIR', ids.owner, 'Pierde aceite'],
+          ['IN_REPAIR', 'READY_FOR_DELIVERY', ids.mechanic, null],
+          ['READY_FOR_DELIVERY', 'DELIVERED', ids.reception, null],
+        ],
+      );
+      assert.equal(history.at(-1).createdAt, current.deliveredAt);
+
+      // Una orden entregada ya no admite cambios.
+      const closed = await snapshot();
+      assert.equal(
+        (await move(owner, order, 'DELIVERED', 'IN_REPAIR')).status,
+        409,
+      );
+      for (const response of [
+        await owner.put(`${url}/diagnosis`, { diagnosis: 'Tarde' }),
+        await owner.put(`${url}/mechanic`, { mechanicId: null }),
+        await owner.post(`${url}/items`, {
+          operationId: randomUUID(),
+          type: 'SERVICE',
+          description: 'Tarde',
+          quantity: 1,
+        }),
+      ]) {
+        assert.equal(response.status, 409, response.text);
+        assert.equal(response.body.code, 'WORK_ORDER_CLOSED');
+      }
+      assert.deepEqual(await snapshot(), closed);
+
+      // Cancelar exige motivo y lo guarda.
+      const cancelled = await open();
+      const result = await ok(
+        move(owner, cancelled, 'RECEIVED', 'CANCELLED', 'El cliente desistió'),
+      );
+      assert.ok(result.cancelledAt);
+      assert.equal(
+        (await historyOf(owner, cancelled)).at(-1).note,
+        'El cliente desistió',
+      );
+    },
+  );
+
+  await t.test(
+    'dos cambios simultáneos sobre el mismo estado: gana uno y el otro recibe 409',
+    async () => {
+      const order = await open();
+      const responses = await Promise.all([
+        move(owner, order, 'RECEIVED', 'IN_DIAGNOSIS'),
+        move(reception, order, 'RECEIVED', 'CANCELLED', 'Duplicada'),
+      ]);
+      const statuses = responses.map((r) => r.status).sort();
+      assert.deepEqual(statuses, [200, 409]);
+      const history = await historyOf(owner, order);
+      assert.equal(history.length, 2);
+      const winner = responses.find((r) => r.status === 200).body;
+      assert.equal(history[1].toStatus, winner.status);
+    },
+  );
+
+  await t.test(
+    'OT-07: el tablero muestra solo lo que cada usuario puede ver',
+    async () => {
+      const mine = await open(reception, 'Asignada al mecánico uno');
+      await ok(
+        owner.put(`${route}/${mine.id}/mechanic`, { mechanicId: ids.mechanic }),
+      );
+      const theirs = await open(reception, 'Asignada al mecánico dos');
+      await ok(
+        owner.put(`${route}/${theirs.id}/mechanic`, {
+          mechanicId: ids.mechanic2,
+        }),
+      );
+      const free = await open(reception, 'Sin asignar');
+      await ok(
+        other.post(route, {
+          customerId: foreignCustomer.id,
+          vehicleId: foreignVehicle.id,
+          reportedIssue: 'De otro taller',
+          mileage: 10000,
+        }),
+        201,
+      );
+
+      const board = await ok(owner.get(route));
+      assert.equal(board.truncated, false);
+      const boardIds = board.items.map((o) => o.id);
+      for (const order of [mine, theirs, free])
+        assert.ok(boardIds.includes(order.id));
+      // Por defecto, solo activas.
+      assert.ok(
+        board.items.every(
+          (o) => !['DELIVERED', 'CANCELLED'].includes(o.status),
+        ),
+      );
+      const card = board.items.find((o) => o.id === mine.id);
+      assert.deepEqual(card, {
+        id: mine.id,
+        number: mine.number,
+        status: 'RECEIVED',
+        statusChangedAt: mine.statusChangedAt,
+        receivedAt: mine.receivedAt,
+        reportedIssue: 'Asignada al mecánico uno',
+        mechanic: { id: ids.mechanic, name: 'Mecánico Uno' },
+        vehicle: { id: vehicle.id, plate: 'AB036CD', brand: null, model: null },
+        customer: { id: customer.id, name: null, phone: '0000-0036' },
+      });
+      // Ninguna orden de otro taller.
+      const foreignBoard = await ok(other.get(route));
+      assert.ok(foreignBoard.items.every((o) => !boardIds.includes(o.id)));
+      assert.equal(foreignBoard.items.length, 1);
+
+      // El mecánico ve sus órdenes y las sin asignar; las de otro mecánico, como inexistentes.
+      const mechanicBoard = (await ok(mechanic.get(route))).items.map(
+        (o) => o.id,
+      );
+      assert.ok(mechanicBoard.includes(mine.id));
+      assert.ok(mechanicBoard.includes(free.id));
+      assert.ok(!mechanicBoard.includes(theirs.id));
+      const hidden = await mechanic.get(`${route}/${theirs.id}`);
+      assert.equal(hidden.status, 404);
+      assert.equal(hidden.body.code, 'WORK_ORDER_NOT_FOUND');
+      for (const response of [
+        await mechanic.get(`${route}/${theirs.id}/history`),
+        await move(mechanic, theirs, 'RECEIVED', 'IN_DIAGNOSIS'),
+        await mechanic.put(`${route}/${theirs.id}/diagnosis`, {
+          diagnosis: 'x',
+        }),
+        await mechanic.post(`${route}/${theirs.id}/items`, {
+          operationId: randomUUID(),
+          type: 'PART',
+          description: 'Filtro',
+          quantity: 1,
+        }),
+      ]) {
+        assert.equal(response.status, 404, response.text);
+      }
+
+      // Filtros: estado, mecánico, sin asignar, fechas y límite.
+      const byMechanic = await ok(
+        owner.get(`${route}?mechanicId=${ids.mechanic2}`),
+      );
+      assert.deepEqual(
+        byMechanic.items.map((o) => o.id),
+        [theirs.id],
+      );
+      const unassigned = await ok(owner.get(`${route}?mechanicId=unassigned`));
+      assert.ok(unassigned.items.every((o) => o.mechanic === null));
+      assert.ok(unassigned.items.some((o) => o.id === free.id));
+      const delivered = await ok(
+        owner.get(`${route}?status=DELIVERED,CANCELLED`),
+      );
+      assert.ok(delivered.items.length >= 2);
+      assert.ok(
+        delivered.items.every((o) =>
+          ['DELIVERED', 'CANCELLED'].includes(o.status),
+        ),
+      );
+      const future = await ok(
+        owner.get(`${route}?receivedFrom=2999-01-01T00:00:00Z`),
+      );
+      assert.deepEqual(future.items, []);
+      const limited = await ok(owner.get(`${route}?limit=1`));
+      assert.equal(limited.items.length, 1);
+      assert.equal(limited.truncated, true);
+      // Orden del tablero: el último cambio de estado primero.
+      assert.equal(limited.items[0].id, free.id);
+      for (const query of [
+        'status=PAID',
+        'mechanicId=x',
+        'limit=0',
+        'limit=501',
+        'receivedFrom=ayer',
+      ]) {
+        assert.equal((await owner.get(`${route}?${query}`)).status, 400, query);
+      }
+      assert.equal((await new Browser(api).get(route)).status, 401);
+    },
+  );
+
+  await t.test(
+    'OT-08: servicios y repuestos idempotentes por operationId y anulables',
+    async () => {
+      const order = await open();
+      const url = `${route}/${order.id}/items`;
+      const part = {
+        operationId: randomUUID(),
+        type: 'PART',
+        description: '  Pastillas de freno  ',
+        code: 'FR-021',
+        quantity: '2.500',
+      };
+      const first = await mechanic.post(url, part);
+      assert.equal(first.status, 201, first.text);
+      assert.deepEqual(first.body, {
+        id: first.body.id,
+        operationId: part.operationId,
+        type: 'PART',
+        description: 'Pastillas de freno',
+        code: 'FR-021',
+        quantity: '2.5',
+        createdAt: first.body.createdAt,
+        voidedAt: null,
+        voidReason: null,
+        loadedBy: { id: ids.mechanic, name: 'Mecánico Uno' },
+        voidedBy: null,
+      });
+
+      // Reintentos secuenciales y simultáneos: una sola línea.
+      const retry = await mechanic.post(url, { ...part, quantity: 2.5 });
+      assert.equal(retry.status, 200);
+      assert.deepEqual(retry.body, first.body);
+      const service = {
+        operationId: randomUUID(),
+        type: 'SERVICE',
+        description: 'Cambio de pastillas',
+        quantity: 1,
+      };
+      const parallel = await Promise.all(
+        Array.from({ length: 4 }, () => owner.post(url, service)),
+      );
+      assert.deepEqual(
+        parallel.map((r) => r.status).sort(),
+        [200, 200, 200, 201],
+      );
+      assert.equal(new Set(parallel.map((r) => r.body.id)).size, 1);
+
+      // El mismo operationId con otros datos o en otra orden no se reutiliza.
+      const reused = await owner.post(url, { ...part, quantity: 3 });
+      assert.equal(reused.status, 409);
+      assert.equal(reused.body.code, 'OPERATION_ID_REUSED');
+      const otherOrder = await open();
+      assert.equal(
+        (await owner.post(`${route}/${otherOrder.id}/items`, part)).status,
+        409,
+      );
+      // Otro taller puede usar el mismo id sin chocar ni ver la línea.
+      const foreignOrder = await ok(
+        other.post(route, {
+          customerId: foreignCustomer.id,
+          vehicleId: foreignVehicle.id,
+          reportedIssue: 'Ajena',
+          mileage: 10000,
+        }),
+        201,
+      );
+      assert.equal(
+        (await other.post(`${route}/${foreignOrder.id}/items`, part)).status,
+        201,
+      );
+      assert.equal(
+        (await other.post(url, { ...part, operationId: randomUUID() })).status,
+        404,
+      );
+
+      for (const body of [
+        { ...part, operationId: 'x' },
+        { ...part, operationId: randomUUID(), type: 'LABOR' },
+        { ...part, operationId: randomUUID(), description: ' ' },
+        { ...part, operationId: randomUUID(), quantity: 0 },
+        { ...part, operationId: randomUUID(), quantity: '-1' },
+        { ...part, operationId: randomUUID(), quantity: '1.0001' },
+        { ...part, operationId: randomUUID(), price: 100 },
+      ]) {
+        assert.equal(
+          (await owner.post(url, body)).status,
+          400,
+          JSON.stringify(body),
+        );
+      }
+
+      // Anulación: una sola vez, con motivo; la línea sigue en la ficha.
+      const voidUrl = `${url}/${first.body.id}/void`;
+      assert.equal((await owner.post(voidUrl, {})).status, 400);
+      assert.equal(
+        (await other.post(voidUrl, { reason: 'Ajeno' })).status,
+        404,
+      );
+      assert.equal(
+        (await owner.post(`${url}/${randomUUID()}/void`, { reason: 'x' })).body
+          .code,
+        'ITEM_NOT_FOUND',
+      );
+      const voided = await ok(
+        mechanic.post(voidUrl, { reason: 'Cargado de más' }),
+      );
+      assert.equal(voided.voidReason, 'Cargado de más');
+      assert.deepEqual(voided.voidedBy, {
+        id: ids.mechanic,
+        name: 'Mecánico Uno',
+      });
+      const again = await owner.post(voidUrl, { reason: 'Otra vez' });
+      assert.equal(again.status, 409);
+      assert.equal(again.body.code, 'ITEM_ALREADY_VOIDED');
+
+      const detail = await ok(owner.get(`${route}/${order.id}`));
+      assert.deepEqual(
+        detail.items.map((i) => [
+          i.type,
+          i.description,
+          i.quantity,
+          i.voidedAt !== null,
+        ]),
+        [
+          ['PART', 'Pastillas de freno', '2.5', true],
+          ['SERVICE', 'Cambio de pastillas', '1', false],
+        ],
+      );
+      assert.equal(
+        await prisma.workOrderItem.count({
+          where: { workshopId: me.workshop.id, workOrderId: order.id },
+        }),
+        2,
+      );
+    },
+  );
+});
