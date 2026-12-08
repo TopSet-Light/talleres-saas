@@ -446,9 +446,10 @@ describe('TS-31 · Vehículos', () => {
     expect(calls(fetchMock, `PATCH ${vehiclePath}`)[0]).not.toHaveProperty(
       'customerId',
     );
-    expect(
-      screen.queryByRole('link', { name: 'Nuevo ingreso' }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Nuevo ingreso' })).toHaveAttribute(
+      'href',
+      `/vehiculos/${vehicle.id}/ingreso`,
+    );
     await act(async () => {
       await router.navigate(`/vehiculos/${vehicle.id}/ingreso`);
     });
@@ -463,7 +464,7 @@ describe('TS-31 · Vehículos', () => {
     expect(intake).toHaveValue(69500);
     expect(
       screen.getByRole('button', { name: 'Confirmar ingreso' }),
-    ).toBeDisabled();
+    ).toBeEnabled();
   });
 
   it('abre la ficha desde Clientes y muestra el cliente histórico tras reintentar', async () => {
@@ -557,7 +558,9 @@ describe('TS-31 · Vehículos', () => {
       `/vehiculos/${vehicle.id}/editar`,
       `/vehiculos/${vehicle.id}/ingreso`,
     ]) {
-      await router.navigate(path);
+      await act(async () => {
+        await router.navigate(path);
+      });
       expect(
         await screen.findByRole('heading', { name: 'Acceso denegado' }),
       ).toBeVisible();

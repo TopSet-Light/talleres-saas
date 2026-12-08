@@ -66,6 +66,7 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
     vehicle.vin ? `VIN ${vehicle.vin}` : 'VIN pendiente',
     !vehicle.active && 'Inactivo',
   ];
+  const canOpen = me?.permissions.includes('workOrders.open');
   const edit = canWrite && (
     <Link
       to={`/vehiculos/${vehicle.id}/editar${search}`}
@@ -97,7 +98,17 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
             {facts.filter(Boolean).join(' · ')}
           </p>
         </div>
-        {edit}
+        <div className="vehicle-actions">
+          {edit}
+          {canOpen && (
+            <Link
+              className="button-link"
+              to={`/vehiculos/${vehicle.id}/ingreso${search}`}
+            >
+              Nuevo ingreso
+            </Link>
+          )}
+        </div>
       </header>
       <div className="vehicle-detail-grid">
         <div className="vehicle-detail-primary">

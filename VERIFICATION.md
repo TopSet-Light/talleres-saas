@@ -320,3 +320,9 @@ La base local no se migró ni se reseteó. Si ya aplicó las migraciones retirad
 - `pnpm --filter backend test:data` aprobó 90 pruebas. Los casos HTTP usan PostgreSQL descartable, simulan las fallas puntuales de confirmación y sustituyen R2 por almacenamiento en memoria. Se verificaron el registro previo a la subida, la invisibilidad de las cargas pendientes, el reintento de limpieza y la conservación de fotos cuya confirmación ya se había guardado.
 - La API aceptó muestras válidas de JPEG, PNG y WebP, y rechazó los tres formatos con el último byte truncado. También rechazó un PNG con datos de imagen corruptos y aceptó una carga de exactamente 2 MB.
 - La prueba de migración verificó que una foto anterior conserva su disponibilidad. La imagen Linux de la API se construyó correctamente y decodificó una foto con Sharp dentro del contenedor.
+
+## TS-35 · Formulario de ingreso y ficha de la OT · 8 de diciembre de 2026
+
+- `pnpm build`, `pnpm test`, ESLint, Prettier y `git diff --check` aprobados. Pasaron 70 pruebas del frontend y 18 del backend.
+- Las pruebas del frontend cubren búsqueda y selección de fichas, alta conjunta, referencia de kilometraje, conservación de los datos ante una validación fallida, bloqueo de envíos repetidos y acceso de Mecánico a la ficha.
+- Chrome verificó el recorrido desde Inicio hasta la confirmación y la recarga de la ficha a 1440 y 390 px con respuestas HTTP simuladas. Se comprobaron las vistas contra los marcos de Figma y se reutilizaron los cuatro íconos existentes de navegación tras verificar que coinciden con los archivos del diseño.

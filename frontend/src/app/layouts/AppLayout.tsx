@@ -27,6 +27,10 @@ function Header({
   customers: boolean;
 }>) {
   const { state } = useSession();
+  const { pathname } = useLocation();
+  const orders = /^\/ordenes(?:\/|$)|^\/vehiculos\/[^/]+\/ingreso\/?$/.test(
+    pathname,
+  );
   const [accountOpen, setAccountOpen] = useState(false);
   const me = state.status === 'authenticated' ? state.me : null;
 
@@ -119,7 +123,16 @@ function Header({
                   </NavLink>
                 ) : (
                   <span
-                    className="home-unavailable"
+                    className={
+                      label === 'Órdenes de trabajo' && orders
+                        ? 'home-unavailable active'
+                        : 'home-unavailable'
+                    }
+                    aria-current={
+                      label === 'Órdenes de trabajo' && orders
+                        ? 'page'
+                        : undefined
+                    }
                     aria-disabled="true"
                     key={label}
                   >
@@ -140,7 +153,12 @@ function Header({
             <MenuIcon className="mobile-nav-icon" name="home" />
             Inicio
           </NavLink>
-          <button type="button" disabled>
+          <button
+            type="button"
+            disabled
+            className={orders ? 'active' : undefined}
+            aria-current={orders ? 'page' : undefined}
+          >
             <MenuIcon className="mobile-nav-icon" name="orders" />
             Órdenes
           </button>
@@ -152,7 +170,9 @@ function Header({
             to="/mas"
             end
             className={
-              showAccount || customers ? 'account-nav-active' : undefined
+              showAccount || (customers && !orders)
+                ? 'account-nav-active'
+                : undefined
             }
           >
             <MenuIcon className="mobile-nav-icon" name="menu" />
@@ -206,7 +226,7 @@ function LayoutContent() {
   const { pathname, search } = useLocation();
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
-  const customers = /^\/(clientes|vehiculos)(?:\/|$)/i.test(pathname);
+  const customers = /^\/(clientes|vehiculos|ordenes)(?:\/|$)/i.test(pathname);
   const home =
     customers ||
     showAccount ||

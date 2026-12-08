@@ -11,6 +11,10 @@ import {
   type CustomerType,
   type DuplicateMatch,
 } from '../api/customers';
+import {
+  CustomerNameField,
+  CustomerPhoneField,
+} from '../components/CustomerContactFields';
 import { CustomerBack } from '../components/CustomerBack';
 import { CustomerDuplicateReview } from '../components/CustomerDuplicateReview';
 import { CustomerQueryError } from '../components/CustomerQueryError';
@@ -224,23 +228,16 @@ function CustomerForm({
               </p>
             )}
           </div>
-          <Field
-            label="Nombre o razón social"
+          <CustomerNameField
             name="name"
             value={values.name}
-            maxLength={160}
             autoComplete={values.type === 'COMPANY' ? 'organization' : 'name'}
             error={errors.name}
             onChange={(event) => setField('name', event.target.value)}
           />
-          <Field
-            label="Teléfono / WhatsApp"
+          <CustomerPhoneField
             name="phone"
-            type="tel"
-            autoComplete="tel"
-            required
             value={values.phone}
-            maxLength={40}
             error={errors.phone}
             onChange={(event) => setField('phone', event.target.value)}
           />

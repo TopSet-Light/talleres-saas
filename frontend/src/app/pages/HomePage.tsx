@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useMe } from '../../features/auth/providers/session';
 
 const indicators = [
@@ -44,9 +45,12 @@ export function HomePage() {
             </p>
           </div>
           {me.permissions.includes('workOrders.open') && (
-            <button className="home-desktop-intake" type="button" disabled>
+            <Link
+              className="button-link home-desktop-intake home-intake-link"
+              to="/ordenes/nueva"
+            >
               + Nuevo ingreso
-            </button>
+            </Link>
           )}
         </header>
 
@@ -58,9 +62,9 @@ export function HomePage() {
             <small>Recepción</small>
             <h2 id="home-intake-title">Registrá un ingreso</h2>
             <p>Creá una OT al recibir un vehículo.</p>
-            <button className="secondary" type="button" disabled>
+            <Link className="button-link" to="/ordenes/nueva">
               + Nuevo ingreso
-            </button>
+            </Link>
           </section>
         )}
 
