@@ -16,6 +16,8 @@ TS-33 incorpora la edición de observaciones, las fotos y el cambio de titular d
 
 TS-34 incorpora el alta y la consulta de órdenes de trabajo en la API (EP-04, OT-01 a OT-03).
 
+TS-35 incorpora **Nuevo ingreso** y la ficha de la orden en escritorio y móvil (OT-01 a OT-03).
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -446,6 +448,14 @@ docker compose up -d --no-deps api
 Mientras EP-04 esté pendiente, `workOrders` devuelve `{ "status": "unavailable" }`. Con el lector de Órdenes integrado, devolverá `{ "status": "available", "items": [...] }`, con `items: []` cuando no haya historial. Cada ítem contiene el ID de la OT en `id`, el cliente registrado al ingreso en `customerId`, la fecha ISO de ingreso en `receivedAt` y la lectura de ese ingreso en `mileage`. El lector recibe el contexto de acceso y el ID del vehículo, y debe filtrar por ambos.
 
 TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. Los lectores de historial de clientes y vehículos quedan pendientes de integración.
+
+## Ingreso y ficha de órdenes de trabajo
+
+Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla.
+
+Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. Dueño/Administrador, Recepción y Mecánico pueden abrir una ficha desde su URL. El tablero queda para la etapa de gestión operativa.
+
+Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-126), [ingreso móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=9-152), [ficha en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-239) y [ficha móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-148).
 
 ## API de órdenes de trabajo
 

@@ -1,0 +1,552 @@
+import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { toApiError } from '../../../shared/api/http';
+import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
+import { Field } from '../../../shared/ui/Field';
+import {
+  getCustomer,
+  listCustomers,
+  type CustomerSummary,
+} from '../../customers/api/customers';
+import {
+  CustomerNameField,
+  CustomerPhoneField,
+} from '../../customers/components/CustomerContactFields';
+import { customerName } from '../../customers/lib/format';
+import {
+  getVehicle,
+  listVehicles,
+  type Vehicle,
+} from '../../vehicles/api/vehicles';
+import {
+  VehiclePlateField,
+  VehicleVinField,
+} from '../../vehicles/components/VehicleIdentifierFields';
+import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
+import {
+  vehicleMileage,
+  vehicleName,
+  vehiclePlate,
+} from '../../vehicles/lib/format';
+import { createWorkOrder, orderPath } from '../api/work-orders';
+import { IntakeLookup } from '../components/IntakeLookup';
+import {
+  WorkOrderStatusBadge,
+  WorkOrderHeader,
+} from '../components/WorkOrderHeader';
+import '../styles/work-orders.css';
+
+const customerLabel = (customer: CustomerSummary) =>
+  `${customerName(customer)} · ${customer.phone}${customer.active ? '' : ' · Archivado'}`;
+const vehicleLabel = (vehicle: Vehicle) =>
+  `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`;
+
+function localDateTime() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+export function IntakePage() {
+  const { id } = useParams();
+  return id ? <VehicleIntake key={id} id={id} /> : <IntakeForm />;
+}
+
+function VehicleIntake({ id }: Readonly<{ id: string }>) {
+  const { search } = useLocation();
+  const { result, retry } = useQuery(getVehicle, id);
+  const back = `/vehiculos/${encodeURIComponent(id)}${search}`;
+  if (result.status === 'success') {
+    return <PrefilledIntake vehicle={result.data} back={back} />;
+  }
+  return (
+    <main className="work-order-page work-order-intake">
+      <WorkOrderHeader title="Nuevo ingreso" section="Alta" />
+      <div className="work-order-content">
+        {result.status === 'loading' ? (
+          <output>Cargando vehículo…</output>
+        ) : (
+          <VehicleQueryError
+            title="No pudimos cargar el vehículo."
+            message={result.message}
+            retry={retry}
+          />
+        )}
+        <Link to={back}>Volver al vehículo</Link>
+      </div>
+    </main>
+  );
+}
+
+function PrefilledIntake({
+  vehicle,
+  back,
+}: Readonly<{ vehicle: Vehicle; back: string }>) {
+  const { result } = useQuery(getCustomer, vehicle.customerId);
+  if (result.status === 'loading')
+    return (
+      <main className="work-order-page work-order-intake">
+        <WorkOrderHeader title="Nuevo ingreso" section="Alta" />
+        <div className="work-order-content">
+          <output>Cargando cliente…</output>
+        </div>
+      </main>
+    );
+  return (
+    <IntakeForm
+      initialVehicle={vehicle}
+      initialCustomer={result.status === 'success' ? result.data : undefined}
+      customerLoadError={result.status === 'error' ? result.message : undefined}
+      back={back}
+    />
+  );
+}
+
+function IntakeForm({
+  initialVehicle,
+  initialCustomer,
+  customerLoadError,
+  back = '/',
+}: Readonly<{
+  initialVehicle?: Vehicle;
+  initialCustomer?: CustomerSummary;
+  customerLoadError?: string;
+  back?: string;
+}>) {
+  const navigate = useNavigate();
+  const issueId = useId();
+  const [customer, setCustomer] = useState(initialCustomer);
+  const [vehicle, setVehicle] = useState(initialVehicle);
+  const [newCustomer, setNewCustomer] = useState(false);
+  const [newVehicle, setNewVehicle] = useState(false);
+  const [customerDraft, setCustomerDraft] = useState({
+    name: '',
+    phone: '',
+    taxId: '',
+    email: '',
+  });
+  const [vehicleDraft, setVehicleDraft] = useState({
+    plate: '',
+    brand: '',
+    model: '',
+    year: '',
+    vin: '',
+  });
+  const [receivedAt, setReceivedAt] = useState(localDateTime);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current) return;
+    const form = new FormData(event.currentTarget);
+    const mileage = String(form.get('mileage') ?? '');
+    const reportedIssue = String(form.get('reportedIssue') ?? '').trim();
+    const date = new Date(receivedAt);
+    const invalid: Record<string, string> = {};
+    const plate = vehicleDraft.plate.trim().replace(/[\s-]/g, '').toUpperCase();
+    const year = vehicleDraft.year.trim();
+    if (newCustomer) {
+      if (!/^\+?(?=[\d ().-]*\d)[\d ().-]+$/.test(customerDraft.phone.trim()))
+        invalid['customer.phone'] = 'Ingresá un teléfono válido.';
+    } else if (!customer)
+      invalid.customerId = 'Elegí un cliente o cargá uno nuevo.';
+    if (newVehicle) {
+      if (!/^[A-Z0-9]{0,20}$/.test(plate))
+        invalid['vehicle.plate'] =
+          'Ingresá una patente alfanumérica de hasta 20 caracteres.';
+      if (
+        year &&
+        (!/^\d+$/.test(year) || Number(year) < 1886 || Number(year) > 9999)
+      )
+        invalid['vehicle.year'] = 'Ingresá un año entero entre 1886 y 9999.';
+    } else if (!vehicle)
+      invalid.vehicleId = 'Elegí un vehículo o cargá uno nuevo.';
+    if (!receivedAt || !Number.isFinite(date.getTime()))
+      invalid.receivedAt = 'Ingresá una fecha y hora válidas.';
+    if (!/^\d+$/.test(mileage) || Number(mileage) > 2_147_483_647)
+      invalid.mileage = 'Ingresá un kilometraje entero entre 0 y 2147483647.';
+    if (!reportedIssue)
+      invalid.reportedIssue = 'Ingresá el problema informado por el cliente.';
+    setFields(invalid);
+    setError('');
+    if (
+      Object.keys(invalid).length ||
+      (!newCustomer && !customer) ||
+      (!newVehicle && !vehicle)
+    )
+      return;
+
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      const order = await createWorkOrder({
+        ...(newCustomer
+          ? {
+              customer: {
+                name: customerDraft.name.trim() || null,
+                phone: customerDraft.phone.trim(),
+                taxId: customerDraft.taxId.trim() || null,
+                email: customerDraft.email.trim() || null,
+              },
+            }
+          : { customerId: customer!.id }),
+        ...(newVehicle
+          ? {
+              vehicle: {
+                plate: plate || null,
+                brand: vehicleDraft.brand.trim() || null,
+                model: vehicleDraft.model.trim() || null,
+                vin: vehicleDraft.vin.trim() || null,
+                year: year ? Number(year) : null,
+              },
+            }
+          : { vehicleId: vehicle!.id }),
+        receivedAt: date.toISOString(),
+        mileage: Number(mileage),
+        reportedIssue,
+      });
+      await navigate(orderPath(order.id), {
+        replace: true,
+        state: { createdOrder: order },
+      });
+    } catch (cause) {
+      const api = toApiError(cause);
+      setFields({
+        ...api.fields,
+        ...(api.fields.plate ? { 'vehicle.plate': api.fields.plate } : {}),
+        ...(api.code === 'CUSTOMER_NOT_FOUND'
+          ? { customerId: api.message }
+          : {}),
+        ...(api.code === 'VEHICLE_NOT_FOUND' ? { vehicleId: api.message } : {}),
+      });
+      setError(api.message);
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
+  const previewVehicle = newVehicle
+    ? vehicleName(vehicleDraft)
+    : vehicle && vehicleName(vehicle);
+  const previewPlate = newVehicle
+    ? vehicleDraft.plate.trim()
+    : vehicle && vehiclePlate(vehicle.plate);
+  const previewCustomer = newCustomer
+    ? customerDraft.name.trim() || customerDraft.phone.trim()
+    : customer && customerName(customer);
+
+  return (
+    <main className="work-order-page work-order-intake">
+      <WorkOrderHeader title="Nuevo ingreso" section="Alta">
+        <p className="work-order-desktop">
+          Buscá o registrá al cliente y su vehículo. Al confirmar se genera la
+          orden.
+        </p>
+        <p className="work-order-mobile">Registrá una orden desde recepción.</p>
+      </WorkOrderHeader>
+      <form
+        className="work-order-content work-order-grid"
+        noValidate
+        onSubmit={submit}
+      >
+        <fieldset className="work-order-main" disabled={saving}>
+          <section className="work-order-panel">
+            <div className="work-order-section-title">
+              <h2>Cliente y vehículo</h2>
+              <p>Identificá el vehículo y registrá un teléfono de contacto.</p>
+            </div>
+            <div className="intake-identification">
+              <div className="intake-party">
+                {newCustomer ? (
+                  <>
+                    <CustomerNameField
+                      name="customerName"
+                      value={customerDraft.name}
+                      error={fields['customer.name']}
+                      onChange={(e) =>
+                        setCustomerDraft({
+                          ...customerDraft,
+                          name: e.target.value,
+                        })
+                      }
+                    />
+                    <CustomerPhoneField
+                      name="customerPhone"
+                      value={customerDraft.phone}
+                      error={fields['customer.phone']}
+                      onChange={(e) =>
+                        setCustomerDraft({
+                          ...customerDraft,
+                          phone: e.target.value,
+                        })
+                      }
+                    />
+                    <Field
+                      label="DNI / CUIT"
+                      name="customerTaxId"
+                      maxLength={20}
+                      value={customerDraft.taxId}
+                      error={fields['customer.taxId']}
+                      onChange={(e) =>
+                        setCustomerDraft({
+                          ...customerDraft,
+                          taxId: e.target.value,
+                        })
+                      }
+                    />
+                    <Field
+                      label="Email"
+                      name="customerEmail"
+                      type="email"
+                      maxLength={254}
+                      value={customerDraft.email}
+                      error={fields['customer.email']}
+                      onChange={(e) =>
+                        setCustomerDraft({
+                          ...customerDraft,
+                          email: e.target.value,
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <IntakeLookup
+                      label="Cliente"
+                      placeholder="Buscá por nombre, teléfono o DNI"
+                      selected={customer}
+                      onSelect={setCustomer}
+                      search={listCustomers}
+                      display={customerLabel}
+                      error={fields.customerId}
+                    />
+                    {customerLoadError && !customer && (
+                      <Alert tone="error">{customerLoadError}</Alert>
+                    )}
+                    {customer && (
+                      <div className="work-order-desktop">
+                        <Field
+                          label="Teléfono de contacto"
+                          name="contactPhone"
+                          value={customer.phone}
+                          readOnly
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+                <button
+                  className={
+                    customer && !newCustomer
+                      ? 'secondary work-order-desktop'
+                      : 'secondary'
+                  }
+                  type="button"
+                  onClick={() => setNewCustomer(!newCustomer)}
+                >
+                  {newCustomer ? 'Elegir cliente existente' : '+ Crear cliente'}
+                </button>
+              </div>
+              <div className="intake-party">
+                {newVehicle ? (
+                  <>
+                    <VehiclePlateField
+                      name="plate"
+                      value={vehicleDraft.plate}
+                      error={fields['vehicle.plate']}
+                      onChange={(e) =>
+                        setVehicleDraft({
+                          ...vehicleDraft,
+                          plate: e.target.value,
+                        })
+                      }
+                    />
+                    <div className="intake-vehicle-fields">
+                      <Field
+                        label="Marca"
+                        name="brand"
+                        maxLength={80}
+                        value={vehicleDraft.brand}
+                        error={fields['vehicle.brand']}
+                        onChange={(e) =>
+                          setVehicleDraft({
+                            ...vehicleDraft,
+                            brand: e.target.value,
+                          })
+                        }
+                      />
+                      <Field
+                        label="Modelo"
+                        name="model"
+                        maxLength={100}
+                        value={vehicleDraft.model}
+                        error={fields['vehicle.model']}
+                        onChange={(e) =>
+                          setVehicleDraft({
+                            ...vehicleDraft,
+                            model: e.target.value,
+                          })
+                        }
+                      />
+                      <Field
+                        label="Año"
+                        name="year"
+                        inputMode="numeric"
+                        value={vehicleDraft.year}
+                        error={fields['vehicle.year']}
+                        onChange={(e) =>
+                          setVehicleDraft({
+                            ...vehicleDraft,
+                            year: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <VehicleVinField
+                      label="N.º de chasis (VIN)"
+                      name="vin"
+                      value={vehicleDraft.vin}
+                      error={fields['vehicle.vin']}
+                      onChange={(e) =>
+                        setVehicleDraft({
+                          ...vehicleDraft,
+                          vin: e.target.value,
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <IntakeLookup
+                      label="Vehículo"
+                      placeholder="Buscá por patente o VIN"
+                      selected={vehicle}
+                      onSelect={setVehicle}
+                      search={listVehicles}
+                      display={vehicleLabel}
+                      error={fields.vehicleId}
+                    />
+                    {vehicle && (
+                      <div className="intake-vehicle-fields work-order-desktop">
+                        <Field
+                          label="Patente"
+                          name="selectedPlate"
+                          value={vehiclePlate(vehicle.plate)}
+                          readOnly
+                        />
+                        <Field
+                          label="N.º de chasis (VIN)"
+                          name="selectedVin"
+                          value={vehicle.vin || 'Sin informar'}
+                          readOnly
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+                <button
+                  className={
+                    vehicle && !newVehicle
+                      ? 'secondary work-order-desktop'
+                      : 'secondary'
+                  }
+                  type="button"
+                  onClick={() => setNewVehicle(!newVehicle)}
+                >
+                  {newVehicle
+                    ? 'Elegir vehículo existente'
+                    : '+ Crear vehículo'}
+                </button>
+              </div>
+            </div>
+          </section>
+          <section className="work-order-panel">
+            <div className="work-order-section-title">
+              <h2>Recepción</h2>
+              <p>Registrá qué pasó y en qué condiciones ingresó.</p>
+            </div>
+            <div className="intake-reception-fields">
+              <Field
+                name="receivedAt"
+                label="Fecha de ingreso"
+                type="datetime-local"
+                value={receivedAt}
+                onChange={(e) => setReceivedAt(e.target.value)}
+                required
+                error={fields.receivedAt}
+              />
+              <Field
+                name="mileage"
+                label="Kilometraje de la visita"
+                type="number"
+                min={0}
+                max={2_147_483_647}
+                step={1}
+                required
+                error={fields.mileage}
+                hint={
+                  !newVehicle && vehicle?.mileage != null
+                    ? `Último kilometraje registrado: ${vehicleMileage(vehicle.mileage)}.`
+                    : undefined
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={issueId}>Motivo del ingreso</label>
+              <textarea
+                id={issueId}
+                name="reportedIssue"
+                required
+                rows={2}
+                maxLength={2000}
+                placeholder="Describí el problema informado por el cliente"
+                aria-invalid={fields.reportedIssue ? true : undefined}
+                aria-describedby={
+                  fields.reportedIssue ? `${issueId}-error` : undefined
+                }
+              />
+              {fields.reportedIssue && (
+                <p id={`${issueId}-error`} className="field-error">
+                  {fields.reportedIssue}
+                </p>
+              )}
+            </div>
+            {(error || Object.keys(fields).length > 0) && (
+              <Alert tone="error">
+                {error || 'Revisá los campos indicados.'}
+              </Alert>
+            )}
+          </section>
+        </fieldset>
+        <aside className="work-order-panel intake-preview">
+          <h2 className="work-order-eyebrow">Vista previa</h2>
+          <div className="intake-preview-data">
+            <strong>{previewVehicle || 'Elegí un vehículo'}</strong>
+            {(previewPlate || previewCustomer) && (
+              <p>
+                {[previewPlate, previewCustomer].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+          <WorkOrderStatusBadge status="RECEIVED" />
+          <p className="work-order-rule">
+            El número se asigna al confirmar el ingreso.
+          </p>
+          <div className="intake-actions">
+            <button type="submit" disabled={saving}>
+              {saving ? 'Confirmando…' : 'Confirmar ingreso'}
+            </button>
+            <Link className="button-link" to={back}>
+              {initialVehicle ? 'Volver al vehículo' : 'Volver al inicio'}
+            </Link>
+          </div>
+        </aside>
+      </form>
+    </main>
+  );
+}

@@ -91,6 +91,8 @@ La API valida la decodificación de las fotos con Sharp en `backend/src/modules/
 
 TS-34 incorpora `backend/src/modules/work-orders/` y la tabla `orden_trabajo`. El alta coordina los servicios de Clientes y Vehículos, `VehiclesService.recordIntake` y `NumberingService.allocate` dentro de una transacción. Las claves compuestas de PostgreSQL vinculan el cliente, el vehículo y el creador con el mismo taller de la orden. [Contrato de la API de órdenes de trabajo](../README.md#api-de-órdenes-de-trabajo)
 
+TS-35 agrega `frontend/src/features/work-orders/` con el formulario de ingreso y la ficha de la OT. El formulario reutiliza las consultas de búsqueda y campos de Clientes y Vehículos. Inicio y la ficha de vehículo ofrecen accesos al mismo flujo.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

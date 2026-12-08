@@ -31,7 +31,8 @@ import {
   EditVehiclePage,
   NewVehiclePage,
 } from '../features/vehicles/pages/VehicleFormPage';
-import { VehicleIntakePage } from '../features/vehicles/pages/VehicleIntakePage';
+import { IntakePage } from '../features/work-orders/pages/IntakePage';
+import { WorkOrderPage } from '../features/work-orders/pages/WorkOrderPage';
 
 function NotFound() {
   return (
@@ -118,15 +119,31 @@ export const routes: RouteObject[] = [
               </RequireSession>
             ),
           },
-          {
-            path: ':id/ingreso',
-            element: (
-              <RequireSession permission="workOrders.open">
-                <VehicleIntakePage />
-              </RequireSession>
-            ),
-          },
         ],
+      },
+      {
+        path: 'vehiculos/:id/ingreso',
+        element: (
+          <RequireSession permission="workOrders.open">
+            <IntakePage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'ordenes/nueva',
+        element: (
+          <RequireSession permission="workOrders.open">
+            <IntakePage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'ordenes/:id',
+        element: (
+          <RequireSession permission="workOrders.read">
+            <WorkOrderPage />
+          </RequireSession>
+        ),
       },
       {
         path: 'empleados',

@@ -19,6 +19,10 @@ import {
 } from '../api/vehicles';
 import { VehicleQueryError } from '../components/VehicleQueryError';
 import { CurrentVehicleOwner } from '../components/CurrentVehicleOwner';
+import {
+  VehiclePlateField,
+  VehicleVinField,
+} from '../components/VehicleIdentifierFields';
 import { VehicleOwnerSelect } from '../components/VehicleOwnerSelect';
 import { vehicleName, vehiclePlate } from '../lib/format';
 
@@ -194,11 +198,9 @@ function VehicleForm({
             )}
           </div>
           <div className="vehicle-form-plate">
-            <Field
-              label="Patente"
+            <VehiclePlateField
               name="plate"
               defaultValue={vehicle?.plate ? vehiclePlate(vehicle.plate) : ''}
-              autoCapitalize="characters"
               error={fields.plate}
               hint={
                 vehicle ? undefined : (
@@ -233,12 +235,9 @@ function VehicleForm({
             />
           </div>
           <div className="vehicle-form-vin">
-            <Field
-              label="VIN o chasis"
+            <VehicleVinField
               name="vin"
               defaultValue={vehicle?.vin ?? ''}
-              autoCapitalize="characters"
-              maxLength={30}
               error={fields.vin}
             />
           </div>
