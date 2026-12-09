@@ -100,6 +100,22 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
     ok(browser.get(`${route}/${order.id}/history`));
 
   await t.test(
+    'TS-37: el selector expone solo mecánicos del taller a quienes pueden asignar',
+    async () => {
+      const mechanics = `${route}/mechanics`;
+      assert.deepEqual(await ok(reception.get(mechanics)), [
+        { id: ids.mechanic2, name: 'Mecánico Dos' },
+        { id: ids.mechanic, name: 'Mecánico Uno' },
+      ]);
+      assert.deepEqual(await ok(other.get(mechanics)), [
+        { id: ids.foreignMechanic, name: 'Mecánico B' },
+      ]);
+      assert.equal((await mechanic.get(mechanics)).status, 403);
+      assert.equal((await new Browser(api).get(mechanics)).status, 401);
+    },
+  );
+
+  await t.test(
     'el alta deja el historial inicial y la ficha expone los nuevos campos',
     async () => {
       const order = await open();
@@ -216,6 +232,9 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       await ok(
         owner.patch(`/employees/${membership.id}`, { status: 'INACTIVE' }),
       );
+      assert.deepEqual(await ok(reception.get(`${route}/mechanics`)), [
+        { id: ids.mechanic, name: 'Mecánico Uno' },
+      ]);
       assert.equal(
         (await owner.put(url, { mechanicId: ids.mechanic2 })).status,
         400,
@@ -487,6 +506,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         mechanic: { id: ids.mechanic, name: 'Mecánico Uno' },
         vehicle: { id: vehicle.id, plate: 'AB036CD', brand: null, model: null },
         customer: { id: customer.id, name: null, phone: '0000-0036' },
+        allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
       });
       // Ninguna orden de otro taller.
       const foreignBoard = await ok(other.get(route));
@@ -494,9 +514,12 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       assert.equal(foreignBoard.items.length, 1);
 
       // El mecánico ve sus órdenes y las sin asignar; las de otro mecánico, como inexistentes.
-      const mechanicBoard = (await ok(mechanic.get(route))).items.map(
-        (o) => o.id,
+      const mechanicCards = (await ok(mechanic.get(route))).items;
+      assert.deepEqual(
+        mechanicCards.find((order) => order.id === mine.id).allowedTransitions,
+        ['IN_DIAGNOSIS'],
       );
+      const mechanicBoard = mechanicCards.map((o) => o.id);
       assert.ok(mechanicBoard.includes(mine.id));
       assert.ok(mechanicBoard.includes(free.id));
       assert.ok(!mechanicBoard.includes(theirs.id));

@@ -1,0 +1,366 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { useMe } from '../../auth/providers/session';
+import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
+import { useQuery } from '../../../shared/api/useQuery';
+import { formatDateTime } from '../../../shared/lib/format';
+import { Alert } from '../../../shared/ui/Alert';
+import {
+  listWorkOrders,
+  orderPath,
+  type WorkOrderCard,
+  type WorkOrderDetail,
+  type WorkOrderStatus,
+} from '../api/work-orders';
+import {
+  WorkOrderHeader,
+  WorkOrderStatusBadge,
+} from '../components/WorkOrderHeader';
+import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
+import { isClosed, statuses, statusLabels } from '../lib/status';
+import '../styles/work-orders.css';
+
+const filters = [
+  { label: 'Todas', statuses },
+  {
+    label: 'En taller',
+    statuses: statuses.filter(
+      (status) => !isClosed(status) && status !== 'READY_FOR_DELIVERY',
+    ),
+  },
+  { label: 'Listas', statuses: ['READY_FOR_DELIVERY'] },
+  { label: 'Entregadas', statuses: ['DELIVERED'] },
+] satisfies { label: string; statuses: WorkOrderStatus[] }[];
+
+export function WorkOrdersBoardPage() {
+  const me = useMe();
+  const [filter, setFilter] = useState('Todas');
+  const [mode, setMode] = useState<'board' | 'list'>('board');
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const visible =
+    filters.find((item) => item.label === filter)?.statuses ??
+    statuses.filter((status) => status === filter);
+  const query = new URLSearchParams({
+    status: visible.join(','),
+    limit: '500',
+  }).toString();
+  const { result, retry } = useQuery(listWorkOrders, query);
+
+  return (
+    <main className="work-order-page work-order-board-page">
+      <WorkOrderHeader
+        title={me?.role === 'MECHANIC' ? 'Mis órdenes' : 'Órdenes de trabajo'}
+        section="Tablero"
+      >
+        <p>Seguí cada vehículo desde el ingreso hasta la entrega.</p>
+        {me?.permissions.includes('workOrders.open') && (
+          <Link
+            className="button-link primary work-order-heading-action"
+            to="/ordenes/nueva"
+          >
+            + Nuevo ingreso
+          </Link>
+        )}
+      </WorkOrderHeader>
+      <div className="work-order-content work-order-main">
+        <div className="work-order-board-tools">
+          <div
+            className="work-order-switch work-order-desktop"
+            aria-label="Vista de órdenes"
+          >
+            <button
+              type="button"
+              aria-pressed={mode === 'board'}
+              onClick={() => setMode('board')}
+            >
+              Tablero
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'list'}
+              onClick={() => setMode('list')}
+            >
+              Lista
+            </button>
+          </div>
+          <label className="field work-order-board-search">
+            <span className="visually-hidden">Buscar órdenes</span>
+            <input
+              type="search"
+              placeholder="Buscar patente, cliente u OT"
+              value={search}
+              onChange={(event) => setSearch(event.currentTarget.value)}
+            />
+          </label>
+          <label className="field work-order-board-status work-order-desktop">
+            <span className="visually-hidden">Filtrar por estado</span>
+            <select
+              value={filter}
+              disabled={busy}
+              onChange={(event) => setFilter(event.currentTarget.value)}
+            >
+              {filters.map(({ label }) => (
+                <option key={label}>{label}</option>
+              ))}
+              {statuses.map((status) => (
+                <option key={status} value={status}>
+                  {statusLabels[status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div
+            className="work-order-switch work-order-mobile"
+            aria-label="Filtrar órdenes"
+          >
+            {filters.map(({ label }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={filter === label}
+                disabled={busy}
+                onClick={() => setFilter(label)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {result.status === 'loading' && <output>Cargando órdenes…</output>}
+        {result.status === 'error' && (
+          <VehicleQueryError
+            title="No pudimos cargar el tablero."
+            message={result.message}
+            retry={retry}
+          />
+        )}
+        {result.status === 'success' && (
+          <BoardOrders
+            initial={result.data.items}
+            truncated={result.data.truncated}
+            visible={visible}
+            mode={mode}
+            search={search}
+            retry={retry}
+            busy={busy}
+            onPending={setBusy}
+          />
+        )}
+      </div>
+    </main>
+  );
+}
+
+function normalize(text: string) {
+  return text
+    .toLocaleLowerCase('es-AR')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+}
+
+function BoardOrders({
+  initial,
+  truncated,
+  visible,
+  mode,
+  search,
+  retry,
+  busy,
+  onPending,
+}: Readonly<{
+  initial: WorkOrderCard[];
+  truncated: boolean;
+  visible: WorkOrderStatus[];
+  mode: 'board' | 'list';
+  search: string;
+  retry: () => void;
+  busy: boolean;
+  onPending: (pending: boolean) => void;
+}>) {
+  const [orders, setOrders] = useState(initial);
+  const [feedback, setFeedback] = useState('');
+  const [selectedId, setSelectedId] = useState<string>();
+  const selectedHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (selectedId) selectedHeading.current?.focus();
+  }, [selectedId]);
+  const selected = orders.find((order) => order.id === selectedId);
+  const needle = normalize(search.trim());
+  const matches = orders.filter(({ number, vehicle, customer, mechanic }) => {
+    const label = [
+      number,
+      vehicle.plate,
+      vehiclePlate(vehicle.plate),
+      vehicleName(vehicle),
+      customer.name,
+      mechanic?.name,
+    ].join(' ');
+    return normalize(label).includes(needle);
+  });
+
+  function update(updated: WorkOrderDetail) {
+    setOrders((current) =>
+      current
+        .map((order) =>
+          order.id === updated.id ? { ...order, ...updated } : order,
+        )
+        .sort(
+          (a, b) =>
+            Date.parse(b.statusChangedAt) - Date.parse(a.statusChangedAt),
+        ),
+    );
+    setFeedback(`${updated.number} pasó a ${statusLabels[updated.status]}.`);
+    setSelectedId(undefined);
+  }
+
+  function manageStatus(order: WorkOrderCard) {
+    return (
+      order.allowedTransitions.length > 0 && (
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          aria-label={`Gestionar estado de ${order.number}`}
+          onClick={() => setSelectedId(order.id)}
+        >
+          Gestionar estado
+        </button>
+      )
+    );
+  }
+
+  function columns(group: WorkOrderStatus[]) {
+    return group.map((status) => (
+      <section
+        className="work-order-column"
+        key={status}
+        aria-labelledby={`column-${status}`}
+      >
+        <h2 id={`column-${status}`}>
+          <WorkOrderStatusBadge status={status} />
+        </h2>
+        {matches
+          .filter((order) => order.status === status)
+          .map((order) => (
+            <article className="work-order-card" key={order.id}>
+              <Link to={orderPath(order.id)}>
+                <strong>{order.number}</strong>
+                <h3>{vehicleName(order.vehicle)}</h3>
+                <p>
+                  {[
+                    vehiclePlate(order.vehicle.plate),
+                    order.customer.name,
+                    order.mechanic?.name,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                <p className="work-order-card-issue">{order.reportedIssue}</p>
+              </Link>
+              {manageStatus(order)}
+            </article>
+          ))}
+        {!matches.some((order) => order.status === status) && (
+          <p className="work-order-column-empty">Sin órdenes</p>
+        )}
+      </section>
+    ));
+  }
+
+  const active = visible.filter((status) => !isClosed(status));
+  const closed = visible.filter(isClosed);
+  const listed = matches.filter(({ status }) => visible.includes(status));
+  return (
+    <>
+      {truncated && (
+        <Alert tone="info">
+          Se muestran las 500 órdenes con cambios más recientes. Filtrá por
+          estado para acotar la consulta.
+        </Alert>
+      )}
+      {feedback && <Alert tone="success">{feedback}</Alert>}
+      {selected && (
+        <section
+          className="work-order-panel work-order-edit-panel"
+          key={selected.id}
+        >
+          <div className="work-order-status-heading">
+            <h2 ref={selectedHeading} tabIndex={-1}>
+              Estado de {selected.number}
+            </h2>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => setSelectedId(undefined)}
+            >
+              Cerrar
+            </button>
+          </div>
+          <WorkOrderStatusActions
+            order={selected}
+            onChanged={update}
+            onReload={retry}
+            onPending={onPending}
+          />
+        </section>
+      )}
+      <div
+        className={`work-order-main${mode === 'list' ? ' work-order-mobile' : ''}`}
+      >
+        {active.length > 0 && (
+          <div className="work-order-columns work-order-columns-board">
+            {columns(active)}
+          </div>
+        )}
+        {closed.length > 0 && (
+          <div className="work-order-columns work-order-columns-board work-order-columns-closed">
+            {columns(closed)}
+          </div>
+        )}
+      </div>
+      {mode === 'list' && (
+        <div className="work-order-table work-order-desktop">
+          <table aria-label="Lista de órdenes de trabajo">
+            <thead>
+              <tr>
+                <th scope="col">OT</th>
+                <th scope="col">Vehículo</th>
+                <th scope="col">Mecánico</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Ingreso</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {listed.map((order) => (
+                <tr key={order.id}>
+                  <th scope="row">
+                    <Link to={orderPath(order.id)}>{order.number}</Link>
+                  </th>
+                  <td>
+                    {vehicleName(order.vehicle)} ·{' '}
+                    {vehiclePlate(order.vehicle.plate)}
+                  </td>
+                  <td>{order.mechanic?.name ?? 'Sin asignar'}</td>
+                  <td>
+                    <WorkOrderStatusBadge status={order.status} />
+                  </td>
+                  <td>{formatDateTime(order.receivedAt)}</td>
+                  <td>{manageStatus(order)}</td>
+                </tr>
+              ))}
+              {listed.length === 0 && (
+                <tr>
+                  <td colSpan={6}>Sin órdenes</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

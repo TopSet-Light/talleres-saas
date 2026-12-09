@@ -93,6 +93,8 @@ TS-34 incorpora `backend/src/modules/work-orders/` y la tabla `orden_trabajo`. E
 
 TS-35 agrega `frontend/src/features/work-orders/` con el formulario de ingreso y la ficha de la OT. El formulario reutiliza las consultas de búsqueda y campos de Clientes y Vehículos. Inicio y la ficha de vehículo ofrecen accesos al mismo flujo.
 
+TS-37 incorpora `/ordenes` al mismo módulo y conecta el tablero y la ficha con las operaciones de TS-36. Ambos usan el formulario de estado y las transiciones que devuelve la API para el rol de la sesión. La ficha agrega las secciones de diagnóstico, repuestos y servicios e historial.
+
 TS-36 suma al mismo módulo del backend:
 
 - `status.ts`: mapa de estados y transiciones por rol.

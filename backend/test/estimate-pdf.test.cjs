@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const { renderEstimatePdf } = require('../dist/modules/estimates/estimate-pdf');
-const { pdfText } = require('./pdf-text.cjs');
+const { pdfPages, pdfText } = require('./pdf-text.cjs');
 
 const pages = (pdf) =>
   (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
@@ -140,4 +140,53 @@ test('TS-41 · muchas filas y descripciones largas se leen completas en varias p
   }
   assert.ok(text.includes(`Página ${total} de ${total}`));
   assert.ok(text.includes('$ 8.000,00'));
+});
+
+test('TS-41 · una fila más alta que una página repite el encabezado en cada página de la tabla', async () => {
+  // Menos de 500 caracteres, casi todos saltos de línea: PDFKit abre la página en mitad del ítem.
+  const tall = Array.from({ length: 120 }, (_, i) => `paso ${i + 1}`)
+    .join('\n')
+    .slice(0, 500);
+  const pdf = await renderEstimatePdf(
+    content({
+      items: [
+        {
+          type: 'OTHER',
+          description: tall,
+          code: null,
+          quantity: '1',
+          unitPrice: '10.00',
+          amount: '10.00',
+        },
+        {
+          type: 'PART',
+          description: 'Fila siguiente',
+          code: null,
+          quantity: '1',
+          unitPrice: '10.00',
+          amount: '10.00',
+        },
+      ],
+    }),
+    null,
+    { compress: false },
+  );
+  const texts = pdfPages(pdf);
+  assert.ok(
+    texts.length >= 2,
+    `esperaba varias páginas y hubo ${texts.length}`,
+  );
+  for (const [i, page] of texts.entries()) {
+    if (/paso \d+|Fila siguiente/.test(page)) {
+      assert.ok(
+        page.includes('CONCEPTO'),
+        `la página ${i + 1} no tiene encabezado`,
+      );
+    }
+  }
+  // La fila siguiente cae en la página nueva, debajo del encabezado repetido.
+  const continued = texts.find(
+    (page) => !page.includes('Presupuesto comercial'),
+  );
+  assert.ok(continued.includes('Fila siguiente'));
 });

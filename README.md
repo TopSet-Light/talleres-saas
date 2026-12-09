@@ -18,6 +18,8 @@ TS-34 incorpora el alta y la consulta de órdenes de trabajo en la API (EP-04, O
 
 TS-35 incorpora **Nuevo ingreso** y la ficha de la orden en escritorio y móvil (OT-01 a OT-03).
 
+TS-37 conecta el tablero Kanban con la ficha operativa en escritorio y móvil (OT-04 a OT-08, OT-12, OT-13 e HIS-03).
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -453,9 +455,17 @@ TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la
 
 Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla.
 
-Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. Dueño/Administrador, Recepción y Mecánico pueden abrir una ficha desde su URL. El tablero tiene su API en TS-36 y la pantalla está pendiente.
+Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. La orden aparece en **Órdenes de trabajo** dentro de **Ingresado**.
 
 Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-126), [ingreso móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=9-152), [ficha en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-239) y [ficha móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-148).
+
+Desde **Órdenes**, abrí la ficha con la tarjeta o elegí **Gestionar estado** para operar desde el tablero. La vista de escritorio agrupa por columnas y ofrece una vista de lista. En móvil, las órdenes se agrupan verticalmente. Podés buscar por patente, cliente, vehículo, número de orden o mecánico y filtrar por estado.
+
+Referencias de Figma para el [tablero de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-2) y las [órdenes en móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-92).
+
+Desde la ficha podés guardar el diagnóstico y las observaciones, consultar el historial de estados y agregar servicios o repuestos con descripción, código opcional y cantidad. Dueño/Administrador y Recepción pueden asignar mecánicos activos. Los repuestos quedan registrados en la OT. La selección desde el catálogo y el movimiento de Stock quedan pendientes de EP-07.
+
+**Finalizar orden** mueve la orden a **Listo para entregar**. Dueño/Administrador y Recepción pueden usar **Registrar entrega** para moverla a **Entregado**. Si se rechaza una transición, la pantalla conserva el estado que estaba mostrando e informa el motivo. Cuando otra persona cambió el estado, usá **Recargar estado** para consultar la versión actual.
 
 ## API de órdenes de trabajo
 
@@ -488,6 +498,7 @@ Resumen de reglas:
 | Método y ruta                                  | Permiso               | Resultado                                                             |
 | ---------------------------------------------- | --------------------- | --------------------------------------------------------------------- |
 | `GET /api/work-orders`                         | `workOrders.read`     | 200 con `{ items, truncated }` para el tablero.                       |
+| `GET /api/work-orders/mechanics`               | `workOrders.assign`   | 200 con los mecánicos activos del taller como `{ id, name }`.         |
 | `PUT /api/work-orders/:id/diagnosis`           | `workOrders.diagnose` | 200 con la ficha. Guarda el diagnóstico y las observaciones técnicas. |
 | `PUT /api/work-orders/:id/mechanic`            | `workOrders.assign`   | 200 con la ficha. Asigna o quita el mecánico. Solo Dueño y Recepción. |
 | `POST /api/work-orders/:id/status`             | `workOrders.diagnose` | 200 con la ficha. Cambia el estado y registra el historial.           |
@@ -512,7 +523,7 @@ Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuari
 - `receivedFrom` y `receivedTo`: fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`.
 - `limit`: entre 1 y 500. Por defecto, 200.
 
-Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
+Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }`, `customer { id, name, phone }` y `allowedTransitions` para el rol de la sesión. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
 
 **Cuerpos**:
 

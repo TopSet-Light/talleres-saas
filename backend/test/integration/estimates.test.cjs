@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { PrismaService } = require('../../dist/database/prisma.service');
 const {
+  EstimatesService,
   todayInArgentina,
 } = require('../../dist/modules/estimates/estimates.service');
 const {
@@ -557,6 +558,39 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
       for (let i = 1; i <= 45; i++)
         assert.ok(text.includes(`fin-${i}`), `falta la fila ${i}`);
       assert.ok(text.includes('$ 454,50'));
+    },
+  );
+
+  await t.test(
+    'PRE-04: un envío entre las lecturas del PDF no mezcla el estado nuevo con datos actuales',
+    async () => {
+      const estimate = await ok(owner.post(route, { contact }), 201);
+      await ok(owner.post(items(estimate.id), part), 201);
+      const service = api.app.get(EstimatesService);
+      const access = {
+        workshopId,
+        userId: me.user.id,
+        role: 'OWNER',
+      };
+      // Envía el presupuesto justo después de leer el estado y antes de armar el contenido.
+      const original = service.buildContent;
+      service.buildContent = async function (...args) {
+        service.buildContent = original;
+        await service.send(access, estimate.id);
+        return original.apply(this, args);
+      };
+      try {
+        const content = await service.pdfContent(access, estimate.id);
+        assert.equal(content.status, 'DRAFT');
+        assert.equal(content.version, null);
+        assert.equal(content.issuedAt, null);
+      } finally {
+        service.buildContent = original;
+      }
+      // Ya enviado, el PDF sale de la copia emitida.
+      const sent = await service.pdfContent(access, estimate.id);
+      assert.equal(sent.status, 'SENT');
+      assert.equal(sent.version, 1);
     },
   );
 

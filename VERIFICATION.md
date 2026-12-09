@@ -385,13 +385,27 @@ Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Deskto
 - La migración `202612100001_estimates` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
 - No se probó con un navegador: el frontend de presupuestos queda a cargo de otra persona.
 
+### Correcciones de la revisión de la PR #26
+
+- El PDF lee el estado, la copia emitida y los datos actuales en una misma transacción `REPEATABLE READ`. Una prueba de integración envía el presupuesto entre las dos lecturas. Sin la corrección falla, porque el PDF sale marcado como Enviado con los datos actuales; con la corrección, el PDF es coherente con el Borrador.
+- Una fila más alta que una página, con menos de 500 caracteres casi todos saltos de línea, ya no deja páginas sin encabezado: se repite cada vez que se abre una página durante la tabla, también cuando PDFKit la abre en mitad de un texto. Lo cubre una prueba unitaria nueva, que revisa el texto de cada página, y se verificó visualmente.
+- Se corrigió el formato de `VERIFICATION.md` después del merge con `main`.
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend. `pnpm --filter backend test:data` aprobó 118 contra PostgreSQL descartable. Build, ESLint, Prettier y `git diff --check` pasaron.
+
+## TS-37 · Tablero Kanban y ficha operativa · 9 de diciembre de 2026
+
+- Pasaron `pnpm build`, `pnpm test` (81 pruebas de frontend y 24 de backend), ESLint, Prettier para los archivos modificados y `git diff --check`.
+- Las pruebas de la ficha y el tablero usan respuestas HTTP simuladas y verifican diagnóstico, asignación, historial, reintentos de líneas, finalización, entrega y rechazo de cambios de estado sin mover la tarjeta.
+- `pnpm --filter backend test:data` aprobó 107 pruebas con PostgreSQL 17.11 descartable. El selector devuelve solo mecánicos activos del taller autenticado y requiere permiso de asignación. Las tarjetas informan las transiciones permitidas por rol.
+- Se revisaron el tablero y la ficha en Edge a 390 y 1440 px con una API ficticia. En los cuatro casos el contenido respetó el ancho de la ventana.
+
 ## TS-42 · Estados del presupuesto y órdenes de trabajo · 9 de diciembre de 2026
 
-Solo backend, sobre la rama de TS-41. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisión y con TS-37. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
 
 - Pasaron `pnpm install --frozen-lockfile`, el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier, `prisma validate` y `git diff --check`.
-- `pnpm test` aprobó 77 pruebas del frontend y 31 del backend, sin cambios en las unitarias.
-- `pnpm --filter backend test:data` aprobó 123 pruebas contra PostgreSQL descartable. Las nuevas cubren:
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend.
+- `pnpm --filter backend test:data` aprobó 125 pruebas contra PostgreSQL descartable. Las nuevas cubren:
   - aceptar y rechazar desde Enviado, con autor, fecha, motivo y versión aceptada; rechazos por estado, versión, vencimiento, permisos y otro taller, sin cambios en el presupuesto;
   - el PDF de un Aceptado, que sigue saliendo de la copia emitida;
   - la conversión de un presupuesto de contacto con cliente y vehículo nuevos, la reversión completa ante una patente repetida y el reintento que devuelve la misma OT;
