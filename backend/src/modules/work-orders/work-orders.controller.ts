@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -9,11 +10,20 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
+  UploadedFile,
+  UseFilters,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { Access, CurrentAccess, RequirePermission } from '../auth/access';
 import { AccessGuard } from '../auth/access.guard';
+import {
+  PhotoSizeFilter,
+  photoUploadOptions,
+} from '../vehicles/vehicle-photo-upload';
 import {
   AssignMechanicDto,
   ChangeStatusDto,
@@ -21,9 +31,12 @@ import {
   CreateWorkOrderItemDto,
   ListWorkOrdersQuery,
   UpdateDiagnosisDto,
+  UpdateReceptionDto,
   VoidWorkOrderItemDto,
 } from './dto';
 import { WorkOrderManagementService } from './work-order-management.service';
+import { WorkOrderPdfService } from './work-order-pdf.service';
+import { WorkOrderPhotosService } from './work-order-photos.service';
 import { WorkOrdersService } from './work-orders.service';
 
 const uuid = () => new ParseUUIDPipe({ errorHttpStatusCode: 404 });
@@ -34,6 +47,8 @@ export class WorkOrdersController {
   constructor(
     private readonly workOrders: WorkOrdersService,
     private readonly management: WorkOrderManagementService,
+    private readonly photos: WorkOrderPhotosService,
+    private readonly pdf: WorkOrderPdfService,
   ) {}
 
   @Post()
@@ -117,5 +132,63 @@ export class WorkOrdersController {
     @Body() dto: VoidWorkOrderItemDto,
   ) {
     return this.management.voidItem(access, id, itemId, dto);
+  }
+
+  /** OT-09 y OT-11 · Entrega estimada y checklist (reemplazo completo). */
+  @Put(':id/reception')
+  @RequirePermission('workOrders.open')
+  updateReception(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: UpdateReceptionDto,
+  ) {
+    return this.management.updateReception(access, id, dto);
+  }
+
+  /** OT-10 · multipart/form-data con el campo «photo». Las fotos se listan en la ficha. */
+  @Post(':id/photos')
+  @RequirePermission('workOrders.diagnose')
+  @UseFilters(PhotoSizeFilter)
+  @UseInterceptors(FileInterceptor('photo', photoUploadOptions))
+  addPhoto(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.photos.add(access, id, file?.buffer);
+  }
+
+  @Get(':id/photos/:photoId')
+  @RequirePermission('workOrders.read')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', "default-src 'none'")
+  async readPhoto(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Param('photoId', uuid()) photoId: string,
+  ) {
+    const photo = await this.photos.read(access, id, photoId);
+    return new StreamableFile(photo.content, {
+      type: photo.contentType,
+      disposition: 'inline',
+    });
+  }
+
+  /** OT-15 · PDF para ver, imprimir o descargar. */
+  @Get(':id/pdf')
+  @RequirePermission('workOrders.read')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async readPdf(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+  ) {
+    const { content, filename } = await this.pdf.render(access, id);
+    return new StreamableFile(content, {
+      type: 'application/pdf',
+      disposition: `inline; filename="${filename}"`,
+      length: content.length,
+    });
   }
 }

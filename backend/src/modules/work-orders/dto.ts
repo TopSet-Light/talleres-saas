@@ -232,3 +232,51 @@ export class VoidWorkOrderItemDto {
   @MaxLength(500, { message: 'El motivo admite hasta 500 caracteres.' })
   reason!: string;
 }
+
+const DATE_TIME =
+  /^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+export const FUEL_LEVELS = [
+  'EMPTY',
+  'QUARTER',
+  'HALF',
+  'THREE_QUARTERS',
+  'FULL',
+] as const;
+
+/**
+ * OT-09 y OT-11 · Datos de recepción. Reemplazo completo: los cuatro campos son obligatorios
+ * en el cuerpo y `null` deja el dato vacío.
+ */
+export class UpdateReceptionDto {
+  @IsDefined({ message: 'Ingresá la entrega estimada o null.' })
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsISO8601(
+    { strict: true, strictSeparator: true },
+    { message: 'Ingresá una fecha de entrega estimada válida.' },
+  )
+  @Matches(DATE_TIME, {
+    message: 'Ingresá fecha y hora de entrega estimada con zona horaria.',
+  })
+  estimatedDeliveryAt!: string | null;
+
+  @IsDefined({ message: 'Elegí el nivel de combustible o null.' })
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsIn(FUEL_LEVELS, { message: 'Elegí un nivel de combustible válido.' })
+  fuelLevel!: (typeof FUEL_LEVELS)[number] | null;
+
+  @Transform(optionalText)
+  @IsDefined({ message: 'Ingresá los daños y accesorios o null.' })
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsString({ message: 'Ingresá los daños y accesorios.' })
+  @NotContains('\u0000', { message: 'El texto contiene un carácter inválido.' })
+  @MaxLength(1000, { message: 'Admite hasta 1000 caracteres.' })
+  damages!: string | null;
+
+  @Transform(optionalText)
+  @IsDefined({ message: 'Ingresá las pertenencias o null.' })
+  @ValidateIf((_, value: unknown) => value !== null)
+  @IsString({ message: 'Ingresá las pertenencias.' })
+  @NotContains('\u0000', { message: 'El texto contiene un carácter inválido.' })
+  @MaxLength(1000, { message: 'Admite hasta 1000 caracteres.' })
+  belongings!: string | null;
+}

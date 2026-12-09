@@ -96,9 +96,16 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         finishedAt: null,
         deliveredAt: null,
         cancelledAt: null,
+        estimatedDeliveryAt: null,
+        fuelLevel: null,
+        damages: null,
+        belongings: null,
+        receptionUpdatedAt: null,
+        receptionUpdatedBy: null,
         mechanic: null,
         diagnosisBy: null,
         items: [],
+        photos: [],
         allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
       });
       assert.equal(new Date(order.createdAt).toISOString(), order.createdAt);

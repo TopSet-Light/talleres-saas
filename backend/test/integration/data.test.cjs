@@ -115,6 +115,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612080002_vehicle_photo_uploads',
             '202612080003_work_order_statuses',
             '202612080004_work_order_management',
+            '202612090001_work_order_reception',
           ],
         );
       },

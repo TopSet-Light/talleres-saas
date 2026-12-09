@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,6 +9,7 @@ import {
   PayloadTooLargeException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
@@ -21,10 +23,20 @@ const CLEANUP_INTERVAL_MS = 60_000;
 const CLEANUP_BATCH_SIZE = 20;
 const photoMetadata = {
   id: true,
+  workOrderId: true,
   contentType: true,
   size: true,
   createdAt: true,
 } as const;
+
+/**
+ * Carga desde una OT (TS-38): la foto queda ligada a la orden. `reserve` corre en la misma
+ * transacción que registra la carga, antes de subir el archivo, para validar la orden y el cupo.
+ */
+export interface PhotoUploadOptions {
+  workOrderId: string;
+  reserve: (tx: Prisma.TransactionClient) => Promise<void>;
+}
 
 function storageUnavailable() {
   return new ServiceUnavailableException({
@@ -67,7 +79,12 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async add(access: Access, vehicleId: string, content?: Buffer) {
+  async add(
+    access: Access,
+    vehicleId: string,
+    content?: Buffer,
+    workOrder?: PhotoUploadOptions,
+  ) {
     await this.vehicles.get(access, vehicleId);
     if (content && content.length > VEHICLE_PHOTO_MAX_BYTES) {
       throw new PayloadTooLargeException('La foto puede pesar hasta 2 MB.');
@@ -93,19 +110,29 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
     // Si R2 guarda el objeto y se pierde PostgreSQL, su clave ya quedó registrada.
     const cleanupAfter = new Date(Date.now() + UPLOAD_GRACE_MS);
     try {
-      await this.prisma.vehiclePhoto.create({
-        data: {
-          id,
-          workshopId,
-          vehicleId,
-          objectKey,
-          contentType: format.contentType,
-          size: content.length,
-          status: 'PENDING',
-          cleanupAfter,
-        },
-        select: { id: true },
+      await this.prisma.$transaction(async (tx) => {
+        await workOrder?.reserve(tx);
+        await tx.vehiclePhoto.create({
+          data: {
+            id,
+            workshopId,
+            vehicleId,
+            workOrderId: workOrder?.workOrderId ?? null,
+            objectKey,
+            contentType: format.contentType,
+            size: content.length,
+            status: 'PENDING',
+            cleanupAfter,
+          },
+          select: { id: true },
+        });
       });
+    } catch (error) {
+      // Los rechazos de la reserva (orden cerrada, cupo) llegan tal cual al cliente.
+      if (error instanceof HttpException) throw error;
+      throw storageUnavailable();
+    }
+    try {
       await this.storage.save(objectKey, content, format.contentType);
     } catch {
       throw storageUnavailable();
@@ -132,9 +159,21 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async read({ workshopId }: Access, vehicleId: string, id: string) {
+  /** Con `workOrderId`, la foto además debe estar ligada a esa orden. */
+  async read(
+    { workshopId }: Access,
+    vehicleId: string,
+    id: string,
+    workOrderId?: string,
+  ) {
     const photo = await this.prisma.vehiclePhoto.findFirst({
-      where: { id, workshopId, vehicleId, status: 'READY' },
+      where: {
+        id,
+        workshopId,
+        vehicleId,
+        status: 'READY',
+        ...(workOrderId ? { workOrderId } : {}),
+      },
       select: { objectKey: true, contentType: true, size: true },
     });
     if (!photo) {

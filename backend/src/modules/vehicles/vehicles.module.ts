@@ -10,6 +10,6 @@ import { VehiclesService } from './vehicles.service';
   imports: [DatabaseModule, AuthModule],
   controllers: [VehiclesController],
   providers: [VehiclesService, VehiclePhotosService, R2VehiclePhotoStorage],
-  exports: [VehiclesService],
+  exports: [VehiclesService, VehiclePhotosService],
 })
 export class VehiclesModule {}

@@ -31,9 +31,19 @@ export const TRANSITIONS: Record<
     IN_TESTING: 'technical',
     READY_FOR_DELIVERY: 'technical',
     AWAITING_APPROVAL: 'management',
+    CANCELLED: 'management',
   },
-  IN_TESTING: { IN_REPAIR: 'technical', READY_FOR_DELIVERY: 'technical' },
-  READY_FOR_DELIVERY: { DELIVERED: 'management', IN_REPAIR: 'management' },
+  IN_TESTING: {
+    IN_REPAIR: 'technical',
+    READY_FOR_DELIVERY: 'technical',
+    CANCELLED: 'management',
+  },
+  // TS-38: se puede cancelar desde cualquier estado no final (p. ej., el cliente retira el auto).
+  READY_FOR_DELIVERY: {
+    DELIVERED: 'management',
+    IN_REPAIR: 'management',
+    CANCELLED: 'management',
+  },
   DELIVERED: {},
   CANCELLED: {},
 };

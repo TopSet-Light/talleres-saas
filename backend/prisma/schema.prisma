@@ -46,6 +46,15 @@ enum WorkOrderItemType {
   PART
 }
 
+// TS-38 · Nivel de combustible del checklist de recepción.
+enum FuelLevel {
+  EMPTY
+  QUARTER
+  HALF
+  THREE_QUARTERS
+  FULL
+}
+
 enum VehiclePhotoStatus {
   PENDING
   READY
@@ -103,6 +112,7 @@ model Membership {
   statusChanges        WorkOrderStatusChange[]
   loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
   voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
+  receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -161,39 +171,50 @@ model Vehicle {
 }
 
 model WorkOrder {
-  id              String                  @id @default(uuid()) @db.Uuid
-  workshopId      String                  @map("taller_id") @db.Uuid
-  customerId      String                  @map("cliente_id") @db.Uuid
-  vehicleId       String                  @map("vehiculo_id") @db.Uuid
-  createdById     String                  @map("creada_por_id") @db.Uuid
-  sequence        Int                     @map("correlativo")
-  number          String                  @map("numero") @db.VarChar(20)
-  status          WorkOrderStatus         @default(RECEIVED) @map("estado")
-  receivedAt      DateTime                @map("ingreso_at") @db.Timestamptz(3)
-  mileage         Int
-  reportedIssue   String                  @map("problema_informado")
-  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                   String                  @id @default(uuid()) @db.Uuid
+  workshopId           String                  @map("taller_id") @db.Uuid
+  customerId           String                  @map("cliente_id") @db.Uuid
+  vehicleId            String                  @map("vehiculo_id") @db.Uuid
+  createdById          String                  @map("creada_por_id") @db.Uuid
+  sequence             Int                     @map("correlativo")
+  number               String                  @map("numero") @db.VarChar(20)
+  status               WorkOrderStatus         @default(RECEIVED) @map("estado")
+  receivedAt           DateTime                @map("ingreso_at") @db.Timestamptz(3)
+  mileage              Int
+  reportedIssue        String                  @map("problema_informado")
+  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   // TS-36. El diagnóstico es un dato separado del problema informado al ingreso.
-  mechanicId      String?                 @map("mecanico_id") @db.Uuid
-  diagnosis       String?                 @map("diagnostico")
-  technicalNotes  String?                 @map("observaciones_tecnicas")
-  diagnosisById   String?                 @map("diagnostico_por_id") @db.Uuid
-  diagnosisAt     DateTime?               @map("diagnostico_at") @db.Timestamptz(3)
-  statusChangedAt DateTime                @default(now()) @map("estado_actualizado_at") @db.Timestamptz(3)
-  finishedAt      DateTime?               @map("finalizada_at") @db.Timestamptz(3)
-  deliveredAt     DateTime?               @map("entregada_at") @db.Timestamptz(3)
-  cancelledAt     DateTime?               @map("cancelada_at") @db.Timestamptz(3)
-  workshop        Workshop                @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  customer        Customer                @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  vehicle         Vehicle                 @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy       Membership              @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  mechanicId           String?                 @map("mecanico_id") @db.Uuid
+  diagnosis            String?                 @map("diagnostico")
+  technicalNotes       String?                 @map("observaciones_tecnicas")
+  diagnosisById        String?                 @map("diagnostico_por_id") @db.Uuid
+  diagnosisAt          DateTime?               @map("diagnostico_at") @db.Timestamptz(3)
+  statusChangedAt      DateTime                @default(now()) @map("estado_actualizado_at") @db.Timestamptz(3)
+  finishedAt           DateTime?               @map("finalizada_at") @db.Timestamptz(3)
+  deliveredAt          DateTime?               @map("entregada_at") @db.Timestamptz(3)
+  cancelledAt          DateTime?               @map("cancelada_at") @db.Timestamptz(3)
+  // TS-38. Datos de recepción: entrega estimada y checklist.
+  estimatedDeliveryAt  DateTime?               @map("entrega_estimada_at") @db.Timestamptz(3)
+  fuelLevel            FuelLevel?              @map("combustible")
+  damages              String?                 @map("danios_accesorios") @db.VarChar(1000)
+  belongings           String?                 @map("pertenencias") @db.VarChar(1000)
+  receptionUpdatedById String?                 @map("recepcion_por_id") @db.Uuid
+  receptionUpdatedAt   DateTime?               @map("recepcion_actualizada_at") @db.Timestamptz(3)
+  workshop             Workshop                @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer             Customer                @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle              Vehicle                 @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy            Membership              @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   // Mecánico y autor del diagnóstico: siempre del mismo taller (claves compuestas).
-  mechanic        Membership?             @relation("WorkOrderMechanic", fields: [workshopId, mechanicId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
-  diagnosisBy     Membership?             @relation("WorkOrderDiagnosis", fields: [workshopId, diagnosisById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
-  statusChanges   WorkOrderStatusChange[]
-  items           WorkOrderItem[]
+  mechanic             Membership?             @relation("WorkOrderMechanic", fields: [workshopId, mechanicId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  diagnosisBy          Membership?             @relation("WorkOrderDiagnosis", fields: [workshopId, diagnosisById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  receptionUpdatedBy   Membership?             @relation("WorkOrderReception", fields: [workshopId, receptionUpdatedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  statusChanges        WorkOrderStatusChange[]
+  items                WorkOrderItem[]
+  photos               VehiclePhoto[]
 
   @@unique([workshopId, id])
+  // Destino de la FK de fotos: la foto es del mismo vehículo que la orden.
+  @@unique([workshopId, id, vehicleId])
   @@unique([workshopId, sequence])
   @@unique([workshopId, number])
   @@index([workshopId, vehicleId])
@@ -257,9 +278,13 @@ model VehiclePhoto {
   createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   status       VehiclePhotoStatus @default(READY) @map("estado")
   cleanupAfter DateTime?          @map("limpieza_desde") @db.Timestamptz(3)
+  // TS-38. Orden en la que se tomó la foto, si se cargó desde una OT.
+  workOrderId  String?            @map("orden_trabajo_id") @db.Uuid
   vehicle      Vehicle            @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  workOrder    WorkOrder?         @relation(fields: [workshopId, workOrderId, vehicleId], references: [workshopId, id, vehicleId], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([workshopId, vehicleId, createdAt, id])
+  @@index([workshopId, workOrderId, createdAt, id])
   @@index([cleanupAfter])
   @@map("foto_vehiculo")
 }

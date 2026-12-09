@@ -101,6 +101,14 @@ TS-36 suma al mismo módulo del backend:
 
 También agrega las tablas `historial_estado_ot` e `item_ot`. Las decisiones están en `docs/decisiones/0003-gestion-operativa-ot.md`.
 
+TS-38 agrega al módulo:
+
+- `work-order-photos.service.ts`: fotos de la OT, guardadas como fotos del vehículo ligadas a la orden.
+- `work-order-pdf.ts` y `work-order-pdf.service.ts`: PDF de la orden con `pdfkit`.
+- `work-order-lock.ts`: bloqueo de la orden compartido entre servicios.
+
+La carga de fotos comparte con Vehículos `vehicles/vehicle-photo-upload.ts`. Las decisiones están en `docs/decisiones/0004-recepcion-cancelacion-pdf-ot.md`.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

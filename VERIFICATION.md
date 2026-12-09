@@ -344,3 +344,18 @@ Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Deskto
   - el bloqueo de órdenes entregadas.
 - Las migraciones `202612080003_work_order_statuses` y `202612080004_work_order_management` se aplicaron solo en bases descartables.
 - No se probó con un navegador: el frontend de TS-36 queda a cargo de otra persona.
+
+## TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT · 9 de diciembre de 2026
+
+Solo backend, sobre la rama de TS-36. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+
+- Pasaron `pnpm install --frozen-lockfile` con la dependencia nueva `pdfkit`, el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier y `git diff --check`.
+- `pnpm test` aprobó 70 pruebas del frontend y 24 del backend. Las 3 nuevas del backend verifican el contenido del PDF extrayendo su texto, el PDF con datos vacíos, logo y varias páginas, y el reemplazo de caracteres fuera de las fuentes estándar.
+- `pnpm --filter backend test:data` aprobó 104 pruebas contra PostgreSQL descartable, con R2 reemplazado por almacenamiento en memoria. Cubren:
+  - el checklist y la entrega estimada: guardado, consulta, vaciado, validaciones y permisos;
+  - la cancelación desde En reparación y Listo para entregar, con el motivo, el usuario y la fecha en el historial, y el rechazo de motivos vacíos;
+  - las fotos ligadas a la orden, con dos talleres: ni cargar ni leer fotos ajenas, ni leer por la ruta de la OT fotos del vehículo no ligadas a ella; también formatos, tamaño, tope con cargas simultáneas, alcance del Mecánico y orden cerrada;
+  - el PDF: encabezados, contenido, logo WebP convertido, rechazo para otro taller y otro mecánico.
+- La imagen Linux de la API se construyó y generó un PDF con logo dentro del contenedor.
+- La migración `202612090001_work_order_reception` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
+- No se probó con un navegador: el frontend de TS-38 queda a cargo de otra persona.

@@ -1,10 +1,9 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, type WorkOrderStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { isUniqueViolation } from '../auth/auth.service';
@@ -14,6 +13,7 @@ import type {
   CreateWorkOrderItemDto,
   ListWorkOrdersQuery,
   UpdateDiagnosisDto,
+  UpdateReceptionDto,
   VoidWorkOrderItemDto,
 } from './dto';
 import {
@@ -23,22 +23,19 @@ import {
   transitionKind,
 } from './status';
 import {
-  canAct,
   forbidden,
   toDetail,
   toItem,
   toPerson,
   visibleTo,
   workOrderDetails,
+  conflict,
+  workOrderClosed,
   workOrderNotFound,
 } from './work-order-view';
+import { lockWorkOrder, type LockedOrder } from './work-order-lock';
 
 type Tx = Prisma.TransactionClient;
-type LockedOrder = {
-  id: string;
-  status: WorkOrderStatus;
-  mechanicId: string | null;
-};
 
 const BOARD_LIMIT = 200;
 
@@ -46,14 +43,6 @@ const person = {
   select: { userId: true, user: { select: { name: true } } },
 } as const;
 const itemSelect = workOrderDetails.items.select;
-
-function conflict(
-  code: string,
-  message: string,
-  extra: Record<string, unknown> = {},
-) {
-  return new ConflictException({ statusCode: 409, code, message, ...extra });
-}
 
 function validation(fields: Record<string, string>) {
   return new BadRequestException({
@@ -63,12 +52,6 @@ function validation(fields: Record<string, string>) {
     fields,
   });
 }
-
-const closedOrder = () =>
-  conflict(
-    'WORK_ORDER_CLOSED',
-    'La orden ya fue entregada o cancelada y no admite cambios.',
-  );
 
 /**
  * TS-36 · Gestión operativa de la OT: tablero, diagnóstico, mecánico, estados con historial y
@@ -134,7 +117,7 @@ export class WorkOrderManagementService {
   /** OT-04 y OT-05. El problema informado al ingreso se conserva aparte. */
   async updateDiagnosis(access: Access, id: string, dto: UpdateDiagnosisDto) {
     return this.mutate(access, id, async (tx, order, now) => {
-      if (isClosed(order.status)) throw closedOrder();
+      if (isClosed(order.status)) throw workOrderClosed();
       await tx.workOrder.update({
         where: { id: order.id },
         data: {
@@ -148,10 +131,37 @@ export class WorkOrderManagementService {
     });
   }
 
+  /** OT-09 y OT-11 · Entrega estimada y checklist de recepción (Dueño y Recepción). */
+  async updateReception(access: Access, id: string, dto: UpdateReceptionDto) {
+    return this.mutate(access, id, async (tx, order, now) => {
+      if (isClosed(order.status)) throw workOrderClosed();
+      const estimated = dto.estimatedDeliveryAt
+        ? new Date(dto.estimatedDeliveryAt)
+        : null;
+      if (estimated && estimated < order.receivedAt) {
+        throw validation({
+          estimatedDeliveryAt:
+            'La entrega estimada no puede ser anterior al ingreso.',
+        });
+      }
+      await tx.workOrder.update({
+        where: { id: order.id },
+        data: {
+          estimatedDeliveryAt: estimated,
+          fuelLevel: dto.fuelLevel,
+          damages: dto.damages,
+          belongings: dto.belongings,
+          receptionUpdatedById: access.userId,
+          receptionUpdatedAt: now,
+        },
+      });
+    });
+  }
+
   /** Asigna un mecánico activo del mismo taller, o lo quita con null. */
   async assignMechanic(access: Access, id: string, dto: AssignMechanicDto) {
     return this.mutate(access, id, async (tx, order) => {
-      if (isClosed(order.status)) throw closedOrder();
+      if (isClosed(order.status)) throw workOrderClosed();
       if (dto.mechanicId !== null) {
         // FOR SHARE: una baja simultánea espera a esta transacción. Otro taller, un rol que no
         // es Mecánico o una cuenta desactivada responden igual, sin revelar cuál fue la causa.
@@ -260,8 +270,8 @@ export class WorkOrderManagementService {
     if (replay) return { created: false, item: replay };
     try {
       const item = await this.prisma.$transaction(async (tx) => {
-        const order = await this.lock(tx, access, id);
-        if (isClosed(order.status)) throw closedOrder();
+        const order = await lockWorkOrder(tx, access, id);
+        if (isClosed(order.status)) throw workOrderClosed();
         const taken = this.takeIfUnassigned(access, order);
         if (taken.mechanicId)
           await tx.workOrder.update({ where: { id: order.id }, data: taken });
@@ -297,8 +307,8 @@ export class WorkOrderManagementService {
     dto: VoidWorkOrderItemDto,
   ) {
     const item = await this.prisma.$transaction(async (tx) => {
-      const order = await this.lock(tx, access, id);
-      if (isClosed(order.status)) throw closedOrder();
+      const order = await lockWorkOrder(tx, access, id);
+      if (isClosed(order.status)) throw workOrderClosed();
       const existing = await tx.workOrderItem.findFirst({
         where: {
           workshopId: access.workshopId,
@@ -329,15 +339,6 @@ export class WorkOrderManagementService {
     return toItem(item);
   }
 
-  /** Bloquea la orden y la devuelve si el usuario puede verla; si no, 404. */
-  private async lock(tx: Tx, access: Access, id: string): Promise<LockedOrder> {
-    const [order] = await tx.$queryRaw<LockedOrder[]>`
-      SELECT id, estado::text AS status, mecanico_id AS "mechanicId" FROM orden_trabajo
-      WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid FOR UPDATE`;
-    if (!order || !canAct(access, order.mechanicId)) throw workOrderNotFound();
-    return order;
-  }
-
   private async findVisible(access: Access, id: string) {
     const order = await this.prisma.workOrder.findFirst({
       where: { workshopId: access.workshopId, id, ...visibleTo(access) },
@@ -360,7 +361,7 @@ export class WorkOrderManagementService {
     change: (tx: Tx, order: LockedOrder, now: Date) => Promise<void>,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const order = await this.lock(tx, access, id);
+      const order = await lockWorkOrder(tx, access, id);
       await change(tx, order, new Date());
       const updated = await tx.workOrder.findUniqueOrThrow({
         where: { id: order.id },

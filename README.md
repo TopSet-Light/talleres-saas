@@ -544,6 +544,62 @@ Antes de usar estas rutas, aplicá las migraciones `202612080003_work_order_stat
 
 **Nota para el frontend**: `frontend/src/features/work-orders/api/work-orders.ts` tipa `status` como `'RECEIVED'`. Ampliá ese tipo a los ocho estados al construir el tablero.
 
+### Recepción, fotos, cancelación y PDF (TS-38)
+
+TS-38 cubre OT-09 a OT-11 y OT-14 a OT-15, solo en el backend. Las reglas están en [0004 · Datos de recepción, fotos, cancelación y PDF](docs/decisiones/0004-recepcion-cancelacion-pdf-ot.md).
+
+| Método y ruta                              | Permiso               | Resultado                                                                            |
+| ------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------ |
+| `PUT /api/work-orders/:id/reception`       | `workOrders.open`     | 200 con la ficha. Guarda la entrega estimada y el checklist. Solo Dueño y Recepción. |
+| `POST /api/work-orders/:id/photos`         | `workOrders.diagnose` | 201 con los datos de la foto. Formulario `multipart/form-data` con el campo `photo`. |
+| `GET /api/work-orders/:id/photos/:photoId` | `workOrders.read`     | 200 con el archivo de la foto.                                                       |
+| `GET /api/work-orders/:id/pdf`             | `workOrders.read`     | 200 con `application/pdf` (`inline; filename="OT-0001.pdf"`).                        |
+
+**Recepción**. El cuerpo lleva los cuatro campos; `null` deja el dato vacío:
+
+```json
+{
+  "estimatedDeliveryAt": "2026-12-10T18:00:00-03:00",
+  "fuelLevel": "HALF",
+  "damages": "Raspón previo en puerta derecha",
+  "belongings": "Sin pertenencias declaradas"
+}
+```
+
+- `fuelLevel` acepta `EMPTY`, `QUARTER`, `HALF`, `THREE_QUARTERS` o `FULL`. En pantalla: Vacío, ¼, ½, ¾ y Lleno.
+- `damages` y `belongings` admiten hasta 1000 caracteres.
+- `estimatedDeliveryAt` lleva fecha, hora y zona horaria, y no puede ser anterior al ingreso.
+
+**Fotos**:
+
+- Se aceptan JPEG, PNG o WebP de hasta 2 MB y hasta 20 por orden.
+- Los errores posibles son:
+  - 400 en `fields.photo` si el archivo es inválido;
+  - 413 `FILE_TOO_LARGE` si supera el tamaño;
+  - 409 `PHOTO_LIMIT_REACHED` si la orden ya tiene 20 fotos;
+  - 409 `WORK_ORDER_CLOSED` si la orden está entregada o cancelada;
+  - 503 si el almacenamiento no responde.
+- Las fotos también aparecen en la galería del vehículo, con `workOrderId`.
+- Para mostrar una foto, pedí su archivo con `GET …/photos/:photoId`, que usa la cookie de sesión.
+
+**Ficha** (`GET /api/work-orders/:id`): suma estos campos:
+
+- `estimatedDeliveryAt`, `fuelLevel`, `damages` y `belongings`;
+- `receptionUpdatedAt` y `receptionUpdatedBy`;
+- `photos`, una lista de `{ id, contentType, size, createdAt }`, de la más antigua a la más reciente.
+
+**Cancelación**: se hace con `POST /api/work-orders/:id/status`, enviando `{ "expectedStatus": "<estado actual>", "status": "CANCELLED", "note": "<motivo>" }`.
+
+- Desde TS-38 se puede cancelar desde cualquier estado salvo Entregado y Cancelado.
+- Solo pueden cancelar Dueño y Recepción.
+- El motivo es obligatorio. Si falta, la respuesta es 400 en `fields.note`.
+
+El motivo, el usuario y la fecha quedan en `GET /api/work-orders/:id/history`.
+
+**PDF**: abrilo en una pestaña o con un enlace `download`; usa la cookie de sesión. No incluye precios ni fotos.
+
+Antes de usar estas rutas, aplicá la migración `202612090001_work_order_reception`.
+
 ## CI y pull requests en GitHub
 
 El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
