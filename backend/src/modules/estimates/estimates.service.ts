@@ -9,11 +9,8 @@ import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
 import type { CreateWorkOrderDto } from '../work-orders/dto';
-import {
-  forbidden,
-  workOrderClosed,
-  workOrderNotFound,
-} from '../work-orders/work-order-view';
+import { lockWorkOrder } from '../work-orders/work-order-lock';
+import { forbidden, workOrderClosed } from '../work-orders/work-order-view';
 import { WorkOrdersService } from '../work-orders/work-orders.service';
 import { NumberingService } from '../workshop-settings/numbering.service';
 import type {
@@ -142,23 +139,22 @@ export class EstimatesService {
   ) {
     checkValidity(dto.validUntil);
     return this.prisma.$transaction(async (tx) => {
-      const order = await tx.workOrder.findUnique({
-        where: {
-          workshopId_id: { workshopId: access.workshopId, id: dto.workOrderId },
-        },
+      // Mismo bloqueo que los cambios de estado de la OT: una cancelación simultánea espera o
+      // hace esperar al alta, y el alta ve el estado confirmado.
+      const locked = await lockWorkOrder(tx, access, dto.workOrderId);
+      if (locked.status === 'DELIVERED' || locked.status === 'CANCELLED') {
+        throw workOrderClosed();
+      }
+      const order = await tx.workOrder.findUniqueOrThrow({
+        where: { id: locked.id },
         select: {
           id: true,
-          status: true,
           customerId: true,
           vehicleId: true,
           diagnosis: true,
           reportedIssue: true,
         },
       });
-      if (!order) throw workOrderNotFound();
-      if (order.status === 'DELIVERED' || order.status === 'CANCELLED') {
-        throw workOrderClosed();
-      }
       const notes =
         dto.notes !== undefined
           ? dto.notes
@@ -517,14 +513,15 @@ export class EstimatesService {
         estimate.customerId &&
         (dto.customer !== undefined ||
           (dto.customerId !== undefined &&
-            dto.customerId !== estimate.customerId))
+            dto.customerId.toLowerCase() !== estimate.customerId))
       ) {
         fields.customerId = 'El presupuesto ya tiene un cliente registrado.';
       }
       if (
         estimate.vehicleId &&
         (dto.vehicle !== undefined ||
-          (dto.vehicleId !== undefined && dto.vehicleId !== estimate.vehicleId))
+          (dto.vehicleId !== undefined &&
+            dto.vehicleId.toLowerCase() !== estimate.vehicleId))
       ) {
         fields.vehicleId = 'El presupuesto ya tiene un vehículo registrado.';
       }
@@ -680,14 +677,15 @@ export class EstimatesService {
 
   /** Destinatario y vehículo: exactamente un destinatario y, como mucho, un vehículo. */
   private header(dto: CreateEstimateDto | UpdateEstimateDto) {
-    const customerId = dto.customerId ?? null;
+    // PostgreSQL devuelve los UUID en minúsculas: se normalizan para comparar.
+    const customerId = dto.customerId?.toLowerCase() ?? null;
     const contact = dto.contact ?? null;
     if ((customerId === null) === (contact === null)) {
       throw validation({
         customerId: 'Elegí un cliente registrado o ingresá un contacto.',
       });
     }
-    const vehicleId = dto.vehicleId ?? null;
+    const vehicleId = dto.vehicleId?.toLowerCase() ?? null;
     const vehicleDescription = dto.vehicleDescription ?? null;
     if (vehicleId && vehicleDescription) {
       throw validation({

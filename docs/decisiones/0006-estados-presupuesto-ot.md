@@ -14,7 +14,7 @@
 - Solo Dueño y Recepción (`estimates.manage`) registran decisiones.
 - Cada decisión guarda usuario y fecha en el presupuesto. Las transiciones son lineales y finales, así que alcanza con esas columnas para conservar el historial sin una tabla aparte.
 - El rechazo admite un motivo opcional de hasta 500 caracteres.
-- **Aceptación ligada a la copia emitida:** el pedido indica la `version` que aceptó el cliente y debe coincidir con la vigente. Se guarda en `version_aceptada`, con una FK compuesta a `version_presupuesto`.
+- **Aceptación ligada a la copia emitida:** el pedido indica la `version` que aceptó el cliente y debe coincidir con la vigente. Se guarda en `version_aceptada`, con una FK compuesta a `version_presupuesto`. `version` tiene que ser un entero JSON: `true` o `"1"` se rechazan con 400, sin conversión.
 - **No se acepta un presupuesto vencido** (409). El taller emite uno nuevo con precios actualizados. Sí se puede rechazar.
 - Si un cambio se rechaza, el presupuesto queda como estaba: cada decisión bloquea el presupuesto (`SELECT … FOR UPDATE`) y valida dentro de la misma transacción.
 - La copia emitida se guarda al marcar como Enviado (TS-41), en la misma transacción que el cambio de estado. El PDF de un Aceptado o un Rechazado sigue saliendo de esa copia.
@@ -39,7 +39,8 @@
   - Las observaciones toman el diagnóstico o, si falta, el problema informado, recortados a 2000 caracteres, salvo que se envíe `notes`.
   - No copia ítems: se cotizan a mano.
 - El vínculo `orden_origen_id` no cambia nunca. Al editar el Borrador, el cliente y el vehículo deben seguir siendo los de la OT.
-- La OT tiene que ser del taller (404 si no) y no estar entregada ni cancelada (409).
+- La OT tiene que ser del taller (404 si no) y no estar entregada ni cancelada (409). El alta la bloquea con el mismo `FOR UPDATE` que sus cambios de estado: una cancelación simultánea se serializa con el alta.
+- Los UUID de cliente y vehículo se comparan en minúsculas, al convertir y al editar.
 - Se pueden crear varios presupuestos desde una OT, por ejemplo un adicional encontrado durante la reparación.
 - Un presupuesto creado desde una OT ya está ligado a ella, así que **no se convierte** en otra OT (409). Aceptarlo no cambia el estado de la OT: Recepción la mueve con el flujo de estados de TS-36, por ejemplo desde Esperando aprobación.
 - `GET /api/estimates?workOrderId=…` lista los presupuestos ligados a una OT por cualquiera de los dos vínculos.

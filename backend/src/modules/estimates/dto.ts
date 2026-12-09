@@ -207,7 +207,7 @@ export class CreateEstimateFromWorkOrderDto {
 
 /** PRE-06 · Aceptación de la copia emitida que vio el cliente. */
 export class AcceptEstimateDto {
-  @Type(() => Number)
+  // Sin conversión: `true` o "1" no deben registrar una aceptación definitiva.
   @IsInt({ message: 'Indicá la versión emitida que aceptó el cliente.' })
   @Min(1, { message: 'Indicá la versión emitida que aceptó el cliente.' })
   version!: number;

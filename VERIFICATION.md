@@ -415,3 +415,11 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - Se ajustaron las pruebas existentes que comparan fichas completas, por los campos nuevos.
 - Las migraciones `202612100002_estimate_statuses` y `202612100003_estimate_decisions` se aplicaron solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
 - No se probó con un navegador: el frontend queda a cargo de otra persona.
+
+### Correcciones de la revisión de la PR #27
+
+- El alta desde una OT bloquea la orden (`FOR UPDATE`) dentro de su transacción. Una prueba de integración cancela la OT con la fila bloqueada mientras llega el alta, que espera y responde 409 `WORK_ORDER_CLOSED` sin crear el presupuesto.
+- `POST /accept` exige un entero JSON en `version`: `true`, `"1"`, `1.5` y `null` responden 400.
+- Los UUID de cliente y vehículo en mayúsculas se aceptan al convertir y al editar un presupuesto creado desde una OT.
+- Las pruebas nuevas fallan sin las correcciones (5 fallas) y pasan con ellas.
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend. `pnpm --filter backend test:data` aprobó 126 contra PostgreSQL descartable. Build, ESLint, Prettier y `git diff --check` pasaron.

@@ -113,6 +113,12 @@ test('TS-42 · Estados del presupuesto y vínculo con órdenes de trabajo en dos
         400,
       );
       assert.equal((await owner.post(`${url}/accept`, {})).status, 400);
+      // Solo un entero JSON: ni booleanos ni textos se convierten en una aceptación.
+      for (const version of [true, '1', 1.5, null]) {
+        const invalid = await owner.post(`${url}/accept`, { version });
+        assert.equal(invalid.status, 400, JSON.stringify(version));
+        assert.ok(invalid.body.fields.version);
+      }
       const mismatch = await accept(owner, estimate.id, 2);
       assert.equal(mismatch.status, 409);
       assert.equal(mismatch.body.code, 'ESTIMATE_VERSION_MISMATCH');
@@ -315,6 +321,21 @@ test('TS-42 · Estados del presupuesto y vínculo con órdenes de trabajo en dos
       assert.equal(newVehicle.status, 400);
       assert.ok(newVehicle.body.fields.vehicleId);
 
+      // Los mismos UUID en mayúsculas son el mismo cliente y el mismo vehículo.
+      const sameIds = await sentEstimate({
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+      });
+      await ok(accept(owner, sameIds.id));
+      const upper = await convert(owner, sameIds.id, {
+        ...intake,
+        customerId: customer.id.toUpperCase(),
+        vehicleId: vehicle.id.toUpperCase(),
+      });
+      assert.equal(upper.status, 201, upper.text);
+      assert.equal(upper.body.customerId, customer.id);
+      assert.equal(upper.body.vehicleId, vehicle.id);
+
       const countBefore = await workOrderCount();
       const responses = await Promise.all(
         Array.from({ length: 6 }, () => convert(owner, sent.id, intake)),
@@ -423,6 +444,14 @@ test('TS-42 · Estados del presupuesto y vínculo con órdenes de trabajo en dos
       });
       assert.equal(moved.status, 400);
       assert.ok(moved.body.fields.customerId);
+      const upperCase = await ok(
+        owner.put(url, {
+          ...header,
+          customerId: customer.id.toUpperCase(),
+          vehicleId: vehicle.id.toUpperCase(),
+        }),
+      );
+      assert.equal(upperCase.customer.id, customer.id);
       const edited = await ok(owner.put(url, header));
       assert.equal(edited.notes, 'Cambiar rótula');
       assert.equal(edited.sourceWorkOrder.id, order.id);
@@ -457,6 +486,62 @@ test('TS-42 · Estados del presupuesto y vínculo con órdenes de trabajo en dos
       });
       assert.equal(late.status, 409);
       assert.equal(late.body.code, 'WORK_ORDER_CLOSED');
+    },
+  );
+
+  await t.test(
+    'PRE-08: un alta simultánea con la cancelación de la OT espera y ve la orden cancelada',
+    async () => {
+      const order = await ok(
+        owner.post('/work-orders', {
+          customerId: customer.id,
+          vehicleId: vehicle.id,
+          mileage: 57000,
+          reportedIssue: 'Carrera con la cancelación',
+        }),
+        201,
+      );
+      const before = await prisma.estimate.count({ where: { workshopId } });
+      let pending;
+      // Cancela la OT como lo hace la API, con la fila bloqueada, mientras llega el alta.
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM orden_trabajo WHERE id = ${order.id}::uuid FOR UPDATE`;
+          pending = owner.post(`${route}/from-work-order`, {
+            workOrderId: order.id,
+          });
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const now = new Date();
+          await tx.workOrder.update({
+            where: { id: order.id },
+            data: {
+              status: 'CANCELLED',
+              statusVersion: { increment: 1 },
+              statusChangedAt: now,
+              cancelledAt: now,
+            },
+          });
+          await tx.workOrderStatusChange.create({
+            data: {
+              workshopId,
+              workOrderId: order.id,
+              fromStatus: 'RECEIVED',
+              toStatus: 'CANCELLED',
+              userId: me.user.id,
+              note: 'Cancelada durante el alta',
+              createdAt: now,
+            },
+          });
+        },
+        { timeout: 10000 },
+      );
+      const response = await pending;
+      assert.equal(response.status, 409, response.text);
+      assert.equal(response.body.code, 'WORK_ORDER_CLOSED');
+      assert.equal(
+        await prisma.estimate.count({ where: { workshopId } }),
+        before,
+      );
     },
   );
 
