@@ -53,6 +53,14 @@ function validation(fields: Record<string, string>) {
   });
 }
 
+function receivedDate(value: string | undefined, field: string) {
+  if (value === undefined) return undefined;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()))
+    throw validation({ [field]: 'Ingresá una fecha válida.' });
+  return date;
+}
+
 /**
  * TS-36 · Gestión operativa de la OT: tablero, diagnóstico, mecánico, estados con historial y
  * servicios/repuestos. El taller sale siempre de la sesión. Cada operación que modifica una OT
@@ -65,6 +73,8 @@ export class WorkOrderManagementService {
   /** OT-07. Órdenes que el usuario puede ver, con su estado actual. */
   async list(access: Access, query: ListWorkOrdersQuery) {
     const limit = query.limit ?? BOARD_LIMIT;
+    const receivedFrom = receivedDate(query.receivedFrom, 'receivedFrom');
+    const receivedTo = receivedDate(query.receivedTo, 'receivedTo');
     const where: Prisma.WorkOrderWhereInput = {
       workshopId: access.workshopId,
       status: {
@@ -78,13 +88,8 @@ export class WorkOrderManagementService {
               mechanicId:
                 query.mechanicId === 'unassigned' ? null : query.mechanicId,
             },
-        query.receivedFrom
-          ? { receivedAt: { gte: new Date(query.receivedFrom) } }
-          : {},
-        query.receivedTo
-          ? { receivedAt: { lte: new Date(query.receivedTo) } }
-          : {},
       ],
+      receivedAt: { gte: receivedFrom, lte: receivedTo },
     };
     const rows = await this.prisma.workOrder.findMany({
       where,
@@ -94,6 +99,7 @@ export class WorkOrderManagementService {
         id: true,
         number: true,
         status: true,
+        statusVersion: true,
         statusChangedAt: true,
         receivedAt: true,
         reportedIssue: true,
@@ -186,12 +192,16 @@ export class WorkOrderManagementService {
    */
   async changeStatus(access: Access, id: string, dto: ChangeStatusDto) {
     return this.mutate(access, id, async (tx, order, now) => {
-      if (order.status !== dto.expectedStatus) {
+      if (
+        order.status !== dto.expectedStatus ||
+        order.statusVersion !== dto.expectedStatusVersion
+      ) {
         throw conflict(
           'STATUS_CHANGED',
           'Otra persona cambió el estado de la orden. Revisá el estado actual.',
           {
             currentStatus: order.status,
+            currentStatusVersion: order.statusVersion,
           },
         );
       }
@@ -213,6 +223,7 @@ export class WorkOrderManagementService {
         where: { id: order.id },
         data: {
           status: dto.status,
+          statusVersion: { increment: 1 },
           statusChangedAt: now,
           // Finalizada (OT-13) = Lista para entregar. Reabrir quita la marca de finalización.
           ...(dto.status === 'READY_FOR_DELIVERY' ? { finishedAt: now } : {}),
@@ -388,7 +399,7 @@ export class WorkOrderManagementService {
     if (!existing) return null;
     const { workOrderId, ...item } = existing;
     const same =
-      workOrderId === id &&
+      workOrderId === id.toLowerCase() &&
       existing.type === dto.type &&
       existing.description === dto.description &&
       existing.code === (dto.code ?? null) &&

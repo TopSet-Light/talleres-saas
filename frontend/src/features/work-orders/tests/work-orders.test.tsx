@@ -23,6 +23,7 @@ const available: WorkOrder = {
   id: 'order',
   number: 'OT-0042',
   status: 'RECEIVED',
+  statusVersion: 0,
   customerId: customer.id,
   vehicleId: vehicle.id,
   mileage: 69000,
@@ -67,6 +68,24 @@ function fillReception(issue = available.reportedIssue) {
     target: { value: issue },
   });
 }
+
+it.each([
+  ['IN_DIAGNOSIS', 'En diagnóstico'],
+  ['AWAITING_APPROVAL', 'Esperando aprobación'],
+  ['IN_REPAIR', 'En reparación'],
+  ['IN_TESTING', 'En pruebas'],
+  ['READY_FOR_DELIVERY', 'Listo para entregar'],
+  ['DELIVERED', 'Entregado'],
+  ['CANCELLED', 'Cancelado'],
+])('muestra el estado %s en la ficha', async (status, label) => {
+  mockApi({
+    ...endpoints,
+    'GET /api/work-orders/order': () =>
+      json(200, { ...available, status, statusVersion: 1 }),
+  });
+  renderAt('/ordenes/order');
+  expect(await screen.findByText(label, { exact: true })).toBeVisible();
+});
 
 it('busca fichas existentes, muestra la lectura anterior y abre la orden confirmada', async () => {
   let finish!: (response: Response) => void;

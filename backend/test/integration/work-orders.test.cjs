@@ -93,6 +93,7 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         technicalNotes: null,
         diagnosisAt: null,
         statusChangedAt: order.createdAt,
+        statusVersion: 0,
         finishedAt: null,
         deliveredAt: null,
         cancelledAt: null,

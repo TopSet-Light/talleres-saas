@@ -20,10 +20,10 @@
 - Una foto de la OT es una **foto del vehículo ligada a la orden**: la tabla `foto_vehiculo` suma `orden_trabajo_id`. La foto aparece en la ficha de la OT y en la galería del vehículo.
 - Usa el mismo almacenamiento privado (R2), los mismos formatos (JPEG, PNG y WebP) y el mismo tope de 2 MB y 24 megapíxeles. El archivo también se valida por su contenido.
 - Una FK compuesta `(taller_id, orden_trabajo_id, vehiculo_id)` garantiza que la foto sea del mismo taller y del mismo vehículo que la orden.
-- **Alcance:** las fotos se cargan y se leen por la ruta de la orden, con la misma visibilidad que la ficha. Otro taller recibe 404, igual que un Mecánico con una orden asignada a otro mecánico. Por la ruta de la orden no se puede leer una foto del vehículo que no esté ligada a esa orden.
+- La visibilidad de la orden se aplica también al listado y la lectura de sus fotos desde la galería del vehículo. Otro taller o un mecánico sin acceso a la orden recibe 404 al consultar la foto. La ruta de la orden sirve únicamente sus propias fotos.
 - Puede cargar fotos cualquier rol con `workOrders.diagnose`, incluido el Mecánico, que suele tomarlas en el taller.
-- **Tope:** 20 fotos por orden, contando las cargas en curso. La reserva bloquea la orden en la misma transacción que registra la carga, así que dos cargas simultáneas no superan el tope.
-- No se suman fotos a una orden entregada o cancelada.
+- El tope de 20 fotos incluye las confirmadas y las reservas vigentes. Una carga fallida libera su cupo y conserva la referencia del objeto para la limpieza diferida.
+- La reserva y la confirmación se ejecutan con la orden bloqueada. Si se cierra la orden durante la subida, la carga se descarta y devuelve 409.
 
 ## 3. Cancelación (OT-14)
 

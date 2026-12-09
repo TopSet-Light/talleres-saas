@@ -134,9 +134,11 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
     }),
     201,
   );
-  const move = (browser, order, expectedStatus, status, note) =>
+  const move = async (browser, order, expectedStatus, status, note) =>
     browser.post(`${route}/${order.id}/status`, {
       expectedStatus,
+      expectedStatusVersion: (await ok(owner.get(`${route}/${order.id}`)))
+        .statusVersion,
       status,
       ...(note === undefined ? {} : { note }),
     });
@@ -398,6 +400,21 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
           .status,
         404,
       );
+      const vehicleGallery = `/vehicles/${vehicle.id}/photos`;
+      const mechanicGallery = await ok(mechanic.get(vehicleGallery));
+      assert.ok(mechanicGallery.some((p) => p.id === vehiclePhoto.id));
+      assert.ok(!mechanicGallery.some((p) => p.id === theirsPhoto.id));
+      assert.equal(
+        (await mechanic.get(`${vehicleGallery}/${theirsPhoto.id}`)).status,
+        404,
+      );
+      const assignedGallery = await ok(mechanic2.get(vehicleGallery));
+      assert.ok(assignedGallery.some((p) => p.id === theirsPhoto.id));
+      assert.equal(
+        (await mechanic2.raw('GET', `${vehicleGallery}/${theirsPhoto.id}`))
+          .status,
+        200,
+      );
 
       // Tope por orden, también con cargas simultáneas.
       const full = await open();
@@ -429,6 +446,86 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
         }),
         3,
       );
+    },
+  );
+
+  await t.test(
+    'OT-10: una carga en curso se descarta si se cancela la orden',
+    async () => {
+      const order = await open();
+      const png = await makeImage('png');
+      const { promise: started, resolve: startedSaving } =
+        Promise.withResolvers();
+      const { promise: resume, resolve: resumeSaving } =
+        Promise.withResolvers();
+      storage.save.mock.mockImplementationOnce(async (key, content) => {
+        startedSaving(key);
+        await resume;
+        objects.set(key, content);
+      });
+      const pending = upload(
+        owner,
+        `${route}/${order.id}/photos`,
+        'photo',
+        png,
+      );
+      try {
+        const key = await Promise.race([
+          started,
+          pending.then((response) =>
+            assert.fail(
+              `La carga terminó con ${response.status} antes del cierre`,
+            ),
+          ),
+        ]);
+        await ok(move(owner, order, 'RECEIVED', 'CANCELLED', 'Duplicada'));
+        resumeSaving();
+        const result = await pending;
+        assert.equal(result.status, 409);
+        assert.equal((await result.json()).code, 'WORK_ORDER_CLOSED');
+        assert.deepEqual(
+          (await ok(owner.get(`${route}/${order.id}`))).photos,
+          [],
+        );
+        const discarded = await prisma.vehiclePhoto.findUniqueOrThrow({
+          where: { objectKey: key },
+        });
+        assert.equal(discarded.status, 'DELETING');
+        assert.ok(discarded.cleanupAfter);
+      } finally {
+        resumeSaving();
+        await pending;
+      }
+    },
+  );
+
+  await t.test(
+    'OT-10: un error de almacenamiento libera el último cupo para reintentar',
+    async () => {
+      const order = await open();
+      const png = await makeImage('png');
+      const url = `${route}/${order.id}/photos`;
+      const responses = await Promise.all(
+        Array.from({ length: WORK_ORDER_PHOTO_LIMIT - 1 }, () =>
+          upload(owner, url, 'photo', png),
+        ),
+      );
+      assert.ok(responses.every((response) => response.status === 201));
+      storage.save.mock.mockImplementationOnce(async (key, content) => {
+        objects.set(key, content);
+        throw new Error('Se perdió la respuesta de R2');
+      });
+      const failed = await upload(owner, url, 'photo', png);
+      assert.equal(failed.status, 503);
+      assert.equal((await failed.json()).code, 'PHOTO_STORAGE_UNAVAILABLE');
+      assert.equal((await upload(owner, url, 'photo', png)).status, 201);
+      const detail = await ok(owner.get(`${route}/${order.id}`));
+      assert.equal(detail.photos.length, WORK_ORDER_PHOTO_LIMIT);
+      const discarded = await prisma.vehiclePhoto.findFirstOrThrow({
+        where: { workOrderId: order.id, status: 'DELETING' },
+      });
+      assert.ok(discarded.cleanupAfter);
+      assert.ok(objects.has(discarded.objectKey));
     },
   );
 

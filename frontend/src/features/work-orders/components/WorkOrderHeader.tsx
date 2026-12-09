@@ -31,6 +31,13 @@ export function WorkOrderHeader({
 
 const statusLabels: Record<WorkOrder['status'], string> = {
   RECEIVED: 'Ingresado',
+  IN_DIAGNOSIS: 'En diagnóstico',
+  AWAITING_APPROVAL: 'Esperando aprobación',
+  IN_REPAIR: 'En reparación',
+  IN_TESTING: 'En pruebas',
+  READY_FOR_DELIVERY: 'Listo para entregar',
+  DELIVERED: 'Entregado',
+  CANCELLED: 'Cancelado',
 };
 
 export function WorkOrderStatusBadge({

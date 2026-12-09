@@ -5,6 +5,7 @@ import { canAct, workOrderNotFound } from './work-order-view';
 export type LockedOrder = {
   id: string;
   status: WorkOrderStatus;
+  statusVersion: number;
   mechanicId: string | null;
   vehicleId: string;
   receivedAt: Date;
@@ -20,7 +21,7 @@ export async function lockWorkOrder(
   id: string,
 ): Promise<LockedOrder> {
   const [order] = await tx.$queryRaw<LockedOrder[]>`
-    SELECT id, estado::text AS status, mecanico_id AS "mechanicId",
+    SELECT id, estado::text AS status, version_estado AS "statusVersion", mecanico_id AS "mechanicId",
            vehiculo_id AS "vehicleId", ingreso_at AS "receivedAt"
     FROM orden_trabajo
     WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid FOR UPDATE`;
