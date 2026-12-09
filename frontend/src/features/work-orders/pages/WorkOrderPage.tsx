@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatDateTime } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
@@ -15,13 +17,28 @@ import {
 import {
   getWorkOrder,
   type CreatedWorkOrder,
-  type WorkOrder,
+  type WorkOrderDetail,
+  type WorkOrderItem,
 } from '../api/work-orders';
 import {
   WorkOrderStatusBadge,
   WorkOrderHeader,
 } from '../components/WorkOrderHeader';
+import { WorkOrderDiagnosis } from '../components/WorkOrderDiagnosis';
+import { WorkOrderMechanic } from '../components/WorkOrderMechanic';
+import { WorkOrderItems } from '../components/WorkOrderItems';
+import { WorkOrderHistory } from '../components/WorkOrderHistory';
+import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
+import { isClosed, statusLabels } from '../lib/status';
 import '../styles/work-orders.css';
+
+const tabs = {
+  summary: 'Resumen',
+  diagnosis: 'Diagnóstico',
+  items: 'Repuestos y servicios',
+  history: 'Historial',
+} as const;
+type Section = keyof typeof tabs | 'mechanic';
 
 export function WorkOrderPage() {
   const { id = '' } = useParams();
@@ -31,7 +48,9 @@ export function WorkOrderPage() {
   if (result.status === 'success') {
     return (
       <WorkOrderDetails
-        order={result.data}
+        key={id}
+        initial={result.data}
+        reload={retry}
         created={created?.id === id ? created : undefined}
       />
     );
@@ -49,17 +68,30 @@ export function WorkOrderPage() {
             retry={retry}
           />
         )}
-        <Link to="/">Volver al inicio</Link>
+        <Link to="/ordenes">Volver a órdenes</Link>
       </div>
     </main>
   );
 }
 
 function WorkOrderDetails({
-  order,
+  initial,
   created,
-}: Readonly<{ order: WorkOrder; created?: CreatedWorkOrder }>) {
+  reload,
+}: Readonly<{
+  initial: WorkOrderDetail;
+  created?: CreatedWorkOrder;
+  reload: () => void;
+}>) {
+  const [order, setOrder] = useState(initial);
+  const [section, setSection] = useState<Section>('summary');
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [refreshError, setRefreshError] = useState('');
   const me = useMe();
+  const has = (permission: string) =>
+    me?.permissions.includes(permission) ?? false;
+  const open = !isClosed(order.status);
   const customer = useQuery(getCustomer, order.customerId);
   const vehicle = useQuery(getVehicle, order.vehicleId);
   const client =
@@ -72,95 +104,242 @@ function WorkOrderDetails({
   const customerUrl = `/clientes/${encodeURIComponent(order.customerId)}`;
   const title = car ? `${order.number} · ${vehicleName(car)}` : order.number;
 
+  function saved(updated: WorkOrderDetail, message: string) {
+    setOrder(updated);
+    setRefreshError('');
+    setFeedback(message);
+  }
+
+  async function refresh() {
+    setBusy(true);
+    try {
+      setOrder(await getWorkOrder(order.id));
+      setRefreshError('');
+    } catch (error) {
+      setRefreshError(toApiError(error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function itemAdded(item: WorkOrderItem) {
+    setOrder((current) => ({
+      ...current,
+      items: [...current.items.filter(({ id }) => id !== item.id), item],
+    }));
+    setFeedback('Carga guardada.');
+    await refresh();
+  }
+
+  const sectionTitle =
+    section === 'mechanic' ? 'Asignar mecánico' : tabs[section];
   return (
     <main className="work-order-page">
-      <WorkOrderHeader title={title} section="Detalle">
+      <WorkOrderHeader
+        title={section === 'summary' ? title : sectionTitle}
+        section={section === 'summary' ? 'Detalle' : order.number}
+      >
         <p>
-          {[car && vehiclePlate(car.plate), client].filter(Boolean).join(' · ')}
+          {[
+            section !== 'summary' && title,
+            car && vehiclePlate(car.plate),
+            client,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
       </WorkOrderHeader>
-      <div className="work-order-content work-order-grid work-order-detail">
-        <div className="work-order-main">
-          {created && (
-            <Alert tone="success">
-              Ingreso registrado. La orden quedó en Ingresado.
-            </Alert>
-          )}
-          {created?.warnings?.map((warning) => (
-            <Alert key={warning.code} tone="info">
-              Posible cliente duplicado. Revisá{' '}
-              {warning.matches.map((match, index) => (
-                <span key={match.id}>
-                  {index > 0 && ', '}
-                  <Link to={`/clientes/${encodeURIComponent(match.id)}`}>
-                    {match.name ?? 'Cliente sin nombre'}
-                  </Link>
-                </span>
-              ))}
-              .
-            </Alert>
+      <div className="work-order-content work-order-detail-tools">
+        <Link to="/ordenes">‹ Órdenes</Link>
+        <nav className="work-order-switch" aria-label="Secciones de la orden">
+          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((tab) => (
+            <button
+              type="button"
+              key={tab}
+              aria-pressed={section === tab}
+              disabled={busy}
+              onClick={() => {
+                setFeedback('');
+                setSection(tab);
+              }}
+            >
+              {tabs[tab]}
+            </button>
           ))}
-          <section className="work-order-panel">
-            <div className="work-order-status-heading">
-              <h2 className="work-order-eyebrow">Estado operativo</h2>
-              <WorkOrderStatusBadge status={order.status} />
-            </div>
-            <div className="work-order-issue">
-              <h3>Descripción del problema</h3>
-              <p>{order.reportedIssue}</p>
-            </div>
-            <dl className="work-order-reception">
-              <div>
-                <dt>Fecha de ingreso</dt>
-                <dd>{formatDateTime(order.receivedAt)}</dd>
-              </div>
-              <div>
-                <dt>Kilometraje</dt>
-                <dd>{vehicleMileage(order.mileage)}</dd>
-              </div>
-            </dl>
-          </section>
-          <section className="work-order-panel work-order-activity">
-            <h2 className="work-order-eyebrow">Actividad de la orden</h2>
-            <p>
-              <strong>{formatDateTime(order.createdAt)}</strong>
-            </p>
-            <p>
-              {me?.user.id === order.createdById
-                ? `${me.user.name} registró el ingreso.`
-                : 'Se registró el ingreso.'}
-            </p>
-          </section>
-          {me?.permissions.includes('workOrders.open') && (
-            <Link className="button-link work-order-next" to="/ordenes/nueva">
-              + Nuevo ingreso
-            </Link>
-          )}
-        </div>
-        <section className="work-order-panel work-order-related">
-          <h2>Cliente y vehículo</h2>
-          <Link to={customerUrl}>{client ?? 'Ver cliente'}</Link>
-          <Link to={vehicleUrl}>
-            {car
-              ? `${vehicleName(car)} · ${vehiclePlate(car.plate)}`
-              : 'Ver vehículo e historial'}
-          </Link>
-          {customer.result.status === 'error' && (
-            <VehicleQueryError
-              title="No pudimos cargar el cliente."
-              message={customer.result.message}
-              retry={customer.retry}
-            />
-          )}
-          {vehicle.result.status === 'error' && (
-            <VehicleQueryError
-              title="No pudimos cargar el vehículo."
-              message={vehicle.result.message}
-              retry={vehicle.retry}
-            />
-          )}
-        </section>
+        </nav>
+        {feedback && <Alert tone="success">{feedback}</Alert>}
+        {refreshError && (
+          <VehicleQueryError
+            title="No pudimos actualizar toda la ficha."
+            message={refreshError}
+            retry={() => {
+              void refresh();
+            }}
+          />
+        )}
       </div>
+      {section !== 'summary' && (
+        <div className="work-order-content">
+          {section === 'diagnosis' && (
+            <WorkOrderDiagnosis
+              order={order}
+              canEdit={open && has('workOrders.diagnose')}
+              onPending={setBusy}
+              onSaved={(updated) => saved(updated, 'Diagnóstico guardado.')}
+            />
+          )}
+          {section === 'mechanic' && open && has('workOrders.assign') && (
+            <section className="work-order-panel work-order-edit-panel">
+              <h2>Asignación de mecánico</h2>
+              <WorkOrderMechanic
+                order={order}
+                onPending={setBusy}
+                onSaved={(updated) => {
+                  saved(updated, 'Asignación guardada.');
+                  setSection('summary');
+                }}
+              />
+            </section>
+          )}
+          {section === 'items' && (
+            <WorkOrderItems
+              id={order.id}
+              items={order.items ?? []}
+              canAdd={open && has('inventory.consume')}
+              onPending={setBusy}
+              onAdded={itemAdded}
+            />
+          )}
+          {section === 'history' && <WorkOrderHistory id={order.id} />}
+        </div>
+      )}
+      {section === 'summary' && (
+        <div className="work-order-content work-order-grid work-order-detail">
+          <div className="work-order-main">
+            {created && order.status === 'RECEIVED' && (
+              <Alert tone="success">
+                Ingreso registrado. La orden quedó en Ingresado.
+              </Alert>
+            )}
+            {created?.warnings?.map((warning) => (
+              <Alert key={warning.code} tone="info">
+                Posible cliente duplicado. Revisá{' '}
+                {warning.matches.map((match, index) => (
+                  <span key={match.id}>
+                    {index > 0 && ', '}
+                    <Link to={`/clientes/${encodeURIComponent(match.id)}`}>
+                      {match.name ?? 'Cliente sin nombre'}
+                    </Link>
+                  </span>
+                ))}
+                .
+              </Alert>
+            ))}
+            <section className="work-order-panel">
+              <div className="work-order-status-heading">
+                <h2 className="work-order-eyebrow">Estado operativo</h2>
+                <WorkOrderStatusBadge status={order.status} />
+              </div>
+              <div className="work-order-issue">
+                <h3>Descripción del problema</h3>
+                <p>{order.reportedIssue}</p>
+              </div>
+              <dl className="work-order-reception">
+                <div>
+                  <dt>Fecha de ingreso</dt>
+                  <dd>{formatDateTime(order.receivedAt)}</dd>
+                </div>
+                <div>
+                  <dt>Kilometraje</dt>
+                  <dd>{vehicleMileage(order.mileage)}</dd>
+                </div>
+                <div>
+                  <dt>Mecánico responsable</dt>
+                  <dd>{order.mechanic?.name ?? 'Sin asignar'}</dd>
+                </div>
+                {order.finishedAt && (
+                  <div>
+                    <dt>Finalización</dt>
+                    <dd>{formatDateTime(order.finishedAt)}</dd>
+                  </div>
+                )}
+                {order.deliveredAt && (
+                  <div>
+                    <dt>Entrega</dt>
+                    <dd>{formatDateTime(order.deliveredAt)}</dd>
+                  </div>
+                )}
+              </dl>
+              {open && has('workOrders.assign') && (
+                <button
+                  type="button"
+                  className="secondary work-order-next"
+                  disabled={busy}
+                  onClick={() => {
+                    setFeedback('');
+                    setSection('mechanic');
+                  }}
+                >
+                  Asignar mecánico
+                </button>
+              )}
+              {open && has('workOrders.diagnose') && (
+                <WorkOrderStatusActions
+                  key={order.statusVersion}
+                  order={order}
+                  onPending={setBusy}
+                  onReload={reload}
+                  onChanged={(updated) =>
+                    saved(
+                      updated,
+                      `Estado actualizado a ${statusLabels[updated.status]}.`,
+                    )
+                  }
+                />
+              )}
+            </section>
+            <section className="work-order-panel work-order-activity">
+              <h2 className="work-order-eyebrow">Actividad de la orden</h2>
+              <p>
+                <strong>{formatDateTime(order.createdAt)}</strong>
+              </p>
+              <p>
+                {me?.user.id === order.createdById
+                  ? `${me.user.name} registró el ingreso.`
+                  : 'Se registró el ingreso.'}
+              </p>
+            </section>
+            {me?.permissions.includes('workOrders.open') && (
+              <Link className="button-link work-order-next" to="/ordenes/nueva">
+                + Nuevo ingreso
+              </Link>
+            )}
+          </div>
+          <section className="work-order-panel work-order-related">
+            <h2>Cliente y vehículo</h2>
+            <Link to={customerUrl}>{client ?? 'Ver cliente'}</Link>
+            <Link to={vehicleUrl}>
+              {car
+                ? `${vehicleName(car)} · ${vehiclePlate(car.plate)}`
+                : 'Ver vehículo e historial'}
+            </Link>
+            {customer.result.status === 'error' && (
+              <VehicleQueryError
+                title="No pudimos cargar el cliente."
+                message={customer.result.message}
+                retry={customer.retry}
+              />
+            )}
+            {vehicle.result.status === 'error' && (
+              <VehicleQueryError
+                title="No pudimos cargar el vehículo."
+                message={vehicle.result.message}
+                retry={vehicle.retry}
+              />
+            )}
+          </section>
+        </div>
+      )}
     </main>
   );
 }

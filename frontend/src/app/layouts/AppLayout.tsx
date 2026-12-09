@@ -9,13 +9,19 @@ import { ROLE_LABELS } from '../../shared/lib/format';
 import { MenuIcon } from './MenuIcon';
 
 const modules = [
-  ['▤', 'Órdenes de trabajo', 'workOrders.diagnose'],
+  ['▤', 'Órdenes de trabajo', 'workOrders.read'],
   ['person', 'Clientes', 'customers.read'],
   ['car', 'Vehículos', 'customers.read'],
   ['document', 'Presupuestos', 'estimates.manage'],
   ['$', 'Liquidaciones y cobros', 'payments.register'],
   ['box', 'Productos y stock', 'inventory.consume'],
 ];
+
+const modulePaths: Record<string, string> = {
+  '▤': '/ordenes',
+  person: '/clientes',
+  car: '/vehiculos',
+};
 
 function Header({
   home,
@@ -113,9 +119,10 @@ function Header({
             {modules
               .filter(([, , permission]) => me.permissions.includes(permission))
               .map(([icon, label]) =>
-                icon === 'person' || icon === 'car' ? (
+                modulePaths[icon] ? (
                   <NavLink
-                    to={icon === 'person' ? '/clientes' : '/vehiculos'}
+                    to={modulePaths[icon]}
+                    className={icon === '▤' && orders ? 'active' : undefined}
                     key={label}
                   >
                     <MenuIcon name={icon} customers={customers} />
@@ -123,16 +130,7 @@ function Header({
                   </NavLink>
                 ) : (
                   <span
-                    className={
-                      label === 'Órdenes de trabajo' && orders
-                        ? 'home-unavailable active'
-                        : 'home-unavailable'
-                    }
-                    aria-current={
-                      label === 'Órdenes de trabajo' && orders
-                        ? 'page'
-                        : undefined
-                    }
+                    className="home-unavailable"
                     aria-disabled="true"
                     key={label}
                   >
@@ -153,15 +151,17 @@ function Header({
             <MenuIcon className="mobile-nav-icon" name="home" />
             Inicio
           </NavLink>
-          <button
-            type="button"
-            disabled
-            className={orders ? 'active' : undefined}
-            aria-current={orders ? 'page' : undefined}
-          >
-            <MenuIcon className="mobile-nav-icon" name="orders" />
-            Órdenes
-          </button>
+          {me.permissions.includes('workOrders.read') ? (
+            <NavLink to="/ordenes" className={orders ? 'active' : undefined}>
+              <MenuIcon className="mobile-nav-icon" name="orders" />
+              Órdenes
+            </NavLink>
+          ) : (
+            <button type="button" disabled>
+              <MenuIcon className="mobile-nav-icon" name="orders" />
+              Órdenes
+            </button>
+          )}
           <button type="button" disabled>
             <MenuIcon className="mobile-nav-icon" name="search" />
             Buscar

@@ -18,6 +18,7 @@ import type {
 } from './dto';
 import {
   ACTIVE_STATUSES,
+  allowedTransitions,
   canPerform,
   isClosed,
   transitionKind,
@@ -114,10 +115,24 @@ export class WorkOrderManagementService {
       items: rows.slice(0, limit).map(({ mechanic, ...row }) => ({
         ...row,
         mechanic: toPerson(mechanic),
+        allowedTransitions: allowedTransitions(access.role, row.status),
       })),
       // Hay más órdenes que el límite: el frontend puede filtrar o pedir un límite mayor.
       truncated: rows.length > limit,
     };
+  }
+
+  async listMechanics(access: Access) {
+    const members = await this.prisma.membership.findMany({
+      where: {
+        workshopId: access.workshopId,
+        role: 'MECHANIC',
+        status: 'ACTIVE',
+      },
+      select: person.select,
+      orderBy: [{ user: { name: 'asc' } }, { userId: 'asc' }],
+    });
+    return members.map(({ userId, user }) => ({ id: userId, name: user.name }));
   }
 
   /** OT-04 y OT-05. El problema informado al ingreso se conserva aparte. */

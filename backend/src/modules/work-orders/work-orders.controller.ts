@@ -64,6 +64,12 @@ export class WorkOrdersController {
     return this.management.list(access, query);
   }
 
+  @Get('mechanics')
+  @RequirePermission('workOrders.assign')
+  listMechanics(@CurrentAccess() access: Access) {
+    return this.management.listMechanics(access);
+  }
+
   @Get(':id')
   @RequirePermission('workOrders.read')
   get(@CurrentAccess() access: Access, @Param('id', uuid()) id: string) {

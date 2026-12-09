@@ -33,6 +33,7 @@ import {
 } from '../features/vehicles/pages/VehicleFormPage';
 import { IntakePage } from '../features/work-orders/pages/IntakePage';
 import { WorkOrderPage } from '../features/work-orders/pages/WorkOrderPage';
+import { WorkOrdersBoardPage } from '../features/work-orders/pages/WorkOrdersBoardPage';
 
 function NotFound() {
   return (
@@ -126,6 +127,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSession permission="workOrders.open">
             <IntakePage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'ordenes',
+        element: (
+          <RequireSession permission="workOrders.read">
+            <WorkOrdersBoardPage />
           </RequireSession>
         ),
       },
