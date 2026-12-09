@@ -366,3 +366,10 @@ Solo backend, sobre la rama de TS-36. Entorno: Windows 11, Node.js 22.23.4, pnpm
 - La compilación y el chequeo de tipos del frontend pasaron. Vitest aprobó 77 pruebas, incluidas las etiquetas de los siete estados nuevos en la ficha de la orden.
 - `pnpm --filter backend test:data` aprobó 106 pruebas con PostgreSQL 17.11 descartable y R2 en memoria. La suite cubre la versión de estado al actualizar órdenes existentes, el rechazo de una entrega desactualizada después de reabrir la orden, filtros de fecha inválidos, reintentos con UUID en mayúsculas, la visibilidad de fotos desde la galería, el cierre durante una subida y la recuperación del cupo tras un fallo de almacenamiento.
 - La migración `202612090002_work_order_status_version` se aplicó en la base descartable. El esquema pasó `prisma validate`.
+
+## TS-37 · Tablero Kanban y ficha operativa · 9 de diciembre de 2026
+
+- Pasaron `pnpm build`, `pnpm test` (81 pruebas de frontend y 24 de backend), ESLint, Prettier para los archivos modificados y `git diff --check`.
+- Las pruebas de la ficha y el tablero usan respuestas HTTP simuladas y verifican diagnóstico, asignación, historial, reintentos de líneas, finalización, entrega y rechazo de cambios de estado sin mover la tarjeta.
+- `pnpm --filter backend test:data` aprobó 107 pruebas con PostgreSQL 17.11 descartable. El selector devuelve solo mecánicos activos del taller autenticado y requiere permiso de asignación. Las tarjetas informan las transiciones permitidas por rol.
+- Se revisaron el tablero y la ficha en Edge a 390 y 1440 px con una API ficticia. En los cuatro casos el contenido respetó el ancho de la ventana.

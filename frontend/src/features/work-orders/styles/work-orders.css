@@ -254,17 +254,223 @@ fieldset.work-order-main {
   background: #dcfce7;
   border-color: #dcfce7;
 }
-.workspace-home .home-desktop-nav .home-unavailable.active {
-  background: var(--taller-primary);
-  color: white;
-}
 .workspace-home .home-intake-link {
   color: white;
   background: var(--taller-primary);
   border-color: var(--taller-primary);
 }
-.home-mobile-nav .active:disabled {
-  opacity: 1;
+.work-order-status:is(
+  [data-status='IN_DIAGNOSIS'],
+  [data-status='IN_TESTING']
+) {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.work-order-status[data-status='AWAITING_APPROVAL'] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.work-order-status:is(
+  [data-status='READY_FOR_DELIVERY'],
+  [data-status='DELIVERED']
+) {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.work-order-status[data-status='CANCELLED'] {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.work-order-board-tools,
+.work-order-detail-tools,
+.work-order-columns,
+.work-order-column,
+.work-order-status-form {
+  display: grid;
+  gap: 12px;
+}
+
+.work-order-content.work-order-detail-tools {
+  margin-bottom: 20px;
+}
+
+.work-order-detail-tools > a,
+.work-order-heading-action {
+  justify-self: start;
+  width: fit-content;
+}
+
+.work-order-heading-action {
+  margin-top: 14px;
+}
+
+.work-order-switch,
+.work-order-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.work-order-switch.work-order-desktop,
+.work-order-board-status.work-order-desktop {
+  display: none;
+}
+
+.work-order-switch button {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--taller-line);
+  background: white;
+  color: var(--taller-ink);
+  font-size: 13px;
+}
+
+.work-order-switch button[aria-pressed='true'] {
+  color: #1e40af;
+  background: #dbeafe;
+  border-color: #dbeafe;
+}
+
+.work-order-board-tools .field {
+  margin: 0;
+}
+
+.work-order-table {
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  background: white;
+  overflow-x: auto;
+}
+
+.work-order-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.work-order-table :is(th, td) {
+  border-bottom: 1px solid var(--taller-line);
+  padding: 12px;
+}
+
+.work-order-table thead {
+  background: #f8fafc;
+}
+
+.work-order-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.work-order-board-tools input {
+  width: 100%;
+}
+
+.work-order-column {
+  min-width: 0;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.work-order-column > h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.work-order-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  padding: 14px;
+  background: white;
+}
+
+.work-order-card a {
+  display: grid;
+  gap: 5px;
+  color: var(--taller-ink);
+  text-decoration: none;
+}
+
+.work-order-card a:hover h3 {
+  text-decoration: underline;
+}
+
+.work-order-card a strong {
+  font-size: 12px;
+  color: var(--taller-primary);
+}
+
+.work-order-card h3,
+.work-order-card p,
+.work-order-column-empty {
+  margin: 0;
+}
+
+.work-order-card h3 {
+  font-size: 15px;
+}
+
+.work-order-card p,
+.work-order-column-empty {
+  font-size: 12px;
+  color: #475569;
+}
+
+.work-order-card .work-order-card-issue {
+  border-top: 1px solid var(--taller-line);
+  margin-top: 4px;
+  padding-top: 7px;
+}
+
+.work-order-card button {
+  justify-self: start;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.work-order-edit-panel {
+  max-width: 740px;
+}
+
+.work-order-status-form .field {
+  max-width: 100%;
+}
+
+.work-order-status-form strong {
+  margin-left: 4px;
+}
+
+.work-order-records {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.work-order-records:empty {
+  display: none;
+}
+
+.work-order-records li {
+  border-bottom: 1px solid var(--taller-line);
+  padding-bottom: 10px;
+}
+
+.work-order-records li p {
+  color: #475569;
+  white-space: pre-wrap;
 }
 
 @media (min-width: 900px) {
@@ -278,6 +484,53 @@ fieldset.work-order-main {
   .work-order-heading .work-order-eyebrow,
   .work-order-desktop {
     display: block;
+  }
+  .work-order-board-page .work-order-heading {
+    position: relative;
+    padding-right: 210px;
+  }
+  .work-order-heading-action {
+    position: absolute;
+    right: 32px;
+    top: 24px;
+  }
+  .work-order-board-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .work-order-board-tools .work-order-board-search {
+    margin-left: auto;
+  }
+  .work-order-switch.work-order-desktop {
+    display: flex;
+  }
+  .work-order-board-status.work-order-desktop {
+    display: grid;
+  }
+  .work-order-switch.work-order-mobile {
+    display: none;
+  }
+  .work-order-switch button[aria-pressed='true'] {
+    background: var(--taller-primary);
+    border-color: var(--taller-primary);
+    color: white;
+  }
+  .work-order-columns-board {
+    grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+    align-items: start;
+  }
+  .work-order-columns-board.work-order-columns-closed {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+  .work-order-columns-board .work-order-column {
+    background: #f8fafc;
+    border: 1px solid var(--taller-line);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .work-order-columns-board .work-order-card {
+    padding: 10px;
   }
   .work-order-mobile {
     display: none;

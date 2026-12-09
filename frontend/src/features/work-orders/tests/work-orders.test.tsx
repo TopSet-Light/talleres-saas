@@ -1,7 +1,13 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
-import type { WorkOrder } from '../api/work-orders';
+import type { WorkOrder, WorkOrderDetail } from '../api/work-orders';
 
 const customer = {
   id: 'client',
@@ -55,6 +61,301 @@ const endpoints = {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+const managedSession = {
+  ...session,
+  permissions: [
+    ...session.permissions,
+    'workOrders.assign',
+    'workOrders.diagnose',
+    'inventory.consume',
+  ],
+};
+const detail: WorkOrderDetail = {
+  ...available,
+  diagnosis: null,
+  diagnosisAt: null,
+  diagnosisBy: null,
+  technicalNotes: null,
+  mechanic: null,
+  statusChangedAt: available.createdAt,
+  finishedAt: null,
+  deliveredAt: null,
+  items: [],
+  allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
+};
+const boardRoute =
+  'GET /api/work-orders?status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY%2CDELIVERED%2CCANCELLED&limit=500';
+
+it('abre la orden desde Ingresado y el tablero muestra la finalización y entrega confirmadas', async () => {
+  let current = detail;
+  const timeline = [
+    {
+      id: 'initial',
+      fromStatus: null,
+      toStatus: 'RECEIVED',
+      createdAt: detail.createdAt,
+      user: owner.user,
+    },
+    {
+      id: 'repair',
+      fromStatus: 'IN_DIAGNOSIS',
+      toStatus: 'IN_REPAIR',
+      createdAt: '2026-12-08T14:30:00Z',
+      user: { id: 'm1', name: 'Nicolás Sosa' },
+    },
+  ];
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...current, vehicle, customer }],
+        truncated: false,
+      }),
+    'GET /api/work-orders/order': () => {
+      current = {
+        ...current,
+        status: 'IN_REPAIR',
+        statusVersion: 2,
+        allowedTransitions: ['IN_TESTING', 'READY_FOR_DELIVERY'],
+      };
+      return json(200, current);
+    },
+    'GET /api/work-orders/order/mechanics': () => json(200, []),
+    'GET /api/work-orders/order/history': () => json(200, timeline),
+    'POST /api/work-orders/order/status': (body) => {
+      const { status } = body as { status: 'READY_FOR_DELIVERY' | 'DELIVERED' };
+      current = {
+        ...current,
+        status,
+        statusVersion: current.statusVersion + 1,
+        allowedTransitions:
+          status === 'READY_FOR_DELIVERY' ? ['DELIVERED'] : [],
+      };
+      return json(200, current);
+    },
+  });
+  const router = renderAt('/ordenes');
+  const received = await screen.findByRole('region', { name: 'Ingresado' });
+  fireEvent.click(within(received).getByRole('link', { name: /OT-0042/ }));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe('/ordenes/order'),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Historial' }));
+  const events = await screen.findAllByRole('listitem');
+  expect(events).toHaveLength(2);
+  expect(events[0]).toHaveTextContent(/Ingresado.*Dueña Norte/);
+  expect(events[1]).toHaveTextContent(
+    /En diagnóstico → En reparación.*Nicolás Sosa/,
+  );
+  expect(events[1].querySelector('time')).toHaveAttribute(
+    'datetime',
+    timeline[1].createdAt,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Finalizar orden' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar finalización' }),
+  );
+  await screen.findByText('Estado actualizado a Listo para entregar.');
+  fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
+  const ready = await screen.findByRole('region', {
+    name: 'Listo para entregar',
+  });
+  fireEvent.click(
+    within(ready).getByRole('button', { name: /Gestionar estado/ }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar entrega' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
+  const delivered = screen.getByRole('region', { name: 'Entregado' });
+  expect(
+    await within(delivered).findByRole('link', { name: /OT-0042/ }),
+  ).toBeVisible();
+  expect(
+    within(ready).queryByRole('link', { name: /OT-0042/ }),
+  ).not.toBeInTheDocument();
+  expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
+    {
+      expectedStatus: 'IN_REPAIR',
+      expectedStatusVersion: 2,
+      status: 'READY_FOR_DELIVERY',
+      note: null,
+    },
+    {
+      expectedStatus: 'READY_FOR_DELIVERY',
+      expectedStatusVersion: 3,
+      status: 'DELIVERED',
+      note: null,
+    },
+  ]);
+});
+
+it('conserva la columna y muestra el motivo si la API rechaza la transición', async () => {
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    [boardRoute]: () =>
+      json(200, {
+        items: [
+          {
+            ...detail,
+            vehicle,
+            customer,
+            allowedTransitions: ['IN_DIAGNOSIS'],
+          },
+        ],
+        truncated: false,
+      }),
+    'POST /api/work-orders/order/status': () =>
+      json(409, {
+        code: 'STATUS_CHANGED',
+        message: 'Otra persona cambió el estado de la orden.',
+      }),
+  });
+  renderAt('/ordenes');
+  const received = await screen.findByRole('region', { name: 'Ingresado' });
+  fireEvent.click(
+    within(received).getByRole('button', { name: /Gestionar estado/ }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar estado' }));
+  expect(
+    within(screen.getByRole('form', { name: 'Estado de OT-0042' })).queryByRole(
+      'option',
+      { name: 'Cancelado' },
+    ),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Próximo estado'), {
+    target: { value: 'IN_DIAGNOSIS' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar estado' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Otra persona cambió el estado de la orden.',
+  );
+  expect(within(received).getByRole('link', { name: /OT-0042/ })).toBeVisible();
+  expect(
+    within(screen.getByRole('region', { name: 'En diagnóstico' })).queryByRole(
+      'link',
+    ),
+  ).not.toBeInTheDocument();
+});
+
+it('muestra el diagnóstico y la asignación confirmados por la API', async () => {
+  let current = detail;
+  const mechanic = { id: 'm1', name: 'Nicolás Sosa' };
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/order': () => json(200, current),
+    'GET /api/work-orders/mechanics': () => json(200, [mechanic]),
+    'PUT /api/work-orders/order/diagnosis': () => {
+      current = {
+        ...current,
+        diagnosis: 'Diagnóstico confirmado',
+        diagnosisAt: detail.createdAt,
+        technicalNotes: 'Notas confirmadas',
+      };
+      return json(200, current);
+    },
+    'PUT /api/work-orders/order/mechanic': () =>
+      json(200, { ...current, mechanic }),
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Diagnóstico' }));
+  fireEvent.change(screen.getByLabelText('Diagnóstico'), {
+    target: { value: ' Frenos ' },
+  });
+  fireEvent.change(screen.getByLabelText('Observaciones técnicas'), {
+    target: { value: ' Revisar pastillas ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar diagnóstico' }));
+  await screen.findByText('Diagnóstico guardado.');
+  expect(screen.getByLabelText('Diagnóstico')).toHaveValue(
+    'Diagnóstico confirmado',
+  );
+  expect(screen.getByLabelText('Observaciones técnicas')).toHaveValue(
+    'Notas confirmadas',
+  );
+  expect(calls(fetchMock, 'PUT /api/work-orders/order/diagnosis')).toEqual([
+    { diagnosis: 'Frenos', technicalNotes: 'Revisar pastillas' },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Asignar mecánico' }));
+  fireEvent.change(await screen.findByLabelText('Mecánico responsable'), {
+    target: { value: mechanic.id },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar asignación' }));
+  await screen.findByText('Asignación guardada.');
+  expect(await screen.findByText(mechanic.name)).toBeVisible();
+  expect(calls(fetchMock, 'PUT /api/work-orders/order/mechanic')).toEqual([
+    { mechanicId: mechanic.id },
+  ]);
+});
+
+it('conserva el identificador de operación al reintentar un repuesto y permite cargar un servicio', async () => {
+  let current = detail;
+  let attempt = 0;
+  const path = 'POST /api/work-orders/order/items';
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/order': () => json(200, current),
+    [path]: (body) => {
+      const item = {
+        ...(body as WorkOrderDetail['items'][number]),
+        id: String(++attempt),
+      };
+      if (attempt === 1) {
+        current = { ...current, items: [item] };
+        throw new TypeError('Se cortó la conexión después de guardar');
+      }
+      if (attempt === 2) return json(200, current.items[0]);
+      current = { ...current, items: [...current.items, item] };
+      return json(201, item);
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Repuestos y servicios' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
+  );
+  fireEvent.change(screen.getByLabelText('Tipo'), {
+    target: { value: 'PART' },
+  });
+  fireEvent.change(screen.getByLabelText('Descripción'), {
+    target: { value: 'Aceite' },
+  });
+  fireEvent.change(screen.getByLabelText('Cantidad'), {
+    target: { value: '1,250' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No pudimos conectar con el servidor.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
+  expect(await screen.findByText('Aceite')).toBeVisible();
+  const [first, retry] = calls(fetchMock, path);
+  expect(first).toMatchObject({
+    type: 'PART',
+    quantity: '1.250',
+    operationId: expect.any(String),
+  });
+  expect(retry).toEqual(first);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
+  );
+  fireEvent.change(screen.getByLabelText('Descripción'), {
+    target: { value: 'Cambio de aceite' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
+  expect(await screen.findByText('Cambio de aceite')).toBeVisible();
+  expect(calls(fetchMock, path)[2]).toMatchObject({
+    type: 'SERVICE',
+    quantity: '1',
+  });
 });
 
 function fillReception(issue = available.reportedIssue) {

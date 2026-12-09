@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useMe } from '../../auth/providers/session';
-import type { WorkOrder } from '../api/work-orders';
+import type { WorkOrderStatus } from '../api/work-orders';
+import { statusLabels } from '../lib/status';
 
 export function WorkOrderHeader({
   title,
@@ -29,19 +30,12 @@ export function WorkOrderHeader({
   );
 }
 
-const statusLabels: Record<WorkOrder['status'], string> = {
-  RECEIVED: 'Ingresado',
-  IN_DIAGNOSIS: 'En diagnóstico',
-  AWAITING_APPROVAL: 'Esperando aprobación',
-  IN_REPAIR: 'En reparación',
-  IN_TESTING: 'En pruebas',
-  READY_FOR_DELIVERY: 'Listo para entregar',
-  DELIVERED: 'Entregado',
-  CANCELLED: 'Cancelado',
-};
-
 export function WorkOrderStatusBadge({
   status,
-}: Readonly<{ status: WorkOrder['status'] }>) {
-  return <span className="work-order-status">{statusLabels[status]}</span>;
+}: Readonly<{ status: WorkOrderStatus }>) {
+  return (
+    <span className="work-order-status" data-status={status}>
+      {statusLabels[status]}
+    </span>
+  );
 }
