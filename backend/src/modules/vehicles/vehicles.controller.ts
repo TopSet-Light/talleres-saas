@@ -1,15 +1,11 @@
 import {
-  ArgumentsHost,
   Body,
-  Catch,
   Controller,
-  ExceptionFilter,
   Get,
   Header,
   Param,
   ParseUUIDPipe,
   Patch,
-  PayloadTooLargeException,
   Post,
   Put,
   Query,
@@ -20,7 +16,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Response } from 'express';
 import { Access, CurrentAccess, RequirePermission } from '../auth/access';
 import { AccessGuard } from '../auth/access.guard';
 import {
@@ -30,29 +25,11 @@ import {
   UpdateVehicleDto,
   UpdateVehicleNotesDto,
 } from './dto';
-import {
-  VEHICLE_PHOTO_MAX_BYTES,
-  VehiclePhotosService,
-} from './vehicle-photos.service';
+import { PhotoSizeFilter, photoUploadOptions } from './vehicle-photo-upload';
+import { VehiclePhotosService } from './vehicle-photos.service';
 import { VehiclesService } from './vehicles.service';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
-
-@Catch(PayloadTooLargeException)
-class PhotoSizeFilter implements ExceptionFilter {
-  catch(_exception: PayloadTooLargeException, host: ArgumentsHost) {
-    host
-      .switchToHttp()
-      .getResponse<Response>()
-      .status(413)
-      .json({
-        statusCode: 413,
-        code: 'FILE_TOO_LARGE',
-        message: 'La foto puede pesar hasta 2 MB.',
-        fields: { photo: 'Elegí una foto JPEG, PNG o WebP de hasta 2 MB.' },
-      });
-  }
-}
 
 @Controller('vehicles')
 @UseGuards(AccessGuard)
@@ -133,12 +110,7 @@ export class VehiclesController {
   @Post(':id/photos')
   @RequirePermission('customers.write')
   @UseFilters(PhotoSizeFilter)
-  @UseInterceptors(
-    FileInterceptor('photo', {
-      // Multer rechaza al alcanzar el límite. El servicio acepta 2 MB inclusive.
-      limits: { fileSize: VEHICLE_PHOTO_MAX_BYTES + 1, files: 1, fields: 0 },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('photo', photoUploadOptions))
   addPhoto(
     @CurrentAccess() access: Access,
     @Param('id', uuid) id: string,

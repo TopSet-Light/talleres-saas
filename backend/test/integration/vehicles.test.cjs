@@ -347,7 +347,9 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
         'createdAt',
         'id',
         'size',
+        'workOrderId',
       ]);
+      assert.equal(metadata.workOrderId, null);
       assert.equal(metadata.contentType, 'image/png');
       assert.equal(metadata.size, png.length);
       assert.deepEqual((await mechanic.get(photosRoute)).body, [metadata]);

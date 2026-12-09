@@ -1,4 +1,8 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { Access } from '../auth/access';
 import { allowedTransitions } from './status';
@@ -26,6 +30,12 @@ export const workOrderDetails = {
   finishedAt: true,
   deliveredAt: true,
   cancelledAt: true,
+  estimatedDeliveryAt: true,
+  fuelLevel: true,
+  damages: true,
+  belongings: true,
+  receptionUpdatedAt: true,
+  receptionUpdatedBy: person,
   mechanic: person,
   diagnosisBy: person,
   items: {
@@ -43,6 +53,12 @@ export const workOrderDetails = {
       loadedBy: person,
       voidedBy: person,
     },
+  },
+  // TS-38. Fotos confirmadas de la orden; el archivo se pide por su ruta.
+  photos: {
+    where: { status: 'READY' },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true, contentType: true, size: true, createdAt: true },
   },
 } satisfies Prisma.WorkOrderSelect;
 
@@ -66,9 +82,10 @@ export function toItem(item: WorkOrderRecord['items'][number]) {
 }
 
 export function toDetail(access: Access, order: WorkOrderRecord) {
-  const { mechanic, diagnosisBy, items, ...rest } = order;
+  const { mechanic, diagnosisBy, receptionUpdatedBy, items, ...rest } = order;
   return {
     ...rest,
+    receptionUpdatedBy: toPerson(receptionUpdatedBy),
     mechanic: toPerson(mechanic),
     diagnosisBy: toPerson(diagnosisBy),
     items: items.map(toItem),
@@ -110,3 +127,17 @@ export const forbidden = () =>
     code: 'FORBIDDEN',
     message: 'No tenés permiso para realizar esta acción.',
   });
+
+export function conflict(
+  code: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+) {
+  return new ConflictException({ statusCode: 409, code, message, ...extra });
+}
+
+export const workOrderClosed = () =>
+  conflict(
+    'WORK_ORDER_CLOSED',
+    'La orden ya fue entregada o cancelada y no admite cambios.',
+  );

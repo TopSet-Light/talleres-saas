@@ -11,6 +11,6 @@ import { WorkshopSettingsService } from './workshop-settings.service';
   controllers: [WorkshopSettingsController],
   providers: [WorkshopSettingsService, NumberingService],
   // Los futuros módulos de órdenes y presupuestos asignan números con NumberingService.
-  exports: [NumberingService],
+  exports: [NumberingService, WorkshopSettingsService],
 })
 export class WorkshopSettingsModule {}

@@ -42,8 +42,9 @@ test('TS-36 · Entregado y Cancelado son finales; nadie vuelve al mismo estado',
     if (from !== 'READY_FOR_DELIVERY')
       assert.equal(transitionKind(from, 'DELIVERED'), null);
   }
-  // Una OT entregada no se cancela, ni una lista para entregar.
-  assert.equal(transitionKind('READY_FOR_DELIVERY', 'CANCELLED'), null);
+  // TS-38: se cancela desde cualquier estado no final, siempre como transición de gestión.
+  for (const from of ALL.filter((status) => !isClosed(status)))
+    assert.equal(transitionKind(from, 'CANCELLED'), 'management');
   assert.equal(transitionKind('RECEIVED', 'IN_REPAIR'), null);
 });
 
@@ -69,6 +70,7 @@ test('TS-36 · el mecánico hace las transiciones técnicas; Dueño y Recepción
   assert.deepEqual(allowedTransitions('OWNER', 'READY_FOR_DELIVERY'), [
     'DELIVERED',
     'IN_REPAIR',
+    'CANCELLED',
   ]);
   for (const role of ['OWNER', 'RECEPTION', 'MECHANIC']) {
     assert.deepEqual(allowedTransitions(role, 'DELIVERED'), []);
