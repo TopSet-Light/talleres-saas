@@ -384,3 +384,9 @@ Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Deskto
   - los CHECK y triggers de PostgreSQL que protegen importes, ítems y la copia emitida.
 - La migración `202612100001_estimates` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
 - No se probó con un navegador: el frontend de presupuestos queda a cargo de otra persona.
+## TS-37 · Tablero Kanban y ficha operativa · 9 de diciembre de 2026
+
+- Pasaron `pnpm build`, `pnpm test` (81 pruebas de frontend y 24 de backend), ESLint, Prettier para los archivos modificados y `git diff --check`.
+- Las pruebas de la ficha y el tablero usan respuestas HTTP simuladas y verifican diagnóstico, asignación, historial, reintentos de líneas, finalización, entrega y rechazo de cambios de estado sin mover la tarjeta.
+- `pnpm --filter backend test:data` aprobó 107 pruebas con PostgreSQL 17.11 descartable. El selector devuelve solo mecánicos activos del taller autenticado y requiere permiso de asignación. Las tarjetas informan las transiciones permitidas por rol.
+- Se revisaron el tablero y la ficha en Edge a 390 y 1440 px con una API ficticia. En los cuatro casos el contenido respetó el ancho de la ventana.

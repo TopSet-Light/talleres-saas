@@ -100,9 +100,11 @@ export function HomePage() {
               </h2>
               <p className="muted home-label-desktop">Operación del taller</p>
             </div>
-            <button type="button" className="secondary" disabled>
-              Ver órdenes
-            </button>
+            {me.permissions.includes('workOrders.read') && (
+              <Link className="button-link secondary" to="/ordenes">
+                Ver órdenes
+              </Link>
+            )}
           </div>
           <div className="home-priority-empty">
             <strong>Prioridades del taller</strong>
