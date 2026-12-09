@@ -26,16 +26,18 @@ Son ocho, sin «Pasado a facturación». Facturación y cobros tienen su propio 
 
 El mapa vive en `backend/src/modules/work-orders/status.ts`. Cada transición es **técnica**, que puede hacer cualquier rol incluido el Mecánico, o **de gestión**, reservada a Dueño y Recepción con `workOrders.manage`.
 
-| Desde                | Técnicas (todos)                   | De gestión (Dueño, Recepción)            |
-| -------------------- | ---------------------------------- | ---------------------------------------- |
-| `RECEIVED`           | `IN_DIAGNOSIS`                     | `CANCELLED`                              |
-| `IN_DIAGNOSIS`       | `IN_REPAIR`                        | `AWAITING_APPROVAL`, `CANCELLED`         |
-| `AWAITING_APPROVAL`  | —                                  | `IN_REPAIR`, `IN_DIAGNOSIS`, `CANCELLED` |
-| `IN_REPAIR`          | `IN_TESTING`, `READY_FOR_DELIVERY` | `AWAITING_APPROVAL`                      |
-| `IN_TESTING`         | `IN_REPAIR`, `READY_FOR_DELIVERY`  | —                                        |
-| `READY_FOR_DELIVERY` | —                                  | `DELIVERED`, `IN_REPAIR` (reapertura)    |
+| Desde                | Técnicas (todos)                   | De gestión (Dueño, Recepción)                       |
+| -------------------- | ---------------------------------- | --------------------------------------------------- |
+| `RECEIVED`           | `IN_DIAGNOSIS`                     | `CANCELLED`                                         |
+| `IN_DIAGNOSIS`       | `IN_REPAIR`                        | `AWAITING_APPROVAL`, `CANCELLED`                    |
+| `AWAITING_APPROVAL`  | —                                  | `IN_REPAIR`, `IN_DIAGNOSIS`, `CANCELLED`            |
+| `IN_REPAIR`          | `IN_TESTING`, `READY_FOR_DELIVERY` | `AWAITING_APPROVAL`, `CANCELLED`¹                   |
+| `IN_TESTING`         | `IN_REPAIR`, `READY_FOR_DELIVERY`  | `CANCELLED`¹                                        |
+| `READY_FOR_DELIVERY` | —                                  | `DELIVERED`, `IN_REPAIR` (reapertura), `CANCELLED`¹ |
 
-- Solo se entrega desde `READY_FOR_DELIVERY`. No se cancela una orden lista para entregar: primero hay que reabrirla.
+¹ Agregadas en TS-38 ([0004](0004-recepcion-cancelacion-pdf-ot.md)): se puede cancelar desde cualquier estado no final.
+
+- Solo se entrega desde `READY_FOR_DELIVERY`.
 - **Cancelar exige un motivo** (`note`). En las demás transiciones la observación es opcional.
 - Al reabrir de `READY_FOR_DELIVERY` a `IN_REPAIR`, `finishedAt` vuelve a `null`.
 - La ficha devuelve `allowedTransitions`, la lista de próximos estados que puede elegir **quien consulta**. El frontend no necesita duplicar el mapa.
