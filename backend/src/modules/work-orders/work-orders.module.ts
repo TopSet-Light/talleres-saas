@@ -5,6 +5,7 @@ import { CustomersModule } from '../customers/customers.module';
 import { VehiclesModule } from '../vehicles/vehicles.module';
 import { WorkshopSettingsModule } from '../workshop-settings/workshop-settings.module';
 import { WorkOrdersController } from './work-orders.controller';
+import { WorkOrderManagementService } from './work-order-management.service';
 import { WorkOrdersService } from './work-orders.service';
 
 @Module({
@@ -16,6 +17,6 @@ import { WorkOrdersService } from './work-orders.service';
     WorkshopSettingsModule,
   ],
   controllers: [WorkOrdersController],
-  providers: [WorkOrdersService],
+  providers: [WorkOrdersService, WorkOrderManagementService],
 })
 export class WorkOrdersModule {}

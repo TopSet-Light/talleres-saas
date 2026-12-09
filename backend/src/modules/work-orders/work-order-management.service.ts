@@ -1,0 +1,405 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, type WorkOrderStatus } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import type { Access } from '../auth/access';
+import { isUniqueViolation } from '../auth/auth.service';
+import type {
+  AssignMechanicDto,
+  ChangeStatusDto,
+  CreateWorkOrderItemDto,
+  ListWorkOrdersQuery,
+  UpdateDiagnosisDto,
+  VoidWorkOrderItemDto,
+} from './dto';
+import {
+  ACTIVE_STATUSES,
+  canPerform,
+  isClosed,
+  transitionKind,
+} from './status';
+import {
+  canAct,
+  forbidden,
+  toDetail,
+  toItem,
+  toPerson,
+  visibleTo,
+  workOrderDetails,
+  workOrderNotFound,
+} from './work-order-view';
+
+type Tx = Prisma.TransactionClient;
+type LockedOrder = {
+  id: string;
+  status: WorkOrderStatus;
+  mechanicId: string | null;
+};
+
+const BOARD_LIMIT = 200;
+
+const person = {
+  select: { userId: true, user: { select: { name: true } } },
+} as const;
+const itemSelect = workOrderDetails.items.select;
+
+function conflict(
+  code: string,
+  message: string,
+  extra: Record<string, unknown> = {},
+) {
+  return new ConflictException({ statusCode: 409, code, message, ...extra });
+}
+
+function validation(fields: Record<string, string>) {
+  return new BadRequestException({
+    statusCode: 400,
+    code: 'VALIDATION_ERROR',
+    message: 'Revisá los datos ingresados.',
+    fields,
+  });
+}
+
+const closedOrder = () =>
+  conflict(
+    'WORK_ORDER_CLOSED',
+    'La orden ya fue entregada o cancelada y no admite cambios.',
+  );
+
+/**
+ * TS-36 · Gestión operativa de la OT: tablero, diagnóstico, mecánico, estados con historial y
+ * servicios/repuestos. El taller sale siempre de la sesión. Cada operación que modifica una OT
+ * la bloquea (FOR UPDATE) dentro de su transacción, así los cambios simultáneos se serializan.
+ */
+@Injectable()
+export class WorkOrderManagementService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** OT-07. Órdenes que el usuario puede ver, con su estado actual. */
+  async list(access: Access, query: ListWorkOrdersQuery) {
+    const limit = query.limit ?? BOARD_LIMIT;
+    const where: Prisma.WorkOrderWhereInput = {
+      workshopId: access.workshopId,
+      status: {
+        in: query.status?.length ? query.status : [...ACTIVE_STATUSES],
+      },
+      AND: [
+        visibleTo(access),
+        query.mechanicId === undefined
+          ? {}
+          : {
+              mechanicId:
+                query.mechanicId === 'unassigned' ? null : query.mechanicId,
+            },
+        query.receivedFrom
+          ? { receivedAt: { gte: new Date(query.receivedFrom) } }
+          : {},
+        query.receivedTo
+          ? { receivedAt: { lte: new Date(query.receivedTo) } }
+          : {},
+      ],
+    };
+    const rows = await this.prisma.workOrder.findMany({
+      where,
+      orderBy: [{ statusChangedAt: 'desc' }, { sequence: 'desc' }],
+      take: limit + 1,
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        statusChangedAt: true,
+        receivedAt: true,
+        reportedIssue: true,
+        mechanic: person,
+        vehicle: {
+          select: { id: true, plate: true, brand: true, model: true },
+        },
+        customer: { select: { id: true, name: true, phone: true } },
+      },
+    });
+    return {
+      items: rows.slice(0, limit).map(({ mechanic, ...row }) => ({
+        ...row,
+        mechanic: toPerson(mechanic),
+      })),
+      // Hay más órdenes que el límite: el frontend puede filtrar o pedir un límite mayor.
+      truncated: rows.length > limit,
+    };
+  }
+
+  /** OT-04 y OT-05. El problema informado al ingreso se conserva aparte. */
+  async updateDiagnosis(access: Access, id: string, dto: UpdateDiagnosisDto) {
+    return this.mutate(access, id, async (tx, order, now) => {
+      if (isClosed(order.status)) throw closedOrder();
+      await tx.workOrder.update({
+        where: { id: order.id },
+        data: {
+          diagnosis: dto.diagnosis,
+          technicalNotes: dto.technicalNotes ?? null,
+          diagnosisById: access.userId,
+          diagnosisAt: now,
+          ...this.takeIfUnassigned(access, order),
+        },
+      });
+    });
+  }
+
+  /** Asigna un mecánico activo del mismo taller, o lo quita con null. */
+  async assignMechanic(access: Access, id: string, dto: AssignMechanicDto) {
+    return this.mutate(access, id, async (tx, order) => {
+      if (isClosed(order.status)) throw closedOrder();
+      if (dto.mechanicId !== null) {
+        // FOR SHARE: una baja simultánea espera a esta transacción. Otro taller, un rol que no
+        // es Mecánico o una cuenta desactivada responden igual, sin revelar cuál fue la causa.
+        const [member] = await tx.$queryRaw<{ ok: boolean }[]>`
+          SELECT (role = 'MECHANIC' AND status = 'ACTIVE') AS ok FROM pertenencia
+          WHERE taller_id = ${access.workshopId}::uuid AND usuario_id = ${dto.mechanicId}::uuid FOR SHARE`;
+        if (!member?.ok)
+          throw validation({
+            mechanicId: 'Elegí un mecánico activo de tu taller.',
+          });
+      }
+      await tx.workOrder.update({
+        where: { id: order.id },
+        data: { mechanicId: dto.mechanicId },
+      });
+    });
+  }
+
+  /**
+   * OT-06, OT-12 y OT-13. Valida la transición y el rol; guarda estado anterior, nuevo, usuario,
+   * fecha y observación en la misma transacción. Si algo se rechaza, no cambia nada.
+   */
+  async changeStatus(access: Access, id: string, dto: ChangeStatusDto) {
+    return this.mutate(access, id, async (tx, order, now) => {
+      if (order.status !== dto.expectedStatus) {
+        throw conflict(
+          'STATUS_CHANGED',
+          'Otra persona cambió el estado de la orden. Revisá el estado actual.',
+          {
+            currentStatus: order.status,
+          },
+        );
+      }
+      const kind = transitionKind(order.status, dto.status);
+      if (!kind) {
+        throw conflict(
+          'INVALID_TRANSITION',
+          'La orden no puede pasar a ese estado desde el estado actual.',
+          {
+            currentStatus: order.status,
+          },
+        );
+      }
+      if (!canPerform(access.role, kind)) throw forbidden();
+      if (dto.status === 'CANCELLED' && !dto.note) {
+        throw validation({ note: 'Ingresá el motivo de la cancelación.' });
+      }
+      await tx.workOrder.update({
+        where: { id: order.id },
+        data: {
+          status: dto.status,
+          statusChangedAt: now,
+          // Finalizada (OT-13) = Lista para entregar. Reabrir quita la marca de finalización.
+          ...(dto.status === 'READY_FOR_DELIVERY' ? { finishedAt: now } : {}),
+          ...(order.status === 'READY_FOR_DELIVERY' &&
+          dto.status === 'IN_REPAIR'
+            ? { finishedAt: null }
+            : {}),
+          ...(dto.status === 'DELIVERED' ? { deliveredAt: now } : {}),
+          ...(dto.status === 'CANCELLED' ? { cancelledAt: now } : {}),
+          ...this.takeIfUnassigned(access, order),
+        },
+      });
+      await tx.workOrderStatusChange.create({
+        data: {
+          workshopId: access.workshopId,
+          workOrderId: order.id,
+          fromStatus: order.status,
+          toStatus: dto.status,
+          userId: access.userId,
+          note: dto.note ?? null,
+          createdAt: now,
+        },
+      });
+    });
+  }
+
+  /** HIS-03. Historial de estados, del más antiguo al más reciente. */
+  async history(access: Access, id: string) {
+    await this.findVisible(access, id);
+    const changes = await this.prisma.workOrderStatusChange.findMany({
+      where: { workshopId: access.workshopId, workOrderId: id },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        fromStatus: true,
+        toStatus: true,
+        note: true,
+        createdAt: true,
+        user: person,
+      },
+    });
+    return changes.map(({ user, ...change }) => ({
+      ...change,
+      user: toPerson(user),
+    }));
+  }
+
+  /**
+   * OT-08. Idempotente por `operationId`: un reintento con los mismos datos devuelve la línea
+   * existente (`created: false`); con otros datos responde 409. Cuando se integre Stock, el
+   * movimiento se registrará en esta misma transacción con el mismo identificador.
+   */
+  async addItem(access: Access, id: string, dto: CreateWorkOrderItemDto) {
+    const replay = await this.findReplay(access, id, dto);
+    if (replay) return { created: false, item: replay };
+    try {
+      const item = await this.prisma.$transaction(async (tx) => {
+        const order = await this.lock(tx, access, id);
+        if (isClosed(order.status)) throw closedOrder();
+        const taken = this.takeIfUnassigned(access, order);
+        if (taken.mechanicId)
+          await tx.workOrder.update({ where: { id: order.id }, data: taken });
+        return tx.workOrderItem.create({
+          data: {
+            workshopId: access.workshopId,
+            workOrderId: order.id,
+            operationId: dto.operationId,
+            type: dto.type,
+            description: dto.description,
+            code: dto.code ?? null,
+            quantity: new Prisma.Decimal(dto.quantity),
+            loadedById: access.userId,
+          },
+          select: itemSelect,
+        });
+      });
+      return { created: true, item: toItem(item) };
+    } catch (error) {
+      // Dos envíos simultáneos con el mismo identificador: uno crea y el otro recibe la misma línea.
+      if (!isUniqueViolation(error)) throw error;
+      const concurrent = await this.findReplay(access, id, dto);
+      if (!concurrent) throw error;
+      return { created: false, item: concurrent };
+    }
+  }
+
+  /** Las líneas no se borran: se anulan una vez, con motivo, y quedan en la ficha. */
+  async voidItem(
+    access: Access,
+    id: string,
+    itemId: string,
+    dto: VoidWorkOrderItemDto,
+  ) {
+    const item = await this.prisma.$transaction(async (tx) => {
+      const order = await this.lock(tx, access, id);
+      if (isClosed(order.status)) throw closedOrder();
+      const existing = await tx.workOrderItem.findFirst({
+        where: {
+          workshopId: access.workshopId,
+          workOrderId: order.id,
+          id: itemId,
+        },
+        select: { id: true, voidedAt: true },
+      });
+      if (!existing) {
+        throw new NotFoundException({
+          statusCode: 404,
+          code: 'ITEM_NOT_FOUND',
+          message: 'No se encontró la línea en esta orden.',
+        });
+      }
+      if (existing.voidedAt)
+        throw conflict('ITEM_ALREADY_VOIDED', 'La línea ya estaba anulada.');
+      return tx.workOrderItem.update({
+        where: { id: existing.id },
+        data: {
+          voidedAt: new Date(),
+          voidedById: access.userId,
+          voidReason: dto.reason,
+        },
+        select: itemSelect,
+      });
+    });
+    return toItem(item);
+  }
+
+  /** Bloquea la orden y la devuelve si el usuario puede verla; si no, 404. */
+  private async lock(tx: Tx, access: Access, id: string): Promise<LockedOrder> {
+    const [order] = await tx.$queryRaw<LockedOrder[]>`
+      SELECT id, estado::text AS status, mecanico_id AS "mechanicId" FROM orden_trabajo
+      WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid FOR UPDATE`;
+    if (!order || !canAct(access, order.mechanicId)) throw workOrderNotFound();
+    return order;
+  }
+
+  private async findVisible(access: Access, id: string) {
+    const order = await this.prisma.workOrder.findFirst({
+      where: { workshopId: access.workshopId, id, ...visibleTo(access) },
+      select: { id: true },
+    });
+    if (!order) throw workOrderNotFound();
+    return order;
+  }
+
+  /** Un mecánico que trabaja una orden sin asignar la toma (decisión 0003). */
+  private takeIfUnassigned(access: Access, order: LockedOrder) {
+    return access.role === 'MECHANIC' && order.mechanicId === null
+      ? { mechanicId: access.userId }
+      : {};
+  }
+
+  private async mutate(
+    access: Access,
+    id: string,
+    change: (tx: Tx, order: LockedOrder, now: Date) => Promise<void>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await this.lock(tx, access, id);
+      await change(tx, order, new Date());
+      const updated = await tx.workOrder.findUniqueOrThrow({
+        where: { id: order.id },
+        select: workOrderDetails,
+      });
+      return toDetail(access, updated);
+    });
+  }
+
+  private async findReplay(
+    access: Access,
+    id: string,
+    dto: CreateWorkOrderItemDto,
+  ) {
+    const existing = await this.prisma.workOrderItem.findUnique({
+      where: {
+        workshopId_operationId: {
+          workshopId: access.workshopId,
+          operationId: dto.operationId,
+        },
+      },
+      select: { ...itemSelect, workOrderId: true },
+    });
+    if (!existing) return null;
+    const { workOrderId, ...item } = existing;
+    const same =
+      workOrderId === id &&
+      existing.type === dto.type &&
+      existing.description === dto.description &&
+      existing.code === (dto.code ?? null) &&
+      existing.quantity.equals(new Prisma.Decimal(dto.quantity));
+    if (!same) {
+      throw conflict(
+        'OPERATION_ID_REUSED',
+        'Ese identificador de operación ya se usó con otros datos.',
+      );
+    }
+    // El reintento también respeta el alcance del mecánico.
+    await this.findVisible(access, id);
+    return toItem(item);
+  }
+}

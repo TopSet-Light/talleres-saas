@@ -89,6 +89,17 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         mileage: 12000,
         reportedIssue: 'Ruido al frenar',
         createdAt: order.createdAt,
+        diagnosis: null,
+        technicalNotes: null,
+        diagnosisAt: null,
+        statusChangedAt: order.createdAt,
+        finishedAt: null,
+        deliveredAt: null,
+        cancelledAt: null,
+        mechanic: null,
+        diagnosisBy: null,
+        items: [],
+        allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
       });
       assert.equal(new Date(order.createdAt).toISOString(), order.createdAt);
       assert.equal(
@@ -98,7 +109,10 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
       const url = `${route}/${order.id}`;
       const read = await mechanic.get(url);
       assert.equal(read.status, 200);
-      assert.deepEqual(read.body, order);
+      assert.deepEqual(read.body, {
+        ...order,
+        allowedTransitions: ['IN_DIAGNOSIS'],
+      });
       assert.equal((await anonymous.get(url)).status, 401);
       const missing = await other.get(`${route}/${randomUUID()}`);
       const foreign = await other.get(url);
@@ -243,6 +257,7 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
           vehicles: await prisma.vehicle.count({ where }),
           ownerships: await prisma.vehicleOwnership.count({ where }),
           workOrders: await prisma.workOrder.count({ where }),
+          statusChanges: await prisma.workOrderStatusChange.count({ where }),
           numbering: await prisma.documentNumbering.findUniqueOrThrow({
             where: counter,
           }),

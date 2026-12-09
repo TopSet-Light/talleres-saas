@@ -19,6 +19,9 @@ export const PERMISSIONS = {
   'workOrders.open': ['OWNER', 'RECEPTION'],
   'workOrders.read': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'workOrders.diagnose': ['OWNER', 'RECEPTION', 'MECHANIC'],
+  // TS-36: asignar mecánico, y aprobar, cancelar, entregar o reabrir una OT.
+  'workOrders.assign': ['OWNER', 'RECEPTION'],
+  'workOrders.manage': ['OWNER', 'RECEPTION'],
   'inventory.consume': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'pricing.manage': ['OWNER', 'RECEPTION'],
   'estimates.manage': ['OWNER', 'RECEPTION'],

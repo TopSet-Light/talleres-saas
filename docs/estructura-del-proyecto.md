@@ -93,6 +93,14 @@ TS-34 incorpora `backend/src/modules/work-orders/` y la tabla `orden_trabajo`. E
 
 TS-35 agrega `frontend/src/features/work-orders/` con el formulario de ingreso y la ficha de la OT. El formulario reutiliza las consultas de búsqueda y campos de Clientes y Vehículos. Inicio y la ficha de vehículo ofrecen accesos al mismo flujo.
 
+TS-36 suma al mismo módulo del backend:
+
+- `status.ts`: mapa de estados y transiciones por rol.
+- `work-order-view.ts`: ficha de la OT y alcance del Mecánico.
+- `work-order-management.service.ts`: tablero, diagnóstico, mecánico, estados e ítems.
+
+También agrega las tablas `historial_estado_ot` e `item_ot`. Las decisiones están en `docs/decisiones/0003-gestion-operativa-ot.md`.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend
