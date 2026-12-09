@@ -366,3 +366,21 @@ Solo backend, sobre la rama de TS-36. Entorno: Windows 11, Node.js 22.23.4, pnpm
 - La compilación y el chequeo de tipos del frontend pasaron. Vitest aprobó 77 pruebas, incluidas las etiquetas de los siete estados nuevos en la ficha de la orden.
 - `pnpm --filter backend test:data` aprobó 106 pruebas con PostgreSQL 17.11 descartable y R2 en memoria. La suite cubre la versión de estado al actualizar órdenes existentes, el rechazo de una entrega desactualizada después de reabrir la orden, filtros de fecha inválidos, reintentos con UUID en mayúsculas, la visibilidad de fotos desde la galería, el cierre durante una subida y la recuperación del cupo tras un fallo de almacenamiento.
 - La migración `202612090002_work_order_status_version` se aplicó en la base descartable. El esquema pasó `prisma validate`.
+
+## TS-41 · Presupuestos: alta, cálculo y PDF comercial · 9 de diciembre de 2026
+
+Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+
+- Pasaron `pnpm install --frozen-lockfile`, el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier, `prisma validate` y `git diff --check`.
+- `pnpm test` aprobó 77 pruebas del frontend y 31 del backend. Las nuevas del backend verifican el redondeo y los topes de los importes, el formato en pesos, y el texto del PDF comercial en Borrador y Enviado, con descuento, logo y varias páginas.
+- `pnpm --filter backend test:data` aprobó 116 pruebas contra PostgreSQL descartable. Las de presupuestos cubren:
+  - el alta para un contacto no registrado y para un cliente registrado, con vigencia y condiciones tomadas de la configuración;
+  - validaciones de destinatario, vehículo, fechas y referencias ajenas;
+  - permisos (el Mecánico recibe 403) y aislamiento entre dos talleres;
+  - numeración con altas simultáneas, separada por taller;
+  - ítems, descuentos e importes exactos, con ediciones rechazadas que no cambian nada;
+  - filtros del listado;
+  - el PDF: encabezados, Borrador con datos actuales, Enviado con la copia emitida aunque cambien el cliente y el taller, y 45 líneas en varias páginas;
+  - los CHECK y triggers de PostgreSQL que protegen importes, ítems y la copia emitida.
+- La migración `202612100001_estimates` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
+- No se probó con un navegador: el frontend de presupuestos queda a cargo de otra persona.

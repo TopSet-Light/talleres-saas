@@ -11,6 +11,7 @@ import type {
   WorkshopSettings,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { PrismaService } from '../../database/prisma.service';
 import { Access } from '../auth/access';
 import { FileStorageService } from '../files/file-storage.service';
@@ -235,6 +236,25 @@ export class WorkshopSettingsService {
     } catch {
       this.logger.warn('No se encontró el archivo del logo registrado.');
       throw new NotFoundException(NO_LOGO);
+    }
+  }
+
+  /**
+   * Logo listo para los PDF (OT y presupuestos): PNG acotado, porque PDFKit no admite WebP.
+   * Sin logo o con un archivo ilegible devuelve null y el documento se emite igual.
+   */
+  async readLogoForPdf(access: Access) {
+    try {
+      const { content } = await this.readLogo(access);
+      return await sharp(content, { limitInputPixels: 24_000_000 })
+        .resize(400, 300, { fit: 'inside', withoutEnlargement: true })
+        .png()
+        .toBuffer();
+    } catch (error) {
+      if (!(error instanceof NotFoundException)) {
+        this.logger.warn('No se pudo preparar el logo para un PDF.');
+      }
+      return null;
     }
   }
 
