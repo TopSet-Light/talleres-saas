@@ -5,7 +5,16 @@ import type { Vehicle } from '../../vehicles/api/vehicles';
 export type WorkOrder = {
   id: string;
   number: string;
-  status: 'RECEIVED';
+  status:
+    | 'RECEIVED'
+    | 'IN_DIAGNOSIS'
+    | 'AWAITING_APPROVAL'
+    | 'IN_REPAIR'
+    | 'IN_TESTING'
+    | 'READY_FOR_DELIVERY'
+    | 'DELIVERED'
+    | 'CANCELLED';
+  statusVersion: number;
   customerId: string;
   vehicleId: string;
   createdById: string;

@@ -159,8 +159,7 @@ export class AssignMechanicDto {
 }
 
 /**
- * OT-06, OT-12 y OT-13. `expectedStatus` es el estado que el usuario está viendo: si otra
- * persona lo cambió mientras tanto, la API responde 409 en lugar de pisar ese cambio.
+ * OT-06, OT-12 y OT-13. El estado y su versión identifican la vista que vio el usuario.
  */
 export class ChangeStatusDto {
   @IsIn(STATUSES, { message: STATUS_MESSAGE })
@@ -168,6 +167,10 @@ export class ChangeStatusDto {
 
   @IsIn(STATUSES, { message: STATUS_MESSAGE })
   expectedStatus!: Status;
+
+  @IsInt({ message: 'Enviá la versión del estado que estás viendo.' })
+  @Min(0, { message: 'La versión del estado debe ser mayor o igual a cero.' })
+  expectedStatusVersion!: number;
 
   // Obligatoria para cancelar (motivo); opcional en los demás cambios.
   @Transform(optionalText)

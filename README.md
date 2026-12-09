@@ -499,7 +499,7 @@ Resumen de reglas:
 
 - `diagnosis`, `technicalNotes`, `diagnosisAt` y `diagnosisBy`;
 - `mechanic`;
-- `statusChangedAt`, `finishedAt`, `deliveredAt` y `cancelledAt`;
+- `statusVersion`, `statusChangedAt`, `finishedAt`, `deliveredAt` y `cancelledAt`;
 - `items`;
 - `allowedTransitions`, la lista de estados que puede elegir el usuario de la sesión. Usala para mostrar u ocultar opciones.
 
@@ -509,17 +509,17 @@ Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuari
 
 - `status`: lista separada por comas. Si se omite, devuelve los seis estados activos.
 - `mechanicId`: UUID de un mecánico, o `unassigned` para las órdenes sin mecánico.
-- `receivedFrom` y `receivedTo`: fecha ISO 8601.
+- `receivedFrom` y `receivedTo`: fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`.
 - `limit`: entre 1 y 500. Por defecto, 200.
 
-Cada elemento trae `id`, `number`, `status`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
+Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
 
 **Cuerpos**:
 
 - Diagnóstico: `{ "diagnosis": "…", "technicalNotes": "…" | null }`. `diagnosis` es obligatorio. Cada campo admite hasta 4000 caracteres.
 - Mecánico: `{ "mechanicId": "<uuid de usuario>" | null }`. Si el usuario no es un Mecánico activo del taller, la respuesta es 400 en `fields.mechanicId`.
-- Estado: `{ "expectedStatus": "IN_REPAIR", "status": "IN_TESTING", "note": "…" }`.
-  - `expectedStatus` es el estado que muestra la pantalla.
+- Estado: `{ "expectedStatus": "IN_REPAIR", "expectedStatusVersion": 3, "status": "IN_TESTING", "note": "…" }`.
+  - `expectedStatus` y `expectedStatusVersion` son obligatorios. Enviá `status` y `statusVersion` de la ficha o tarjeta que muestra la pantalla.
   - `note` admite hasta 1000 caracteres y es obligatoria para `CANCELLED`.
 - Ítem: `{ "operationId": "<uuid>", "type": "SERVICE" | "PART", "description": "…", "code": "FR-021", "quantity": "1.5" }`.
   - Generá el `operationId` una vez por carga y reutilizalo en los reintentos.
@@ -529,20 +529,18 @@ Cada elemento trae `id`, `number`, `status`, `statusChangedAt`, `receivedAt`, `r
 
 **Errores**:
 
-| Código                | Estado | Causa                                                                                    |
-| --------------------- | ------ | ---------------------------------------------------------------------------------------- |
-| `VALIDATION_ERROR`    | 400    | Error en un campo. El detalle viene en `fields`.                                         |
-| `FORBIDDEN`           | 403    | Transición de gestión pedida por un Mecánico.                                            |
-| `STATUS_CHANGED`      | 409    | El estado cambió mientras el usuario lo veía. Incluye `currentStatus`: recargá la ficha. |
-| `INVALID_TRANSITION`  | 409    | Desde el estado actual no se puede pasar al estado pedido.                               |
-| `WORK_ORDER_CLOSED`   | 409    | La orden está entregada o cancelada.                                                     |
-| `OPERATION_ID_REUSED` | 409    | El `operationId` ya se usó con otros datos.                                              |
-| `ITEM_ALREADY_VOIDED` | 409    | La línea ya estaba anulada.                                                              |
-| `ITEM_NOT_FOUND`      | 404    | La línea no existe en esa orden.                                                         |
+| Código                | Estado | Causa                                                                                              |
+| --------------------- | ------ | -------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`    | 400    | Error en un campo. El detalle viene en `fields`.                                                   |
+| `FORBIDDEN`           | 403    | Transición de gestión pedida por un Mecánico.                                                      |
+| `STATUS_CHANGED`      | 409    | La vista quedó desactualizada. Incluye `currentStatus` y `currentStatusVersion`. Recargá la ficha. |
+| `INVALID_TRANSITION`  | 409    | Desde el estado actual no se puede pasar al estado pedido.                                         |
+| `WORK_ORDER_CLOSED`   | 409    | La orden está entregada o cancelada.                                                               |
+| `OPERATION_ID_REUSED` | 409    | El `operationId` ya se usó con otros datos.                                                        |
+| `ITEM_ALREADY_VOIDED` | 409    | La línea ya estaba anulada.                                                                        |
+| `ITEM_NOT_FOUND`      | 404    | La línea no existe en esa orden.                                                                   |
 
-Antes de usar estas rutas, aplicá las migraciones `202612080003_work_order_statuses` y `202612080004_work_order_management`. La segunda crea la fila inicial del historial para las órdenes existentes.
-
-**Nota para el frontend**: `frontend/src/features/work-orders/api/work-orders.ts` tipa `status` como `'RECEIVED'`. Ampliá ese tipo a los ocho estados al construir el tablero.
+Antes de usar estas rutas, aplicá las migraciones pendientes. `202612080004_work_order_management` crea la fila inicial del historial para las órdenes existentes y `202612090002_work_order_status_version` inicializa su versión de estado en cero.
 
 ### Recepción, fotos, cancelación y PDF (TS-38)
 
@@ -579,7 +577,7 @@ TS-38 cubre OT-09 a OT-11 y OT-14 a OT-15, solo en el backend. Las reglas están
   - 409 `PHOTO_LIMIT_REACHED` si la orden ya tiene 20 fotos;
   - 409 `WORK_ORDER_CLOSED` si la orden está entregada o cancelada;
   - 503 si el almacenamiento no responde.
-- Las fotos también aparecen en la galería del vehículo, con `workOrderId`.
+- Las fotos vinculadas aparecen en la galería con `workOrderId` para quienes pueden consultar la orden. Las cargas fallidas liberan el cupo y quedan programadas para limpieza.
 - Para mostrar una foto, pedí su archivo con `GET …/photos/:photoId`, que usa la cookie de sesión.
 
 **Ficha** (`GET /api/work-orders/:id`): suma estos campos:
@@ -588,7 +586,7 @@ TS-38 cubre OT-09 a OT-11 y OT-14 a OT-15, solo en el backend. Las reglas están
 - `receptionUpdatedAt` y `receptionUpdatedBy`;
 - `photos`, una lista de `{ id, contentType, size, createdAt }`, de la más antigua a la más reciente.
 
-**Cancelación**: se hace con `POST /api/work-orders/:id/status`, enviando `{ "expectedStatus": "<estado actual>", "status": "CANCELLED", "note": "<motivo>" }`.
+**Cancelación**. Usá `POST /api/work-orders/:id/status` con `status: "CANCELLED"`, el motivo y los campos `expectedStatus` y `expectedStatusVersion` de la vista actual.
 
 - Desde TS-38 se puede cancelar desde cualquier estado salvo Entregado y Cancelado.
 - Solo pueden cancelar Dueño y Recepción.

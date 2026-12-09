@@ -51,7 +51,7 @@ El mapa vive en `backend/src/modules/work-orders/status.ts`. Cada transición es
 ## 4. Concurrencia
 
 - Toda operación que modifica una OT la bloquea con `SELECT … FOR UPDATE` dentro de su transacción.
-- El cambio de estado exige `expectedStatus`, el estado que el usuario está viendo. Si otra persona lo cambió antes, la API responde 409 `STATUS_CHANGED` con `currentStatus` en lugar de pisar el cambio. Entre dos cambios simultáneos desde el mismo estado, uno gana y el otro recibe 409.
+- El cambio de estado exige `expectedStatus` y `expectedStatusVersion` de la ficha o del tablero. La versión aumenta en cada transición, incluso si la orden vuelve a un estado anterior. Una vista desactualizada recibe 409 `STATUS_CHANGED` con `currentStatus` y `currentStatusVersion`.
 - La asignación de mecánico bloquea la pertenencia elegida con `FOR SHARE`. Así una baja simultánea no deja asignado a un mecánico inactivo.
 
 ## 5. Visibilidad y mecánico responsable (OT-05, OT-07)

@@ -179,6 +179,7 @@ model WorkOrder {
   sequence             Int                     @map("correlativo")
   number               String                  @map("numero") @db.VarChar(20)
   status               WorkOrderStatus         @default(RECEIVED) @map("estado")
+  statusVersion        Int                     @default(0) @map("version_estado")
   receivedAt           DateTime                @map("ingreso_at") @db.Timestamptz(3)
   mileage              Int
   reportedIssue        String                  @map("problema_informado")

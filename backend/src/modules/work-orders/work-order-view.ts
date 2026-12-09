@@ -16,6 +16,7 @@ export const workOrderDetails = {
   id: true,
   number: true,
   status: true,
+  statusVersion: true,
   customerId: true,
   vehicleId: true,
   createdById: true,

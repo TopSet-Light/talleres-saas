@@ -359,3 +359,10 @@ Solo backend, sobre la rama de TS-36. Entorno: Windows 11, Node.js 22.23.4, pnpm
 - La imagen Linux de la API se construyó y generó un PDF con logo dentro del contenedor.
 - La migración `202612090001_work_order_reception` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
 - No se probó con un navegador: el frontend de TS-38 queda a cargo de otra persona.
+
+## Correcciones de las PR #22 y #23 · 9 de diciembre de 2026
+
+- `pnpm --filter backend test` compiló la API y aprobó 24 pruebas.
+- La compilación y el chequeo de tipos del frontend pasaron. Vitest aprobó 77 pruebas, incluidas las etiquetas de los siete estados nuevos en la ficha de la orden.
+- `pnpm --filter backend test:data` aprobó 106 pruebas con PostgreSQL 17.11 descartable y R2 en memoria. La suite cubre la versión de estado al actualizar órdenes existentes, el rechazo de una entrega desactualizada después de reabrir la orden, filtros de fecha inválidos, reintentos con UUID en mayúsculas, la visibilidad de fotos desde la galería, el cierre durante una subida y la recuperación del cupo tras un fallo de almacenamiento.
+- La migración `202612090002_work_order_status_version` se aplicó en la base descartable. El esquema pasó `prisma validate`.

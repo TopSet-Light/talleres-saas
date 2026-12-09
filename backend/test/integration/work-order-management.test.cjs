@@ -88,9 +88,11 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       }),
       201,
     );
-  const move = (browser, order, expectedStatus, status, note) =>
+  const move = async (browser, order, expectedStatus, status, note, version) =>
     browser.post(`${route}/${order.id}/status`, {
       expectedStatus,
+      expectedStatusVersion:
+        version ?? (await ok(owner.get(`${route}/${order.id}`))).statusVersion,
       status,
       ...(note === undefined ? {} : { note }),
     });
@@ -102,6 +104,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
     async () => {
       const order = await open();
       assert.equal(order.statusChangedAt, order.createdAt);
+      assert.equal(order.statusVersion, 0);
       assert.equal(order.mechanic, null);
       assert.deepEqual(order.items, []);
       const history = await historyOf(owner, order);
@@ -252,6 +255,12 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       const noReason = await move(owner, order, 'RECEIVED', 'CANCELLED');
       assert.equal(noReason.status, 400);
       assert.ok(noReason.body.fields.note);
+      const noVersion = await owner.post(`${url}/status`, {
+        expectedStatus: 'RECEIVED',
+        status: 'IN_DIAGNOSIS',
+      });
+      assert.equal(noVersion.status, 400);
+      assert.ok(noVersion.body.fields.expectedStatusVersion);
       assert.equal((await move(owner, order, 'RECEIVED', 'NOPE')).status, 400);
       assert.equal(
         (await move(other, order, 'RECEIVED', 'IN_DIAGNOSIS')).status,
@@ -302,12 +311,31 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       );
       assert.ok(current.finishedAt);
       assert.equal(current.deliveredAt, null);
+      const previousVersion = current.statusVersion;
       // Reabrir quita la finalización y volver a terminar la renueva.
       current = await ok(
         move(owner, order, 'READY_FOR_DELIVERY', 'IN_REPAIR', 'Pierde aceite'),
       );
       assert.equal(current.finishedAt, null);
-      await ok(move(mechanic, order, 'IN_REPAIR', 'READY_FOR_DELIVERY'));
+      current = await ok(
+        move(mechanic, order, 'IN_REPAIR', 'READY_FOR_DELIVERY'),
+      );
+      assert.equal(current.statusVersion, previousVersion + 2);
+      const oldDelivery = await move(
+        reception,
+        order,
+        'READY_FOR_DELIVERY',
+        'DELIVERED',
+        undefined,
+        previousVersion,
+      );
+      assert.equal(oldDelivery.status, 409);
+      assert.equal(oldDelivery.body.code, 'STATUS_CHANGED');
+      assert.equal(oldDelivery.body.currentStatus, 'READY_FOR_DELIVERY');
+      assert.equal(
+        oldDelivery.body.currentStatusVersion,
+        current.statusVersion,
+      );
       assert.equal(
         (await move(mechanic, order, 'READY_FOR_DELIVERY', 'DELIVERED')).status,
         403,
@@ -386,8 +414,22 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
     async () => {
       const order = await open();
       const responses = await Promise.all([
-        move(owner, order, 'RECEIVED', 'IN_DIAGNOSIS'),
-        move(reception, order, 'RECEIVED', 'CANCELLED', 'Duplicada'),
+        move(
+          owner,
+          order,
+          'RECEIVED',
+          'IN_DIAGNOSIS',
+          undefined,
+          order.statusVersion,
+        ),
+        move(
+          reception,
+          order,
+          'RECEIVED',
+          'CANCELLED',
+          'Duplicada',
+          order.statusVersion,
+        ),
       ]);
       const statuses = responses.map((r) => r.status).sort();
       assert.deepEqual(statuses, [200, 409]);
@@ -438,6 +480,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         id: mine.id,
         number: mine.number,
         status: 'RECEIVED',
+        statusVersion: mine.statusVersion,
         statusChangedAt: mine.statusChangedAt,
         receivedAt: mine.receivedAt,
         reportedIssue: 'Asignada al mecánico uno',
@@ -500,6 +543,11 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         owner.get(`${route}?receivedFrom=2999-01-01T00:00:00Z`),
       );
       assert.deepEqual(future.items, []);
+      for (const field of ['receivedFrom', 'receivedTo']) {
+        const response = await owner.get(`${route}?${field}=2026-W50-3`);
+        assert.equal(response.status, 400, response.text);
+        assert.ok(response.body.fields[field]);
+      }
       const limited = await ok(owner.get(`${route}?limit=1`));
       assert.equal(limited.items.length, 1);
       assert.equal(limited.truncated, true);
@@ -547,7 +595,13 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       });
 
       // Reintentos secuenciales y simultáneos: una sola línea.
-      const retry = await mechanic.post(url, { ...part, quantity: 2.5 });
+      const retry = await mechanic.post(
+        `${route}/${order.id.toUpperCase()}/items`,
+        {
+          ...part,
+          quantity: 2.5,
+        },
+      );
       assert.equal(retry.status, 200);
       assert.deepEqual(retry.body, first.body);
       const service = {

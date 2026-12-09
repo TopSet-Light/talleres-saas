@@ -116,6 +116,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612080003_work_order_statuses',
             '202612080004_work_order_management',
             '202612090001_work_order_reception',
+            '202612090002_work_order_status_version',
           ],
         );
       },
@@ -781,7 +782,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
 
           deploy('ts36_upgrade');
           const [order] =
-            await ts36.$queryRaw`SELECT estado::text AS estado, problema_informado, estado_actualizado_at, mecanico_id, diagnostico
+            await ts36.$queryRaw`SELECT estado::text AS estado, version_estado, problema_informado, estado_actualizado_at, mecanico_id, diagnostico
             FROM orden_trabajo WHERE id = ${orderId}::uuid`;
           assert.deepEqual(
             {
@@ -790,6 +791,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             },
             {
               estado: 'RECEIVED',
+              version_estado: 0,
               problema_informado: 'Ruido al frenar',
               estado_actualizado_at: createdAt.getTime(),
               mecanico_id: null,

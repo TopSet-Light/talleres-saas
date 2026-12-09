@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { VehiclePhotosService } from '../vehicles/vehicle-photos.service';
@@ -28,17 +29,24 @@ export class WorkOrderPhotosService {
 
   async add(access: Access, id: string, content?: Buffer) {
     const { vehicleId } = await this.findVisible(access, id);
+    const lockOpenOrder = async (tx: Prisma.TransactionClient) => {
+      const order = await lockWorkOrder(tx, access, id);
+      if (isClosed(order.status)) throw workOrderClosed();
+    };
     return this.photos.add(access, vehicleId, content, {
       workOrderId: id,
+      confirm: lockOpenOrder,
       // Con la orden bloqueada, dos cargas simultáneas no superan el tope.
       reserve: async (tx) => {
-        const order = await lockWorkOrder(tx, access, id);
-        if (isClosed(order.status)) throw workOrderClosed();
+        await lockOpenOrder(tx);
         const count = await tx.vehiclePhoto.count({
           where: {
             workshopId: access.workshopId,
             workOrderId: id,
-            status: { in: ['PENDING', 'READY'] },
+            OR: [
+              { status: 'READY' },
+              { status: 'PENDING', cleanupAfter: { gt: new Date() } },
+            ],
           },
         });
         if (count >= WORK_ORDER_PHOTO_LIMIT) {

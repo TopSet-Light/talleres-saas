@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { R2VehiclePhotoStorage } from '../files/r2-vehicle-photo-storage.service';
+import { visibleTo } from '../work-orders/work-order-view';
 import { validateVehiclePhoto } from './vehicle-photo-image';
 import { VehiclesService } from './vehicles.service';
 
@@ -30,12 +31,19 @@ const photoMetadata = {
 } as const;
 
 /**
- * Carga desde una OT (TS-38): la foto queda ligada a la orden. `reserve` corre en la misma
- * transacción que registra la carga, antes de subir el archivo, para validar la orden y el cupo.
+ * Los callbacks bloquean la OT en la reserva y en la confirmación de la carga.
  */
 export interface PhotoUploadOptions {
   workOrderId: string;
   reserve: (tx: Prisma.TransactionClient) => Promise<void>;
+  confirm: (tx: Prisma.TransactionClient) => Promise<void>;
+}
+
+function visiblePhotos(access: Access): Prisma.VehiclePhotoWhereInput {
+  if (access.role !== 'MECHANIC') return {};
+  return {
+    OR: [{ workOrderId: null }, { workOrder: { is: visibleTo(access) } }],
+  };
 }
 
 function storageUnavailable() {
@@ -73,7 +81,12 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
   async list(access: Access, vehicleId: string) {
     await this.vehicles.get(access, vehicleId);
     return this.prisma.vehiclePhoto.findMany({
-      where: { workshopId: access.workshopId, vehicleId, status: 'READY' },
+      where: {
+        workshopId: access.workshopId,
+        vehicleId,
+        status: 'READY',
+        ...visiblePhotos(access),
+      },
       select: photoMetadata,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
@@ -135,16 +148,23 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.storage.save(objectKey, content, format.contentType);
     } catch {
+      if (workOrder) await this.releasePending(id);
       throw storageUnavailable();
     }
 
     try {
-      return await this.prisma.vehiclePhoto.update({
-        where: { id, status: 'PENDING', cleanupAfter: { gt: new Date() } },
-        data: { status: 'READY', cleanupAfter: null },
-        select: photoMetadata,
+      const confirmPhoto = (tx: Prisma.TransactionClient) =>
+        tx.vehiclePhoto.update({
+          where: { id, status: 'PENDING', cleanupAfter: { gt: new Date() } },
+          data: { status: 'READY', cleanupAfter: null },
+          select: photoMetadata,
+        });
+      if (!workOrder) return await confirmPhoto(this.prisma);
+      return await this.prisma.$transaction(async (tx) => {
+        await workOrder.confirm(tx);
+        return confirmPhoto(tx);
       });
-    } catch {
+    } catch (error) {
       try {
         // Si se perdió la respuesta de PostgreSQL, conservá el objeto si quedó registrado.
         const saved = await this.prisma.vehiclePhoto.findUnique({
@@ -155,13 +175,15 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
       } catch {
         this.logger.warn('No se pudo confirmar el registro de una foto.');
       }
+      if (workOrder) await this.releasePending(id);
+      if (error instanceof HttpException) throw error;
       throw storageUnavailable();
     }
   }
 
   /** Con `workOrderId`, la foto además debe estar ligada a esa orden. */
   async read(
-    { workshopId }: Access,
+    access: Access,
     vehicleId: string,
     id: string,
     workOrderId?: string,
@@ -169,10 +191,11 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
     const photo = await this.prisma.vehiclePhoto.findFirst({
       where: {
         id,
-        workshopId,
+        workshopId: access.workshopId,
         vehicleId,
         status: 'READY',
         ...(workOrderId ? { workOrderId } : {}),
+        ...visiblePhotos(access),
       },
       select: { objectKey: true, contentType: true, size: true },
     });
@@ -197,6 +220,18 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
       this.cleanupRunning = undefined;
     });
     await this.cleanupRunning;
+  }
+
+  private async releasePending(id: string) {
+    try {
+      // Libera el cupo ahora y conserva el plazo de limpieza ante un resultado incierto de R2.
+      await this.prisma.vehiclePhoto.updateMany({
+        where: { id, status: 'PENDING' },
+        data: { status: 'DELETING' },
+      });
+    } catch {
+      this.logger.warn('No se pudo liberar la reserva de una foto.');
+    }
   }
 
   private async cleanupExpiredUploads() {
