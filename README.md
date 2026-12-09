@@ -609,6 +609,99 @@ El motivo, el usuario y la fecha quedan en `GET /api/work-orders/:id/history`.
 
 Antes de usar estas rutas, aplicá la migración `202612090001_work_order_reception`.
 
+## API de presupuestos (TS-41)
+
+TS-41 cubre PRE-01 a PRE-04, solo en el backend. Las reglas están en [0005 · Presupuestos: alta, cálculo y PDF comercial](docs/decisiones/0005-presupuestos.md).
+
+Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Mecánico recibe 403. Un presupuesto de otro taller responde 404.
+
+| Método y ruta                             | Resultado                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------- |
+| `POST /api/estimates`                     | 201 con la ficha. Crea un Borrador con número `PRE-0001`, correlativo por taller. |
+| `GET /api/estimates`                      | 200 con `{ items, truncated }`, del más reciente al más antiguo.                  |
+| `GET /api/estimates/:id`                  | 200 con la ficha.                                                                 |
+| `PUT /api/estimates/:id`                  | 200 con la ficha. Reemplaza los datos generales y el descuento. Solo Borrador.    |
+| `POST /api/estimates/:id/items`           | 201 con la ficha recalculada. Solo Borrador.                                      |
+| `PUT /api/estimates/:id/items/:itemId`    | 200 con la ficha recalculada. Solo Borrador.                                      |
+| `DELETE /api/estimates/:id/items/:itemId` | 200 con la ficha recalculada. Solo Borrador.                                      |
+| `POST /api/estimates/:id/send`            | 200 con la ficha. Marca como Enviado y guarda la copia emitida.                   |
+| `GET /api/estimates/:id/pdf`              | 200 con `application/pdf` (`inline; filename="presupuesto-PRE-0001.pdf"`).        |
+
+**Alta** (`POST`). Lleva un destinatario: `customerId` de un cliente registrado **o** `contact` para alguien sin ficha, nunca los dos. El vehículo es opcional: `vehicleId` registrado **o** `vehicleDescription` libre, no ambos.
+
+```json
+{
+  "contact": { "name": "Ana Pérez", "phone": "11 5555-0000", "email": null },
+  "vehicleDescription": "Fiat Cronos 2021",
+  "validUntil": "2026-12-24",
+  "terms": "Precios finales en ARS.",
+  "notes": "Cliente pide turno a la mañana."
+}
+```
+
+- `validUntil` (`AAAA-MM-DD`) no puede ser anterior a hoy en Argentina. Si se omite, vale hoy más los días de vigencia de la configuración del taller (15 por omisión).
+- Si se omite `terms`, se copian las condiciones por defecto de la configuración. `terms` y `notes` admiten hasta 2000 caracteres.
+
+**Edición** (`PUT /:id`). Envía el estado completo del formulario: los campos del alta, con `validUntil` obligatorio, más `discount`. `null` vacía un dato.
+
+```json
+{
+  "customerId": "…",
+  "vehicleId": "…",
+  "validUntil": "2026-12-24",
+  "terms": "…",
+  "notes": null,
+  "discount": { "type": "PERCENT", "value": "10" }
+}
+```
+
+- Hay un único descuento global: `PERCENT` (hasta 100) o `AMOUNT` en pesos (hasta el subtotal). `discount: null` lo quita.
+- Si el subtotal baja después, un descuento por importe se limita al subtotal.
+
+**Ítems**. El cuerpo es igual para agregar y modificar:
+
+```json
+{
+  "type": "PART",
+  "description": "Pastillas de freno delanteras",
+  "code": "PF-123",
+  "quantity": "2",
+  "unitPrice": "57500.00"
+}
+```
+
+- `type` es `PART` (repuesto), `LABOR` (mano de obra) u `OTHER` (concepto libre). No se usa catálogo ni se toca el stock.
+- `code` es opcional, de hasta 60 caracteres. `description` admite hasta 500.
+- `quantity` es mayor que 0, con hasta 3 decimales. `unitPrice` es mayor o igual que 0, con hasta 2 decimales.
+- Los precios son finales, sin desglose de IVA. Hasta 200 líneas por presupuesto.
+
+**Importes**. Todos viajan como **texto decimal** con punto, para no perder centavos: `"190500.00"`. La ficha incluye `subtotal`, `discountAmount` y `total`. Cada ítem trae `amount = quantity × unitPrice`, redondeado a centavos. El porcentaje de descuento se redondea a centavos.
+
+**Ficha**: `id`, `number`, `status` (`DRAFT` o `SENT`), `customer` o `contact`, `vehicle` o `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, `1` una vez enviado).
+
+**Listado**. Filtros en la query:
+
+- `status=DRAFT,SENT`;
+- `customerId`;
+- `q`, que busca en número, nombre del contacto y nombre del cliente;
+- `limit` entre 1 y 500 (100 por omisión). `truncated: true` indica que hay más resultados.
+
+Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `vehicleDescription`, `total`, `validUntil`, `createdAt`, `updatedAt` y `sentAt`.
+
+**Envío** (`POST /:id/send`). Congela el contenido del PDF como versión 1. Desde ese momento los ítems y datos no se editan, y el PDF sale siempre de esa copia aunque cambien el cliente o el taller.
+
+**PDF**. Abrilo en una pestaña o con un enlace `download`; usa la cookie de sesión. En Borrador muestra los datos actuales con la marca «Borrador». Descargarlo no cambia el estado.
+
+**Errores**:
+
+- 400 `VALIDATION_ERROR` con `fields`, por ejemplo `customerId`, `vehicleId`, `validUntil`, `discount.value` o `unitPrice`. Si una edición se rechaza, el presupuesto queda como estaba.
+- 404 `ESTIMATE_NOT_FOUND`, `ITEM_NOT_FOUND`, `CUSTOMER_NOT_FOUND` o `VEHICLE_NOT_FOUND`, también para fichas de otro taller.
+- 409 `ESTIMATE_NOT_EDITABLE` al editar un presupuesto enviado.
+- 409 `ESTIMATE_ALREADY_SENT`, `ESTIMATE_EMPTY` (sin ítems) o `ITEM_LIMIT_REACHED`.
+- 400 en `validUntil` al enviar un presupuesto vencido: hay que actualizar la vigencia antes.
+
+Antes de usar estas rutas, aplicá la migración `202612100001_estimates`.
+
 ## CI y pull requests en GitHub
 
 El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.

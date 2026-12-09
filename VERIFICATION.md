@@ -367,6 +367,31 @@ Solo backend, sobre la rama de TS-36. Entorno: Windows 11, Node.js 22.23.4, pnpm
 - `pnpm --filter backend test:data` aprobó 106 pruebas con PostgreSQL 17.11 descartable y R2 en memoria. La suite cubre la versión de estado al actualizar órdenes existentes, el rechazo de una entrega desactualizada después de reabrir la orden, filtros de fecha inválidos, reintentos con UUID en mayúsculas, la visibilidad de fotos desde la galería, el cierre durante una subida y la recuperación del cupo tras un fallo de almacenamiento.
 - La migración `202612090002_work_order_status_version` se aplicó en la base descartable. El esquema pasó `prisma validate`.
 
+## TS-41 · Presupuestos: alta, cálculo y PDF comercial · 9 de diciembre de 2026
+
+Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+
+- Pasaron `pnpm install --frozen-lockfile`, el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier, `prisma validate` y `git diff --check`.
+- `pnpm test` aprobó 77 pruebas del frontend y 31 del backend. Las nuevas del backend verifican el redondeo y los topes de los importes, el formato en pesos, y el texto del PDF comercial en Borrador y Enviado, con descuento, logo y varias páginas.
+- `pnpm --filter backend test:data` aprobó 116 pruebas contra PostgreSQL descartable. Las de presupuestos cubren:
+  - el alta para un contacto no registrado y para un cliente registrado, con vigencia y condiciones tomadas de la configuración;
+  - validaciones de destinatario, vehículo, fechas y referencias ajenas;
+  - permisos (el Mecánico recibe 403) y aislamiento entre dos talleres;
+  - numeración con altas simultáneas, separada por taller;
+  - ítems, descuentos e importes exactos, con ediciones rechazadas que no cambian nada;
+  - filtros del listado;
+  - el PDF: encabezados, Borrador con datos actuales, Enviado con la copia emitida aunque cambien el cliente y el taller, y 45 líneas en varias páginas;
+  - los CHECK y triggers de PostgreSQL que protegen importes, ítems y la copia emitida.
+- La migración `202612100001_estimates` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
+- No se probó con un navegador: el frontend de presupuestos queda a cargo de otra persona.
+
+### Correcciones de la revisión de la PR #26
+
+- El PDF lee el estado, la copia emitida y los datos actuales en una misma transacción `REPEATABLE READ`. Una prueba de integración envía el presupuesto entre las dos lecturas. Sin la corrección falla, porque el PDF sale marcado como Enviado con los datos actuales; con la corrección, el PDF es coherente con el Borrador.
+- Una fila más alta que una página, con menos de 500 caracteres casi todos saltos de línea, ya no deja páginas sin encabezado: se repite cada vez que se abre una página durante la tabla, también cuando PDFKit la abre en mitad de un texto. Lo cubre una prueba unitaria nueva, que revisa el texto de cada página, y se verificó visualmente.
+- Se corrigió el formato de `VERIFICATION.md` después del merge con `main`.
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend. `pnpm --filter backend test:data` aprobó 118 contra PostgreSQL descartable. Build, ESLint, Prettier y `git diff --check` pasaron.
+
 ## TS-37 · Tablero Kanban y ficha operativa · 9 de diciembre de 2026
 
 - Pasaron `pnpm build`, `pnpm test` (81 pruebas de frontend y 24 de backend), ESLint, Prettier para los archivos modificados y `git diff --check`.

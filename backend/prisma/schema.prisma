@@ -73,6 +73,7 @@ model Workshop {
   settings    WorkshopSettings?
   numbering   DocumentNumbering[]
   workOrders  WorkOrder[]
+  estimates   Estimate[]
 
   @@map("taller")
 }
@@ -113,6 +114,9 @@ model Membership {
   loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
   voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
+  createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
+  sentEstimates        Estimate[]              @relation("EstimateSentBy")
+  estimateVersions     EstimateVersion[]
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -136,6 +140,7 @@ model Customer {
   vehicles         Vehicle[]
   ownershipHistory VehicleOwnership[]
   workOrders       WorkOrder[]
+  estimates        Estimate[]
 
   @@unique([workshopId, id])
   @@index([workshopId, phone])
@@ -162,6 +167,7 @@ model Vehicle {
   ownershipHistory VehicleOwnership[]
   photos           VehiclePhoto[]
   workOrders       WorkOrder[]
+  estimates        Estimate[]
 
   // El índice parcial de patente activa y los triggers están en SQL versionado.
   @@unique([workshopId, id])
@@ -469,4 +475,100 @@ model Invitation {
   // La invitación pendiente única por email y taller es un índice parcial en SQL.
   @@index([workshopId, email])
   @@map("invitacion")
+}
+
+// TS-41 · Presupuestos (PRE-01 a PRE-04). La tarjeta de estados sumará los demás estados.
+enum EstimateStatus {
+  DRAFT
+  SENT
+}
+
+enum EstimateItemType {
+  PART
+  LABOR
+  OTHER
+}
+
+enum DiscountType {
+  PERCENT
+  AMOUNT
+}
+
+model Estimate {
+  id                 String            @id @default(uuid()) @db.Uuid
+  workshopId         String            @map("taller_id") @db.Uuid
+  sequence           Int               @map("correlativo")
+  number             String            @map("numero") @db.VarChar(20)
+  status             EstimateStatus    @default(DRAFT) @map("estado")
+  // Destinatario: un cliente registrado o un contacto no registrado (nunca ambos).
+  customerId         String?           @map("cliente_id") @db.Uuid
+  contactName        String?           @map("contacto_nombre") @db.VarChar(160)
+  contactPhone       String?           @map("contacto_telefono") @db.VarChar(40)
+  contactEmail       String?           @map("contacto_email") @db.VarChar(254)
+  // Vehículo opcional: registrado o descripción libre.
+  vehicleId          String?           @map("vehiculo_id") @db.Uuid
+  vehicleDescription String?           @map("vehiculo_descripcion") @db.VarChar(160)
+  validUntil         DateTime          @map("valido_hasta") @db.Date
+  terms              String?           @map("condiciones") @db.VarChar(2000)
+  notes              String?           @map("observaciones") @db.VarChar(2000)
+  discountType       DiscountType?     @map("descuento_tipo")
+  discountValue      Decimal?          @map("descuento_valor") @db.Decimal(14, 2)
+  // Importes calculados por la API en la misma transacción que cada cambio de ítems.
+  subtotal           Decimal           @default(0) @db.Decimal(14, 2)
+  discountAmount     Decimal           @default(0) @map("descuento_importe") @db.Decimal(14, 2)
+  total              Decimal           @default(0) @db.Decimal(14, 2)
+  createdById        String            @map("creado_por_id") @db.Uuid
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  sentAt             DateTime?         @map("enviado_at") @db.Timestamptz(3)
+  sentById           String?           @map("enviado_por_id") @db.Uuid
+  workshop           Workshop          @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customer           Customer?         @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle            Vehicle?          @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy          Membership        @relation("EstimateCreatedBy", fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  sentBy             Membership?       @relation("EstimateSentBy", fields: [workshopId, sentById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  items              EstimateItem[]
+  versions           EstimateVersion[]
+
+  @@unique([workshopId, id])
+  @@unique([workshopId, sequence])
+  @@unique([workshopId, number])
+  @@index([workshopId, status, updatedAt])
+  @@index([workshopId, customerId])
+  @@index([workshopId, vehicleId])
+  @@map("presupuesto")
+}
+
+model EstimateItem {
+  id          String           @id @default(uuid()) @db.Uuid
+  workshopId  String           @map("taller_id") @db.Uuid
+  estimateId  String           @map("presupuesto_id") @db.Uuid
+  type        EstimateItemType @map("tipo")
+  description String           @map("descripcion") @db.VarChar(500)
+  code        String?          @map("codigo") @db.VarChar(60)
+  quantity    Decimal          @map("cantidad") @db.Decimal(12, 3)
+  unitPrice   Decimal          @map("precio_unitario") @db.Decimal(14, 2)
+  amount      Decimal          @map("importe") @db.Decimal(14, 2)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  estimate    Estimate         @relation(fields: [workshopId, estimateId], references: [workshopId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([workshopId, estimateId, createdAt, id])
+  @@map("item_presupuesto")
+}
+
+// Copia emitida: lo que vio el cliente al enviarlo. No se modifica ni se borra.
+model EstimateVersion {
+  id          String     @id @default(uuid()) @db.Uuid
+  workshopId  String     @map("taller_id") @db.Uuid
+  estimateId  String     @map("presupuesto_id") @db.Uuid
+  version     Int
+  content     Json       @map("contenido")
+  createdById String     @map("creado_por_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  estimate    Estimate   @relation(fields: [workshopId, estimateId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   Membership @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, estimateId, version])
+  @@map("version_presupuesto")
 }

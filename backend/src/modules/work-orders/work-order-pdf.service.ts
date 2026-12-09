@@ -1,5 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import sharp from 'sharp';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { WorkshopSettingsService } from '../workshop-settings/workshop-settings.service';
@@ -11,8 +10,6 @@ const userName = { select: { user: { select: { name: true } } } } as const;
 /** OT-15 · PDF de la orden para imprimir o descargar, con el mismo alcance que la ficha. */
 @Injectable()
 export class WorkOrderPdfService {
-  private readonly logger = new Logger(WorkOrderPdfService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly settings: WorkshopSettingsService,
@@ -90,7 +87,7 @@ export class WorkOrderPdfService {
         phone: settings?.contactPhone ?? null,
         email: settings?.contactEmail ?? null,
         footer: settings?.documentFooter ?? null,
-        logo: await this.logo(access),
+        logo: await this.settings.readLogoForPdf(access),
       },
       order: {
         ...order,
@@ -106,21 +103,5 @@ export class WorkOrderPdfService {
       generatedAt: new Date(),
     });
     return { content, filename: `${order.number}.pdf` };
-  }
-
-  /** Logo del taller en PNG (el PDF no admite WebP). Sin logo o ilegible, el PDF sale igual. */
-  private async logo(access: Access) {
-    try {
-      const { content } = await this.settings.readLogo(access);
-      return await sharp(content, { limitInputPixels: 24_000_000 })
-        .resize(400, 300, { fit: 'inside', withoutEnlargement: true })
-        .png()
-        .toBuffer();
-    } catch (error) {
-      if (!(error instanceof NotFoundException)) {
-        this.logger.warn('No se pudo preparar el logo para el PDF de la OT.');
-      }
-      return null;
-    }
   }
 }

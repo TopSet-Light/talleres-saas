@@ -11,6 +11,8 @@ import { AuthController } from './modules/auth/auth.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { CustomersController } from './modules/customers/customers.controller';
 import { CustomersModule } from './modules/customers/customers.module';
+import { EstimatesController } from './modules/estimates/estimates.controller';
+import { EstimatesModule } from './modules/estimates/estimates.module';
 import { EmployeesController } from './modules/users/employees.controller';
 import { InvitationsController } from './modules/users/invitations.controller';
 import { UsersModule } from './modules/users/users.module';
@@ -40,6 +42,7 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
     VehiclesModule,
     WorkOrdersModule,
     WorkshopSettingsModule,
+    EstimatesModule,
   ],
   providers: [{ provide: APP_PIPE, useFactory: createValidationPipe }],
 })
@@ -55,6 +58,7 @@ export class AppModule implements NestModule {
         VehiclesController,
         WorkOrdersController,
         WorkshopSettingsController,
+        EstimatesController,
       );
   }
 }

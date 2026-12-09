@@ -111,6 +111,15 @@ TS-38 agrega al módulo:
 
 La carga de fotos comparte con Vehículos `vehicles/vehicle-photo-upload.ts`. Las decisiones están en `docs/decisiones/0004-recepcion-cancelacion-pdf-ot.md`.
 
+TS-41 incorpora `backend/src/modules/estimates/` y las tablas `presupuesto`, `item_presupuesto` y `version_presupuesto`:
+
+- `estimates.service.ts`: alta, listado, edición, ítems, cálculo y envío.
+- `estimate-money.ts`: importes decimales exactos y formato en pesos.
+- `estimate-view.ts`: ficha del presupuesto y contenido de la copia emitida.
+- `estimate-pdf.ts` y `estimate-pdf.service.ts`: PDF comercial con `pdfkit`.
+
+`common/pdf-text.ts` reúne las ayudas de texto compartidas por los PDF de la OT y del presupuesto. `WorkshopSettingsService.readLogoForPdf` prepara el logo para ambos. Las decisiones están en `docs/decisiones/0005-presupuestos.md`.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend
