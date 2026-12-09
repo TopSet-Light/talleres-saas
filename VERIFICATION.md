@@ -384,3 +384,20 @@ Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Deskto
   - los CHECK y triggers de PostgreSQL que protegen importes, ítems y la copia emitida.
 - La migración `202612100001_estimates` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
 - No se probó con un navegador: el frontend de presupuestos queda a cargo de otra persona.
+
+## TS-42 · Estados del presupuesto y órdenes de trabajo · 9 de diciembre de 2026
+
+Solo backend, sobre la rama de TS-41. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+
+- Pasaron `pnpm install --frozen-lockfile`, el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier, `prisma validate` y `git diff --check`.
+- `pnpm test` aprobó 77 pruebas del frontend y 31 del backend, sin cambios en las unitarias.
+- `pnpm --filter backend test:data` aprobó 123 pruebas contra PostgreSQL descartable. Las nuevas cubren:
+  - aceptar y rechazar desde Enviado, con autor, fecha, motivo y versión aceptada; rechazos por estado, versión, vencimiento, permisos y otro taller, sin cambios en el presupuesto;
+  - el PDF de un Aceptado, que sigue saliendo de la copia emitida;
+  - la conversión de un presupuesto de contacto con cliente y vehículo nuevos, la reversión completa ante una patente repetida y el reintento que devuelve la misma OT;
+  - seis conversiones simultáneas que crean una sola OT con el cliente y el vehículo del presupuesto;
+  - el presupuesto desde una OT: datos copiados, observaciones desde el problema o el diagnóstico, edición que conserva cliente y vehículo, listado por OT, OT ajena o cancelada, y el rechazo de convertirlo en otra OT;
+  - los CHECK y el trigger de PostgreSQL que protegen transiciones, decisiones y vínculos.
+- Se ajustaron las pruebas existentes que comparan fichas completas, por los campos nuevos.
+- Las migraciones `202612100002_estimate_statuses` y `202612100003_estimate_decisions` se aplicaron solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
+- No se probó con un navegador: el frontend queda a cargo de otra persona.

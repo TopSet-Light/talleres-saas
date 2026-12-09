@@ -28,6 +28,8 @@ export const itemSelect = {
   updatedAt: true,
 } satisfies Prisma.EstimateItemSelect;
 
+const workOrderLink = { id: true, number: true, status: true } as const;
+
 /** Ficha del presupuesto: mismos campos al crear, consultar y modificar. */
 export const estimateDetails = {
   id: true,
@@ -54,6 +56,17 @@ export const estimateDetails = {
   sentAt: true,
   createdBy: person,
   sentBy: person,
+  // TS-42 · Decisión y vínculos con órdenes de trabajo.
+  acceptedVersion: true,
+  acceptedAt: true,
+  acceptedBy: person,
+  rejectedAt: true,
+  rejectedBy: person,
+  rejectionReason: true,
+  sourceWorkOrder: { select: workOrderLink },
+  workOrder: { select: workOrderLink },
+  convertedAt: true,
+  convertedBy: person,
   items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: itemSelect },
   versions: {
     orderBy: { version: 'desc' },
@@ -86,6 +99,9 @@ export function toDetail(estimate: EstimateRecord) {
     discountValue,
     createdBy,
     sentBy,
+    acceptedBy,
+    rejectedBy,
+    convertedBy,
     versions,
     items,
     ...rest
@@ -105,6 +121,9 @@ export function toDetail(estimate: EstimateRecord) {
     total: estimate.total.toFixed(2),
     createdBy: toPerson(createdBy),
     sentBy: toPerson(sentBy),
+    acceptedBy: toPerson(acceptedBy),
+    rejectedBy: toPerson(rejectedBy),
+    convertedBy: toPerson(convertedBy),
     // Número de la copia emitida vigente; null mientras es Borrador.
     version: versions[0]?.version ?? null,
     items: items.map(toItem),

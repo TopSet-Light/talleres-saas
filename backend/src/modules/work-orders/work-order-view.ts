@@ -37,6 +37,8 @@ export const workOrderDetails = {
   belongings: true,
   receptionUpdatedAt: true,
   receptionUpdatedBy: person,
+  // TS-42 · Presupuesto aceptado que originó la orden. Sin importes: el Mecánico también la ve.
+  estimate: { select: { id: true, number: true } },
   mechanic: person,
   diagnosisBy: person,
   items: {

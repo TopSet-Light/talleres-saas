@@ -31,7 +31,7 @@
 
 ## 4. Estados y copia emitida
 
-- Esta historia implementa solo **Borrador** (`DRAFT`) y **Enviado** (`SENT`). Aceptación, rechazo, vencimiento, nuevas versiones y conversión a OT quedan para la historia de estados.
+- Esta historia implementa solo **Borrador** (`DRAFT`) y **Enviado** (`SENT`). Aceptación, rechazo y conversión a OT se agregaron en TS-42: ver [0006](0006-estados-presupuesto-ot.md).
 - `POST /send` exige al menos un ítem y una vigencia no vencida. Guarda en `version_presupuesto` el contenido completo del PDF como versión 1: datos del taller, destinatario, vehículo, ítems, importes, condiciones y observaciones.
 - Un trigger impide modificar o borrar esas versiones, y otro impide tocar ítems de un presupuesto que no esté en Borrador.
 - El PDF de un Enviado se arma con esa copia, aunque luego cambien el cliente, el vehículo o los datos del taller. **Excepción:** el logo se lee al generar el PDF, porque guardarlo por versión duplicaría archivos. Si hace falta conservarlo, se puede guardar una referencia al objeto cuando exista el historial de logos.

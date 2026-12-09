@@ -186,7 +186,39 @@ export class EstimateItemDto {
   unitPrice!: string;
 }
 
-const STATUSES = ['DRAFT', 'SENT'] as const;
+/**
+ * TS-42 · PRE-08. Borrador nuevo desde una OT del taller: copia cliente y vehículo de la orden.
+ * Sin `notes`, las observaciones toman el diagnóstico o, si falta, el problema informado.
+ */
+export class CreateEstimateFromWorkOrderDto {
+  @IsUUID(undefined, { message: 'Elegí una orden de trabajo válida.' })
+  workOrderId!: string;
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @ValidDate()
+  validUntil?: string;
+
+  @OptionalText('las condiciones', 2000)
+  terms?: string | null;
+
+  @OptionalText('las observaciones', 2000)
+  notes?: string | null;
+}
+
+/** PRE-06 · Aceptación de la copia emitida que vio el cliente. */
+export class AcceptEstimateDto {
+  @Type(() => Number)
+  @IsInt({ message: 'Indicá la versión emitida que aceptó el cliente.' })
+  @Min(1, { message: 'Indicá la versión emitida que aceptó el cliente.' })
+  version!: number;
+}
+
+export class RejectEstimateDto {
+  @OptionalText('el motivo', 500)
+  reason?: string | null;
+}
+
+const STATUSES = ['DRAFT', 'SENT', 'ACCEPTED', 'REJECTED'] as const;
 
 export class ListEstimatesQuery {
   @Transform(({ value }: { value: unknown }) =>
@@ -205,6 +237,11 @@ export class ListEstimatesQuery {
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsUUID(undefined, { message: 'Elegí un cliente válido.' })
   customerId?: string;
+
+  // Presupuestos creados desde la OT o convertidos en ella.
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsUUID(undefined, { message: 'Elegí una orden de trabajo válida.' })
+  workOrderId?: string;
 
   // Número, nombre del cliente o del contacto.
   @Transform(({ value }: { value: unknown }) => trimText(value))

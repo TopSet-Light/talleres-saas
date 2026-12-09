@@ -7,11 +7,22 @@ import {
 import { Prisma, type DiscountType, type EstimateStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
+import { hasPermission } from '../auth/permissions';
+import type { CreateWorkOrderDto } from '../work-orders/dto';
+import {
+  forbidden,
+  workOrderClosed,
+  workOrderNotFound,
+} from '../work-orders/work-order-view';
+import { WorkOrdersService } from '../work-orders/work-orders.service';
 import { NumberingService } from '../workshop-settings/numbering.service';
 import type {
+  AcceptEstimateDto,
   CreateEstimateDto,
+  CreateEstimateFromWorkOrderDto,
   EstimateItemDto,
   ListEstimatesQuery,
+  RejectEstimateDto,
   UpdateEstimateDto,
 } from './dto';
 import { computeTotals, lineAmount, MAX_AMOUNT } from './estimate-money';
@@ -30,7 +41,34 @@ type LockedEstimate = {
   status: EstimateStatus;
   discountType: DiscountType | null;
   discountValue: Prisma.Decimal | null;
+  customerId: string | null;
+  vehicleId: string | null;
+  validUntil: string;
+  sourceWorkOrderId: string | null;
+  workOrderId: string | null;
 };
+type Header = ReturnType<EstimatesService['header']> & {
+  sourceWorkOrderId?: string;
+};
+
+const STATUS_LABELS: Record<EstimateStatus, string> = {
+  DRAFT: 'Borrador',
+  SENT: 'Enviado',
+  ACCEPTED: 'Aceptado',
+  REJECTED: 'Rechazado',
+};
+
+/** Solo un presupuesto Enviado admite una decisión (Aceptado o Rechazado son finales). */
+const notSent = (status: EstimateStatus) =>
+  new ConflictException({
+    statusCode: 409,
+    code: 'INVALID_ESTIMATE_TRANSITION',
+    message:
+      status === 'DRAFT'
+        ? 'Enviá el presupuesto antes de registrar la decisión del cliente.'
+        : `El presupuesto ya está ${STATUS_LABELS[status]}.`,
+    status,
+  });
 
 const LIST_LIMIT = 100;
 /** Tope de líneas por presupuesto: el PDF las imprime todas, en varias páginas si hace falta. */
@@ -64,6 +102,14 @@ function addDays(date: string, days: number) {
 
 const asDate = (date: string) => new Date(`${date}T00:00:00.000Z`);
 
+function checkValidity(validUntil: string | undefined) {
+  if (validUntil !== undefined && validUntil < todayInArgentina()) {
+    throw validation({
+      validUntil: 'La vigencia no puede ser anterior a hoy.',
+    });
+  }
+}
+
 /**
  * TS-41 · Presupuestos (PRE-01 a PRE-04). El taller sale siempre de la sesión y solo Dueño y
  * Recepción acceden (`estimates.manage`): el Mecánico no ve precios. Cada cambio bloquea el
@@ -74,49 +120,105 @@ export class EstimatesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly numbering: NumberingService,
+    private readonly workOrders: WorkOrdersService,
   ) {}
 
   async create(access: Access, dto: CreateEstimateDto) {
-    const { workshopId, userId } = access;
     const header = this.header(dto);
-    const today = todayInArgentina();
-    if (dto.validUntil && dto.validUntil < today) {
-      throw validation({
-        validUntil: 'La vigencia no puede ser anterior a hoy.',
-      });
-    }
+    checkValidity(dto.validUntil);
     return this.prisma.$transaction(async (tx) => {
-      await this.checkReferences(tx, workshopId, header);
-      const settings = await tx.workshopSettings.findUnique({
-        where: { workshopId },
-        select: { quoteValidityDays: true, defaultTerms: true },
-      });
-      // Bloquea la fila de numeración: dos altas simultáneas reciben números distintos.
-      const { value, number } = await this.numbering.allocate(
-        tx,
-        workshopId,
-        'ESTIMATE',
-      );
-      const validUntil =
-        dto.validUntil ??
-        addDays(today, settings?.quoteValidityDays ?? DEFAULT_VALIDITY_DAYS);
-      const created = await tx.estimate.create({
-        data: {
-          workshopId,
-          sequence: value,
-          number,
-          ...header,
-          validUntil: asDate(validUntil),
-          terms:
-            dto.terms === undefined
-              ? (settings?.defaultTerms ?? null)
-              : dto.terms,
-          createdById: userId,
-        },
-        select: estimateDetails,
-      });
-      return toDetail(created);
+      await this.checkReferences(tx, access.workshopId, header);
+      return this.insert(tx, access, header, dto);
     });
+  }
+
+  /**
+   * TS-42 · PRE-08. Borrador desde una OT del taller, con su cliente y vehículo. El vínculo con
+   * la orden de origen queda en el presupuesto y no se modifica.
+   */
+  async createFromWorkOrder(
+    access: Access,
+    dto: CreateEstimateFromWorkOrderDto,
+  ) {
+    checkValidity(dto.validUntil);
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.workOrder.findUnique({
+        where: {
+          workshopId_id: { workshopId: access.workshopId, id: dto.workOrderId },
+        },
+        select: {
+          id: true,
+          status: true,
+          customerId: true,
+          vehicleId: true,
+          diagnosis: true,
+          reportedIssue: true,
+        },
+      });
+      if (!order) throw workOrderNotFound();
+      if (order.status === 'DELIVERED' || order.status === 'CANCELLED') {
+        throw workOrderClosed();
+      }
+      const notes =
+        dto.notes !== undefined
+          ? dto.notes
+          : (order.diagnosis?.trim() || order.reportedIssue).slice(0, 2000);
+      return this.insert(
+        tx,
+        access,
+        {
+          customerId: order.customerId,
+          contactName: null,
+          contactPhone: null,
+          contactEmail: null,
+          vehicleId: order.vehicleId,
+          vehicleDescription: null,
+          notes,
+          sourceWorkOrderId: order.id,
+        },
+        dto,
+      );
+    });
+  }
+
+  private async insert(
+    tx: Tx,
+    access: Access,
+    header: Header,
+    dto: { validUntil?: string; terms?: string | null },
+  ) {
+    const { workshopId, userId } = access;
+    // Alta común: vigencia y condiciones por defecto del taller, número correlativo.
+    const today = todayInArgentina();
+    const settings = await tx.workshopSettings.findUnique({
+      where: { workshopId },
+      select: { quoteValidityDays: true, defaultTerms: true },
+    });
+    // Bloquea la fila de numeración: dos altas simultáneas reciben números distintos.
+    const { value, number } = await this.numbering.allocate(
+      tx,
+      workshopId,
+      'ESTIMATE',
+    );
+    const validUntil =
+      dto.validUntil ??
+      addDays(today, settings?.quoteValidityDays ?? DEFAULT_VALIDITY_DAYS);
+    const created = await tx.estimate.create({
+      data: {
+        workshopId,
+        sequence: value,
+        number,
+        ...header,
+        validUntil: asDate(validUntil),
+        terms:
+          dto.terms === undefined
+            ? (settings?.defaultTerms ?? null)
+            : dto.terms,
+        createdById: userId,
+      },
+      select: estimateDetails,
+    });
+    return toDetail(created);
   }
 
   async list(access: Access, query: ListEstimatesQuery) {
@@ -130,15 +232,25 @@ export class EstimatesService {
         workshopId: access.workshopId,
         ...(query.status?.length ? { status: { in: query.status } } : {}),
         ...(query.customerId ? { customerId: query.customerId } : {}),
-        ...(query.q
-          ? {
-              OR: [
-                { number: contains(query.q) },
-                { contactName: contains(query.q) },
-                { customer: { name: contains(query.q) } },
-              ],
-            }
-          : {}),
+        AND: [
+          query.workOrderId
+            ? {
+                OR: [
+                  { sourceWorkOrderId: query.workOrderId },
+                  { workOrderId: query.workOrderId },
+                ],
+              }
+            : {},
+          query.q
+            ? {
+                OR: [
+                  { number: contains(query.q) },
+                  { contactName: contains(query.q) },
+                  { customer: { name: contains(query.q) } },
+                ],
+              }
+            : {},
+        ],
       },
       orderBy: [{ updatedAt: 'desc' }, { sequence: 'desc' }],
       take: limit + 1,
@@ -157,6 +269,8 @@ export class EstimatesService {
         createdAt: true,
         updatedAt: true,
         sentAt: true,
+        sourceWorkOrderId: true,
+        workOrderId: true,
       },
     });
     return {
@@ -181,12 +295,19 @@ export class EstimatesService {
   /** Cabecera de un Borrador: destinatario, vehículo, vigencia, textos y descuento. */
   async update(access: Access, id: string, dto: UpdateEstimateDto) {
     const header = this.header(dto);
-    if (dto.validUntil < todayInArgentina()) {
-      throw validation({
-        validUntil: 'La vigencia no puede ser anterior a hoy.',
-      });
-    }
-    return this.mutate(access, id, async (tx) => {
+    checkValidity(dto.validUntil);
+    return this.mutate(access, id, async (tx, estimate) => {
+      // PRE-08: el presupuesto de una OT cotiza ese cliente y ese vehículo.
+      if (
+        estimate.sourceWorkOrderId &&
+        (header.customerId !== estimate.customerId ||
+          header.vehicleId !== estimate.vehicleId)
+      ) {
+        throw validation({
+          customerId:
+            'Un presupuesto creado desde una OT conserva su cliente y su vehículo.',
+        });
+      }
       await this.checkReferences(tx, access.workshopId, header);
       const discount = dto.discount
         ? {
@@ -317,6 +438,125 @@ export class EstimatesService {
       });
       return toDetail(sent);
     });
+  }
+
+  /**
+   * TS-42 · PRE-06. El cliente acepta la copia emitida: `version` debe ser la vigente, para que
+   * la aceptación quede ligada a lo que vio. Un presupuesto vencido no se acepta.
+   */
+  async accept(access: Access, id: string, dto: AcceptEstimateDto) {
+    const now = new Date();
+    return this.decide(access, id, async (tx, estimate) => {
+      const latest = await tx.estimateVersion.findFirst({
+        where: { workshopId: access.workshopId, estimateId: id },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      if (latest?.version !== dto.version) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'ESTIMATE_VERSION_MISMATCH',
+          message: 'La versión indicada no es la copia emitida vigente.',
+          version: latest?.version ?? null,
+        });
+      }
+      if (estimate.validUntil < todayInArgentina(now)) {
+        throw conflict(
+          'ESTIMATE_EXPIRED',
+          'El presupuesto venció: creá uno nuevo con los precios actualizados.',
+        );
+      }
+      return {
+        status: 'ACCEPTED',
+        acceptedVersion: dto.version,
+        acceptedAt: now,
+        acceptedById: access.userId,
+      };
+    });
+  }
+
+  async reject(access: Access, id: string, dto: RejectEstimateDto) {
+    return this.decide(access, id, () =>
+      Promise.resolve({
+        status: 'REJECTED',
+        rejectedAt: new Date(),
+        rejectedById: access.userId,
+        rejectionReason: dto.reason ?? null,
+      }),
+    );
+  }
+
+  /**
+   * TS-42 · PRE-07. Convierte un presupuesto Aceptado en una OT, en la misma transacción que el
+   * vínculo. El presupuesto queda bloqueado: un reintento o una solicitud simultánea recibe la
+   * orden ya generada (`created: false`). La OT no copia ítems: el stock se descuenta recién al
+   * cargar el consumo real.
+   */
+  async convert(access: Access, id: string, dto: CreateWorkOrderDto) {
+    if (!hasPermission(access.role, 'workOrders.open')) throw forbidden();
+    const result = await this.prisma.$transaction(async (tx) => {
+      const estimate = await this.lock(tx, access, id);
+      if (estimate.workOrderId) {
+        return { created: false as const, workOrderId: estimate.workOrderId };
+      }
+      if (estimate.sourceWorkOrderId) {
+        throw conflict(
+          'ESTIMATE_HAS_WORK_ORDER',
+          'El presupuesto se creó desde una orden de trabajo y ya está vinculado a ella.',
+        );
+      }
+      if (estimate.status !== 'ACCEPTED') {
+        throw conflict(
+          'ESTIMATE_NOT_ACCEPTED',
+          'Solo un presupuesto aceptado se convierte en orden de trabajo.',
+        );
+      }
+      // El cliente y el vehículo registrados del presupuesto no se reemplazan al convertir.
+      const fields: Record<string, string> = {};
+      if (
+        estimate.customerId &&
+        (dto.customer !== undefined ||
+          (dto.customerId !== undefined &&
+            dto.customerId !== estimate.customerId))
+      ) {
+        fields.customerId = 'El presupuesto ya tiene un cliente registrado.';
+      }
+      if (
+        estimate.vehicleId &&
+        (dto.vehicle !== undefined ||
+          (dto.vehicleId !== undefined && dto.vehicleId !== estimate.vehicleId))
+      ) {
+        fields.vehicleId = 'El presupuesto ya tiene un vehículo registrado.';
+      }
+      if (Object.keys(fields).length) throw validation(fields);
+
+      const order = await this.workOrders.create(
+        access,
+        {
+          ...dto,
+          customerId: estimate.customerId ?? dto.customerId,
+          vehicleId: estimate.vehicleId ?? dto.vehicleId,
+        },
+        tx,
+      );
+      const link = await tx.estimate.update({
+        where: { id },
+        data: {
+          workOrderId: order.id,
+          convertedAt: new Date(),
+          convertedById: access.userId,
+        },
+        select: { id: true, number: true },
+      });
+      // La ficha se leyó antes de guardar el vínculo: se completa con el presupuesto de origen.
+      return { created: true as const, order: { ...order, estimate: link } };
+    });
+    return result.created
+      ? { created: true, workOrder: result.order }
+      : {
+          created: false,
+          workOrder: await this.workOrders.get(access, result.workOrderId),
+        };
   }
 
   /** PRE-04 · Contenido del PDF: datos actuales en Borrador, copia emitida si ya se envió. */
@@ -545,11 +785,34 @@ export class EstimatesService {
   private async lock(tx: Tx, access: Access, id: string) {
     const [estimate] = await tx.$queryRaw<LockedEstimate[]>`
       SELECT id, estado::text AS status, descuento_tipo::text AS "discountType",
-             descuento_valor AS "discountValue"
+             descuento_valor AS "discountValue", cliente_id AS "customerId",
+             vehiculo_id AS "vehicleId", valido_hasta::text AS "validUntil",
+             orden_origen_id AS "sourceWorkOrderId", orden_id AS "workOrderId"
       FROM presupuesto
       WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid FOR UPDATE`;
     if (!estimate) throw estimateNotFound();
     return estimate;
+  }
+
+  /** Decisión sobre un presupuesto Enviado, con el presupuesto bloqueado. */
+  private async decide(
+    access: Access,
+    id: string,
+    decision: (
+      tx: Tx,
+      estimate: LockedEstimate,
+    ) => Promise<Prisma.EstimateUncheckedUpdateInput>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const estimate = await this.lock(tx, access, id);
+      if (estimate.status !== 'SENT') throw notSent(estimate.status);
+      const updated = await tx.estimate.update({
+        where: { id },
+        data: await decision(tx, estimate),
+        select: estimateDetails,
+      });
+      return toDetail(updated);
+    });
   }
 
   /** Cambios de un Borrador: si algo se rechaza, la transacción no deja rastros. */

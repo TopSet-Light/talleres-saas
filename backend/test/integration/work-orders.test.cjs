@@ -103,6 +103,7 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         belongings: null,
         receptionUpdatedAt: null,
         receptionUpdatedBy: null,
+        estimate: null,
         mechanic: null,
         diagnosisBy: null,
         items: [],
