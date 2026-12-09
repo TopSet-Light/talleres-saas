@@ -49,7 +49,8 @@
   - `Content-Type: application/pdf`, `Content-Disposition: inline; filename="presupuesto-PRE-0001.pdf"`, `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`.
   - El nombre usa el número completo del presupuesto, con su prefijo.
 - Contenido: título «Presupuesto comercial», identidad del taller (nombre, CUIT, dirección, contacto, logo), número y versión o marca de Borrador, fechas, destinatario, vehículo, tabla de ítems, subtotal, descuento, total en ARS, condiciones, observaciones y pie con número y página.
-- La tabla continúa en varias páginas y repite su encabezado. Cada página lleva «Página x de y».
+- La tabla continúa en varias páginas y repite su encabezado en cada página que se abre mientras se dibuja, incluso en mitad de una fila más alta que una página. Cada página lleva «Página x de y».
+- El estado, la copia emitida y los datos actuales se leen en una misma transacción `REPEATABLE READ`: un envío simultáneo no puede producir un PDF de Enviado con datos actuales.
 - Los textos fuera de las fuentes estándar del PDF se reemplazan, igual que en el PDF de la OT. `formatTaxId` y `printable` se movieron a `common/pdf-text.ts` para compartirlos.
 
 ## 7. Permisos

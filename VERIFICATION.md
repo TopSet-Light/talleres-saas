@@ -384,6 +384,14 @@ Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Deskto
   - los CHECK y triggers de PostgreSQL que protegen importes, ítems y la copia emitida.
 - La migración `202612100001_estimates` se aplicó solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
 - No se probó con un navegador: el frontend de presupuestos queda a cargo de otra persona.
+
+### Correcciones de la revisión de la PR #26
+
+- El PDF lee el estado, la copia emitida y los datos actuales en una misma transacción `REPEATABLE READ`. Una prueba de integración envía el presupuesto entre las dos lecturas. Sin la corrección falla, porque el PDF sale marcado como Enviado con los datos actuales; con la corrección, el PDF es coherente con el Borrador.
+- Una fila más alta que una página, con menos de 500 caracteres casi todos saltos de línea, ya no deja páginas sin encabezado: se repite cada vez que se abre una página durante la tabla, también cuando PDFKit la abre en mitad de un texto. Lo cubre una prueba unitaria nueva, que revisa el texto de cada página, y se verificó visualmente.
+- Se corrigió el formato de `VERIFICATION.md` después del merge con `main`.
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend. `pnpm --filter backend test:data` aprobó 118 contra PostgreSQL descartable. Build, ESLint, Prettier y `git diff --check` pasaron.
+
 ## TS-37 · Tablero Kanban y ficha operativa · 9 de diciembre de 2026
 
 - Pasaron `pnpm build`, `pnpm test` (81 pruebas de frontend y 24 de backend), ESLint, Prettier para los archivos modificados y `git diff --check`.

@@ -83,11 +83,10 @@ export function renderEstimatePdf(
       .fillColor(color)
       .text(printable(value), x, y, rest);
   };
+  // addPage deja el cursor en el margen superior; durante la tabla, el evento `pageAdded`
+  // dibuja el encabezado y baja el cursor.
   const ensureSpace = (height: number) => {
-    if (doc.y + height > bottom()) {
-      doc.addPage();
-      doc.y = MARGIN;
-    }
+    if (doc.y + height > bottom()) doc.addPage();
   };
 
   const { workshop, recipient } = content;
@@ -228,6 +227,23 @@ export function renderEstimatePdf(
     doc.y = top + 20;
   };
   tableHeader();
+  // Cada página que se abre mientras se dibuja la tabla repite el encabezado, también cuando
+  // PDFKit la abre en mitad de un texto largo. Se conserva la fuente y el color de ese texto,
+  // que sigue escribiéndose debajo del encabezado.
+  const state = doc as unknown as {
+    _font: unknown;
+    _fontSize: number;
+    _fillColor?: [string, number];
+  };
+  const repeatHeader = () => {
+    const { _font: font, _fontSize: size, _fillColor: fill } = state;
+    tableHeader();
+    doc.y += 4;
+    state._font = font;
+    state._fontSize = size;
+    if (fill) doc.fillColor(...fill);
+  };
+  doc.on('pageAdded', repeatHeader);
 
   if (!content.items.length) {
     text('Sin ítems cargados.', cols.concept.x, doc.y + 8, {
@@ -252,7 +268,6 @@ export function renderEstimatePdf(
     const rowHeight = descriptionHeight + detailHeight + 14;
     // Una fila más alta que una página se escribe partida; las demás pasan enteras.
     if (rowHeight <= bottom() - MARGIN - 20) ensureSpace(rowHeight);
-    if (doc.y === MARGIN) tableHeader();
     const rowTop = doc.y;
     text(formatQuantity(item.quantity), cols.quantity.x, rowTop + 6, {
       size: 9,
@@ -287,6 +302,7 @@ export function renderEstimatePdf(
       .strokeColor(COLORS.line)
       .stroke();
   }
+  doc.off('pageAdded', repeatHeader);
 
   // Importes.
   ensureSpace(110);

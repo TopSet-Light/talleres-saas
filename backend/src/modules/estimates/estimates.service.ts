@@ -321,23 +321,30 @@ export class EstimatesService {
 
   /** PRE-04 · Contenido del PDF: datos actuales en Borrador, copia emitida si ya se envió. */
   async pdfContent(access: Access, id: string): Promise<EstimateContent> {
-    const estimate = await this.prisma.estimate.findUnique({
-      where: { workshopId_id: { workshopId: access.workshopId, id } },
-      select: {
-        status: true,
-        versions: {
-          orderBy: { version: 'desc' },
-          take: 1,
-          select: { content: true },
-        },
+    // Estado, copia emitida y datos actuales salen de una misma instantánea: si el presupuesto
+    // se envía mientras se arma el PDF, no puede mezclar el estado nuevo con datos actuales.
+    return this.prisma.$transaction(
+      async (tx) => {
+        const estimate = await tx.estimate.findUnique({
+          where: { workshopId_id: { workshopId: access.workshopId, id } },
+          select: {
+            status: true,
+            versions: {
+              orderBy: { version: 'desc' },
+              take: 1,
+              select: { content: true },
+            },
+          },
+        });
+        if (!estimate) throw estimateNotFound();
+        const [version] = estimate.versions;
+        if (estimate.status !== 'DRAFT' && version) {
+          return version.content as unknown as EstimateContent;
+        }
+        return this.buildContent(tx, access, id);
       },
-    });
-    if (!estimate) throw estimateNotFound();
-    const [version] = estimate.versions;
-    if (estimate.status !== 'DRAFT' && version) {
-      return version.content as unknown as EstimateContent;
-    }
-    return this.buildContent(this.prisma, access, id);
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   private async buildContent(
