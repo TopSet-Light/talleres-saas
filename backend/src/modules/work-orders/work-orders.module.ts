@@ -25,5 +25,6 @@ import { WorkOrdersService } from './work-orders.service';
     WorkOrderPhotosService,
     WorkOrderPdfService,
   ],
+  exports: [WorkOrdersService],
 })
 export class WorkOrdersModule {}

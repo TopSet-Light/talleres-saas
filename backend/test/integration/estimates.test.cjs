@@ -120,6 +120,16 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
         sentAt: null,
         createdBy: { id: creator.id, name: 'Recepción A' },
         sentBy: null,
+        acceptedVersion: null,
+        acceptedAt: null,
+        acceptedBy: null,
+        rejectedAt: null,
+        rejectedBy: null,
+        rejectionReason: null,
+        sourceWorkOrder: null,
+        workOrder: null,
+        convertedAt: null,
+        convertedBy: null,
         version: null,
         items: [],
       });
@@ -394,14 +404,21 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
       'id',
       'number',
       'sentAt',
+      'sourceWorkOrderId',
       'status',
       'total',
       'updatedAt',
       'validUntil',
       'vehicle',
       'vehicleDescription',
+      'workOrderId',
     ]);
-    for (const query of ['status=ACCEPTED', 'limit=0', 'customerId=x']) {
+    for (const query of [
+      'status=EXPIRED',
+      'limit=0',
+      'customerId=x',
+      'workOrderId=x',
+    ]) {
       assert.equal((await owner.get(`${route}?${query}`)).status, 400, query);
     }
   });

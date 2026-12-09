@@ -116,6 +116,9 @@ model Membership {
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
   createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
   sentEstimates        Estimate[]              @relation("EstimateSentBy")
+  acceptedEstimates    Estimate[]              @relation("EstimateAcceptedBy")
+  rejectedEstimates    Estimate[]              @relation("EstimateRejectedBy")
+  convertedEstimates   Estimate[]              @relation("EstimateConvertedBy")
   estimateVersions     EstimateVersion[]
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
@@ -218,6 +221,9 @@ model WorkOrder {
   statusChanges        WorkOrderStatusChange[]
   items                WorkOrderItem[]
   photos               VehiclePhoto[]
+  // TS-42. Presupuesto aceptado que originó la orden (PRE-07) y presupuestos creados desde ella (PRE-08).
+  estimate             Estimate?               @relation("EstimateConversion")
+  sourceEstimates      Estimate[]              @relation("EstimateSource")
 
   @@unique([workshopId, id])
   // Destino de la FK de fotos: la foto es del mismo vehículo que la orden.
@@ -481,6 +487,8 @@ model Invitation {
 enum EstimateStatus {
   DRAFT
   SENT
+  ACCEPTED
+  REJECTED
 }
 
 enum EstimateItemType {
@@ -522,17 +530,39 @@ model Estimate {
   updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   sentAt             DateTime?         @map("enviado_at") @db.Timestamptz(3)
   sentById           String?           @map("enviado_por_id") @db.Uuid
+  // TS-42 · PRE-06. La aceptación queda ligada a la copia emitida que vio el cliente.
+  acceptedVersion    Int?              @map("version_aceptada")
+  acceptedAt         DateTime?         @map("aceptado_at") @db.Timestamptz(3)
+  acceptedById       String?           @map("aceptado_por_id") @db.Uuid
+  rejectedAt         DateTime?         @map("rechazado_at") @db.Timestamptz(3)
+  rejectedById       String?           @map("rechazado_por_id") @db.Uuid
+  rejectionReason    String?           @map("motivo_rechazo") @db.VarChar(500)
+  // PRE-08. OT desde la que se creó el presupuesto.
+  sourceWorkOrderId  String?           @map("orden_origen_id") @db.Uuid
+  // PRE-07. OT generada al convertir el presupuesto aceptado: una sola por presupuesto.
+  workOrderId        String?           @map("orden_id") @db.Uuid
+  convertedAt        DateTime?         @map("convertido_at") @db.Timestamptz(3)
+  convertedById      String?           @map("convertido_por_id") @db.Uuid
   workshop           Workshop          @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   customer           Customer?         @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   vehicle            Vehicle?          @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy          Membership        @relation("EstimateCreatedBy", fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   sentBy             Membership?       @relation("EstimateSentBy", fields: [workshopId, sentById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  acceptedBy         Membership?       @relation("EstimateAcceptedBy", fields: [workshopId, acceptedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  rejectedBy         Membership?       @relation("EstimateRejectedBy", fields: [workshopId, rejectedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  convertedBy        Membership?       @relation("EstimateConvertedBy", fields: [workshopId, convertedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  accepted           EstimateVersion?  @relation("EstimateAcceptedVersion", fields: [workshopId, id, acceptedVersion], references: [workshopId, estimateId, version], onDelete: Restrict, onUpdate: Restrict)
+  sourceWorkOrder    WorkOrder?        @relation("EstimateSource", fields: [workshopId, sourceWorkOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  workOrder          WorkOrder?        @relation("EstimateConversion", fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   items              EstimateItem[]
-  versions           EstimateVersion[]
+  versions           EstimateVersion[] @relation("EstimateVersions")
 
   @@unique([workshopId, id])
+  @@unique([workshopId, id, acceptedVersion])
   @@unique([workshopId, sequence])
   @@unique([workshopId, number])
+  @@unique([workshopId, workOrderId])
+  @@index([workshopId, sourceWorkOrderId])
   @@index([workshopId, status, updatedAt])
   @@index([workshopId, customerId])
   @@index([workshopId, vehicleId])
@@ -566,8 +596,9 @@ model EstimateVersion {
   content     Json       @map("contenido")
   createdById String     @map("creado_por_id") @db.Uuid
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  estimate    Estimate   @relation(fields: [workshopId, estimateId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  estimate    Estimate   @relation("EstimateVersions", fields: [workshopId, estimateId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy   Membership @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  acceptedIn  Estimate?  @relation("EstimateAcceptedVersion")
 
   @@unique([workshopId, estimateId, version])
   @@map("version_presupuesto")

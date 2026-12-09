@@ -677,11 +677,12 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 
 **Importes**. Todos viajan como **texto decimal** con punto, para no perder centavos: `"190500.00"`. La ficha incluye `subtotal`, `discountAmount` y `total`. Cada ítem trae `amount = quantity × unitPrice`, redondeado a centavos. El porcentaje de descuento se redondea a centavos.
 
-**Ficha**: `id`, `number`, `status` (`DRAFT` o `SENT`), `customer` o `contact`, `vehicle` o `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, `1` una vez enviado).
+**Ficha**: `id`, `number`, `status` (`DRAFT`, `SENT`, `ACCEPTED` o `REJECTED`), `customer` o `contact`, `vehicle` o `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, `1` una vez enviado).
 
 **Listado**. Filtros en la query:
 
-- `status=DRAFT,SENT`;
+- `status=DRAFT,SENT,ACCEPTED,REJECTED`;
+- `workOrderId`: presupuestos creados desde esa OT o convertidos en ella (TS-42);
 - `customerId`;
 - `q`, que busca en número, nombre del contacto y nombre del cliente;
 - `limit` entre 1 y 500 (100 por omisión). `truncated: true` indica que hay más resultados.
@@ -701,6 +702,62 @@ Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `
 - 400 en `validUntil` al enviar un presupuesto vencido: hay que actualizar la vigencia antes.
 
 Antes de usar estas rutas, aplicá la migración `202612100001_estimates`.
+
+### Estados y órdenes de trabajo (TS-42)
+
+TS-42 cubre PRE-06 a PRE-08, solo en el backend. Las reglas están en [0006 · Estados del presupuesto y órdenes de trabajo](docs/decisiones/0006-estados-presupuesto-ot.md). Mismo permiso y mismo aislamiento que el resto de presupuestos.
+
+| Método y ruta                         | Resultado                                                                               |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| `POST /api/estimates/:id/accept`      | 200 con la ficha en `ACCEPTED`. Cuerpo `{ "version": 1 }`: la copia emitida que aceptó. |
+| `POST /api/estimates/:id/reject`      | 200 con la ficha en `REJECTED`. Cuerpo opcional `{ "reason": "…" }`, hasta 500.         |
+| `POST /api/estimates/:id/work-order`  | Ficha de la OT: 201 si se creó, 200 si ya existía. Solo para presupuestos aceptados.    |
+| `POST /api/estimates/from-work-order` | 201 con un Borrador nuevo, con el cliente y el vehículo de la OT.                       |
+
+**Transiciones**: Borrador → Enviado → Aceptado o Rechazado. Aceptado y Rechazado son finales. Para cambiar precios después de enviar, se crea otro presupuesto.
+
+- Aceptar exige la versión vigente (`version` de la ficha). Si no coincide: 409 `ESTIMATE_VERSION_MISMATCH`, con la versión vigente en `version`.
+- Un presupuesto vencido no se acepta: 409 `ESTIMATE_EXPIRED`. Sí se puede rechazar.
+- Una decisión fuera de Enviado responde 409 `INVALID_ESTIMATE_TRANSITION`, con el estado actual en `status`.
+
+**Conversión en OT** (`POST /:id/work-order`). El cuerpo es el mismo del alta de OT (`POST /api/work-orders`): `mileage`, `reportedIssue`, `receivedAt` opcional y el cliente y el vehículo.
+
+```json
+{
+  "mileage": 54000,
+  "reportedIssue": "Pierde agua",
+  "customer": { "name": "Pablo Díaz", "phone": "11 5555-0000" },
+  "vehicle": { "plate": "AD043EF", "brand": "VW", "model": "Gol" }
+}
+```
+
+- Si el presupuesto tiene cliente o vehículo registrados, se usan esos: se pueden omitir, y mandar otros responde 400 en `fields.customerId` o `fields.vehicleId`.
+- Si es de un contacto o de un vehículo descripto a mano, hay que elegir uno existente (`customerId`, `vehicleId`) o mandar los datos del nuevo. Conviene precargar el formulario con el contacto y la descripción del presupuesto.
+- La OT no copia ítems ni precios: el consumo real se carga en la OT. Aceptar o convertir no toca stock.
+- Un reintento o una solicitud simultánea devuelve la misma OT con 200, aunque el cuerpo sea distinto.
+- Errores: 409 `ESTIMATE_NOT_ACCEPTED` y 409 `ESTIMATE_HAS_WORK_ORDER` (el presupuesto se creó desde una OT). Valen también los errores del alta de OT, como 409 `VEHICLE_PLATE_IN_USE`. Si algo falla, no queda OT, cliente, vehículo ni vínculo.
+
+**Presupuesto desde una OT** (`POST /from-work-order`):
+
+```json
+{ "workOrderId": "…", "validUntil": "2026-12-24", "terms": "…", "notes": "…" }
+```
+
+- Solo `workOrderId` es obligatorio. Sin `notes`, las observaciones toman el diagnóstico de la OT o, si falta, el problema informado (hasta 2000 caracteres).
+- La OT tiene que ser del taller (si no, 404 `WORK_ORDER_NOT_FOUND`) y no estar entregada ni cancelada (409 `WORK_ORDER_CLOSED`).
+- Al editarlo con `PUT`, el cliente y el vehículo tienen que seguir siendo los de la OT; si no, 400 en `fields.customerId`.
+- Se pueden crear varios presupuestos desde la misma OT. Ninguno se convierte en otra OT.
+
+**Ficha del presupuesto**: suma `acceptedVersion`, `acceptedAt`, `acceptedBy`, `rejectedAt`, `rejectedBy`, `rejectionReason`, `convertedAt`, `convertedBy` y dos vínculos `{ id, number, status }` o `null`:
+
+- `sourceWorkOrder`: la OT desde la que se creó;
+- `workOrder`: la OT generada al convertirlo.
+
+Las filas del listado suman `sourceWorkOrderId` y `workOrderId`.
+
+**Ficha de la OT** (`GET /api/work-orders/:id`): suma `estimate`, `{ id, number }` del presupuesto que la originó, o `null`. No incluye importes porque el Mecánico también ve la ficha.
+
+Antes de usar estas rutas, aplicá las migraciones `202612100002_estimate_statuses` y `202612100003_estimate_decisions`.
 
 ## CI y pull requests en GitHub
 

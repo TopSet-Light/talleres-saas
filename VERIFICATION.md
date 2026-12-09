@@ -398,3 +398,28 @@ Solo backend. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Deskto
 - Las pruebas de la ficha y el tablero usan respuestas HTTP simuladas y verifican diagnóstico, asignación, historial, reintentos de líneas, finalización, entrega y rechazo de cambios de estado sin mover la tarjeta.
 - `pnpm --filter backend test:data` aprobó 107 pruebas con PostgreSQL 17.11 descartable. El selector devuelve solo mecánicos activos del taller autenticado y requiere permiso de asignación. Las tarjetas informan las transiciones permitidas por rol.
 - Se revisaron el tablero y la ficha en Edge a 390 y 1440 px con una API ficticia. En los cuatro casos el contenido respetó el ancho de la ventana.
+
+## TS-42 · Estados del presupuesto y órdenes de trabajo · 9 de diciembre de 2026
+
+Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisión y con TS-37. Entorno: Windows 11, Node.js 22.23.4, pnpm 10.26.2 y Docker Desktop con PostgreSQL 17.11 descartable.
+
+- Pasaron `pnpm install --frozen-lockfile`, el chequeo de tipos del frontend, `pnpm build`, ESLint, Prettier, `prisma validate` y `git diff --check`.
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend.
+- `pnpm --filter backend test:data` aprobó 125 pruebas contra PostgreSQL descartable. Las nuevas cubren:
+  - aceptar y rechazar desde Enviado, con autor, fecha, motivo y versión aceptada; rechazos por estado, versión, vencimiento, permisos y otro taller, sin cambios en el presupuesto;
+  - el PDF de un Aceptado, que sigue saliendo de la copia emitida;
+  - la conversión de un presupuesto de contacto con cliente y vehículo nuevos, la reversión completa ante una patente repetida y el reintento que devuelve la misma OT;
+  - seis conversiones simultáneas que crean una sola OT con el cliente y el vehículo del presupuesto;
+  - el presupuesto desde una OT: datos copiados, observaciones desde el problema o el diagnóstico, edición que conserva cliente y vehículo, listado por OT, OT ajena o cancelada, y el rechazo de convertirlo en otra OT;
+  - los CHECK y el trigger de PostgreSQL que protegen transiciones, decisiones y vínculos.
+- Se ajustaron las pruebas existentes que comparan fichas completas, por los campos nuevos.
+- Las migraciones `202612100002_estimate_statuses` y `202612100003_estimate_decisions` se aplicaron solo en bases descartables. `prisma migrate diff` no encontró diferencias con el esquema.
+- No se probó con un navegador: el frontend queda a cargo de otra persona.
+
+### Correcciones de la revisión de la PR #27
+
+- El alta desde una OT bloquea la orden (`FOR UPDATE`) dentro de su transacción. Una prueba de integración cancela la OT con la fila bloqueada mientras llega el alta, que espera y responde 409 `WORK_ORDER_CLOSED` sin crear el presupuesto.
+- `POST /accept` exige un entero JSON en `version`: `true`, `"1"`, `1.5` y `null` responden 400.
+- Los UUID de cliente y vehículo en mayúsculas se aceptan al convertir y al editar un presupuesto creado desde una OT.
+- Las pruebas nuevas fallan sin las correcciones (5 fallas) y pasan con ellas.
+- `pnpm test` aprobó 81 pruebas del frontend y 32 del backend. `pnpm --filter backend test:data` aprobó 126 contra PostgreSQL descartable. Build, ESLint, Prettier y `git diff --check` pasaron.

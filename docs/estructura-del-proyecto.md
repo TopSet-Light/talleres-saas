@@ -120,6 +120,8 @@ TS-41 incorpora `backend/src/modules/estimates/` y las tablas `presupuesto`, `it
 
 `common/pdf-text.ts` reúne las ayudas de texto compartidas por los PDF de la OT y del presupuesto. `WorkshopSettingsService.readLogoForPdf` prepara el logo para ambos. Las decisiones están en `docs/decisiones/0005-presupuestos.md`.
 
+TS-42 suma al mismo módulo la aceptación, el rechazo, la conversión en OT y el alta desde una OT. La conversión usa `WorkOrdersService.create` dentro de la transacción del presupuesto: `work-orders/` exporta ese servicio y no depende de `estimates/`. Las decisiones están en `docs/decisiones/0006-estados-presupuesto-ot.md`.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

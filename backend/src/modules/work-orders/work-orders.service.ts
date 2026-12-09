@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { CustomersService } from '../customers/customers.service';
@@ -11,6 +12,8 @@ import {
   workOrderDetails,
   workOrderNotFound,
 } from './work-order-view';
+
+type Tx = Prisma.TransactionClient;
 
 function selectOrCreate<T>(
   id: string | undefined,
@@ -39,7 +42,11 @@ export class WorkOrdersService {
     private readonly numbering: NumberingService,
   ) {}
 
-  async create(access: Access, dto: CreateWorkOrderDto) {
+  /**
+   * Alta de la OT. Con `db` se ejecuta dentro de una transacción existente: la conversión de un
+   * presupuesto (TS-42) guarda la orden y el vínculo juntos.
+   */
+  async create(access: Access, dto: CreateWorkOrderDto, db?: Tx) {
     const customerInput = selectOrCreate(
       dto.customerId,
       dto.customer,
@@ -53,7 +60,7 @@ export class WorkOrdersService {
     const { workshopId, userId } = access;
     const receivedAt = dto.receivedAt ? new Date(dto.receivedAt) : new Date();
 
-    return this.prisma.$transaction(async (tx) => {
+    const run = async (tx: Tx) => {
       // Configuración también bloquea la numeración antes de escribir el taller.
       const { value, number } = await this.numbering.allocate(
         tx,
@@ -114,7 +121,8 @@ export class WorkOrdersService {
       return 'warnings' in customer
         ? { ...detail, warnings: customer.warnings }
         : detail;
-    });
+    };
+    return db ? run(db) : this.prisma.$transaction(run);
   }
 
   /** Un mecánico solo ve sus órdenes y las sin asignar; las demás responden 404. */

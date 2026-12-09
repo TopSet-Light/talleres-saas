@@ -10,15 +10,21 @@ import {
   Post,
   Put,
   Query,
+  Res,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { Access, CurrentAccess, RequirePermission } from '../auth/access';
 import { AccessGuard } from '../auth/access.guard';
+import { CreateWorkOrderDto } from '../work-orders/dto';
 import {
+  AcceptEstimateDto,
   CreateEstimateDto,
+  CreateEstimateFromWorkOrderDto,
   EstimateItemDto,
   ListEstimatesQuery,
+  RejectEstimateDto,
   UpdateEstimateDto,
 } from './dto';
 import { EstimatePdfService } from './estimate-pdf.service';
@@ -26,7 +32,7 @@ import { EstimatesService } from './estimates.service';
 
 const uuid = () => new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
-/** TS-41 · Presupuestos. Solo Dueño y Recepción: el Mecánico no ve precios. */
+/** TS-41 y TS-42 · Presupuestos. Solo Dueño y Recepción: el Mecánico no ve precios. */
 @Controller('estimates')
 @UseGuards(AccessGuard)
 @RequirePermission('estimates.manage')
@@ -39,6 +45,15 @@ export class EstimatesController {
   @Post()
   create(@CurrentAccess() access: Access, @Body() dto: CreateEstimateDto) {
     return this.estimates.create(access, dto);
+  }
+
+  /** PRE-08 · Borrador con el cliente y el vehículo de una OT del taller. */
+  @Post('from-work-order')
+  createFromWorkOrder(
+    @CurrentAccess() access: Access,
+    @Body() dto: CreateEstimateFromWorkOrderDto,
+  ) {
+    return this.estimates.createFromWorkOrder(access, dto);
   }
 
   @Get()
@@ -95,6 +110,47 @@ export class EstimatesController {
   @HttpCode(200)
   send(@CurrentAccess() access: Access, @Param('id', uuid()) id: string) {
     return this.estimates.send(access, id);
+  }
+
+  /** PRE-06 · El cliente acepta la copia emitida indicada. */
+  @Post(':id/accept')
+  @HttpCode(200)
+  accept(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: AcceptEstimateDto,
+  ) {
+    return this.estimates.accept(access, id, dto);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(200)
+  reject(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: RejectEstimateDto,
+  ) {
+    return this.estimates.reject(access, id, dto);
+  }
+
+  /**
+   * PRE-07 · Devuelve la ficha de la OT: 201 si se creó, 200 si ya existía (reintento o
+   * solicitud simultánea).
+   */
+  @Post(':id/work-order')
+  async convert(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: CreateWorkOrderDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { created, workOrder } = await this.estimates.convert(
+      access,
+      id,
+      dto,
+    );
+    res.status(created ? 201 : 200);
+    return workOrder;
   }
 
   /** PRE-04 · Se genera en esta misma respuesta; no se guarda. */
