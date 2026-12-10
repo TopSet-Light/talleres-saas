@@ -34,7 +34,7 @@ import {
   orderPath,
   type CreatedWorkOrder,
 } from '../api/work-orders';
-import { IntakeLookup } from '../components/IntakeLookup';
+import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import {
   WorkOrderStatusBadge,
   WorkOrderHeader,
@@ -352,7 +352,7 @@ export function IntakeForm({
                   </>
                 ) : (
                   <>
-                    <IntakeLookup
+                    <RecordLookup
                       label="Cliente"
                       placeholder="Buscá por nombre, teléfono o DNI"
                       selected={customer}
@@ -458,7 +458,7 @@ export function IntakeForm({
                   </>
                 ) : (
                   <>
-                    <IntakeLookup
+                    <RecordLookup
                       label="Vehículo"
                       placeholder="Buscá por patente o VIN"
                       selected={vehicle}

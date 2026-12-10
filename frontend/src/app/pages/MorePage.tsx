@@ -35,6 +35,11 @@ function ModuleLabel({
 export function MorePage() {
   const me = useMe();
   const canReadCustomers = me?.permissions.includes('customers.read');
+  const estimates = me?.permissions.includes('estimates.manage');
+  const modulePaths: Record<string, string | undefined> = {
+    car: canReadCustomers ? '/vehiculos' : undefined,
+    document: estimates ? '/presupuestos' : undefined,
+  };
   const settings = (
     <ModuleLabel
       icon="⚙"
@@ -76,27 +81,25 @@ export function MorePage() {
             </div>
           )}
         </li>
-        {modules.map(([icon, title, description]) => (
-          <li key={title}>
-            {icon === 'car' && canReadCustomers ? (
-              <Link className="more-module" to="/vehiculos">
-                <ModuleLabel
-                  icon={icon}
-                  title={title}
-                  description={description}
-                />
-              </Link>
-            ) : (
-              <div className="more-module" aria-disabled="true">
-                <ModuleLabel
-                  icon={icon}
-                  title={title}
-                  description={description}
-                />
-              </div>
-            )}
-          </li>
-        ))}
+        {modules.map(([icon, title, description]) => {
+          const path = modulePaths[icon];
+          const label = (
+            <ModuleLabel icon={icon} title={title} description={description} />
+          );
+          return (
+            <li key={title}>
+              {path ? (
+                <Link className="more-module" to={path}>
+                  {label}
+                </Link>
+              ) : (
+                <div className="more-module" aria-disabled="true">
+                  {label}
+                </div>
+              )}
+            </li>
+          );
+        })}
         <li>
           {me?.permissions.includes('settings.read') ? (
             <Link className="more-module" to="/configuracion">

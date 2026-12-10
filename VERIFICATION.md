@@ -469,3 +469,9 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - Pasaron 128 pruebas de integración contra PostgreSQL 17.11 descartable. Incluyen el historial de dos emisiones, el acceso con Recepción y los rechazos para Mecánico y otro taller, la reversión de una revisión inválida, las revisiones simultáneas, el PDF histórico, el vencimiento, la aceptación de la versión vigente y la conversión a OT.
 - Se renderizó el PDF comercial con Poppler y se comparó con la sección 09 de Figma. Se revisaron el A4 de referencia, un documento de tres páginas con encabezados repetidos y el importe máximo sin cortes.
 - La migración `202612100004_estimate_revisions` se aplicó únicamente a bases descartables durante esta verificación.
+
+## TS-44 · Listado, edición, PDF y WhatsApp de presupuestos · 10 de diciembre de 2026
+
+- Pasaron `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 106 pruebas del frontend y 33 del backend.
+- Las pruebas de frontend con respuestas HTTP simuladas verifican la navegación desde el menú, la búsqueda por patente, el alta con cliente registrado o contacto, la edición y remoción de ítems, el reintento de un guardado parcial, la descarga tras un error y el cambio de estado solo mediante **Marcar como enviado**. También verifican los permisos y el enlace de WhatsApp con número válido, faltante o inválido.
+- Se compararon las seis pantallas del frontend compilado con Figma en Chromium a 1440 y 390 px. A 320 px también se verificó que el contenido entre en el ancho disponible. La prueba usó una API simulada, descargó un PDF generado por la plantilla del backend y comprobó el mensaje y el número del enlace sin abrir una conversación real.

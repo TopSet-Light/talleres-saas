@@ -1,0 +1,550 @@
+.estimate-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  color: var(--taller-ink, #0f172a);
+  font-size: 14px;
+  line-height: 1.43;
+  overflow-wrap: anywhere;
+}
+
+.estimate-content {
+  display: grid;
+  gap: 14px;
+  padding: 27px 16px 18px;
+}
+
+.estimate-heading,
+.estimate-stack,
+.estimate-grid,
+.estimate-fields,
+.estimate-fields-pair,
+.estimate-panel {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.estimate-stack > :is(a, button) {
+  justify-self: start;
+}
+.estimate-toolbar a {
+  color: inherit;
+  text-decoration: none;
+}
+.estimate-toolbar span {
+  margin-inline: 8px;
+}
+.estimate-back {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  color: var(--taller-primary, #1d4ed8);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.estimate-page .estimate-heading h1 {
+  margin: 0;
+  font-size: 25px;
+  line-height: 32px;
+  letter-spacing: -0.025em;
+}
+.estimate-subtitle {
+  margin: 4px 0 0;
+  color: #475569;
+  font-size: 13px;
+}
+.estimate-eyebrow,
+.estimate-desktop {
+  display: none;
+}
+.estimate-page :is(a, button).estimate-mobile {
+  justify-self: start;
+}
+
+.estimate-panel {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 12px;
+  background: white;
+}
+.estimate-panel :is(h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.estimate-panel :is(h2, h3) {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.estimate-panel p {
+  line-height: 1.5;
+}
+.estimate-panel > :is(button, a.button-link) {
+  justify-self: start;
+}
+.estimate-page form > .alert {
+  margin-bottom: 14px;
+}
+.estimate-editor {
+  margin: 0;
+}
+fieldset.estimate-grid,
+fieldset.estimate-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.estimate-page .field,
+.estimate-fields .field {
+  margin: 0;
+}
+.estimate-page .field > :is(label, span:first-child),
+.estimate-fields .field > :is(label, span:first-child) {
+  display: block;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.estimate-page :is(input, select, textarea),
+.estimate-fields :is(input, select, textarea) {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 8px;
+  padding: 9px 12px;
+  color: #0f172a;
+  background: white;
+  font: inherit;
+}
+.estimate-page textarea {
+  resize: vertical;
+}
+.estimate-page :is(input, select, textarea):focus-visible,
+.estimate-fields :is(input, select, textarea):focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+.estimate-page input[aria-invalid='true'],
+.estimate-fields input[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+.estimate-page .field-error,
+.estimate-fields .field-error {
+  color: #b91c1c;
+  font-size: 12px;
+}
+.estimate-page .field-hint {
+  font-size: 12px;
+}
+
+.estimate-actions,
+.estimate-status-filters,
+.estimate-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.estimate-actions > select {
+  width: auto;
+  font-weight: 600;
+}
+.estimate-page :is(button, .button-link),
+.estimate-fields button {
+  min-height: 44px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+}
+.estimate-page :is(.estimate-choice, .estimate-status-filters) button {
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  color: #475569;
+  background: white;
+  font-size: 11px;
+}
+.estimate-page
+  :is(.estimate-choice, .estimate-status-filters)
+  button[aria-pressed='true'] {
+  border-color: #dbeafe;
+  background: #dbeafe;
+  color: #1e40af;
+}
+.estimate-page .estimate-status-filters {
+  gap: 6px;
+}
+.estimate-page .estimate-status-filters button[hidden] {
+  display: none;
+}
+.estimate-status-filters.estimate-mobile {
+  justify-self: stretch;
+}
+
+.estimate-table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 12px;
+  background: white;
+}
+.estimate-table :is(th, td) {
+  text-align: start;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--taller-line, #e2e8f0);
+}
+.estimate-table thead {
+  font-size: 11px;
+  background: #f6f8fa;
+  color: #475569;
+}
+.estimate-table td {
+  height: 55px;
+  color: #475569;
+  font-size: 12px;
+}
+.estimate-table tr {
+  position: relative;
+}
+.estimate-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.estimate-table a,
+.estimate-card {
+  color: #0f172a;
+  font-weight: 600;
+  text-decoration: none;
+}
+.estimate-table a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.estimate-table tbody tr:hover,
+.estimate-table tbody tr:focus-within {
+  background: #eff6ff;
+}
+.estimate-cards,
+.estimate-item-list {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.estimate-card {
+  position: relative;
+  gap: 4px;
+  min-height: 130px;
+  align-content: start;
+  padding-right: 32px;
+}
+.estimate-card small,
+.estimate-card-label {
+  color: var(--taller-primary, #1d4ed8);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.estimate-card > strong {
+  font-size: 15px;
+}
+.estimate-card-meta,
+.estimate-muted {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 400;
+}
+.estimate-card-meta {
+  margin: 5px 0;
+}
+.estimate-card-chevron {
+  position: absolute;
+  top: 22px;
+  right: 14px;
+  color: #64748b;
+  font-size: 18px;
+}
+.estimate-badge {
+  width: fit-content;
+  display: inline-block;
+  border-radius: 999px;
+  padding: 4px 9px;
+  color: #1e40af;
+  background: #dbeafe;
+  font-size: 11px;
+  font-weight: 600;
+}
+.estimate-badge[data-status='DRAFT'] {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.estimate-badge[data-status='ACCEPTED'] {
+  background: #dcfce7;
+  color: #166534;
+}
+.estimate-badge[data-status='REJECTED'] {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.estimate-detail-status {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+}
+
+.estimate-amounts {
+  display: grid;
+  gap: 9px;
+}
+.estimate-amounts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+}
+.estimate-amounts dt {
+  min-width: 0;
+  color: #475569;
+  font-size: 13px;
+}
+.estimate-amounts dd {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.estimate-total {
+  border-top: 1px solid var(--taller-line, #e2e8f0);
+  padding-top: 11px;
+}
+.estimate-multiline {
+  white-space: pre-wrap;
+}
+.estimate-page .estimate-text-button {
+  justify-self: start;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  color: var(--taller-primary, #1d4ed8);
+  text-align: start;
+}
+.estimate-page .estimate-text-button:hover {
+  text-decoration: underline;
+}
+.estimate-extra summary {
+  color: #475569;
+  cursor: pointer;
+  font-weight: 600;
+}
+.estimate-extra > div {
+  margin-top: 12px;
+}
+.estimate-editor-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.estimate-editor-item strong {
+  text-align: right;
+}
+.estimate-page .estimate-remove {
+  min-width: 32px;
+  min-height: 34px;
+  padding: 2px;
+  background: white;
+  color: #991b1b;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  font-size: 18px;
+}
+.estimate-discount {
+  border-top: 1px solid var(--taller-line, #e2e8f0);
+  padding-top: 12px;
+}
+.estimate-form-section-title {
+  display: none;
+}
+
+.estimate-download {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.estimate-download output {
+  color: #166534;
+  font-size: 12px;
+}
+.estimate-pdf-sheet {
+  padding: 20px;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 12px;
+}
+.estimate-pdf-frame {
+  display: block;
+  width: min(100%, 595px);
+  margin: auto;
+  aspect-ratio: 595 / 842;
+  border: 0;
+  background: white;
+}
+.estimate-pdf-share > div:first-child {
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+.estimate-pdf-share p {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.estimate-pdf-share {
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.estimate-message {
+  line-height: 1.5;
+  padding: 12px;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 8px;
+}
+.estimate-message-card {
+  display: grid;
+  gap: 12px;
+}
+.estimate-whatsapp .alert-info {
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 13px;
+}
+.estimate-page .alert button {
+  margin-top: 8px;
+}
+
+@media (max-width: 899px) {
+  .estimate-whatsapp {
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+  .estimate-message-card {
+    border: 1px solid var(--taller-line, #e2e8f0);
+    border-radius: 12px;
+    padding: 14px;
+    background: white;
+  }
+  .estimate-message-card h2 {
+    color: var(--taller-primary, #1d4ed8);
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+  .estimate-message-card .estimate-message {
+    border: 0;
+    padding: 0;
+  }
+  .estimate-table.estimate-desktop,
+  .estimate-page .estimate-desktop,
+  .estimate-page .estimate-actions:empty,
+  .estimate-heading .estimate-actions:has(> .estimate-desktop:only-child) {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .estimate-page .estimate-mobile,
+  .estimate-page .estimate-back {
+    display: none;
+  }
+  .estimate-page .estimate-desktop {
+    display: revert;
+  }
+  .estimate-content {
+    padding: 27px 32px 24px;
+    gap: 23px;
+  }
+  .estimate-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .estimate-eyebrow {
+    display: block;
+    margin: 0 0 6px;
+    color: var(--taller-primary, #1d4ed8);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .estimate-page .estimate-heading h1 {
+    font-size: 32px;
+    line-height: 40px;
+  }
+  .estimate-subtitle {
+    font-size: 14px;
+    margin-top: 6px;
+  }
+  .estimate-grid {
+    grid-template-columns: minmax(0, 1.89fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+  }
+  .estimate-stack {
+    gap: 16px;
+  }
+  .estimate-panel {
+    padding: 20px;
+    gap: 16px;
+  }
+  .estimate-panel h2 {
+    font-size: 17px;
+  }
+  .estimate-fields-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .estimate-form-section-title {
+    display: block;
+  }
+  .estimate-page .estimate-eyebrow,
+  .estimate-page .estimate-card-label {
+    letter-spacing: 0;
+  }
+  .estimate-page .estimate-filters {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .estimate-search {
+    position: relative;
+    width: min(100%, 410px);
+  }
+  .estimate-search input {
+    padding-left: 32px;
+  }
+  .estimate-search > span[aria-hidden] {
+    position: absolute;
+    left: 13px;
+    top: 12px;
+    color: #64748b;
+  }
+  .estimate-pdf-share {
+    background: white;
+    border: 1px solid var(--taller-line, #e2e8f0);
+  }
+  .estimate-pdf-share > div:first-child {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+  }
+}

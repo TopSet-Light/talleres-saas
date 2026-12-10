@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useQuery } from '../../../shared/api/useQuery';
-import { Alert } from '../../../shared/ui/Alert';
-import { Field } from '../../../shared/ui/Field';
+import { useQuery } from '../api/useQuery';
+import { Alert } from './Alert';
+import { Field } from './Field';
+import './record-lookup.css';
 
-export function IntakeLookup<T extends { id: string }>({
+export function RecordLookup<T extends { id: string }>({
   label,
   placeholder,
   selected,
@@ -25,7 +26,7 @@ export function IntakeLookup<T extends { id: string }>({
 
   if (selected) {
     return (
-      <div className="intake-selection">
+      <div className="record-lookup-selection">
         <Field
           label={label}
           name={label}
@@ -50,7 +51,7 @@ export function IntakeLookup<T extends { id: string }>({
   }
 
   return (
-    <div className="intake-lookup">
+    <div className="record-lookup">
       <Field
         label={label}
         name={label}
@@ -116,7 +117,7 @@ function LookupResults<T extends { id: string }>({
     return <output>No encontramos coincidencias.</output>;
   return (
     <ul
-      className="intake-results"
+      className="record-lookup-results"
       aria-label={`Resultados de ${label.toLowerCase()}`}
     >
       {result.data.map((item) => (

@@ -1,0 +1,32 @@
+.record-lookup-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.record-lookup-selection > button {
+  min-height: 44px;
+  padding-inline: 9px;
+}
+.record-lookup {
+  display: grid;
+  gap: 6px;
+}
+.record-lookup output {
+  font-size: 13px;
+  color: #475569;
+}
+.record-lookup-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 200px;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+}
+.record-lookup-results button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}

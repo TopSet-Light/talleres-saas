@@ -128,6 +128,8 @@ TS-42 suma al mismo módulo la aceptación, el rechazo, la conversión en OT y e
 
 TS-43 agrega emisión y consulta de versiones en `estimates.service.ts`, y rediseña el PDF comercial en `estimate-pdf.ts`. La migración `202612100004_estimate_revisions` mantiene la protección de los ítems y de las copias emitidas durante la revisión. El contrato está en [Versiones y vencimiento](../README.md#versiones-y-vencimiento-ts-43).
 
+TS-44 incorpora `frontend/src/features/estimates/` con el listado, la edición de borradores, la ficha, la vista previa de PDF y el mensaje de WhatsApp. Presupuestos y el ingreso de órdenes comparten el buscador `shared/ui/RecordLookup.tsx`. El flujo usa el [contrato de la API de presupuestos](../README.md#api-de-presupuestos-ts-41).
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

@@ -1,4 +1,4 @@
-import { Link, RouteObject } from 'react-router';
+import { Link, Outlet, RouteObject } from 'react-router';
 import { App } from '../App';
 import { AcceptInvitationPage } from '../features/auth/pages/invitations/AcceptInvitationPage';
 import { LoginPage } from '../features/auth/pages/local/LoginPage';
@@ -34,6 +34,10 @@ import {
 import { IntakePage } from '../features/work-orders/pages/IntakePage';
 import { WorkOrderPage } from '../features/work-orders/pages/WorkOrderPage';
 import { WorkOrdersBoardPage } from '../features/work-orders/pages/WorkOrdersBoardPage';
+
+import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
+import { EstimatePage } from '../features/estimates/pages/EstimatePage';
+import { EstimateEditorPage } from '../features/estimates/pages/EstimateEditorPage';
 
 function NotFound() {
   return (
@@ -153,6 +157,22 @@ export const routes: RouteObject[] = [
             <WorkOrderPage />
           </RequireSession>
         ),
+      },
+      {
+        path: 'presupuestos',
+        element: (
+          <RequireSession permission="estimates.manage">
+            <Outlet />
+          </RequireSession>
+        ),
+        children: [
+          { index: true, element: <EstimatesPage /> },
+          { path: 'nuevo', element: <EstimateEditorPage /> },
+          { path: ':id', element: <EstimatePage /> },
+          { path: ':id/editar', element: <EstimatePage view="edit" /> },
+          { path: ':id/pdf', element: <EstimatePage view="pdf" /> },
+          { path: ':id/whatsapp', element: <EstimatePage view="whatsapp" /> },
+        ],
       },
       {
         path: 'empleados',

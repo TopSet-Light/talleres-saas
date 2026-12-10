@@ -794,6 +794,15 @@ El PDF A4 sigue el [diseño de presupuesto comercial de Figma](https://www.figma
 
 Aplicá la migración `202612100004_estimate_revisions` antes de habilitar las revisiones.
 
+### Pantallas de presupuestos (TS-44)
+
+TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y móvil para Dueño y Recepción (PRE-01 a PRE-05). Se accede desde **Presupuestos** en el menú del taller.
+
+- Podés guardar un borrador para un cliente registrado o un contacto sin ficha. El vehículo es opcional y se puede buscar entre los registrados o describir en texto libre.
+- El editor permite agregar, editar y quitar conceptos, y aplicar un descuento global en porcentaje o pesos. La ficha muestra los importes confirmados por la API. Si falla un guardado, el editor conserva los cambios e identifica qué operaciones ya se completaron para poder reintentar.
+- Desde la ficha podés descargar el PDF y abrir WhatsApp con el folio, el total y la vigencia en el mensaje. Adjuntá el PDF desde el chat. Si falta un número válido, podés ingresarlo en la pantalla del mensaje para ese envío.
+- La transición a Enviado se registra con **Marcar como enviado**.
+
 ## CI y pull requests en GitHub
 
 El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
