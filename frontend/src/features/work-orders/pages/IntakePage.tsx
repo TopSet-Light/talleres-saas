@@ -46,6 +46,10 @@ const customerLabel = (customer: CustomerSummary) =>
 const vehicleLabel = (vehicle: Vehicle) =>
   `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`;
 
+async function listActiveVehicles(query: string) {
+  return (await listVehicles(query)).filter(({ active }) => active);
+}
+
 function localDateTime() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
@@ -61,7 +65,7 @@ function VehicleIntake({ id }: Readonly<{ id: string }>) {
   const { search } = useLocation();
   const { result, retry } = useQuery(getVehicle, id);
   const back = `/vehiculos/${encodeURIComponent(id)}${search}`;
-  if (result.status === 'success') {
+  if (result.status === 'success' && result.data.active) {
     return <PrefilledIntake vehicle={result.data} back={back} />;
   }
   return (
@@ -70,6 +74,11 @@ function VehicleIntake({ id }: Readonly<{ id: string }>) {
       <div className="work-order-content">
         {result.status === 'loading' ? (
           <output>Cargando vehículo…</output>
+        ) : result.status === 'success' ? (
+          <Alert tone="error">
+            El vehículo está archivado. Elegí un vehículo activo para registrar
+            el ingreso.
+          </Alert>
         ) : (
           <VehicleQueryError
             title="No pudimos cargar el vehículo."
@@ -454,7 +463,7 @@ export function IntakeForm({
                       placeholder="Buscá por patente o VIN"
                       selected={vehicle}
                       onSelect={setVehicle}
-                      search={listVehicles}
+                      search={listActiveVehicles}
                       display={vehicleLabel}
                       error={fields.vehicleId}
                     />

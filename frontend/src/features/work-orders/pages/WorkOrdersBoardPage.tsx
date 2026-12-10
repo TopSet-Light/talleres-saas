@@ -92,7 +92,8 @@ export function WorkOrdersBoardPage() {
         )}
         <div className="work-order-board-tools">
           <div
-            className="work-order-switch work-order-desktop"
+            className="work-order-switch"
+            role="group"
             aria-label="Vista de órdenes"
           >
             <button
@@ -438,7 +439,7 @@ function BoardOrders({
         </div>
       ) : (
         <div className="work-order-table">
-          <table aria-label="Lista de órdenes de trabajo">
+          <table role="table" aria-label="Lista de órdenes de trabajo">
             <thead>
               <tr>
                 <th scope="col">OT</th>
@@ -449,37 +450,39 @@ function BoardOrders({
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {listed.map((order) => (
-                <tr key={order.id}>
-                  <th scope="row">
+                <tr key={order.id} role="row">
+                  <th scope="row" role="rowheader">
                     <Link to={orderPath(order.id)}>{order.number}</Link>
                   </th>
-                  <td>
+                  <td role="cell">
                     {vehicleName(order.vehicle)} ·{' '}
                     {vehiclePlate(order.vehicle.plate)}
                   </td>
-                  <td>
+                  <td role="cell">
                     <span className="work-order-mobile" aria-hidden="true">
                       Mecánico:{' '}
                     </span>
                     {order.mechanic?.name ?? 'Sin asignar'}
                   </td>
-                  <td>
+                  <td role="cell">
                     <WorkOrderStatusBadge status={order.status} />
                   </td>
-                  <td>
+                  <td role="cell">
                     <span className="work-order-mobile" aria-hidden="true">
                       Ingreso:{' '}
                     </span>
                     {formatDateTime(order.receivedAt)}
                   </td>
-                  <td>{manageStatus(order)}</td>
+                  <td role="cell">{manageStatus(order)}</td>
                 </tr>
               ))}
               {listed.length === 0 && (
-                <tr>
-                  <td colSpan={6}>Sin órdenes</td>
+                <tr role="row">
+                  <td role="cell" colSpan={6}>
+                    Sin órdenes
+                  </td>
                 </tr>
               )}
             </tbody>

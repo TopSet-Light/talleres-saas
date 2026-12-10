@@ -295,10 +295,19 @@ export class VehiclesService {
     const save = async (tx: Prisma.TransactionClient) => {
       // El UPDATE toma el bloqueo de la ficha y serializa los ingresos del vehículo.
       const { count } = await tx.vehicle.updateMany({
-        where: { workshopId, id: vehicleId },
+        where: { workshopId, id: vehicleId, active: true },
         data: { mileage },
       });
-      if (!count) throw vehicleNotFound();
+      if (!count) {
+        const vehicle = await tx.vehicle.findUnique({
+          where: { workshopId_id: { workshopId, id: vehicleId } },
+          select: { active: true },
+        });
+        if (!vehicle) throw vehicleNotFound();
+        throw validationError({
+          vehicleId: 'Elegí un vehículo activo para registrar el ingreso.',
+        });
+      }
       return saveIntake(tx, { workshopId, vehicleId, mileage });
     };
     return transaction ? save(transaction) : this.prisma.$transaction(save);

@@ -975,13 +975,15 @@ it.each([
   expect(await screen.findByText(label, { exact: true })).toBeVisible();
 });
 
-it('busca fichas existentes, muestra la lectura anterior y abre la orden confirmada', async () => {
+it('busca fichas existentes y ofrece solo vehículos activos para el ingreso', async () => {
   let finish!: (response: Response) => void;
   const pending = new Promise<Response>((resolve) => {
     finish = resolve;
   });
   const fetchMock = mockApi({
     ...endpoints,
+    'GET /api/vehicles?q=AB123CD': () =>
+      json(200, [{ ...vehicle, id: 'archived', active: false }, vehicle]),
     'POST /api/work-orders': () => pending,
   });
   const router = renderAt('/ordenes/nueva');
@@ -1023,6 +1025,23 @@ it('busca fichas existentes, muestra la lectura anterior y abre la orden confirm
   expect(screen.getByText('Ingresado', { exact: true })).toBeVisible();
   expect(screen.getByText(available.reportedIssue)).toBeVisible();
   expect(screen.getByText('69.000 km')).toBeVisible();
+});
+
+it('impide abrir un ingreso desde el enlace directo a un vehículo archivado', async () => {
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/vehicles/car': () => json(200, { ...vehicle, active: false }),
+  });
+
+  renderAt('/vehiculos/car/ingreso');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'El vehículo está archivado.',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Confirmar ingreso' }),
+  ).toBeNull();
+  expect(calls(fetchMock, 'GET /api/customers/client')).toHaveLength(0);
 });
 
 it('manda el alta conjunta en un solo pedido y conserva los datos cuando la API rechaza un campo', async () => {

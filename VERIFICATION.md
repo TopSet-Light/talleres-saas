@@ -456,3 +456,9 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 
 - Pasaron la compilación del frontend y sus 96 pruebas. Las pruebas de órdenes verifican que se muestra una sola vista a la vez y que el cambio de estado se conserva al alternar entre Tablero y Lista.
 - En Edge, con una API simulada, se verificaron ambas vistas y el modal de estado a 320, 390 y 1440 px. Se comprobó que «Sin órdenes» quede dentro de su columna y que ambas vistas se ajusten al ancho disponible.
+
+### Correcciones de la revisión de la PR #28
+
+- La compilación del frontend y sus 97 pruebas pasaron. Se verificó que el selector ofrezca solo la ficha activa cuando dos vehículos tienen la misma patente y que el enlace directo al ingreso de un vehículo archivado muestre el aviso.
+- En Edge, con el frontend compilado y una API simulada, se comprobó a 320, 390 y 1440 px que se pueda abrir Lista desde Tablero y gestionar el estado desde allí. Ambas vistas se ajustaron al ancho disponible y el texto «Sin órdenes» quedó dentro de su recuadro.
+- Pasaron 32 pruebas de backend y 127 de integración con PostgreSQL descartable. La prueba de archivado verifica que la API rechace un nuevo ingreso para la ficha archivada sin modificar su kilometraje ni su historial, y acepte el ingreso para la ficha activa con la misma patente.

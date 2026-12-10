@@ -661,6 +661,36 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
       );
       assert.equal(archivedOrder.status, 200);
       assert.equal(archivedOrder.body.vehicleId, id);
+
+      const replacement = await reception.post('/vehicles', {
+        customerId,
+        plate: created.body.plate,
+      });
+      assert.equal(replacement.status, 201, JSON.stringify(replacement.body));
+      const intake = {
+        customerId,
+        mileage: 200,
+        reportedIssue: 'Revisión de frenos',
+      };
+      const rejected = await reception.post('/work-orders', {
+        ...intake,
+        vehicleId: id,
+      });
+      assert.equal(rejected.status, 400);
+      assert.equal(rejected.body.code, 'VALIDATION_ERROR');
+      assert.ok(rejected.body.fields.vehicleId);
+      assert.deepEqual((await reception.get(profileRoute)).body, archived.body);
+      assert.equal(
+        await prisma.workOrder.count({ where: { vehicleId: id } }),
+        1,
+      );
+
+      const accepted = await reception.post('/work-orders', {
+        ...intake,
+        vehicleId: replacement.body.id,
+      });
+      assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
+      assert.equal(accepted.body.vehicleId, replacement.body.id);
     },
   );
 });

@@ -458,7 +458,7 @@ TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la
 
 ## Ingreso y ficha de órdenes de trabajo
 
-Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla.
+Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo activo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos activos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla. La API rechaza el alta si el vehículo elegido se archivó antes de confirmar.
 
 Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. La orden aparece en **Órdenes de trabajo** dentro de **Ingresado**.
 
