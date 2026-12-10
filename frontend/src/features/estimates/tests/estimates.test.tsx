@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { File as NodeFile } from 'node:buffer';
 import { afterEach, expect, test, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { Estimate, EstimateItemInput } from '../api/estimates';
@@ -123,6 +124,21 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   fireEvent.click(screen.getByRole('link', { name: 'PRE-0001' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(router.state.location.pathname).toBe(estimateUrl);
+});
+
+test('permite volver al listado desde la edición de un presupuesto', async () => {
+  const data = draft();
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=500': () =>
+      json(200, { items: [data], truncated: false }),
+    ['GET ' + estimatePath]: () => json(200, data),
+  });
+  const router = renderAt(estimateUrl + '/editar');
+  await screen.findByRole('heading', { name: 'Editar presupuesto' });
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a presupuestos' }));
+  expect(await screen.findByRole('link', { name: 'PRE-0001' })).toBeVisible();
+  expect(router.state.location.pathname).toBe('/presupuestos');
 });
 
 test('conserva la cabecera, el descuento y los conceptos si falla el guardado y reintenta desde el último cambio confirmado', async () => {
@@ -335,17 +351,18 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
       }),
   });
   renderAt(estimateUrl);
-  const whatsapp = await screen.findByRole('link', {
-    name: 'Compartir por WhatsApp',
-  });
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
+  );
+  const whatsapp = await screen.findByRole('link', { name: 'Abrir WhatsApp' });
   const link = new URL(whatsapp.getAttribute('href')!);
   expect(link.origin + link.pathname).toBe('https://wa.me/5493515550123');
   expect(link.searchParams.get('text')).toContain(
     'Hola, Ana. Te compartimos el presupuesto PRE-0001',
   );
-  expect(
-    screen.getByText('Adjuntá el PDF manualmente desde el chat.'),
-  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
+  await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como enviado' }));
   const dialog = within(
@@ -361,6 +378,54 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
   ).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Editar presupuesto' })).toBeNull();
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(1);
+});
+
+test('comparte el PDF de la versión emitida junto con el mensaje y conserva el chat directo si falla', async () => {
+  const share = vi.fn<(data: ShareData) => Promise<void>>();
+  share
+    .mockRejectedValueOnce(new DOMException('No disponible', 'NotAllowedError'))
+    .mockResolvedValueOnce(undefined);
+  const canShare = vi.fn(() => true);
+  vi.stubGlobal('File', NodeFile);
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      share: { value: share },
+      canShare: { value: canShare },
+    }),
+  );
+  const pdf = '%PDF-1.7';
+  mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () =>
+      json(200, draft({ status: 'SENT', version: 2 })),
+    ['GET ' + estimatePath + '/versions/2/pdf']: () =>
+      new Response(pdf, { headers: { 'Content-Type': 'application/pdf' } }),
+  });
+  renderAt(estimateUrl);
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
+  );
+  const button = await screen.findByRole('button', {
+    name: 'Compartir PDF y mensaje',
+  });
+  fireEvent.click(button);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No pudimos compartir el PDF.',
+  );
+  expect(screen.getByRole('link', { name: 'Abrir WhatsApp' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(share).toHaveBeenCalledTimes(2);
+  const [{ files, text }] = share.mock.calls[1];
+  expect(text).toContain('Hola, Ana. Te compartimos el presupuesto PRE-0001');
+  expect(files).toHaveLength(1);
+  const file = files?.[0];
+  expect(file?.name).toBe('presupuesto-PRE-0001-v2.pdf');
+  expect(file?.type).toBe('application/pdf');
+  expect(await file?.text()).toBe(pdf);
 });
 
 test('indica cómo corregir un número inválido y ofrece el PDF', async () => {

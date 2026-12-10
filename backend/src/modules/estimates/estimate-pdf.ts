@@ -25,6 +25,7 @@ const COLORS = {
 const TABLE_HEADER_HEIGHT = 27;
 const ROW_PADDING = 8;
 const AMOUNT_WIDTH = 119;
+const ITEM_TYPE_WIDTH = 100;
 const TOTALS_WIDTH = 236;
 const FONTS = {
   regular: 'Inter-Regular',
@@ -274,8 +275,9 @@ export function renderEstimatePdf(
   });
   doc.y += 8;
   const conceptX = MARGIN + ROW_PADDING;
-  const conceptWidth = width - ROW_PADDING * 3 - AMOUNT_WIDTH;
   const amountX = MARGIN + width - ROW_PADDING - AMOUNT_WIDTH;
+  const typeX = amountX - ROW_PADDING - ITEM_TYPE_WIDTH;
+  const conceptWidth = typeX - ROW_PADDING - conceptX;
   const tableHeader = () => {
     const headerY = doc.y;
     doc
@@ -285,6 +287,10 @@ export function renderEstimatePdf(
     text('CONCEPTO', conceptX, headerY + 8, {
       ...options,
       width: conceptWidth,
+    });
+    text('TIPO DE CONCEPTO', typeX, headerY + 8, {
+      ...options,
+      width: ITEM_TYPE_WIDTH,
     });
     text('IMPORTE (ARS)', amountX, headerY + 8, {
       ...options,
@@ -322,16 +328,12 @@ export function renderEstimatePdf(
   }
   for (const [index, item] of content.items.entries()) {
     const quantity = formatQuantity(item.quantity);
-    const detail =
-      item.code || quantity !== '1'
-        ? [
-            ITEM_LABELS[item.type],
-            item.code && `Código ${item.code}`,
-            quantity !== '1' && `${quantity} × ${formatArs(item.unitPrice)}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')
-        : '';
+    const detail = [
+      item.code && `Código ${item.code}`,
+      quantity !== '1' && `${quantity} × ${formatArs(item.unitPrice)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     const rowHeight =
       Math.ceil(measure(item.description, 'regular', 10, conceptWidth)) +
       (detail
@@ -345,6 +347,11 @@ export function renderEstimatePdf(
     if (index % 2 && fitsOnPage) {
       doc.rect(MARGIN, rowTop, width, rowHeight).fill(COLORS.panel);
     }
+    text(ITEM_LABELS[item.type], typeX, rowTop + ROW_PADDING, {
+      size: 10,
+      color: COLORS.muted,
+      width: ITEM_TYPE_WIDTH,
+    });
     text(formatArs(item.amount), amountX, rowTop + ROW_PADDING, {
       size: 10,
       weight: 'semibold',

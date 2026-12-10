@@ -24,7 +24,6 @@ import {
   estimateRecipient,
   estimateVehicle,
   EstimateWhatsAppPage,
-  estimateWhatsapp,
 } from '../components/EstimateDocuments';
 import {
   EstimateError,
@@ -34,13 +33,18 @@ import {
   estimateUrl,
 } from '../components/EstimateLayout';
 import { dateOnly, localDate } from '../lib/format';
-import { whatsappLink } from '../lib/whatsapp';
+import { whatsappNumber } from '../lib/whatsapp';
 import { EstimateEditorPage } from './EstimateEditorPage';
+import { EstimateVersionsPage } from './EstimateVersionsPage';
 
-type View = 'detail' | 'edit' | 'pdf' | 'whatsapp';
+type View = 'detail' | 'edit' | 'revise' | 'versions' | 'pdf' | 'whatsapp';
 
 export function EstimatePage({ view = 'detail' }: Readonly<{ view?: View }>) {
   const { id = '' } = useParams();
+  return <EstimateRoute key={id + '/' + view} id={id} view={view} />;
+}
+
+function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
   const { state } = useLocation();
   const { result, retry } = useQuery(getEstimate, id);
 
@@ -60,8 +64,22 @@ export function EstimatePage({ view = 'detail' }: Readonly<{ view?: View }>) {
     );
   }
   const estimate = result.data;
+  if (view === 'versions')
+    return <EstimateVersionsPage key={id} estimate={estimate} />;
   if (view === 'edit' && estimate.status === 'DRAFT') {
     return <EstimateEditorPage key={id} initial={estimate} />;
+  }
+  if (
+    view === 'revise' &&
+    estimate.status === 'SENT' &&
+    estimate.version !== null
+  ) {
+    return (
+      <EstimateEditorPage
+        key={id + '/' + estimate.version}
+        initial={estimate}
+      />
+    );
   }
   if (view === 'pdf') return <EstimatePdfPage key={id} estimate={estimate} />;
   if (view === 'whatsapp')
@@ -71,7 +89,13 @@ export function EstimatePage({ view = 'detail' }: Readonly<{ view?: View }>) {
       key={id}
       initial={estimate}
       justSaved={state?.savedEstimateId === id}
-      readOnlyEdit={view === 'edit'}
+      justRevised={
+        state?.revisedEstimateId === id &&
+        state?.revisedVersion === estimate.version
+      }
+      unavailableEditor={
+        view === 'edit' || view === 'revise' ? view : undefined
+      }
       onRefresh={retry}
     />
   );
@@ -80,12 +104,14 @@ export function EstimatePage({ view = 'detail' }: Readonly<{ view?: View }>) {
 function EstimateDetails({
   initial,
   justSaved,
-  readOnlyEdit,
+  justRevised,
+  unavailableEditor,
   onRefresh,
 }: Readonly<{
   initial: Estimate;
   justSaved: boolean;
-  readOnlyEdit: boolean;
+  justRevised: boolean;
+  unavailableEditor?: 'edit' | 'revise';
   onRefresh: () => void;
 }>) {
   const me = useMe();
@@ -113,14 +139,11 @@ function EstimateDetails({
     !estimate.workOrder;
   const expired = estimate.validUntil < localDate();
   const canAccept = estimate.version !== null && !expired;
-  const { phone, message } = estimateWhatsapp(
-    estimate,
-    me?.workshop.name ?? 'tu taller',
-  );
+  const phone = whatsappNumber((estimate.customer ?? estimate.contact)?.phone);
   const issued = estimate.sentAt
     ? 'Emitido ' + dateOnly(localDate(new Date(estimate.sentAt)))
     : null;
-  const validity = 'Vence el ' + dateOnly(estimate.validUntil);
+  const expiry = dateOnly(estimate.validUntil);
 
   const title = estimate.workOrder
     ? 'Orden vinculada'
@@ -165,19 +188,13 @@ function EstimateDetails({
       }
       subtitle={
         outcome || savedFromOrder
-          ? [
-              estimate.number,
-              recipient,
-              estimate.acceptedVersion && 'Versión ' + estimate.acceptedVersion,
-            ]
-              .filter(Boolean)
-              .join(' · ')
+          ? [estimate.number, recipient].filter(Boolean).join(' · ')
           : [recipient, vehicle].filter(Boolean).join(' · ')
       }
       desktopSubtitle={
         outcome || savedFromOrder
           ? undefined
-          : [vehicle, issued, validity].filter(Boolean).join(' · ')
+          : [vehicle, issued].filter(Boolean).join(' · ')
       }
       back={
         savedFromOrder && canReadOrders
@@ -206,6 +223,9 @@ function EstimateDetails({
       {changed && estimate.status === 'SENT' && (
         <Alert tone="success">Presupuesto marcado como enviado.</Alert>
       )}
+      {justRevised && !changed && (
+        <Alert tone="success">Versión {estimate.version} emitida.</Alert>
+      )}
       {outcome && (
         <EstimateOutcome
           estimate={estimate}
@@ -216,9 +236,11 @@ function EstimateDetails({
           onConvert={() => setConverting(true)}
         />
       )}
-      {readOnlyEdit && (
+      {unavailableEditor && (
         <Alert tone="info">
-          La edición está disponible para presupuestos en borrador.
+          {unavailableEditor === 'revise'
+            ? 'Solo se puede emitir una nueva versión de un presupuesto enviado.'
+            : 'La edición está disponible para presupuestos en borrador.'}
         </Alert>
       )}
       <div className="estimate-grid" id="cotizacion">
@@ -226,12 +248,21 @@ function EstimateDetails({
           <h2 className="estimate-desktop">Cotización comercial</h2>
           <div className="estimate-detail-status">
             <EstimateStatusBadge status={estimate.status} />
-            {estimate.version && (
-              <strong className="estimate-mobile">
-                Versión {estimate.version}
-              </strong>
+            <p className="estimate-muted">
+              Vence el <time dateTime={estimate.validUntil}>{expiry}</time>
+            </p>
+            {estimate.version !== null && (
+              <div className="estimate-version-identifiers">
+                <span>
+                  Versión vigente <strong>{estimate.version}</strong>
+                </span>
+                {estimate.acceptedVersion !== null && (
+                  <span className="estimate-badge" data-status="ACCEPTED">
+                    Versión aceptada {estimate.acceptedVersion}
+                  </span>
+                )}
+              </div>
             )}
-            <p className="estimate-muted estimate-mobile">{validity}</p>
           </div>
           <EstimateConcepts estimate={estimate} />
           <EstimateTotals
@@ -261,10 +292,10 @@ function EstimateDetails({
           </Link>
           <section className="estimate-panel">
             <h2>Seguimiento</h2>
-            {estimate.version && (
-              <strong className="estimate-desktop">
-                Versión {estimate.version}
-              </strong>
+            {estimate.version !== null && !outcome && (
+              <Link className="button-link" to={url + '/versiones'}>
+                Ver versiones
+              </Link>
             )}
             <p className="estimate-muted">
               {estimate.customer ? 'Cliente registrado' : 'Contacto sin ficha'}
@@ -306,6 +337,12 @@ function EstimateDetails({
             )}
             {estimate.status === 'SENT' && canDecide && (
               <>
+                {estimate.version !== null && (
+                  <Link className="button-link" to={url + '/revisar'}>
+                    Emitir nueva versión
+                  </Link>
+                )}
+
                 <div className="estimate-actions">
                   {canAccept && (
                     <button type="button" onClick={() => setDecision('accept')}>
@@ -328,29 +365,16 @@ function EstimateDetails({
               </>
             )}
             <EstimatePdfDownload id={estimate.id} number={estimate.number} />
-            {phone ? (
-              <a
-                className="button-link"
-                href={whatsappLink(phone, message)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Compartir por WhatsApp
-              </a>
-            ) : (
+            {!phone && (
               <p className="estimate-muted">
-                Falta un número válido. Ingresalo con código de área en el
-                mensaje de WhatsApp.
+                Falta un número válido para abrir el chat directo.
               </p>
             )}
-            <Link to={url + '/whatsapp'}>
+            <Link className="button-link" to={url + '/whatsapp'}>
               {phone
-                ? 'Ver mensaje de WhatsApp'
+                ? 'Compartir por WhatsApp'
                 : 'Ingresar número para WhatsApp'}
             </Link>
-            <p className="estimate-muted">
-              Adjuntá el PDF manualmente desde el chat.
-            </p>
           </section>
         </div>
       </div>

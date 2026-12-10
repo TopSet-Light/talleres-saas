@@ -613,3 +613,99 @@ fieldset.estimate-fields {
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.estimate-versions .alert {
+  margin: 0;
+}
+
+.estimate-versions .alert-info {
+  border: 0;
+  border-radius: 8px;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.estimate-versions .alert-info p {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.estimate-version-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.estimate-version-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 8px;
+  color: #0f172a;
+  text-decoration: none;
+}
+
+.estimate-version-link[aria-current='true'] {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.estimate-version-link:hover {
+  border-color: #60a5fa;
+}
+
+.estimate-version-link > .estimate-muted {
+  margin-inline-start: auto;
+}
+
+.workspace-layout .estimate-version-detail {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  margin: 0;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--taller-line, #e2e8f0);
+  border-radius: 0;
+  background: transparent;
+}
+
+.estimate-version-facts {
+  display: grid;
+  gap: 9px;
+}
+
+.estimate-version-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 6px;
+  align-items: baseline;
+}
+
+.estimate-version-facts dt {
+  color: #475569;
+  font-size: 13px;
+}
+
+.estimate-version-facts dd {
+  text-align: right;
+  font-weight: 600;
+}
+
+.estimate-version-items small {
+  display: block;
+  color: #475569;
+}
+
+.estimate-version-identifiers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+}

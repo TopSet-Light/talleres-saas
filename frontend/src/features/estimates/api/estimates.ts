@@ -156,3 +156,57 @@ export function createEstimateFromOrder(workOrderId: string) {
     body: { workOrderId },
   });
 }
+
+type EstimateVersionAuthor = { id: string; name: string } | null;
+
+export type EstimateVersionSummary = {
+  version: number;
+  issuedAt: string;
+  issuedBy: EstimateVersionAuthor;
+  acceptedAt: string | null;
+};
+
+export type EstimateVersionDetail = {
+  content: {
+    number: string;
+    version: number;
+    issuedAt: string;
+    validUntil: string;
+    recipient: EstimateContact;
+    vehicle: string | null;
+    items: (EstimateItemInput & { amount: string })[];
+    subtotal: string;
+    discount: (EstimateDiscount & { amount: string }) | null;
+    total: string;
+    terms: string | null;
+    notes: string | null;
+  };
+  issuedBy: EstimateVersionAuthor;
+  acceptedAt: string | null;
+};
+
+const versionsPath = (id: string) => estimatePath(id) + '/versions';
+const versionPath = (id: string, version: number) =>
+  versionsPath(id) + '/' + version;
+
+export function listEstimateVersions(id: string) {
+  return request<{
+    items: EstimateVersionSummary[];
+    acceptedVersion: number | null;
+  }>(versionsPath(id));
+}
+
+export function getEstimateVersion(id: string, version: number) {
+  return request<EstimateVersionDetail>(versionPath(id, version));
+}
+
+export function getEstimateVersionPdf(id: string, version: number) {
+  return requestPdf(versionPath(id, version) + '/pdf');
+}
+
+export function reviseEstimate(
+  id: string,
+  body: EstimateUpdate & { version: number; items: EstimateItemInput[] },
+) {
+  return request<Estimate>(versionsPath(id), { method: 'POST', body });
+}
