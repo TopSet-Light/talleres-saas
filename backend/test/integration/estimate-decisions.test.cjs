@@ -220,6 +220,120 @@ test('TS-42 · Estados del presupuesto y vínculo con órdenes de trabajo en dos
   });
 
   await t.test(
+    'TS-43 · Revisiones conservan las copias y solo se acepta la vigente',
+    async () => {
+      const original = await sentEstimate({
+        contact: { name: 'Contacto original' },
+        terms: 'Vigencia y condiciones originales',
+      });
+      const url = `${route}/${original.id}`;
+      const versions = `${url}/versions`;
+      const v1 = await ok(owner.get(`${versions}/1`));
+      assert.equal(v1.content.validUntil, original.validUntil);
+      assert.equal(v1.content.total, '80000.00');
+      assert.equal(v1.acceptedAt, null);
+      const pending = await ok(owner.get(versions));
+      assert.equal(pending.acceptedVersion, null);
+      assert.deepEqual(
+        pending.items.map(({ version }) => version),
+        [1],
+      );
+
+      const revision = {
+        version: 1,
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+        validUntil: addDays(todayInArgentina(), 40),
+        terms: 'Condiciones revisadas',
+        discount: { type: 'PERCENT', value: '10' },
+        items: [
+          { ...part, description: 'Bomba revisada', unitPrice: '120000' },
+          { ...part, description: 'Filtro adicional', unitPrice: '10000' },
+        ],
+      };
+      for (const [browser, status] of [
+        [mechanic, 403],
+        [other, 404],
+      ]) {
+        assert.equal((await browser.post(versions, revision)).status, status);
+        assert.equal((await browser.get(versions)).status, status);
+        assert.equal((await browser.get(`${versions}/1`)).status, status);
+        assert.equal((await browser.get(`${versions}/1/pdf`)).status, status);
+      }
+      const invalid = await owner.post(versions, {
+        ...revision,
+        discount: { type: 'AMOUNT', value: '200000' },
+      });
+      assert.equal(invalid.status, 400);
+      assert.deepEqual(await ok(owner.get(url)), original);
+      assert.deepEqual(await ok(owner.get(versions)), pending);
+
+      const requests = await Promise.all([
+        reception.post(versions, revision),
+        reception.post(versions, revision),
+      ]);
+      assert.deepEqual(requests.map(({ status }) => status).sort(), [201, 409]);
+      const updated = requests.find(({ status }) => status === 201).body;
+      assert.equal(updated.number, original.number);
+      assert.equal(updated.version, 2);
+      assert.equal(updated.status, 'SENT');
+      assert.equal(updated.validUntil, revision.validUntil);
+      assert.equal(updated.total, '117000.00');
+      assert.equal(
+        requests.find(({ status }) => status === 409).body.code,
+        'ESTIMATE_VERSION_MISMATCH',
+      );
+      assert.deepEqual(await ok(owner.get(`${versions}/1`)), v1);
+      const v2 = await ok(owner.get(`${versions}/2`));
+      assert.equal(v2.content.terms, revision.terms);
+      assert.deepEqual(v2.content.discount, {
+        type: 'PERCENT',
+        value: '10.00',
+        amount: '13000.00',
+      });
+      assert.deepEqual(
+        v2.content.items.map(({ description }) => description),
+        ['Bomba revisada', 'Filtro adicional'],
+      );
+
+      const previousPdf = await owner.raw('GET', `${versions}/1/pdf`);
+      assert.equal(previousPdf.status, 200);
+      assert.match(previousPdf.headers.get('content-disposition'), /-v1\.pdf/);
+      assert.match(
+        pdfText(Buffer.from(await previousPdf.arrayBuffer())),
+        /Contacto original/,
+      );
+      assert.equal((await owner.get(`${versions}/3000000000`)).status, 404);
+
+      assert.equal(
+        (await accept(owner, original.id, 1)).body.code,
+        'ESTIMATE_VERSION_MISMATCH',
+      );
+      const accepted = await ok(accept(reception, original.id, 2));
+      assert.ok(accepted.acceptedAt);
+      assert.equal(accepted.acceptedVersion, 2);
+      assert.equal(
+        (await ok(owner.get(`${versions}/2`))).acceptedAt,
+        accepted.acceptedAt,
+      );
+      assert.deepEqual(await ok(owner.get(`${versions}/1`)), v1);
+      const history = await ok(owner.get(versions));
+      assert.equal(history.acceptedVersion, 2);
+      assert.deepEqual(
+        history.items.map(({ acceptedAt }) => acceptedAt),
+        [accepted.acceptedAt, null],
+      );
+      assert.equal(
+        (await owner.post(versions, { ...revision, version: 2 })).status,
+        409,
+      );
+      const order = await ok(convert(owner, original.id, intake), 201);
+      assert.equal(order.customerId, customer.id);
+      assert.equal(order.vehicleId, vehicle.id);
+    },
+  );
+
+  await t.test(
     'PRE-07: convierte un aceptado de contacto con datos nuevos; el reintento devuelve la misma OT',
     async () => {
       const sent = await sentEstimate({

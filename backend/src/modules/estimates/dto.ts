@@ -1,6 +1,8 @@
 import { applyDecorators } from '@nestjs/common';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsDefined,
   IsEmail,
@@ -184,6 +186,22 @@ export class EstimateItemDto {
     message: 'Ingresá un precio mayor o igual a cero, con hasta 2 decimales.',
   })
   unitPrice!: string;
+}
+
+export const ESTIMATE_ITEM_LIMIT = 200;
+
+export class ReviseEstimateDto extends UpdateEstimateDto {
+  @IsInt({ message: 'Indicá la versión emitida que querés reemplazar.' })
+  @Min(1)
+  version!: number;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Agregá al menos un ítem.' })
+  @ArrayMaxSize(ESTIMATE_ITEM_LIMIT)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => EstimateItemDto)
+  items!: EstimateItemDto[];
 }
 
 /**

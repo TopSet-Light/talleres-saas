@@ -80,7 +80,7 @@ test('TS-41 · el PDF comercial incluye título, taller, destinatario, ítems, i
     '$ 185.000,00',
     'Condiciones',
     'Precios finales en pesos. Seña del 30 %.',
-    'Respondé al taller indicando el número PRE-0018 antes del 13/11/2026.',
+    'Respondé al taller indicando el número PRE-0018 hasta el 13/11/2026 inclusive.',
     'Gracias por elegirnos.',
     'Página 1 de 1',
   ]) {
@@ -189,4 +189,20 @@ test('TS-41 · una fila más alta que una página repite el encabezado en cada p
     (page) => !page.includes('Presupuesto comercial'),
   );
   assert.ok(continued.includes('Fila siguiente'));
+});
+
+test('TS-43 · el importe máximo cabe en la fila, el subtotal y el total sin cortes', async () => {
+  const max = '999999999999.99';
+  const sample = content();
+  const pdf = await renderEstimatePdf(
+    content({
+      items: [{ ...sample.items[0], unitPrice: max, amount: max }],
+      discount: null,
+      subtotal: max,
+      total: max,
+    }),
+    null,
+  );
+  assert.equal(pdfText(pdf).split('$ 999.999.999.999,99').length - 1, 3);
+  assert.equal(pages(pdf), 1);
 });
