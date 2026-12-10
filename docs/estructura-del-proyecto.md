@@ -134,6 +134,10 @@ TS-45 conecta las decisiones de presupuestos con la ficha de OT. La conversión 
 
 TS-46 agrega `estimates/pages/EstimateVersionsPage.tsx` para consultar las copias emitidas. Las revisiones reutilizan el editor de presupuestos y guardan cabecera e ítems con el endpoint de emisión de versiones.
 
+TS-59 conecta el historial de Vehículos con `work-orders/work-order-history.reader.ts`, que se registra como `VEHICLE_HISTORY_READER` sin importar `WorkOrdersModule`. El historial de Clientes usa `work-orders/work-order-customer-history.reader.ts` y `estimates/estimate-customer-history.reader.ts` del mismo modo. Agrega `backend/src/modules/search/`, que reutiliza las consultas de Clientes, Vehículos y OT, y `backend/src/modules/audit/` con la tabla `evento_auditoria`. Los módulos de cobros y catálogo importarán `AuditModule` para registrar sus cambios. Las decisiones están en `docs/decisiones/0007-historial-busqueda-auditoria.md`.
+
+TS-60 agrega `frontend/src/features/search/` con **Buscar en el taller** y los filtros de fecha y mecánico en `work-orders/components/WorkOrderFilters.tsx`. La etiqueta de estado de la OT tiene sus estilos en `work-orders/styles/status-badge.css` porque también la usa la ficha de Vehículos.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

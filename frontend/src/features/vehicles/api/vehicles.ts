@@ -1,4 +1,5 @@
 import { request } from '../../../shared/api/http';
+import type { WorkOrderStatus } from '../../work-orders/api/work-orders';
 
 export type Vehicle = {
   id: string;
@@ -17,8 +18,11 @@ export type VehicleChanges = Pick<
   'plate' | 'brand' | 'model' | 'year' | 'vin' | 'mileage'
 >;
 
+// HIS-02 · OT del vehículo, también las de titulares anteriores.
 export type VehicleRepair = {
   id: string;
+  number: string;
+  status: WorkOrderStatus;
   customerId: string;
   receivedAt: string;
   mileage: number;

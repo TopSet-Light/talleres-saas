@@ -54,12 +54,30 @@ function validation(fields: Record<string, string>) {
   });
 }
 
-function receivedDate(value: string | undefined, field: string) {
+// Argentina usa UTC−3 todo el año, sin horario de verano.
+const WORKSHOP_UTC_OFFSET = '-03:00';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * HIS-05 · El filtro usa la fecha de ingreso de la OT. Una fecha de calendario (`YYYY-MM-DD`)
+ * abarca el día completo en Argentina: `receivedFrom` desde las 00:00 y `receivedTo` hasta el
+ * final de ese día. Una fecha con hora se usa tal cual.
+ */
+function receivedDate(
+  value: string | undefined,
+  field: string,
+  bound: 'from' | 'to',
+) {
   if (value === undefined) return undefined;
-  const date = new Date(value);
+  const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(
+    calendarDay ? `${value}T00:00:00${WORKSHOP_UTC_OFFSET}` : value,
+  );
   if (!Number.isFinite(date.getTime()))
     throw validation({ [field]: 'Ingresá una fecha válida.' });
-  return date;
+  return calendarDay && bound === 'to'
+    ? new Date(date.getTime() + DAY_MS - 1)
+    : date;
 }
 
 /**
@@ -74,8 +92,17 @@ export class WorkOrderManagementService {
   /** OT-07. Órdenes que el usuario puede ver, con su estado actual. */
   async list(access: Access, query: ListWorkOrdersQuery) {
     const limit = query.limit ?? BOARD_LIMIT;
-    const receivedFrom = receivedDate(query.receivedFrom, 'receivedFrom');
-    const receivedTo = receivedDate(query.receivedTo, 'receivedTo');
+    const receivedFrom = receivedDate(
+      query.receivedFrom,
+      'receivedFrom',
+      'from',
+    );
+    const receivedTo = receivedDate(query.receivedTo, 'receivedTo', 'to');
+    if (receivedFrom && receivedTo && receivedFrom > receivedTo) {
+      throw validation({
+        receivedTo: 'La fecha final no puede ser anterior a la inicial.',
+      });
+    }
     const where: Prisma.WorkOrderWhereInput = {
       workshopId: access.workshopId,
       status: {
@@ -120,6 +147,58 @@ export class WorkOrderManagementService {
       // Hay más órdenes que el límite: el frontend puede filtrar o pedir un límite mayor.
       truncated: rows.length > limit,
     };
+  }
+
+  /**
+   * HIS-01 · OT por número. Acepta el número visible completo o parcial («OT-0042», «0042»),
+   * el correlativo solo («42») o el prefijo con el correlativo sin ceros («OT-42»). Una patente
+   * como «ABC123» no coincide con la OT 123 salvo que el prefijo del taller sea «ABC».
+   */
+  /**
+   * HIS-01 · OT por número, o de los clientes y vehículos que ya coincidieron con la búsqueda
+   * (`related`), para que buscar «Sofía» o una patente también muestre sus órdenes.
+   */
+  async searchByNumber(
+    access: Access,
+    text: string,
+    limit: number,
+    related: { customerIds?: string[]; vehicleIds?: string[] } = {},
+  ) {
+    const query = text.trim();
+    const prefixed = /^([A-Za-z]+)[-\s]*(\d{1,9})$/.exec(query);
+    const byNumber: Prisma.WorkOrderWhereInput[] = [
+      { number: { contains: query, mode: 'insensitive' } },
+    ];
+    if (/^\d{1,9}$/.test(query)) byNumber.push({ sequence: Number(query) });
+    if (prefixed) {
+      byNumber.push({
+        sequence: Number(prefixed[2]),
+        number: { startsWith: prefixed[1], mode: 'insensitive' },
+      });
+    }
+    if (related.customerIds?.length)
+      byNumber.push({ customerId: { in: related.customerIds } });
+    if (related.vehicleIds?.length)
+      byNumber.push({ vehicleId: { in: related.vehicleIds } });
+    const rows = await this.prisma.workOrder.findMany({
+      where: {
+        workshopId: access.workshopId,
+        AND: [visibleTo(access), { OR: byNumber }],
+      },
+      orderBy: [{ sequence: 'desc' }],
+      take: limit,
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        receivedAt: true,
+        vehicle: {
+          select: { id: true, plate: true, brand: true, model: true },
+        },
+        customer: { select: { id: true, name: true, phone: true } },
+      },
+    });
+    return rows;
   }
 
   async listMechanics(access: Access) {

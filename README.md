@@ -22,6 +22,8 @@ TS-37 conecta el tablero Kanban con la ficha operativa en escritorio y móvil (O
 
 TS-39 incorpora en la ficha de la OT el checklist, la entrega estimada, las fotos, la confirmación de cancelación y las acciones del PDF (OT-09 a OT-11 y OT-14 a OT-15).
 
+TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT reales, agregan la búsqueda global por patente, cliente o número de OT, y los filtros del tablero por fecha de ingreso, estado y mecánico. También incorporan la base de auditoría de precios y cobros (EP-10, HIS-01 a HIS-05). Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -58,6 +60,7 @@ frontend/
     features/auth/        # Registro, login, verificación e invitación
     features/customers/   # Listado, ficha, vehículos asociados y formulario
     features/vehicles/    # Búsqueda, ficha, historial y formularios de vehículos
+    features/search/      # Buscar en el taller
     features/users/       # Gestión de empleados e invitaciones
     features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
@@ -76,6 +79,8 @@ backend/
     modules/customers/    # Clientes y consulta de vehículos asociados
     modules/vehicles/     # Alta, edición, búsqueda e historial de vehículos
     modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
+    modules/search/       # Búsqueda global de vehículos, clientes y OT
+    modules/audit/        # Eventos de auditoría de precios y cobros
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
   test/integration/       # Datos y acceso HTTP contra PostgreSQL real
   prisma/schema.prisma    # Taller, usuarios, acceso, cliente, vehículo y titularidad
@@ -392,7 +397,7 @@ Las rutas usan la sesión para resolver el taller. Dueño/Administrador, Recepci
 ### Archivado, historial y duplicados · TS-28
 
 - **Archivar.** `PATCH /api/customers/:id/archive` no requiere cuerpo y devuelve 200 con la ficha y `active: false`. Repetir el pedido devuelve la ficha archivada. Dueño/Administrador y Recepción pueden archivar. Los usuarios con permiso de lectura pueden seguir consultando la ficha, su historial y sus vehículos. El frontend puede mostrar «Archivado» cuando `active` sea `false`.
-- **Consultar historial.** `GET /api/customers/:id/history` devuelve 200 con `customerId` y las categorías `workOrders`, `estimates` y `payments`. Actualmente las tres devuelven `{ "status": "unavailable" }`. Al integrar cada módulo, una categoría consultable devolverá `{ "status": "available", "items": [...] }` y usará `items: []` si el cliente no tiene operaciones en esa categoría. Cada integración deberá aplicar los permisos de lectura del módulo correspondiente.
+- **Consultar historial.** `GET /api/customers/:id/history` devuelve 200 con `customerId` y las categorías `workOrders`, `estimates` y `payments`. Una categoría integrada devuelve `{ "status": "available", "items": [...] }`, con `items: []` si el cliente no tiene operaciones. Si el rol no puede leerla, devuelve `{ "status": "restricted" }`, y mientras el módulo no exista, `{ "status": "unavailable" }`. Desde TS-59, `workOrders` y `estimates` están integradas y `payments` sigue sin módulo. Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
 - **Advertir posibles duplicados.** El alta y la edición conservan sus respuestas 201 y 200. Si hay coincidencias, la ficha devuelta incluye `warnings: [{ code: 'POSSIBLE_DUPLICATE', matches: [...] }]`. Cada coincidencia trae `id`, `name`, `active` y `matchedFields` con los campos coincidentes. El guardado ya se realizó cuando llega la advertencia. Cada ficha conserva su propio identificador.
 
 La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo sin separadores y el email completo sin distinguir mayúsculas ni espacios exteriores. Basta que coincida uno de esos campos. Los documentos y emails vacíos se omiten. En una edición se compara la ficha resultante con las demás, incluidas las archivadas, dentro del mismo taller. Una ficha inexistente o ajena devuelve 404 en archivado e historial.
@@ -455,9 +460,9 @@ docker compose run --rm --no-deps api pnpm db:migrate
 docker compose up -d --no-deps api
 ```
 
-Mientras EP-04 esté pendiente, `workOrders` devuelve `{ "status": "unavailable" }`. Con el lector de Órdenes integrado, devolverá `{ "status": "available", "items": [...] }`, con `items: []` cuando no haya historial. Cada ítem contiene el ID de la OT en `id`, el cliente registrado al ingreso en `customerId`, la fecha ISO de ingreso en `receivedAt` y la lectura de ese ingreso en `mileage`. El lector recibe el contexto de acceso y el ID del vehículo, y debe filtrar por ambos.
+Desde TS-59, `workOrders` devuelve `{ "status": "available", "items": [...] }`, con `items: []` cuando el vehículo no tiene OT. Cada ítem contiene el ID de la OT en `id`, el número visible en `number`, el estado actual en `status`, el cliente registrado al ingreso en `customerId`, la fecha ISO de ingreso en `receivedAt` y la lectura de ese ingreso en `mileage`. Las OT se ordenan de la más reciente a la más antigua e incluyen las de titulares anteriores. El Mecánico ve solo sus órdenes y las que no tienen mecánico.
 
-TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. Los lectores de historial de clientes y vehículos quedan pendientes de integración.
+TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la OT con la misma lectura. El historial de Clientes también se conecta en TS-59 (`CUSTOMER_HISTORY_READERS`).
 
 ## Ingreso y ficha de órdenes de trabajo
 
@@ -532,7 +537,7 @@ Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuari
 
 - `status`: lista separada por comas. Si se omite, devuelve los seis estados activos.
 - `mechanicId`: UUID de un mecánico, o `unassigned` para las órdenes sin mecánico.
-- `receivedFrom` y `receivedTo`: fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`.
+- `receivedFrom` y `receivedTo`: fecha de ingreso, como fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`. Una fecha de calendario abarca el día completo en hora argentina (TS-59). Un rango invertido responde 400 con `fields.receivedTo`.
 - `limit`: entre 1 y 500. Por defecto, 200.
 
 Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }`, `customer { id, name, phone }` y `allowedTransitions` para el rol de la sesión. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
@@ -816,6 +821,24 @@ Desde la ficha de un borrador, **Marcar como enviado** pide confirmar la emisió
 Dueño y Recepción pueden abrir **Ver versiones** desde la ficha de un presupuesto emitido. El historial identifica la copia vigente y la aceptada. Cada versión se consulta en solo lectura con sus conceptos, importes, condiciones, vigencia original y PDF. La ficha muestra el vencimiento guardado y, cuando corresponde, la fecha de aceptación.
 
 En Borrador, la vigencia se actualiza en el editor. En Enviado, **Emitir nueva versión** parte de la cotización vigente y permite ajustar la fecha de vencimiento y el resto de la cotización. Un Enviado vencido también se puede revisar. Si la API detecta una versión más reciente, el editor conserva lo ingresado e indica volver a la última emisión antes de continuar.
+
+## Historial, búsqueda y auditoría (TS-59 y TS-60)
+
+EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y auditoría](docs/decisiones/0007-historial-busqueda-auditoria.md).
+
+**En la aplicación.** La ficha del cliente muestra sus OT y presupuestos con número, estado y enlace a cada ficha. La ficha del vehículo lista sus reparaciones con el número, el estado, la fecha, el kilometraje y el cliente registrado en cada ingreso, y cada número abre la OT. El historial de la OT muestra la transición, la fecha y el autor de cada cambio. La búsqueda de Inicio, o **Buscar** en el menú móvil, abre **Buscar en el taller** (`/buscar?q=…`). Cada resultado indica si es un vehículo, una OT o un cliente y abre su ficha. En **Órdenes**, los filtros **Ingreso desde**, **Ingreso hasta** y **Mecánico** se combinan con el de estado, y **Quitar filtros** vuelve a la vista completa. El filtro de mecánico aparece para quienes pueden asignar mecánicos.
+
+| Método y ruta           | Permiso           | Resultado                                                                                                      |
+| ----------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /api/search?q=...` | `workOrders.read` | 200 con `{ query, vehicles, customers, workOrders }`. Cada grupo es `{ items, truncated }`, con hasta 8 ítems. |
+| `GET /api/audit-events` | `audit.read`      | 200 con `{ items, nextCursor }`, del evento más reciente al más antiguo. Solo Dueño/Administrador.             |
+
+- **Historial del cliente.** `GET /api/customers/:id/history` devuelve en `workOrders` las OT donde el cliente figuraba como titular al ingreso, incluso si después vendió el vehículo: `{ id, number, status, date, vehicle }`, con `date` en la fecha de ingreso y `vehicle { brand, model, plate }`. El Mecánico ve solo sus OT y las que no tienen mecánico. `estimates` lista los presupuestos dirigidos a la ficha: `{ id, number, status, date, amount, vehicle, title? }`, con `amount` como texto decimal; `vehicle` es `null` y `title` trae la descripción libre cuando el presupuesto no tiene un vehículo registrado. Solo Dueño/Administrador y Recepción (`estimates.manage`) los consultan; para el Mecánico la categoría es `restricted`.
+- **Búsqueda.** `q` requiere entre 2 y 160 caracteres, salvo un correlativo de OT de un dígito (`7`). Los vehículos coinciden por patente o VIN, como en `GET /api/vehicles`, y además por marca y modelo (cada palabra en alguno de los dos: `toyota hilux`). Los clientes usan la búsqueda de `GET /api/customers`, que desde TS-59 no distingue tildes ni mayúsculas en el nombre (`sofia` encuentra «Sofía»), y devuelven el resumen. Las OT coinciden por número visible (`OT-0042`), correlativo (`42`) o prefijo y correlativo (`OT-42`), y también aparecen las OT de los clientes y vehículos encontrados. Devuelven `id`, `number`, `status`, `receivedAt`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. El Mecánico solo encuentra sus OT y las que no tienen mecánico.
+- **Auditoría.** `limit` va de 1 a 100 (50 por defecto). `before` recibe el `nextCursor` de la página anterior. También se puede filtrar por `entityType` (`payment` o `product`) y `entityId`. Cada evento trae `id`, `action`, `entityType`, `entityId`, `reference`, `changes` (`{ campo: { from, to } }`), `details`, `createdAt` y `user { id, name }`.
+- Los módulos de cobros y precios registran los eventos con `AuditService.record(tx, access, evento)` dentro de la transacción de la operación, así una operación fallida no deja evento. La tabla `evento_auditoria` solo admite altas: un trigger rechaza modificaciones y borrados. TS-59 deja la base lista. Los eventos se registrarán cuando existan los cobros (TS-47 y TS-49) y el catálogo (TS-51).
+
+Aplicá la migración `202612100005_audit_events` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar la auditoría.
 
 ## CI y pull requests en GitHub
 

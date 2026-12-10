@@ -1,0 +1,92 @@
+/* HIS-01 · Buscar en el taller. */
+.search-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 16px;
+}
+
+.search-toolbar span {
+  margin: 0 8px;
+}
+
+.search-heading :is(h1, p) {
+  margin: 0;
+}
+
+.search-heading {
+  display: grid;
+  gap: 4px;
+}
+
+.search-tools {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.search-tools .field {
+  margin: 0;
+}
+
+.search-tools input {
+  width: 100%;
+}
+
+.search-kind,
+.search-tools .field-error {
+  grid-column: 1 / -1;
+}
+
+.search-tools .field-error {
+  margin: 0;
+}
+
+.search-table {
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  background: white;
+  overflow-x: auto;
+}
+
+.search-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.search-table :is(th, td) {
+  padding: 12px 14px;
+  border-top: 1px solid var(--taller-line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* El tipo («Vehículo», «Cliente») no se corta en mitad de la palabra. */
+.search-table tbody th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.search-table thead th {
+  border-top: 0;
+  font-size: 12px;
+}
+
+@media (min-width: 900px) {
+  .search-page {
+    padding: 24px 32px;
+  }
+
+  .search-tools {
+    grid-template-columns: minmax(0, 420px) auto auto;
+    justify-content: start;
+  }
+
+  .search-kind {
+    grid-column: auto;
+    margin-left: auto;
+  }
+}

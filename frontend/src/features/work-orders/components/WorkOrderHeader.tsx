@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useMe } from '../../auth/providers/session';
 import type { WorkOrderStatus } from '../api/work-orders';
 import { statusLabels } from '../lib/status';
+import '../styles/status-badge.css';
 
 export function WorkOrderHeader({
   title,

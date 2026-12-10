@@ -11,6 +11,7 @@ import { CustomerBack } from '../components/CustomerBack';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
 import { useQuery } from '../../../shared/api/useQuery';
+import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
 import { Modal } from '../../../shared/ui/Modal';
@@ -37,6 +38,7 @@ export function CustomersPage() {
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
   const { result, retry } = useQuery(listCustomers, query.trim(), 250);
   const input = useRef<HTMLInputElement>(null);
+  const searchText = useSearchDraft(query, (text) => setFilter('q', text));
 
   useEffect(() => {
     if (hash === '#buscar-clientes') input.current?.focus();
@@ -92,10 +94,11 @@ export function CustomersPage() {
             id="buscar-clientes"
             ref={input}
             type="search"
-            value={query}
+            value={searchText.value}
             maxLength={160}
             placeholder={SEARCH_LABEL}
-            onChange={(event) => setFilter('q', event.target.value)}
+            autoComplete="off"
+            onChange={(event) => searchText.onChange(event.target.value)}
           />
         </label>
         <label

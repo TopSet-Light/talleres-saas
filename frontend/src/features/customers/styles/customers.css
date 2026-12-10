@@ -447,6 +447,11 @@
 }
 
 @media (min-width: 900px) {
+  /* El nombre abre la ficha con su historial: se ve como enlace. */
+  .customer-result-name a {
+    color: #1d4ed8;
+  }
+
   .workspace-customers .home-sidebar-account {
     gap: 4px;
     padding: 12px 10px;

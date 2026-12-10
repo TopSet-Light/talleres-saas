@@ -40,25 +40,35 @@ type DuplicateMatch = Pick<CustomerProfile, 'id' | 'name' | 'active'> & {
 };
 
 export const CUSTOMER_HISTORY_READERS = Symbol('CUSTOMER_HISTORY_READERS');
-type HistoryReader = (
+/** Devuelve `null` cuando el rol no puede leer esa categoría. */
+export type CustomerHistoryReader = (
   access: Access,
   customerId: string,
-) => Promise<readonly object[]>;
+) => Promise<readonly object[] | null>;
 export type CustomerHistoryReaders = Partial<
-  Record<'workOrders' | 'estimates' | 'payments', HistoryReader>
+  Record<'workOrders' | 'estimates' | 'payments', CustomerHistoryReader>
 >;
 
 async function readHistory(
-  reader: HistoryReader | undefined,
+  reader: CustomerHistoryReader | undefined,
   access: Access,
   customerId: string,
 ) {
   if (!reader) return { status: 'unavailable' } as const;
-  return {
-    status: 'available',
-    items: await reader(access, customerId),
-  } as const;
+  const items = await reader(access, customerId);
+  if (!items) return { status: 'restricted' } as const;
+  return { status: 'available', items } as const;
 }
+
+// Búsqueda sin distinguir tildes ni mayúsculas: «sofia» encuentra «Sofía».
+const ACCENTED = 'áàäâãéèëêíìïîóòöôõúùüûñç';
+const PLAIN = 'aaaaaeeeeiiiiooooouuuunc';
+const fold = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC');
 
 function customerNotFound() {
   return new NotFoundException({
@@ -93,17 +103,19 @@ export class CustomersService {
     );
   }
 
-  list({ workshopId }: Access, query?: string) {
+  /** `limit` acota el resultado para la búsqueda global (HIS-01); sin él, lista todo. */
+  list({ workshopId }: Access, query?: string, limit?: number) {
     if (!query) {
       return this.prisma.customer.findMany({
         where: { workshopId },
         select: summary,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: limit,
       });
     }
 
     // Escapar los comodines de LIKE para buscar el texto literalmente.
-    const namePattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+    const namePattern = `%${fold(query).replace(/[\\%_]/g, '\\$&')}%`;
     const digits = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
     const numberPattern = `%${digits}%`;
     // También encuentra teléfonos y documentos guardados con formato en registros previos.
@@ -116,8 +128,9 @@ export class CustomersService {
       SELECT id, type, name, phone, dni_cuit AS "taxId", active
       FROM cliente
       WHERE taller_id = ${workshopId}::uuid
-        AND (name ILIKE ${namePattern} ${numberFilter})
+        AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
       ORDER BY name ASC, id ASC
+      ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
     `;
   }
 

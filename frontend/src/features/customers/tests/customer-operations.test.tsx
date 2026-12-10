@@ -113,6 +113,67 @@ it('muestra movimientos, categoría vacía y módulo aún no disponible en una f
   ).not.toBeInTheDocument();
 });
 
+it('HIS-02 · enlaza las OT y los presupuestos del cliente con su estado, e indica una categoría restringida', async () => {
+  mockCustomer({
+    [`GET ${path}/history`]: () =>
+      json(200, {
+        customerId: id,
+        workOrders: {
+          status: 'available',
+          items: [
+            {
+              id: 'orden-a',
+              number: 'OT-0042',
+              status: 'IN_REPAIR',
+              date: '2026-12-04T13:00:00.000Z',
+              vehicle: { brand: 'Fiat', model: 'Cronos', plate: 'AB123CD' },
+            },
+          ],
+        },
+        estimates: {
+          status: 'available',
+          items: [
+            {
+              id: 'presupuesto-a',
+              number: 'PRE-0007',
+              status: 'SENT',
+              date: '2026-12-01T13:00:00.000Z',
+              amount: '150000.50',
+            },
+          ],
+        },
+        payments: { status: 'unavailable' },
+      }),
+  });
+  renderAt(`/clientes/${id}`);
+  await screen.findByRole('region', { name: 'Historial' });
+  expect(
+    await historySection().findByRole('link', {
+      name: 'OT-0042 · Fiat Cronos · AB 123 CD',
+    }),
+  ).toHaveAttribute('href', '/ordenes/orden-a');
+  expect(historySection().getByText(/En reparación/)).toBeVisible();
+  expect(
+    historySection().getByRole('link', { name: 'PRE-0007' }),
+  ).toHaveAttribute('href', '/presupuestos/presupuesto-a');
+  expect(
+    historySection().getByText(/Enviado · \$\s?150\.000,50/),
+  ).toBeVisible();
+  cleanup();
+
+  mockCustomer({
+    [`GET ${path}/history`]: () =>
+      json(200, { ...unavailable, estimates: { status: 'restricted' } }),
+  });
+  renderAt(`/clientes/${id}`);
+  await screen.findByRole('region', { name: 'Historial' });
+  expect(
+    await historySection().findByText(
+      'Tu rol no tiene acceso a esta categoría.',
+    ),
+  ).toBeVisible();
+});
+
 it('distingue la falla del historial y reintenta sin perder la ficha ni los vehículos', async () => {
   let attempts = 0;
   mockCustomer({

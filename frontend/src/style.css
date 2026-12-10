@@ -711,6 +711,10 @@ main.home-page {
     font-weight: 500;
     letter-spacing: 0;
   }
+  /* El formulario de búsqueda no altera la disposición de la barra. */
+  .home-toolbar form {
+    display: contents;
+  }
   .home-search {
     display: flex;
     align-items: center;
@@ -722,9 +726,19 @@ main.home-page {
     color: #64748b;
   }
   .home-search input {
+    flex: 1;
+    min-width: 0;
     min-height: 38px;
     background: none;
     border: 0;
+  }
+  /* El foco marca el buscador completo, con el ícono incluido. */
+  .home-search input:focus-visible {
+    outline: none;
+  }
+  .home-search:focus-within {
+    outline: 3px solid #60a5fa;
+    outline-offset: 1px;
   }
   .home-content {
     gap: 22px;

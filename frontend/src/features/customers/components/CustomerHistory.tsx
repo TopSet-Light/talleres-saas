@@ -1,19 +1,42 @@
+import { Link } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
+import { estimateStatuses } from '../../estimates/lib/format';
+import { statusLabels } from '../../work-orders/lib/status';
+import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
 import { getCustomerHistory, type HistoryOperation } from '../api/customers';
 import { useQuery } from '../../../shared/api/useQuery';
 
-const categories = [
+type Category = {
+  key: 'workOrders' | 'estimates' | 'payments';
+  label: string;
+  itemLabel: string;
+  /** Ruta de la ficha de cada operación, cuando el módulo la tiene. */
+  path?: (id: string) => string;
+  statuses?: Readonly<Record<string, string>>;
+};
+
+const categories: readonly Category[] = [
   {
     key: 'workOrders',
     label: 'Órdenes de trabajo',
     itemLabel: 'Orden de trabajo',
+    path: (id) => `/ordenes/${encodeURIComponent(id)}`,
+    statuses: statusLabels,
   },
-  { key: 'estimates', label: 'Presupuestos', itemLabel: 'Presupuesto' },
+  {
+    key: 'estimates',
+    label: 'Presupuestos',
+    itemLabel: 'Presupuesto',
+    path: (id) => `/presupuestos/${encodeURIComponent(id)}`,
+    statuses: estimateStatuses,
+  },
   { key: 'payments', label: 'Pagos', itemLabel: 'Pago' },
-] as const;
+];
 
 const dateFormat = new Intl.DateTimeFormat('es-AR', {
-  dateStyle: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
   timeZone: 'America/Argentina/Buenos_Aires',
 });
 const amountFormat = new Intl.NumberFormat('es-AR', {
@@ -23,13 +46,16 @@ const amountFormat = new Intl.NumberFormat('es-AR', {
 
 function HistoryRow({
   operation,
-  itemLabel,
+  category: { itemLabel, path, statuses },
 }: Readonly<{
   operation: HistoryOperation;
-  itemLabel: string;
+  category: Category;
 }>) {
-  const { number, title, description, status, amount, date, createdAt, id } =
+  const { number, description, status, amount, date, createdAt, id, vehicle } =
     operation;
+  const title =
+    operation.title ??
+    (vehicle && `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`);
   const when = date ?? createdAt;
   const parsedDate =
     when &&
@@ -37,18 +63,19 @@ function HistoryRow({
   const validDate = parsedDate && Number.isFinite(parsedDate.getTime());
   const amountValue =
     amount != null && String(amount).trim() ? Number(amount) : Number.NaN;
+  const name =
+    [number, title].filter(Boolean).join(' · ') ||
+    [itemLabel, id].filter(Boolean).join(' · ');
+  const statusLabel = (status && statuses?.[status]) ?? status;
   return (
     <li>
-      <strong>
-        {[number, title].filter(Boolean).join(' · ') ||
-          [itemLabel, id].filter(Boolean).join(' · ')}
-      </strong>
+      <strong>{id && path ? <Link to={path(id)}>{name}</Link> : name}</strong>
       {description && <p>{description}</p>}
       {(validDate || status || Number.isFinite(amountValue)) && (
         <p>
           {[
             validDate && dateFormat.format(parsedDate),
-            status,
+            statusLabel,
             Number.isFinite(amountValue) && amountFormat.format(amountValue),
           ]
             .filter(Boolean)
@@ -79,12 +106,15 @@ export function CustomerHistory({ id }: Readonly<{ id: string }>) {
         </div>
       )}
       {result.status !== 'loading' &&
-        categories.map(({ key, label, itemLabel }) => {
+        categories.map((categoryInfo) => {
+          const { key, label } = categoryInfo;
           const category =
             result.status === 'success' ? result.data?.[key] : undefined;
           let content;
           if (category?.status === 'unavailable') {
             content = <p>Módulo aún no disponible.</p>;
+          } else if (category?.status === 'restricted') {
+            content = <p>Tu rol no tiene acceso a esta categoría.</p>;
           } else if (
             category?.status !== 'available' ||
             !Array.isArray(category.items)
@@ -99,7 +129,7 @@ export function CustomerHistory({ id }: Readonly<{ id: string }>) {
                   <HistoryRow
                     key={operation.id ?? index}
                     operation={operation}
-                    itemLabel={itemLabel}
+                    category={categoryInfo}
                   />
                 ))}
               </ul>
