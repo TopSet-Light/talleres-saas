@@ -126,6 +126,8 @@ TS-41 incorpora `backend/src/modules/estimates/` y las tablas `presupuesto`, `it
 
 TS-42 suma al mismo módulo la aceptación, el rechazo, la conversión en OT y el alta desde una OT. La conversión usa `WorkOrdersService.create` dentro de la transacción del presupuesto: `work-orders/` exporta ese servicio y no depende de `estimates/`. Las decisiones están en `docs/decisiones/0006-estados-presupuesto-ot.md`.
 
+TS-43 agrega emisión y consulta de versiones en `estimates.service.ts`, y rediseña el PDF comercial en `estimate-pdf.ts`. La migración `202612100004_estimate_revisions` mantiene la protección de los ítems y de las copias emitidas durante la revisión. El contrato está en [Versiones y vencimiento](../README.md#versiones-y-vencimiento-ts-43).
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

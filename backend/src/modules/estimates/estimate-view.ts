@@ -6,12 +6,13 @@ import type {
   Prisma,
 } from '@prisma/client';
 
-const person = {
+export const person = {
   select: { userId: true, user: { select: { name: true } } },
 } as const;
 
-const toPerson = (member: { userId: string; user: { name: string } } | null) =>
-  member ? { id: member.userId, name: member.user.name } : null;
+export const toPerson = (
+  member: { userId: string; user: { name: string } } | null,
+) => (member ? { id: member.userId, name: member.user.name } : null);
 
 /** Fecha sin hora (columna DATE) como «AAAA-MM-DD». */
 export const toDateOnly = (date: Date) => date.toISOString().slice(0, 10);
@@ -156,6 +157,9 @@ export interface EstimateContent {
     taxId: string | null;
   };
   vehicle: string | null;
+  // Las primeras copias emitidas todavía no guardaban los IDs de las referencias.
+  customerId?: string | null;
+  vehicleId?: string | null;
   items: {
     type: EstimateItemType;
     description: string;
@@ -183,4 +187,11 @@ export const notEditable = () =>
     statusCode: 409,
     code: 'ESTIMATE_NOT_EDITABLE',
     message: 'Solo se puede modificar un presupuesto en Borrador.',
+  });
+
+export const estimateVersionNotFound = () =>
+  new NotFoundException({
+    statusCode: 404,
+    code: 'ESTIMATE_VERSION_NOT_FOUND',
+    message: 'No se encontró la versión del presupuesto.',
   });

@@ -186,9 +186,12 @@ Con Node y pnpm en el anfitrión, ejecutá desde la raíz:
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm --filter backend generate
 pnpm lint
 pnpm format:check
 ```
+
+Volvé a ejecutar `pnpm --filter backend generate` después de cambiar de rama o actualizar el código si cambió `backend/prisma/schema.prisma`. Esto sincroniza los tipos de `@prisma/client` que lee el editor. El comando solo genera archivos locales y funciona sin conexión a PostgreSQL. `pnpm build` ya incluye este paso.
 
 ESLint revisa JavaScript y TypeScript en ambos paquetes, incluidas las reglas
 de Hooks en React. `pnpm format:check` comprueba el formato de los archivos que
@@ -690,7 +693,7 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 
 **Importes**. Todos viajan como **texto decimal** con punto, para no perder centavos: `"190500.00"`. La ficha incluye `subtotal`, `discountAmount` y `total`. Cada ítem trae `amount = quantity × unitPrice`, redondeado a centavos. El porcentaje de descuento se redondea a centavos.
 
-**Ficha**: `id`, `number`, `status` (`DRAFT`, `SENT`, `ACCEPTED` o `REJECTED`), `customer` o `contact`, `vehicle` o `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, `1` una vez enviado).
+**Ficha**: `id`, `number`, `status` (`DRAFT`, `SENT`, `ACCEPTED` o `REJECTED`), `customer` o `contact`, `vehicle` o `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, número de la copia vigente una vez enviado).
 
 **Listado**. Filtros en la query:
 
@@ -702,7 +705,7 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 
 Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `vehicleDescription`, `total`, `validUntil`, `createdAt`, `updatedAt` y `sentAt`.
 
-**Envío** (`POST /:id/send`). Congela el contenido del PDF como versión 1. Desde ese momento los ítems y datos no se editan, y el PDF sale siempre de esa copia aunque cambien el cliente o el taller.
+**Envío** (`POST /:id/send`). Congela el contenido del PDF como versión 1. El PDF de un presupuesto emitido usa la última copia congelada. Para cambiar un Enviado, emití una nueva versión con el flujo de TS-43.
 
 **PDF**. Abrilo en una pestaña o con un enlace `download`; usa la cookie de sesión. En Borrador muestra los datos actuales con la marca «Borrador». Descargarlo no cambia el estado.
 
@@ -727,7 +730,7 @@ TS-42 cubre PRE-06 a PRE-08, solo en el backend. Las reglas están en [0006 · E
 | `POST /api/estimates/:id/work-order`  | Ficha de la OT: 201 si se creó, 200 si ya existía. Solo para presupuestos aceptados.    |
 | `POST /api/estimates/from-work-order` | 201 con un Borrador nuevo, con el cliente y el vehículo de la OT.                       |
 
-**Transiciones**: Borrador → Enviado → Aceptado o Rechazado. Aceptado y Rechazado son finales. Para cambiar precios después de enviar, se crea otro presupuesto.
+**Transiciones**: Borrador → Enviado → Aceptado o Rechazado. Aceptado y Rechazado son finales. Para cambiar precios de un Enviado, emití una nueva versión (TS-43).
 
 - Aceptar exige la versión vigente (`version` de la ficha). Si no coincide: 409 `ESTIMATE_VERSION_MISMATCH`, con la versión vigente en `version`.
 - Un presupuesto vencido no se acepta: 409 `ESTIMATE_EXPIRED`. Sí se puede rechazar.
@@ -744,7 +747,7 @@ TS-42 cubre PRE-06 a PRE-08, solo en el backend. Las reglas están en [0006 · E
 }
 ```
 
-- Si el presupuesto tiene cliente o vehículo registrados, se usan esos: se pueden omitir, y mandar otros responde 400 en `fields.customerId` o `fields.vehicleId`.
+- Si la versión aceptada tiene cliente o vehículo registrados, se usan esos: se pueden omitir, y mandar otros responde 400 en `fields.customerId` o `fields.vehicleId`.
 - Si es de un contacto o de un vehículo descripto a mano, hay que elegir uno existente (`customerId`, `vehicleId`) o mandar los datos del nuevo. Conviene precargar el formulario con el contacto y la descripción del presupuesto.
 - La OT no copia ítems ni precios: el consumo real se carga en la OT. Aceptar o convertir no toca stock.
 - Un reintento o una solicitud simultánea devuelve la misma OT con 200, aunque el cuerpo sea distinto.
@@ -771,6 +774,25 @@ Las filas del listado suman `sourceWorkOrderId` y `workOrderId`.
 **Ficha de la OT** (`GET /api/work-orders/:id`): suma `estimate`, `{ id, number }` del presupuesto que la originó, o `null`. No incluye importes porque el Mecánico también ve la ficha.
 
 Antes de usar estas rutas, aplicá las migraciones `202612100002_estimate_statuses` y `202612100003_estimate_decisions`.
+
+### Versiones y vencimiento (TS-43)
+
+PRE-09 y PRE-10 conservan el contenido comercial de cada emisión bajo el mismo número de presupuesto. Las rutas requieren `estimates.manage` (Dueño y Recepción) y filtran por el taller de la sesión.
+
+| Método y ruta                                  | Resultado                                                                                                                                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/estimates/:id/versions`             | 201 con la ficha `SENT` y la nueva versión vigente.                                                                                                  |
+| `GET /api/estimates/:id/versions`              | 200 con `{ items, acceptedVersion }`. Cada elemento trae `version`, `issuedAt`, `issuedBy` y `acceptedAt`. El orden es del más nuevo al más antiguo. |
+| `GET /api/estimates/:id/versions/:version`     | 200 con `{ content, issuedBy, acceptedAt }`. `content` incluye vigencia, condiciones, ítems e importes de esa emisión.                               |
+| `GET /api/estimates/:id/versions/:version/pdf` | 200 con el PDF privado de esa versión, con nombre `presupuesto-PRE-0001-v1.pdf`.                                                                     |
+
+Para emitir una revisión, enviá la misma cabecera completa de `PUT /api/estimates/:id` más `version` (la vigente que se está reemplazando) e `items` (entre 1 y 200 líneas con el mismo formato que el alta de ítems). La API recalcula los importes y emite la copia en una transacción. Un `409 ESTIMATE_VERSION_MISMATCH` indica que hay que volver a cargar la versión vigente. Revisar un presupuesto en otro estado devuelve `409 ESTIMATE_NOT_REVISABLE`.
+
+La revisión se admite en Enviado, incluso si venció. La nueva vigencia debe ser hoy o posterior. La aceptación requiere la última versión emitida y se permite hasta el final de `validUntil` en Argentina. La API registra `acceptedAt` en el momento de la aceptación y devuelve esa fecha al consultar la versión aceptada. La conversión a OT usa las referencias de esa versión.
+
+El PDF A4 sigue el [diseño de presupuesto comercial de Figma](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=53-179). Muestra el logo del taller o su inicial, las fechas, los conceptos y los importes en ARS. Incluye datos de contacto, condiciones y observaciones cuando están disponibles. El PDF histórico conserva el contenido comercial de la emisión y muestra el logo actual del taller.
+
+Aplicá la migración `202612100004_estimate_revisions` antes de habilitar las revisiones.
 
 ## CI y pull requests en GitHub
 

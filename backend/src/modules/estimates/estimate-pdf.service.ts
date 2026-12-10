@@ -12,12 +12,16 @@ export class EstimatePdfService {
     private readonly settings: WorkshopSettingsService,
   ) {}
 
-  async render(access: Access, id: string) {
-    const content = await this.estimates.pdfContent(access, id);
+  async render(access: Access, id: string, version?: number) {
+    const content =
+      version === undefined
+        ? await this.estimates.pdfContent(access, id)
+        : (await this.estimates.getVersion(access, id, version)).content;
+    const suffix = version === undefined ? '' : `-v${version}`;
     const logo = await this.settings.readLogoForPdf(access);
     return {
       content: await renderEstimatePdf(content, logo),
-      filename: `presupuesto-${content.number}.pdf`,
+      filename: `presupuesto-${content.number}${suffix}.pdf`,
     };
   }
 }

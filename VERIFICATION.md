@@ -462,3 +462,10 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - La compilación del frontend y sus 97 pruebas pasaron. Se verificó que el selector ofrezca solo la ficha activa cuando dos vehículos tienen la misma patente y que el enlace directo al ingreso de un vehículo archivado muestre el aviso.
 - En Edge, con el frontend compilado y una API simulada, se comprobó a 320, 390 y 1440 px que se pueda abrir Lista desde Tablero y gestionar el estado desde allí. Ambas vistas se ajustaron al ancho disponible y el texto «Sin órdenes» quedó dentro de su recuadro.
 - Pasaron 32 pruebas de backend y 127 de integración con PostgreSQL descartable. La prueba de archivado verifica que la API rechace un nuevo ingreso para la ficha archivada sin modificar su kilometraje ni su historial, y acepte el ingreso para la ficha activa con la misma patente.
+
+## TS-43 · Versiones y vencimiento de presupuestos · 10 de diciembre de 2026
+
+- Pasaron `pnpm build`, `pnpm lint` y `git diff --check` con Node 22.23.4 y pnpm 10.26.2. `pnpm test` aprobó 97 pruebas de frontend y 33 de backend.
+- Pasaron 128 pruebas de integración contra PostgreSQL 17.11 descartable. Incluyen el historial de dos emisiones, el acceso con Recepción y los rechazos para Mecánico y otro taller, la reversión de una revisión inválida, las revisiones simultáneas, el PDF histórico, el vencimiento, la aceptación de la versión vigente y la conversión a OT.
+- Se renderizó el PDF comercial con Poppler y se comparó con la sección 09 de Figma. Se revisaron el A4 de referencia, un documento de tres páginas con encabezados repetidos y el importe máximo sin cortes.
+- La migración `202612100004_estimate_revisions` se aplicó únicamente a bases descartables durante esta verificación.

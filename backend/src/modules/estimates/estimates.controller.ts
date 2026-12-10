@@ -25,10 +25,19 @@ import {
   EstimateItemDto,
   ListEstimatesQuery,
   RejectEstimateDto,
+  ReviseEstimateDto,
   UpdateEstimateDto,
 } from './dto';
 import { EstimatePdfService } from './estimate-pdf.service';
+import { estimateVersionNotFound } from './estimate-view';
 import { EstimatesService } from './estimates.service';
+
+function versionNumber(value: string) {
+  if (/^[1-9][0-9]{0,9}$/.test(value) && Number(value) <= 2147483647) {
+    return Number(value);
+  }
+  throw estimateVersionNotFound();
+}
 
 const uuid = () => new ParseUUIDPipe({ errorHttpStatusCode: 404 });
 
@@ -112,6 +121,32 @@ export class EstimatesController {
     return this.estimates.send(access, id);
   }
 
+  @Post(':id/versions')
+  revise(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: ReviseEstimateDto,
+  ) {
+    return this.estimates.revise(access, id, dto);
+  }
+
+  @Get(':id/versions')
+  listVersions(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+  ) {
+    return this.estimates.listVersions(access, id);
+  }
+
+  @Get(':id/versions/:version')
+  getVersion(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Param('version') version: string,
+  ) {
+    return this.estimates.getVersion(access, id, versionNumber(version));
+  }
+
   /** PRE-06 · El cliente acepta la copia emitida indicada. */
   @Post(':id/accept')
   @HttpCode(200)
@@ -161,7 +196,29 @@ export class EstimatesController {
     @CurrentAccess() access: Access,
     @Param('id', uuid()) id: string,
   ) {
-    const { content, filename } = await this.pdf.render(access, id);
+    return this.pdfFile(await this.pdf.render(access, id));
+  }
+
+  @Get(':id/versions/:version/pdf')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async readVersionPdf(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Param('version') version: string,
+  ) {
+    return this.pdfFile(
+      await this.pdf.render(access, id, versionNumber(version)),
+    );
+  }
+
+  private pdfFile({
+    content,
+    filename,
+  }: {
+    content: Buffer;
+    filename: string;
+  }) {
     return new StreamableFile(content, {
       type: 'application/pdf',
       disposition: `inline; filename="${filename}"`,

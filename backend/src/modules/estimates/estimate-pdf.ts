@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import type { EstimateItemType } from '@prisma/client';
 import { formatTaxId, printable } from '../../common/pdf-text';
@@ -10,16 +11,25 @@ export const ITEM_LABELS: Record<EstimateItemType, string> = {
   OTHER: 'Concepto libre',
 };
 
-const MARGIN = 50;
-const FOOTER = 36;
+const MARGIN = 36;
+const FOOTER = 55;
 const COLORS = {
-  text: '#111827',
-  muted: '#4b5563',
-  line: '#e5e7eb',
+  text: '#0f172a',
+  muted: '#475569',
+  line: '#e2e8f0',
   accent: '#1d4ed8',
-  header: '#111827',
-  panel: '#f3f4f6',
+  panel: '#f8fafc',
   total: '#dbeafe',
+  totalText: '#1e40af',
+};
+const TABLE_HEADER_HEIGHT = 27;
+const ROW_PADDING = 8;
+const AMOUNT_WIDTH = 119;
+const TOTALS_WIDTH = 236;
+const FONTS = {
+  regular: 'Inter-Regular',
+  semibold: 'Inter-SemiBold',
+  bold: 'Inter-Bold',
 };
 
 /** «2026-11-13» → «13/11/2026». */
@@ -45,7 +55,7 @@ export function renderEstimatePdf(
   const doc = new PDFDocument({
     size: 'A4',
     margins: {
-      top: MARGIN,
+      top: 35,
       left: MARGIN,
       right: MARGIN,
       bottom: MARGIN + FOOTER,
@@ -57,6 +67,12 @@ export function renderEstimatePdf(
       Creator: 'Tsgarage',
     },
   });
+  for (const font of Object.values(FONTS)) {
+    doc.registerFont(
+      font,
+      join(__dirname, '../../../assets/estimate-pdf', `${font}.ttf`),
+    );
+  }
   const chunks: Buffer[] = [];
   const done = new Promise<Buffer>((resolve, reject) => {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -72,13 +88,18 @@ export function renderEstimatePdf(
     y: number,
     opts: PDFKit.Mixins.TextOptions & {
       size?: number;
-      bold?: boolean;
+      weight?: keyof typeof FONTS;
       color?: string;
     } = {},
   ) => {
-    const { size = 10, bold = false, color = COLORS.text, ...rest } = opts;
+    const {
+      size = 10,
+      weight = 'regular',
+      color = COLORS.text,
+      ...rest
+    } = opts;
     doc
-      .font(bold ? 'Helvetica-Bold' : 'Helvetica')
+      .font(FONTS[weight])
       .fontSize(size)
       .fillColor(color)
       .text(printable(value), x, y, rest);
@@ -91,140 +112,186 @@ export function renderEstimatePdf(
 
   const { workshop, recipient } = content;
 
-  // Encabezado: taller a la izquierda, número y versión a la derecha.
-  const top = MARGIN;
-  let left = MARGIN;
+  const rule = (y: number, color = COLORS.line, thickness = 1) => {
+    doc.rect(MARGIN, y, width, thickness).fill(color);
+  };
+
+  // Identidad y folio. El monograma usa el nombre del taller cuando no hay logo.
+  const top = 35;
+  const markSize = 28;
+  const left = MARGIN + markSize + 8;
+  let hasLogo = false;
   if (logo) {
     try {
-      doc.image(logo, MARGIN, top, { fit: [64, 44] });
-      left = MARGIN + 76;
+      doc.image(logo, MARGIN, top + 1, {
+        fit: [markSize, markSize],
+        align: 'center',
+        valign: 'center',
+      });
+      hasLogo = true;
     } catch {
       // Un logo ilegible no impide emitir el presupuesto.
     }
   }
-  const half = width / 2;
-  text(workshop.name, left, top, {
+  if (!hasLogo) {
+    const initial = Array.from(workshop.name.trim())[0]?.toUpperCase() ?? 'T';
+    doc.roundedRect(MARGIN, top + 1, markSize, markSize, 5).fill(COLORS.text);
+    text(initial, MARGIN, top + 8, {
+      size: 14,
+      weight: 'bold',
+      color: '#ffffff',
+      width: markSize,
+      align: 'center',
+    });
+  }
+
+  const identityWidth = width - markSize - 8 - 155 - 8;
+  text(workshop.name, left, top + 3, {
     size: 13,
-    bold: true,
-    width: half - (left - MARGIN),
+    weight: 'bold',
+    width: identityWidth,
+  });
+  text('SERVICIO MECÁNICO', left, doc.y, {
+    size: 9,
+    weight: 'bold',
+    color: COLORS.muted,
+    characterSpacing: 0.45,
+    width: identityWidth,
   });
   const contact = [
     workshop.taxId && `CUIT ${formatTaxId(workshop.taxId)}`,
     [workshop.address, workshop.locality].filter(Boolean).join(', '),
     [workshop.phone, workshop.email].filter(Boolean).join(' · '),
-  ].filter(Boolean) as string[];
-  for (const line of contact) {
-    text(line, left, doc.y, {
+  ]
+    .filter(Boolean)
+    .join('\n');
+  if (contact) {
+    text(contact, left, doc.y + 3, {
       size: 8,
       color: COLORS.muted,
-      width: half - (left - MARGIN),
+      width: identityWidth,
     });
   }
-  const headerBottom = Math.max(doc.y, top + (logo ? 46 : 0));
+  const identityBottom = Math.max(doc.y, top + 30);
+  const folioX = MARGIN + width - 155;
   const label =
     content.status === 'DRAFT'
       ? 'PRESUPUESTO · BORRADOR'
       : `PRESUPUESTO · VERSIÓN ${content.version ?? 1}`;
-  text(label, MARGIN + half, top, {
-    size: 8,
-    bold: true,
+  text(label, folioX, top, {
+    size: 9,
+    weight: 'bold',
+    characterSpacing: 0.45,
     color: COLORS.muted,
-    width: half,
+    width: 155,
     align: 'right',
   });
-  text(content.number, MARGIN + half, doc.y + 2, {
+  text(content.number, folioX, doc.y + 4, {
     size: 13,
-    bold: true,
-    width: half,
+    weight: 'bold',
+    width: 155,
     align: 'right',
   });
 
-  let y = Math.max(headerBottom, doc.y) + 10;
-  doc
-    .moveTo(MARGIN, y)
-    .lineTo(MARGIN + width, y)
-    .lineWidth(1.5)
-    .strokeColor(COLORS.accent)
-    .stroke();
-
-  text('Presupuesto comercial', MARGIN, y + 16, { size: 24, bold: true });
+  let y = Math.max(identityBottom, doc.y) + 16;
+  rule(y, COLORS.accent, 2);
+  text('Presupuesto comercial', MARGIN, y + 19, {
+    size: 31,
+    weight: 'bold',
+    width,
+  });
   const dates = [
     content.issuedAt
       ? `Emitido el ${issuedDay(content.issuedAt)}`
       : 'Borrador sin emitir',
     `Válido hasta el ${formatDay(content.validUntil)}`,
   ].join('   ·   ');
-  text(dates, MARGIN, doc.y + 4, { size: 9, color: COLORS.muted });
+  text(dates, MARGIN, doc.y + 5, { size: 10, color: COLORS.muted, width });
 
-  // Destinatario y vehículo.
-  y = doc.y + 14;
-  const recipientLines = [
-    recipient.name,
+  y = doc.y + 16;
+  const recipientContact = [
     [recipient.phone, recipient.email].filter(Boolean).join(' · '),
     recipient.taxId ? `DNI/CUIT ${formatTaxId(recipient.taxId)}` : '',
-  ].filter(Boolean);
-  const column = (width - 24) / 2;
-  doc.font('Helvetica').fontSize(10);
-  const panelHeight =
-    Math.max(
-      doc.heightOfString(printable(recipientLines.join('\n')), {
-        width: column,
-      }),
-      doc.heightOfString(printable(content.vehicle ?? '—'), { width: column }),
-    ) + 34;
-  doc.rect(MARGIN, y, width, panelHeight).fill(COLORS.panel);
-  text('CLIENTE', MARGIN + 12, y + 10, {
-    size: 7,
-    bold: true,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const column = (width - 36) / 2;
+  const vehicleX = MARGIN + 24 + column;
+  const vehicle = content.vehicle ?? 'Sin vehículo';
+  const measure = (
+    value: string,
+    weight: keyof typeof FONTS,
+    size: number,
+    width: number,
+  ) =>
+    doc
+      .font(FONTS[weight])
+      .fontSize(size)
+      .heightOfString(printable(value), { width });
+  const panelHeight = Math.max(
+    54,
+    38 +
+      Math.max(
+        measure(recipient.name, 'semibold', 12, column) +
+          (recipientContact
+            ? measure(recipientContact, 'regular', 9, column) + 2
+            : 0),
+        measure(vehicle, 'semibold', 12, column),
+      ),
+  );
+  doc.roundedRect(MARGIN, y, width, panelHeight, 6).fill(COLORS.panel);
+  const panelLabel = {
+    size: 9,
+    weight: 'bold',
     color: COLORS.muted,
-  });
-  text(recipientLines.join('\n'), MARGIN + 12, y + 22, { width: column });
-  text('VEHÍCULO', MARGIN + 12 + column + 12, y + 10, {
-    size: 7,
-    bold: true,
-    color: COLORS.muted,
-  });
-  text(content.vehicle ?? '—', MARGIN + 12 + column + 12, y + 22, {
+    characterSpacing: 0.45,
+    width: column,
+  } as const;
+  text('CLIENTE', MARGIN + 12, y + 12, panelLabel);
+  text(recipient.name, MARGIN + 12, y + 27, {
+    size: 12,
+    weight: 'semibold',
     width: column,
   });
-  doc.y = y + panelHeight + 18;
+  if (recipientContact) {
+    text(recipientContact, MARGIN + 12, doc.y + 2, {
+      size: 9,
+      color: COLORS.muted,
+      width: column,
+    });
+  }
+  text('VEHÍCULO', vehicleX, y + 12, panelLabel);
+  text(vehicle, vehicleX, y + 27, {
+    size: 12,
+    weight: 'semibold',
+    width: column,
+  });
 
-  // Tabla de ítems.
-  text('Detalle cotizado', MARGIN, doc.y, { size: 12, bold: true });
-  doc.y += 6;
-  const cols = {
-    concept: { x: MARGIN + 8, w: width - 8 - 60 - 90 - 90 - 16 },
-    quantity: { x: 0, w: 60 },
-    unit: { x: 0, w: 90 },
-    amount: { x: 0, w: 90 },
-  };
-  cols.quantity.x = cols.concept.x + cols.concept.w + 4;
-  cols.unit.x = cols.quantity.x + cols.quantity.w + 4;
-  cols.amount.x = cols.unit.x + cols.unit.w + 4;
+  text('Detalle cotizado', MARGIN, y + panelHeight + 16, {
+    size: 13,
+    weight: 'bold',
+    width,
+  });
+  doc.y += 8;
+  const conceptX = MARGIN + ROW_PADDING;
+  const conceptWidth = width - ROW_PADDING * 3 - AMOUNT_WIDTH;
+  const amountX = MARGIN + width - ROW_PADDING - AMOUNT_WIDTH;
   const tableHeader = () => {
-    const top = doc.y;
-    doc.rect(MARGIN, top, width, 20).fill(COLORS.header);
-    const head = { size: 7, bold: true, color: '#ffffff' };
-    text('CONCEPTO', cols.concept.x, top + 7, {
-      ...head,
-      width: cols.concept.w,
+    const headerY = doc.y;
+    doc
+      .roundedRect(MARGIN, headerY, width, TABLE_HEADER_HEIGHT, 4)
+      .fill(COLORS.text);
+    const options = { size: 9, weight: 'bold', color: '#ffffff' } as const;
+    text('CONCEPTO', conceptX, headerY + 8, {
+      ...options,
+      width: conceptWidth,
     });
-    text('CANT.', cols.quantity.x, top + 7, {
-      ...head,
-      width: cols.quantity.w,
+    text('IMPORTE (ARS)', amountX, headerY + 8, {
+      ...options,
+      width: AMOUNT_WIDTH,
       align: 'right',
     });
-    text('P. UNITARIO', cols.unit.x, top + 7, {
-      ...head,
-      width: cols.unit.w,
-      align: 'right',
-    });
-    text('IMPORTE (ARS)', cols.amount.x, top + 7, {
-      ...head,
-      width: cols.amount.w,
-      align: 'right',
-    });
-    doc.y = top + 20;
+    doc.y = headerY + TABLE_HEADER_HEIGHT;
   };
   tableHeader();
   // Cada página que se abre mientras se dibuja la tabla repite el encabezado, también cuando
@@ -246,77 +313,85 @@ export function renderEstimatePdf(
   doc.on('pageAdded', repeatHeader);
 
   if (!content.items.length) {
-    text('Sin ítems cargados.', cols.concept.x, doc.y + 8, {
+    text('Sin ítems cargados.', conceptX, doc.y + ROW_PADDING, {
       size: 9,
       color: COLORS.muted,
+      width: conceptWidth,
     });
-    doc.y += 8;
+    doc.y += ROW_PADDING;
   }
-  for (const item of content.items) {
-    const description = printable(item.description);
-    const detail = [ITEM_LABELS[item.type], item.code && `Código ${item.code}`]
-      .filter(Boolean)
-      .join(' · ');
-    doc.font('Helvetica').fontSize(9);
-    const descriptionHeight = doc.heightOfString(description, {
-      width: cols.concept.w,
-    });
-    doc.fontSize(7);
-    const detailHeight = doc.heightOfString(printable(detail), {
-      width: cols.concept.w,
-    });
-    const rowHeight = descriptionHeight + detailHeight + 14;
-    // Una fila más alta que una página se escribe partida; las demás pasan enteras.
-    if (rowHeight <= bottom() - MARGIN - 20) ensureSpace(rowHeight);
+  for (const [index, item] of content.items.entries()) {
+    const quantity = formatQuantity(item.quantity);
+    const detail =
+      item.code || quantity !== '1'
+        ? [
+            ITEM_LABELS[item.type],
+            item.code && `Código ${item.code}`,
+            quantity !== '1' && `${quantity} × ${formatArs(item.unitPrice)}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : '';
+    const rowHeight =
+      Math.ceil(measure(item.description, 'regular', 10, conceptWidth)) +
+      (detail
+        ? Math.ceil(measure(detail, 'regular', 8, conceptWidth)) + 2
+        : 0) +
+      ROW_PADDING * 2;
+    const fitsOnPage = rowHeight <= bottom() - MARGIN - TABLE_HEADER_HEIGHT - 4;
+    if (fitsOnPage) ensureSpace(rowHeight);
+    else ensureSpace(ROW_PADDING * 2 + 16);
     const rowTop = doc.y;
-    text(formatQuantity(item.quantity), cols.quantity.x, rowTop + 6, {
-      size: 9,
-      width: cols.quantity.w,
+    if (index % 2 && fitsOnPage) {
+      doc.rect(MARGIN, rowTop, width, rowHeight).fill(COLORS.panel);
+    }
+    text(formatArs(item.amount), amountX, rowTop + ROW_PADDING, {
+      size: 10,
+      weight: 'semibold',
+      width: AMOUNT_WIDTH,
       align: 'right',
     });
-    text(formatArs(item.unitPrice), cols.unit.x, rowTop + 6, {
-      size: 9,
-      width: cols.unit.w,
-      align: 'right',
+    text(item.description, conceptX, rowTop + ROW_PADDING, {
+      size: 10,
+      width: conceptWidth,
     });
-    text(formatArs(item.amount), cols.amount.x, rowTop + 6, {
-      size: 9,
-      bold: true,
-      width: cols.amount.w,
-      align: 'right',
-    });
-    text(description, cols.concept.x, rowTop + 6, {
-      size: 9,
-      width: cols.concept.w,
-    });
-    text(detail, cols.concept.x, doc.y + 1, {
-      size: 7,
-      color: COLORS.muted,
-      width: cols.concept.w,
-    });
-    doc.y += 6;
-    doc
-      .moveTo(MARGIN, doc.y)
-      .lineTo(MARGIN + width, doc.y)
-      .lineWidth(0.5)
-      .strokeColor(COLORS.line)
-      .stroke();
+    if (detail) {
+      text(detail, conceptX, doc.y + 2, {
+        size: 8,
+        color: COLORS.muted,
+        width: conceptWidth,
+      });
+    }
+    doc.y += ROW_PADDING;
+    rule(doc.y, COLORS.line, 0.75);
   }
   doc.off('pageAdded', repeatHeader);
 
   // Importes.
-  ensureSpace(110);
-  const totalsX = MARGIN + width - 230;
-  let rowY = doc.y + 14;
-  const amountRow = (label: string, value: string) => {
-    text(label, totalsX + 12, rowY, { size: 10, width: 120 });
-    text(value, totalsX + 110, rowY, {
-      size: 10,
-      bold: true,
-      width: 108,
+  ensureSpace(content.discount ? 196 : 163);
+  const totalsX = MARGIN + width - TOTALS_WIDTH;
+  let rowY = doc.y + 17;
+  const totalAmount = (
+    value: string,
+    x: number,
+    y: number,
+    width: number,
+    size: number,
+    color = COLORS.text,
+  ) => {
+    const measured = doc.font(FONTS.bold).fontSize(size).widthOfString(value);
+    text(value, x, y, {
+      size: Math.min(size, (size * (width - 0.5)) / measured),
+      weight: 'bold',
+      color,
+      width,
       align: 'right',
     });
-    rowY += 22;
+  };
+  const amountRow = (label: string, value: string) => {
+    text(label, totalsX + 8, rowY + 8, { size: 11, width: 109 });
+    totalAmount(value, totalsX + 115, rowY + 8, TOTALS_WIDTH - 123, 11);
+    rowY += 33;
   };
   amountRow('Subtotal', formatArs(content.subtotal));
   if (content.discount) {
@@ -326,68 +401,64 @@ export function renderEstimatePdf(
         : '';
     amountRow(`Descuento${percent}`, `-${formatArs(content.discount.amount)}`);
   }
-  doc.roundedRect(totalsX, rowY, 230, 30, 4).fill(COLORS.total);
-  text('Total ARS', totalsX + 12, rowY + 9, {
-    size: 12,
-    bold: true,
-    color: COLORS.accent,
-    width: 100,
+  doc.roundedRect(totalsX, rowY, TOTALS_WIDTH, 41, 5).fill(COLORS.total);
+  text('Total ARS', totalsX + 12, rowY + 12, {
+    size: 14,
+    weight: 'bold',
+    color: COLORS.totalText,
+    width: 76,
   });
-  text(formatArs(content.total), totalsX + 100, rowY + 9, {
-    size: 12,
-    bold: true,
-    color: COLORS.accent,
-    width: 118,
-    align: 'right',
-  });
+  totalAmount(
+    formatArs(content.total),
+    totalsX + 88,
+    rowY + 12,
+    TOTALS_WIDTH - 100,
+    14,
+    COLORS.totalText,
+  );
   doc.x = MARGIN;
-  doc.y = rowY + 46;
+  doc.y = rowY + 57;
 
   // Condiciones, observaciones y forma de aprobación.
   const block = (title: string | null, body: string) => {
-    doc.font('Helvetica').fontSize(9);
     ensureSpace(
-      Math.min(
-        doc.heightOfString(printable(body), { width }) + 24,
-        bottom() - MARGIN,
-      ),
+      Math.min(measure(body, 'regular', 11, width) + 28, bottom() - MARGIN),
     );
-    if (title) text(title, MARGIN, doc.y, { size: 10, bold: true, width });
-    text(body, MARGIN, doc.y + 4, { size: 9, color: COLORS.muted, width });
+    if (title) text(title, MARGIN, doc.y, { size: 12, weight: 'bold', width });
+    text(body, MARGIN, doc.y + 6, { size: 11, color: COLORS.muted, width });
     doc.y += 14;
   };
-  if (content.terms) block('Condiciones', content.terms);
-  if (content.notes) block('Observaciones', content.notes);
+  ensureSpace(58);
+  rule(doc.y);
+  doc.y += 9;
   block(
     'Para aprobar el presupuesto',
-    `Respondé al taller indicando el número ${content.number} antes del ${formatDay(content.validUntil)}.`,
+    `Respondé al taller indicando el número ${content.number} hasta el ${formatDay(content.validUntil)} inclusive.`,
   );
+  if (content.terms) block('Condiciones', content.terms);
+  if (content.notes) block('Observaciones', content.notes);
   if (workshop.footer) block(null, workshop.footer);
 
   // Pie en cada página: taller, número y paginación.
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    const footerY = doc.page.height - MARGIN - 12;
+    const footerY = doc.page.height - FOOTER;
     doc.page.margins.bottom = 0;
-    doc
-      .moveTo(MARGIN, footerY - 8)
-      .lineTo(MARGIN + width, footerY - 8)
-      .lineWidth(0.5)
-      .strokeColor(COLORS.line)
-      .stroke();
-    text(`${workshop.name} · ${content.number}`, MARGIN, footerY, {
-      size: 8,
+    rule(footerY);
+    const pageLabel = `Página ${i + 1} de ${range.count}`;
+    text(`${workshop.name}  ·  ${content.number}`, MARGIN, footerY + 9, {
+      size: 9,
       color: COLORS.muted,
-      width: half,
-      lineBreak: false,
+      width: width - 82,
+      height: 12,
+      ellipsis: true,
     });
-    text(`Página ${i + 1} de ${range.count}`, MARGIN + half, footerY, {
-      size: 8,
+    text(pageLabel, MARGIN + width - 76, footerY + 9, {
+      size: 9,
       color: COLORS.muted,
-      width: half,
+      width: 76,
       align: 'right',
-      lineBreak: false,
     });
   }
 
