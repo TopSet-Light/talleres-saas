@@ -479,9 +479,7 @@ function BoardOrders({
               ))}
               {listed.length === 0 && (
                 <tr>
-                  <td colSpan={6}>
-                    Sin órdenes
-                  </td>
+                  <td colSpan={6}>Sin órdenes</td>
                 </tr>
               )}
             </tbody>
