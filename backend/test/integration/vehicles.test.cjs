@@ -617,4 +617,80 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
       );
     },
   );
+
+  await t.test(
+    'archiva un vehículo sin perder su titularidad ni sus órdenes',
+    async () => {
+      const created = await reception.post('/vehicles', {
+        customerId,
+        plate: 'AD395ZZ',
+      });
+      assert.equal(created.status, 201);
+      const id = created.body.id;
+      const profileRoute = `/vehicles/${id}`;
+      const archiveRoute = `${profileRoute}/archive`;
+      const order = await reception.post('/work-orders', {
+        customerId,
+        vehicleId: id,
+        mileage: 100,
+        reportedIssue: 'Ruidos en el tren delantero',
+      });
+      assert.equal(order.status, 201, JSON.stringify(order.body));
+      const ownership = await a.get(`${profileRoute}/ownership`);
+      assert.equal(ownership.status, 200);
+      assert.equal((await mechanic.patch(archiveRoute)).status, 403);
+      assert.equal((await b.patch(archiveRoute)).status, 404);
+      const archived = await reception.patch(archiveRoute);
+      assert.equal(archived.status, 200);
+      assert.deepEqual(archived.body, {
+        ...created.body,
+        mileage: 100,
+        active: false,
+      });
+      assert.deepEqual(
+        (await reception.patch(archiveRoute)).body,
+        archived.body,
+      );
+      assert.deepEqual((await mechanic.get(profileRoute)).body, archived.body);
+      assert.deepEqual(
+        (await mechanic.get(`${profileRoute}/ownership`)).body,
+        ownership.body,
+      );
+      const archivedOrder = await reception.get(
+        `/work-orders/${order.body.id}`,
+      );
+      assert.equal(archivedOrder.status, 200);
+      assert.equal(archivedOrder.body.vehicleId, id);
+
+      const replacement = await reception.post('/vehicles', {
+        customerId,
+        plate: created.body.plate,
+      });
+      assert.equal(replacement.status, 201, JSON.stringify(replacement.body));
+      const intake = {
+        customerId,
+        mileage: 200,
+        reportedIssue: 'Revisión de frenos',
+      };
+      const rejected = await reception.post('/work-orders', {
+        ...intake,
+        vehicleId: id,
+      });
+      assert.equal(rejected.status, 400);
+      assert.equal(rejected.body.code, 'VALIDATION_ERROR');
+      assert.ok(rejected.body.fields.vehicleId);
+      assert.deepEqual((await reception.get(profileRoute)).body, archived.body);
+      assert.equal(
+        await prisma.workOrder.count({ where: { vehicleId: id } }),
+        1,
+      );
+
+      const accepted = await reception.post('/work-orders', {
+        ...intake,
+        vehicleId: replacement.body.id,
+      });
+      assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
+      assert.equal(accepted.body.vehicleId, replacement.body.id);
+    },
+  );
 });

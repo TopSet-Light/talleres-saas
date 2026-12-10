@@ -20,6 +20,8 @@ TS-35 incorpora **Nuevo ingreso** y la ficha de la orden en escritorio y móvil 
 
 TS-37 conecta el tablero Kanban con la ficha operativa en escritorio y móvil (OT-04 a OT-08, OT-12, OT-13 e HIS-03).
 
+TS-39 incorpora en la ficha de la OT el checklist, la entrega estimada, las fotos, la confirmación de cancelación y las acciones del PDF (OT-09 a OT-11 y OT-14 a OT-15).
+
 ## Alcance del MVP
 
 - Registrar clientes y sus vehículos. Un cliente puede tener varios autos.
@@ -362,11 +364,11 @@ En escritorio, abrí **Clientes** en el menú lateral. En móvil, abrí **Menú 
 
 Desde una ficha, el alta o la edición, **Volver a clientes** regresa al listado con la búsqueda y el filtro seleccionados.
 
-Dueño/Administrador y Recepción pueden usar **Nuevo cliente** con solo el teléfono y completar la ficha luego, desde **Editar cliente**. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
+Dueño/Administrador y Recepción pueden usar **Nuevo cliente** para registrar un contacto con solo el teléfono en un modal sobre el listado. El lápiz de cada fila abre otro modal con los datos de la ficha. Al guardar, la grilla se actualiza y conserva la búsqueda y el filtro. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
 
 TS-29 incorpora el **Historial** de órdenes de trabajo, presupuestos y pagos a la ficha. Cada categoría indica si tiene movimientos, está vacía o su módulo aún no está disponible. Una falla de consulta permite reintentar el historial desde la ficha. En esta versión, los tres módulos comerciales informan que aún no están disponibles.
 
-Dueño/Administrador y Recepción pueden elegir **Archivar cliente** y confirmar desde la ficha. Los usuarios con acceso de lectura pueden seguir consultando la ficha archivada y sus vínculos. Si se detectan posibles duplicados al guardar, la pantalla muestra las coincidencias y permite abrir las fichas existentes en otra pestaña o volver a editar los datos ingresados. El siguiente guardado actualiza la ficha guardada.
+El listado abre en **Activos**. Dueño/Administrador y Recepción pueden archivar con el tacho de la fila o desde la ficha. Los usuarios con acceso de lectura pueden seguir consultando la ficha y sus vínculos desde **Archivados** o **Todos**. Si se detectan posibles duplicados al guardar, la pantalla muestra las coincidencias y permite abrir las fichas existentes en otra pestaña o volver a editar los datos ingresados. El siguiente guardado actualiza la ficha guardada.
 
 ## API de clientes
 
@@ -396,6 +398,8 @@ La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo
 
 Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en móvil. La ficha también se abre desde los vehículos asociados al cliente. Recepción y Dueño pueden crear y editar vehículos. Mecánica puede consultar. Para el alta alcanza con elegir un titular y el formulario señala los errores junto a los campos.
 
+**Nuevo vehículo** y el lápiz de cada fila abren modales de alta y edición sobre el listado. Después de guardar se mantienen la búsqueda y el filtro. El tacho pide confirmación para archivar. El vehículo sale de **Activos** y sigue disponible desde **Inactivos** o **Todos**, con su titularidad y sus órdenes.
+
 El historial distingue un error recuperable, una consulta vacía y Órdenes de trabajo pendiente de integración. Cuando hay datos, muestra la fecha de ingreso, el identificador de la orden y el cliente registrado. La confirmación del ingreso, el número visible de OT y la navegación a la orden quedan pendientes de EP-04.
 
 Desde la ficha, Dueño/Administrador y Recepción pueden guardar observaciones, adjuntar una foto JPEG, PNG o WebP de hasta 2 MB por vez y cambiar el titular. Las fotos y el editor de observaciones están juntos debajo del historial. Si falla una carga, se puede reintentar con el archivo seleccionado y se conserva el borrador de observaciones. La confirmación muestra el titular actual y el nuevo. Después de guardar, la ficha actualiza la titularidad y sus períodos anteriores. Las listas de los clientes afectados se vuelven a consultar al abrir sus fichas. Mecánico puede consultar las observaciones, fotografías y titularidad.
@@ -406,13 +410,14 @@ Referencias de Figma [listado de escritorio](https://www.figma.com/design/WpCWUi
 
 Las rutas resuelven el taller desde la sesión. Dueño/Administrador, Recepción y Mecánico pueden consultar con `customers.read`. Dueño/Administrador y Recepción pueden registrar y editar con `customers.write`.
 
-| Método y ruta                   | Resultado                                                                                                                                                                                                 |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/vehicles`            | Devuelve 201 con la ficha. El único campo obligatorio es `customerId`, de un cliente del taller.                                                                                                          |
-| `GET /api/vehicles?q=...`       | Devuelve fichas con coincidencias parciales por patente o VIN/chasis. Sin `q` lista el taller completo. Incluye vehículos inactivos después de los activos. Una búsqueda sin coincidencias devuelve `[]`. |
-| `GET /api/vehicles/:id`         | Devuelve 200 con la ficha.                                                                                                                                                                                |
-| `PATCH /api/vehicles/:id`       | Aplica los campos enviados y devuelve 200 con la ficha actualizada.                                                                                                                                       |
-| `GET /api/vehicles/:id/history` | Devuelve 200 con `vehicleId` y `workOrders`.                                                                                                                                                              |
+| Método y ruta                     | Resultado                                                                                                                                                                                                 |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/vehicles`              | Devuelve 201 con la ficha. El único campo obligatorio es `customerId`, de un cliente del taller.                                                                                                          |
+| `GET /api/vehicles?q=...`         | Devuelve fichas con coincidencias parciales por patente o VIN/chasis. Sin `q` lista el taller completo. Incluye vehículos inactivos después de los activos. Una búsqueda sin coincidencias devuelve `[]`. |
+| `GET /api/vehicles/:id`           | Devuelve 200 con la ficha.                                                                                                                                                                                |
+| `PATCH /api/vehicles/:id`         | Aplica los campos enviados y devuelve 200 con la ficha actualizada.                                                                                                                                       |
+| `PATCH /api/vehicles/:id/archive` | Devuelve 200 con `active: false`. Requiere `customers.write`, admite reintentos y conserva la titularidad y el historial.                                                                                 |
+| `GET /api/vehicles/:id/history`   | Devuelve 200 con `vehicleId` y `workOrders`.                                                                                                                                                              |
 
 La ficha usa los mismos campos que `GET /api/customers/:id/vehicles`: `id`, `customerId`, `plate`, `brand`, `model`, `year`, `vin`, `mileage` y `active`. Los campos editables son `plate`, `brand`, `model`, `year`, `vin` y `mileage`. Todos admiten `null`; los textos en blanco también se guardan como `null`. El cambio de titular corresponde a VEH-07.
 
@@ -453,13 +458,17 @@ TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la
 
 ## Ingreso y ficha de órdenes de trabajo
 
-Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla.
+Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo activo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos activos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla. La API rechaza el alta si el vehículo elegido se archivó antes de confirmar.
 
 Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. La orden aparece en **Órdenes de trabajo** dentro de **Ingresado**.
 
 Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-126), [ingreso móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=9-152), [ficha en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-239) y [ficha móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-148).
 
-Desde **Órdenes**, abrí la ficha con la tarjeta o elegí **Gestionar estado** para operar desde el tablero. La vista de escritorio agrupa por columnas y ofrece una vista de lista. En móvil, las órdenes se agrupan verticalmente. Podés buscar por patente, cliente, vehículo, número de orden o mecánico y filtrar por estado.
+Desde **Órdenes**, podés alternar entre **Tablero** y **Lista** en escritorio y en móvil. En móvil, los grupos del tablero y las filas de la lista se apilan verticalmente. Abrí la ficha desde la tarjeta o el número de orden, o elegí **Gestionar estado** en cualquiera de las dos vistas. Podés buscar por patente, cliente, vehículo, número de orden o mecánico y filtrar por estado.
+
+**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al confirmar, se actualiza el tablero y aparece un enlace a la ficha creada. **Gestionar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
+
+Para mover una tarjeta, arrastrá su control de agarre hasta una columna resaltada, con el mouse o desde la pantalla táctil. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
 
 Referencias de Figma para el [tablero de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-2) y las [órdenes en móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-92).
 
@@ -556,6 +565,10 @@ Antes de usar estas rutas, aplicá las migraciones pendientes. `202612080004_wor
 ### Recepción, fotos, cancelación y PDF (TS-38)
 
 TS-38 cubre OT-09 a OT-11 y OT-14 a OT-15, solo en el backend. Las reglas están en [0004 · Datos de recepción, fotos, cancelación y PDF](docs/decisiones/0004-recepcion-cancelacion-pdf-ot.md).
+
+En la ficha, **Recepción** permite guardar la fecha y hora estimadas de entrega en hora argentina y completar el checklist. Después del alta también podés llegar desde **Completar checklist y fotos**. Las fotos se adjuntan por separado y, si falla la carga, podés reintentar con el archivo seleccionado sin perder lo escrito en el checklist. Las órdenes cerradas permiten consultar los datos y las fotos.
+
+**Cancelar orden** pide un motivo y una confirmación. El motivo queda en **Historial** y el tablero refleja el cambio confirmado por la API. Desde la sección **PDF** podés descargar el documento o abrirlo en otra pestaña para imprimirlo desde el visor del navegador.
 
 | Método y ruta                              | Permiso               | Resultado                                                                            |
 | ------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------ |

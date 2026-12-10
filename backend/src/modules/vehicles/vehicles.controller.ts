@@ -71,6 +71,12 @@ export class VehiclesController {
     return this.vehicles.getHistory(access, id);
   }
 
+  @Patch(':id/archive')
+  @RequirePermission('customers.write')
+  archive(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    return this.vehicles.archive(access, id);
+  }
+
   @Get(':id/notes')
   getNotes(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
     return this.vehicles.getNotes(access, id);

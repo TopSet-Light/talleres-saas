@@ -13,6 +13,17 @@ export const statusLabels = {
 
 export const statuses = Object.keys(statusLabels) as WorkOrderStatus[];
 
+const confirmations: Partial<
+  Record<WorkOrderStatus, 'finish' | 'deliver' | 'cancel'>
+> = {
+  READY_FOR_DELIVERY: 'finish',
+  DELIVERED: 'deliver',
+  CANCELLED: 'cancel',
+};
+
+export const statusConfirmation = (status: WorkOrderStatus) =>
+  confirmations[status];
+
 export function isClosed(status: WorkOrderStatus) {
   return status === 'DELIVERED' || status === 'CANCELLED';
 }

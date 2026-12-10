@@ -28,6 +28,11 @@ import { vehicleName, vehiclePlate } from '../lib/format';
 
 const maxMileage = 2_147_483_647;
 
+type VehicleFormModal = {
+  onSaved: (vehicle: Vehicle) => void;
+  onPending: (pending: boolean) => void;
+};
+
 export function NewVehiclePage() {
   const [params] = useSearchParams();
   const customerId = params.get('cliente') ?? '';
@@ -36,6 +41,13 @@ export function NewVehiclePage() {
 
 export function EditVehiclePage() {
   const { id = '' } = useParams();
+  return <VehicleEditor id={id} />;
+}
+
+export function VehicleEditor({
+  id,
+  modal,
+}: Readonly<{ id: string; modal?: VehicleFormModal }>) {
   const { search, state } = useLocation();
   const { result, retry } = useQuery(getVehicle, id);
 
@@ -45,15 +57,19 @@ export function EditVehiclePage() {
         key={id}
         vehicle={result.data}
         initialCustomerId={result.data.customerId}
+        modal={modal}
       />
     );
   }
 
+  const Container = modal ? 'div' : 'main';
   return (
-    <main className="vehicle-page">
-      <Link to={`/vehiculos/${id}${search}`} state={state}>
-        Volver al vehículo
-      </Link>
+    <Container className={modal ? undefined : 'vehicle-page'}>
+      {!modal && (
+        <Link to={`/vehiculos/${id}${search}`} state={state}>
+          Volver al vehículo
+        </Link>
+      )}
       {result.status === 'loading' ? (
         <output>Cargando ficha…</output>
       ) : (
@@ -63,16 +79,18 @@ export function EditVehiclePage() {
           retry={retry}
         />
       )}
-    </main>
+    </Container>
   );
 }
 
-function VehicleForm({
+export function VehicleForm({
   vehicle,
-  initialCustomerId,
+  initialCustomerId = '',
+  modal,
 }: {
   readonly vehicle?: Vehicle;
-  readonly initialCustomerId: string;
+  readonly initialCustomerId?: string;
+  readonly modal?: VehicleFormModal;
 }) {
   const { search, state } = useLocation();
   const navigate = useNavigate();
@@ -131,54 +149,65 @@ function VehicleForm({
       mileage: mileage ? Number(mileage) : null,
     };
     setSaving(true);
+    modal?.onPending(true);
     try {
       const saved = vehicle
         ? await updateVehicle(vehicle.id, body)
         : await createVehicle({ ...body, customerId });
-      await navigate(`/vehiculos/${saved.id}${searchSuffix}`, {
-        replace: true,
-        state: { ...state, vehicleSaved: vehicle ? 'updated' : 'created' },
-      });
+      if (modal) {
+        modal.onSaved(saved);
+      } else {
+        await navigate(`/vehiculos/${saved.id}${searchSuffix}`, {
+          replace: true,
+          state: { ...state, vehicleSaved: vehicle ? 'updated' : 'created' },
+        });
+      }
     } catch (error_) {
       const api = toApiError(error_);
       setFields(api.fields);
       setError(api.fields.body ?? api.message);
     } finally {
       setSaving(false);
+      modal?.onPending(false);
     }
   }
 
+  const Container = modal ? 'div' : 'main';
   return (
-    <main className="vehicle-page">
-      <div className="vehicle-mobile">
-        <CustomerBack to={cancel} state={state}>
-          {(() => {
-            if (vehicle) return 'Vehículo';
-            if (state?.sourceCustomerId) return 'Cliente';
-            return 'Vehículos';
-          })()}
-        </CustomerBack>
-      </div>
-      <header className="vehicle-heading">
-        <div>
-          <p className="vehicle-eyebrow">Gestión / Formulario</p>
-          <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
-          {vehicle ? (
-            <p>
-              {vehicleName(vehicle)} · {vehiclePlate(vehicle.plate)}
-            </p>
-          ) : (
-            <p>
-              <span className="vehicle-mobile">
-                Vinculalo con un cliente del taller.
-              </span>
-              <span className="vehicle-desktop">
-                Podés registrar un vehículo sin patente ni VIN.
-              </span>
-            </p>
-          )}
-        </div>
-      </header>
+    <Container className={modal ? undefined : 'vehicle-page'}>
+      {!modal && (
+        <>
+          <div className="vehicle-mobile">
+            <CustomerBack to={cancel} state={state}>
+              {(() => {
+                if (vehicle) return 'Vehículo';
+                if (state?.sourceCustomerId) return 'Cliente';
+                return 'Vehículos';
+              })()}
+            </CustomerBack>
+          </div>
+          <header className="vehicle-heading">
+            <div>
+              <p className="vehicle-eyebrow">Gestión / Formulario</p>
+              <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
+              {vehicle ? (
+                <p>
+                  {vehicleName(vehicle)} · {vehiclePlate(vehicle.plate)}
+                </p>
+              ) : (
+                <p>
+                  <span className="vehicle-mobile">
+                    Vinculalo con un cliente del taller.
+                  </span>
+                  <span className="vehicle-desktop">
+                    Podés registrar un vehículo sin patente ni VIN.
+                  </span>
+                </p>
+              )}
+            </div>
+          </header>
+        </>
+      )}
       <form
         className={`vehicle-panel vehicle-form${vehicle ? ' vehicle-form-edit' : ''}`}
         onSubmit={submit}
@@ -267,15 +296,17 @@ function VehicleForm({
               return submitLabel;
             })()}
           </button>
-          <Link
-            className="button-link vehicle-desktop"
-            to={cancel}
-            state={state}
-          >
-            Cancelar
-          </Link>
+          {!modal && (
+            <Link
+              className="button-link vehicle-desktop"
+              to={cancel}
+              state={state}
+            >
+              Cancelar
+            </Link>
+          )}
         </div>
       </form>
-    </main>
+    </Container>
   );
 }

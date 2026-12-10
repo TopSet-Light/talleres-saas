@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
-import { formatDateTime } from '../../../shared/lib/format';
+import {
+  formatArgentinaDateTime,
+  formatDateTime,
+} from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
 import { useMe } from '../../auth/providers/session';
 import { getCustomer } from '../../customers/api/customers';
@@ -19,6 +22,7 @@ import {
   type CreatedWorkOrder,
   type WorkOrderDetail,
   type WorkOrderItem,
+  type WorkOrderPhoto,
 } from '../api/work-orders';
 import {
   WorkOrderStatusBadge,
@@ -29,14 +33,18 @@ import { WorkOrderMechanic } from '../components/WorkOrderMechanic';
 import { WorkOrderItems } from '../components/WorkOrderItems';
 import { WorkOrderHistory } from '../components/WorkOrderHistory';
 import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
+import { WorkOrderReceptionPanel } from '../components/WorkOrderReceptionPanel';
+import { WorkOrderPdf } from '../components/WorkOrderPdf';
 import { isClosed, statusLabels } from '../lib/status';
 import '../styles/work-orders.css';
 
 const tabs = {
   summary: 'Resumen',
+  reception: 'Recepción',
   diagnosis: 'Diagnóstico',
   items: 'Repuestos y servicios',
   history: 'Historial',
+  pdf: 'PDF',
 } as const;
 type Section = keyof typeof tabs | 'mechanic';
 
@@ -131,6 +139,18 @@ function WorkOrderDetails({
     await refresh();
   }
 
+  function photoAdded(photo: WorkOrderPhoto) {
+    setOrder((current) => ({
+      ...current,
+      photos: [...(current.photos ?? []), photo],
+    }));
+  }
+
+  function showSection(next: Section) {
+    setFeedback('');
+    setSection(next);
+  }
+
   const sectionTitle =
     section === 'mechanic' ? 'Asignar mecánico' : tabs[section];
   return (
@@ -158,10 +178,7 @@ function WorkOrderDetails({
               key={tab}
               aria-pressed={section === tab}
               disabled={busy}
-              onClick={() => {
-                setFeedback('');
-                setSection(tab);
-              }}
+              onClick={() => showSection(tab)}
             >
               {tabs[tab]}
             </button>
@@ -180,6 +197,28 @@ function WorkOrderDetails({
       </div>
       {section !== 'summary' && (
         <div className="work-order-content">
+          {section === 'reception' && (
+            <WorkOrderReceptionPanel
+              order={order}
+              canEdit={open && has('workOrders.open')}
+              canUpload={open && has('workOrders.diagnose')}
+              busy={busy}
+              onPending={setBusy}
+              onSaved={(updated) => saved(updated, 'Recepción guardada.')}
+              onPhotoAdded={photoAdded}
+            />
+          )}
+          {section === 'pdf' && (
+            <WorkOrderPdf
+              id={order.id}
+              number={order.number}
+              workshop={me?.workshop.name}
+              subtitle={[title, car && vehiclePlate(car.plate), client]
+                .filter(Boolean)
+                .join(' · ')}
+              reportedIssue={order.reportedIssue}
+            />
+          )}
           {section === 'diagnosis' && (
             <WorkOrderDiagnosis
               order={order}
@@ -257,6 +296,14 @@ function WorkOrderDetails({
                   <dt>Mecánico responsable</dt>
                   <dd>{order.mechanic?.name ?? 'Sin asignar'}</dd>
                 </div>
+                {order.estimatedDeliveryAt && (
+                  <div>
+                    <dt>Entrega estimada</dt>
+                    <dd>
+                      {formatArgentinaDateTime(order.estimatedDeliveryAt)}
+                    </dd>
+                  </div>
+                )}
                 {order.finishedAt && (
                   <div>
                     <dt>Finalización</dt>
@@ -269,16 +316,29 @@ function WorkOrderDetails({
                     <dd>{formatDateTime(order.deliveredAt)}</dd>
                   </div>
                 )}
+                {order.cancelledAt && (
+                  <div>
+                    <dt>Cancelación</dt>
+                    <dd>{formatDateTime(order.cancelledAt)}</dd>
+                  </div>
+                )}
               </dl>
+              {created && open && has('workOrders.open') && (
+                <button
+                  type="button"
+                  className="secondary work-order-next"
+                  disabled={busy}
+                  onClick={() => showSection('reception')}
+                >
+                  Completar checklist y fotos
+                </button>
+              )}
               {open && has('workOrders.assign') && (
                 <button
                   type="button"
                   className="secondary work-order-next"
                   disabled={busy}
-                  onClick={() => {
-                    setFeedback('');
-                    setSection('mechanic');
-                  }}
+                  onClick={() => showSection('mechanic')}
                 >
                   Asignar mecánico
                 </button>

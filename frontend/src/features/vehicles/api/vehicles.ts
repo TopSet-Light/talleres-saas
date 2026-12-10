@@ -69,6 +69,10 @@ export function updateVehicle(id: string, body: VehicleChanges) {
   return request<Vehicle>(vehiclePath(id), { method: 'PATCH', body });
 }
 
+export function archiveVehicle(id: string) {
+  return request<Vehicle>(`${vehiclePath(id)}/archive`, { method: 'PATCH' });
+}
+
 export function getVehicleNotes(id: string) {
   return request<VehicleNotes>(`${vehiclePath(id)}/notes`);
 }

@@ -52,31 +52,41 @@ const profile: Customer = {
 };
 
 describe('Clientes · TS-27', () => {
-  it('crea un contacto con solo el teléfono y abre la ficha confirmando el alta', async () => {
+  it('crea un contacto desde el modal y ofrece abrir la ficha al confirmar', async () => {
     const saved = { ...profile, name: null };
+    let created = false;
     const fetchMock = mockApi({
       'GET /api/auth/me': () => json(200, me),
-      'GET /api/customers': () => json(200, []),
-      'POST /api/customers': () => json(201, saved),
+      'GET /api/customers': () => json(200, created ? [saved] : []),
+      'POST /api/customers': () => {
+        created = true;
+        return json(201, saved);
+      },
       [`GET ${path}`]: () => json(200, saved),
       [`GET ${path}/vehicles`]: () => json(200, []),
     });
 
-    renderAt('/mas');
+    const router = renderAt('/mas');
     fireEvent.click(
       await screen.findByRole('link', { name: 'Clientes Personas y empresas' }),
     );
     fireEvent.click(
-      await screen.findByRole('link', { name: /nuevo cliente/i }),
+      await screen.findByRole('button', { name: /nuevo cliente/i }),
     );
-    fireEvent.change(screen.getByLabelText('Teléfono / WhatsApp'), {
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Nuevo cliente' }),
+    );
+    expect(router.state.location.pathname).toBe('/clientes');
+    fireEvent.change(dialog.getByLabelText('Teléfono / WhatsApp'), {
       target: { value: saved.phone },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cliente' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Guardar cliente' }));
 
     expect(
       await screen.findByText('Cliente guardado correctamente.'),
     ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Ver ficha' }));
     expect(
       await screen.findByRole('heading', { name: 'Contacto sin nombre' }),
     ).toBeVisible();
@@ -153,33 +163,59 @@ describe('Clientes · TS-27', () => {
     expect(await screen.findByText(empty)).toBeVisible();
   });
 
-  it('vuelve al listado desde alta y edición con la búsqueda y el filtro anteriores', async () => {
+  it('edita en un modal y actualiza la grilla conservando la búsqueda y el filtro', async () => {
+    let current = profile;
+    let reads = 0;
     const fetchMock = mockApi({
       'GET /api/auth/me': () => json(200, me),
-      'GET /api/customers?q=Persona': () => json(200, [profile]),
-      [`GET ${path}`]: () => json(200, profile),
-      [`GET ${path}/vehicles`]: () => json(200, []),
+      'GET /api/customers?q=Persona': () => json(200, [current]),
+      [`GET ${path}`]: () =>
+        ++reads === 1
+          ? json(503, { message: 'Volvé a intentar.' })
+          : json(200, current),
+      [`PATCH ${path}`]: (body) => {
+        current = { ...current, ...(body as Partial<Customer>) };
+        return json(200, current);
+      },
     });
-    renderAt('/clientes?q=Persona&estado=activos');
+    const router = renderAt('/clientes?q=Persona&estado=activos');
     fireEvent.click(
-      await screen.findByRole('link', { name: /nuevo cliente/i }),
+      await screen.findByRole('button', { name: /nuevo cliente/i }),
     );
     expect(await screen.findByLabelText('Teléfono / WhatsApp')).toBeVisible();
-    fireEvent.click(screen.getByRole('link', { name: 'Volver a clientes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     expect(await screen.findByRole('searchbox')).toHaveValue('Persona');
     expect(screen.getByLabelText('Estado del cliente')).toHaveValue('activos');
-    fireEvent.click(await screen.findByRole('link', { name: profile.name! }));
     fireEvent.click(
-      await screen.findByRole('link', { name: 'Editar cliente' }),
+      await screen.findByRole('button', {
+        name: `Editar cliente ${profile.name}`,
+      }),
     );
-    expect(await screen.findByLabelText('Teléfono / WhatsApp')).toHaveValue(
+    const editor = within(
+      screen.getByRole('dialog', { name: 'Editar cliente' }),
+    );
+    expect(await editor.findByRole('alert')).toHaveTextContent(
+      'Volvé a intentar.',
+    );
+    fireEvent.click(editor.getByRole('button', { name: 'Reintentar' }));
+    expect(await editor.findByLabelText('Teléfono / WhatsApp')).toHaveValue(
       profile.phone,
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Volver a clientes' }));
+    fireEvent.change(editor.getByLabelText('Nombre o razón social'), {
+      target: { value: 'Persona actualizada' },
+    });
+    fireEvent.click(editor.getByRole('button', { name: 'Guardar cambios' }));
+    expect(
+      await screen.findByRole('link', { name: 'Persona actualizada' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/clientes');
     expect(await screen.findByRole('searchbox')).toHaveValue('Persona');
     expect(screen.getByLabelText('Estado del cliente')).toHaveValue('activos');
     expect(calls(fetchMock, 'POST /api/customers')).toHaveLength(0);
-    expect(calls(fetchMock, `PATCH ${path}`)).toHaveLength(0);
+    expect(calls(fetchMock, `PATCH ${path}`)).toEqual([
+      { name: 'Persona actualizada' },
+    ]);
   });
 
   it('conserva el formulario y muestra el error de campo hasta corregirlo y guardar', async () => {
@@ -319,4 +355,46 @@ describe('Clientes · TS-27', () => {
       await screen.findByRole('heading', { name: 'Acceso denegado' }),
     ).toBeVisible();
   });
+});
+
+it('confirma el archivo desde la grilla y conserva la ficha en Archivados', async () => {
+  let current = profile;
+  let attempts = 0;
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => json(200, me),
+    'GET /api/customers': () => json(200, [current]),
+    [`PATCH ${path}/archive`]: () => {
+      if (++attempts === 1) return json(503, { message: 'Volvé a intentar.' });
+      current = { ...current, active: false };
+      return json(200, current);
+    },
+  });
+  renderAt('/clientes');
+  const archive = await screen.findByRole('button', {
+    name: `Archivar cliente ${profile.name}`,
+  });
+  fireEvent.click(archive);
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Archivar cliente' }),
+  );
+  expect(calls(fetchMock, `PATCH ${path}/archive`)).toEqual([]);
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Volvé a intentar.',
+  );
+  expect(current.active).toBe(true);
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
+  expect(await screen.findByText('Cliente archivado.')).toBeVisible();
+  expect(
+    screen.queryByRole('link', { name: profile.name! }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Estado del cliente'), {
+    target: { value: 'archivados' },
+  });
+  expect(
+    await screen.findByRole('link', { name: profile.name! }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /Archivar cliente/ }),
+  ).not.toBeInTheDocument();
 });

@@ -100,7 +100,7 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
         </div>
         <div className="vehicle-actions">
           {edit}
-          {canOpen && (
+          {canOpen && vehicle.active && (
             <Link
               className="button-link"
               to={`/vehiculos/${vehicle.id}/ingreso${search}`}

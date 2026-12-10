@@ -2,14 +2,6 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 
-// jsdom no implementa el comportamiento modal del navegador.
-HTMLDialogElement.prototype.showModal = function () {
-  this.setAttribute('open', '');
-};
-HTMLDialogElement.prototype.close = function () {
-  this.removeAttribute('open');
-};
-
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
