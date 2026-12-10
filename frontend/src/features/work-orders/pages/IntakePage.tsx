@@ -33,6 +33,7 @@ import {
   createWorkOrder,
   orderPath,
   type CreatedWorkOrder,
+  type WorkOrderIntake,
 } from '../api/work-orders';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import {
@@ -41,9 +42,14 @@ import {
 } from '../components/WorkOrderHeader';
 import '../styles/work-orders.css';
 
-const customerLabel = (customer: CustomerSummary) =>
-  `${customerName(customer)} · ${customer.phone}${customer.active ? '' : ' · Archivado'}`;
-const vehicleLabel = (vehicle: Vehicle) =>
+type IntakeCustomer = Pick<CustomerSummary, 'id' | 'name' | 'phone'> &
+  Partial<Pick<CustomerSummary, 'active'>>;
+type IntakeVehicle = Pick<Vehicle, 'id' | 'plate' | 'brand' | 'model'> &
+  Partial<Pick<Vehicle, 'vin' | 'mileage'>>;
+
+const customerLabel = (customer: IntakeCustomer) =>
+  `${customerName(customer)} · ${customer.phone}${customer.active === false ? ' · Archivado' : ''}`;
+const vehicleLabel = (vehicle: IntakeVehicle) =>
   `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`;
 
 async function listActiveVehicles(query: string) {
@@ -122,9 +128,19 @@ export function IntakeForm({
   customerLoadError,
   back = '/',
   modal,
+  conversion,
 }: Readonly<{
-  initialVehicle?: Vehicle;
-  initialCustomer?: CustomerSummary;
+  initialVehicle?: IntakeVehicle;
+  initialCustomer?: IntakeCustomer;
+  conversion?: {
+    contact?: {
+      name: string;
+      phone: string | null;
+      email: string | null;
+    } | null;
+    vehicleDescription?: string | null;
+    create: (body: WorkOrderIntake) => Promise<CreatedWorkOrder>;
+  };
   customerLoadError?: string;
   back?: string;
   modal?: {
@@ -136,18 +152,20 @@ export function IntakeForm({
   const issueId = useId();
   const [customer, setCustomer] = useState(initialCustomer);
   const [vehicle, setVehicle] = useState(initialVehicle);
-  const [newCustomer, setNewCustomer] = useState(false);
+  const [newCustomer, setNewCustomer] = useState(
+    Boolean(conversion?.contact && !initialCustomer),
+  );
   const [newVehicle, setNewVehicle] = useState(false);
   const [customerDraft, setCustomerDraft] = useState({
-    name: '',
-    phone: '',
+    name: conversion?.contact?.name ?? '',
+    phone: conversion?.contact?.phone ?? '',
     taxId: '',
-    email: '',
+    email: conversion?.contact?.email ?? '',
   });
   const [vehicleDraft, setVehicleDraft] = useState({
     plate: '',
     brand: '',
-    model: '',
+    model: conversion?.vehicleDescription?.slice(0, 100) ?? '',
     year: '',
     vin: '',
   });
@@ -156,6 +174,8 @@ export function IntakeForm({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
+  const lockedCustomer = conversion ? initialCustomer : undefined;
+  const lockedVehicle = conversion ? initialVehicle : undefined;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -205,7 +225,8 @@ export function IntakeForm({
     setSaving(true);
     modal?.onPending(true);
     try {
-      const order = await createWorkOrder({
+      const create = conversion?.create ?? createWorkOrder;
+      const order = await create({
         ...(newCustomer
           ? {
               customer: {
@@ -298,7 +319,15 @@ export function IntakeForm({
             </div>
             <div className="intake-identification">
               <div className="intake-party">
-                {newCustomer ? (
+                {lockedCustomer ? (
+                  <Field
+                    label="Cliente vinculado"
+                    name="linkedCustomer"
+                    value={customerLabel(lockedCustomer)}
+                    readOnly
+                    error={fields.customerId}
+                  />
+                ) : newCustomer ? (
                   <>
                     <CustomerNameField
                       name="customerName"
@@ -376,20 +405,32 @@ export function IntakeForm({
                     )}
                   </>
                 )}
-                <button
-                  className={
-                    customer && !newCustomer
-                      ? 'secondary work-order-desktop'
-                      : 'secondary'
-                  }
-                  type="button"
-                  onClick={() => setNewCustomer(!newCustomer)}
-                >
-                  {newCustomer ? 'Elegir cliente existente' : '+ Crear cliente'}
-                </button>
+                {!lockedCustomer && (
+                  <button
+                    className={
+                      customer && !newCustomer
+                        ? 'secondary work-order-desktop'
+                        : 'secondary'
+                    }
+                    type="button"
+                    onClick={() => setNewCustomer(!newCustomer)}
+                  >
+                    {newCustomer
+                      ? 'Elegir cliente existente'
+                      : '+ Crear cliente'}
+                  </button>
+                )}
               </div>
               <div className="intake-party">
-                {newVehicle ? (
+                {lockedVehicle ? (
+                  <Field
+                    label="Vehículo vinculado"
+                    name="linkedVehicle"
+                    value={vehicleLabel(lockedVehicle)}
+                    readOnly
+                    error={fields.vehicleId}
+                  />
+                ) : newVehicle ? (
                   <>
                     <VehiclePlateField
                       name="plate"
@@ -485,19 +526,21 @@ export function IntakeForm({
                     )}
                   </>
                 )}
-                <button
-                  className={
-                    vehicle && !newVehicle
-                      ? 'secondary work-order-desktop'
-                      : 'secondary'
-                  }
-                  type="button"
-                  onClick={() => setNewVehicle(!newVehicle)}
-                >
-                  {newVehicle
-                    ? 'Elegir vehículo existente'
-                    : '+ Crear vehículo'}
-                </button>
+                {!lockedVehicle && (
+                  <button
+                    className={
+                      vehicle && !newVehicle
+                        ? 'secondary work-order-desktop'
+                        : 'secondary'
+                    }
+                    type="button"
+                    onClick={() => setNewVehicle(!newVehicle)}
+                  >
+                    {newVehicle
+                      ? 'Elegir vehículo existente'
+                      : '+ Crear vehículo'}
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -575,7 +618,11 @@ export function IntakeForm({
           </p>
           <div className="intake-actions">
             <button type="submit" disabled={saving}>
-              {saving ? 'Confirmando…' : 'Confirmar ingreso'}
+              {saving
+                ? 'Confirmando…'
+                : conversion
+                  ? 'Generar orden de trabajo'
+                  : 'Confirmar ingreso'}
             </button>
             {!modal && (
               <Link className="button-link" to={back}>

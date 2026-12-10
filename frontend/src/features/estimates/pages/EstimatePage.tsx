@@ -1,10 +1,22 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { useMe } from '../../auth/providers/session';
-import { getEstimate, sendEstimate, type Estimate } from '../api/estimates';
+import { getEstimate, type Estimate } from '../api/estimates';
+import {
+  orderPath,
+  type CreatedWorkOrder,
+} from '../../work-orders/api/work-orders';
+import {
+  EstimateDecisionDialog,
+  type EstimateDecision,
+} from '../components/EstimateDecisionDialog';
+import { EstimateConversionDialog } from '../components/EstimateConversionDialog';
+import {
+  EstimateOriginSummary,
+  EstimateOutcome,
+} from '../components/EstimateOutcome';
 import {
   EstimateConcepts,
   EstimatePdfDownload,
@@ -60,6 +72,7 @@ export function EstimatePage({ view = 'detail' }: Readonly<{ view?: View }>) {
       initial={estimate}
       justSaved={state?.savedEstimateId === id}
       readOnlyEdit={view === 'edit'}
+      onRefresh={retry}
     />
   );
 }
@@ -68,16 +81,38 @@ function EstimateDetails({
   initial,
   justSaved,
   readOnlyEdit,
-}: Readonly<{ initial: Estimate; justSaved: boolean; readOnlyEdit: boolean }>) {
+  onRefresh,
+}: Readonly<{
+  initial: Estimate;
+  justSaved: boolean;
+  readOnlyEdit: boolean;
+  onRefresh: () => void;
+}>) {
   const me = useMe();
   const [estimate, setEstimate] = useState(initial);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
+  const [decision, setDecision] = useState<EstimateDecision>();
+  const [converting, setConverting] = useState(false);
+  const [changed, setChanged] = useState(false);
   const url = estimateUrl(estimate.id);
   const recipient = estimateRecipient(estimate);
   const vehicle = estimateVehicle(estimate);
   const draft = estimate.status === 'DRAFT';
+  const accepted = estimate.status === 'ACCEPTED';
+  const rejected = estimate.status === 'REJECTED';
+  const outcome = accepted || rejected;
+  const savedFromOrder =
+    justSaved && !changed && draft && estimate.sourceWorkOrder;
+  const canDecide = me?.permissions.includes('estimates.manage') ?? false;
+  const canOpenOrder =
+    canDecide && Boolean(me?.permissions.includes('workOrders.open'));
+  const canReadOrders = me?.permissions.includes('workOrders.read') ?? false;
+  const canConvert =
+    accepted &&
+    estimate.acceptedVersion !== null &&
+    !estimate.sourceWorkOrder &&
+    !estimate.workOrder;
+  const expired = estimate.validUntil < localDate();
+  const canAccept = estimate.version !== null && !expired;
   const { phone, message } = estimateWhatsapp(
     estimate,
     me?.workshop.name ?? 'tu taller',
@@ -87,27 +122,68 @@ function EstimateDetails({
     : null;
   const validity = 'Vence el ' + dateOnly(estimate.validUntil);
 
-  async function markSent() {
-    if (sending) return;
-    setSending(true);
-    setError('');
-    try {
-      setEstimate(await sendEstimate(estimate.id));
-      setSent(true);
-    } catch (reason) {
-      setError(toApiError(reason).message);
-    } finally {
-      setSending(false);
-    }
+  const title = estimate.workOrder
+    ? 'Orden vinculada'
+    : accepted
+      ? 'Presupuesto aceptado'
+      : rejected
+        ? 'Presupuesto rechazado'
+        : savedFromOrder
+          ? 'Presupuesto guardado'
+          : estimate.number;
+
+  function saveDecision(updated: Estimate) {
+    setEstimate(updated);
+    setDecision(undefined);
+    setChanged(true);
+  }
+
+  function linkOrder(order: CreatedWorkOrder) {
+    setEstimate((current) => ({
+      ...current,
+      workOrder: { id: order.id, number: order.number, status: order.status },
+    }));
+    setConverting(false);
   }
 
   return (
     <EstimateLayout
-      title={estimate.number}
-      desktopTitle={estimate.number + ' · ' + recipient}
-      section="Cotizaciones / Detalle"
-      subtitle={[recipient, vehicle].filter(Boolean).join(' · ')}
-      desktopSubtitle={[vehicle, issued, validity].filter(Boolean).join(' · ')}
+      title={title}
+      desktopTitle={
+        estimate.workOrder
+          ? 'Presupuesto convertido'
+          : outcome || savedFromOrder
+            ? undefined
+            : estimate.number + ' · ' + recipient
+      }
+      section={
+        estimate.workOrder
+          ? 'Cotizaciones / Conversión'
+          : outcome
+            ? 'Cotizaciones / Respuesta'
+            : 'Cotizaciones / Detalle'
+      }
+      subtitle={
+        outcome || savedFromOrder
+          ? [
+              estimate.number,
+              recipient,
+              estimate.acceptedVersion && 'Versión ' + estimate.acceptedVersion,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : [recipient, vehicle].filter(Boolean).join(' · ')
+      }
+      desktopSubtitle={
+        outcome || savedFromOrder
+          ? undefined
+          : [vehicle, issued, validity].filter(Boolean).join(' · ')
+      }
+      back={
+        savedFromOrder && canReadOrders
+          ? { to: orderPath(savedFromOrder.id), label: 'Orden de origen' }
+          : undefined
+      }
       actions={
         <Link
           className="button-link primary estimate-desktop"
@@ -117,16 +193,35 @@ function EstimateDetails({
         </Link>
       }
     >
-      {justSaved && !sent && (
-        <Alert tone="success">Presupuesto guardado.</Alert>
+      {savedFromOrder ? (
+        <EstimateOriginSummary
+          estimate={estimate}
+          source={savedFromOrder}
+          canReadOrders={canReadOrders}
+        />
+      ) : (
+        justSaved &&
+        !changed && <Alert tone="success">Presupuesto guardado.</Alert>
       )}
-      {sent && <Alert tone="success">Presupuesto marcado como enviado.</Alert>}
+      {changed && estimate.status === 'SENT' && (
+        <Alert tone="success">Presupuesto marcado como enviado.</Alert>
+      )}
+      {outcome && (
+        <EstimateOutcome
+          estimate={estimate}
+          vehicle={vehicle}
+          canOpenOrder={canOpenOrder}
+          canConvert={canConvert}
+          canReadOrders={canReadOrders}
+          onConvert={() => setConverting(true)}
+        />
+      )}
       {readOnlyEdit && (
         <Alert tone="info">
           La edición está disponible para presupuestos en borrador.
         </Alert>
       )}
-      <div className="estimate-grid">
+      <div className="estimate-grid" id="cotizacion">
         <section className="estimate-panel">
           <h2 className="estimate-desktop">Cotización comercial</h2>
           <div className="estimate-detail-status">
@@ -174,35 +269,63 @@ function EstimateDetails({
             <p className="estimate-muted">
               {estimate.customer ? 'Cliente registrado' : 'Contacto sin ficha'}
             </p>
-            {estimate.sourceWorkOrder && (
-              <Link to={'/ordenes/' + estimate.sourceWorkOrder.id}>
-                Orden de origen {estimate.sourceWorkOrder.number}
-              </Link>
-            )}
-            {draft && (
+            {estimate.sourceWorkOrder &&
+              canReadOrders &&
+              !outcome &&
+              !savedFromOrder && (
+                <Link
+                  className="button-link"
+                  to={orderPath(estimate.sourceWorkOrder.id)}
+                >
+                  Volver a la OT {estimate.sourceWorkOrder.number}
+                </Link>
+              )}
+            {draft && canDecide && (
               <div className="estimate-actions">
                 <Link className="button-link" to={url + '/editar'}>
                   Editar presupuesto
                 </Link>
                 <button
                   type="button"
-                  disabled={sending || !estimate.items.length}
-                  onClick={() => void markSent()}
+                  disabled={!estimate.items.length || expired}
+                  onClick={() => setDecision('send')}
                 >
-                  {sending ? 'Marcando como enviado…' : 'Marcar como enviado'}
+                  Marcar como enviado
                 </button>
               </div>
             )}
-            {draft && !estimate.items.length && (
+            {draft && canDecide && !estimate.items.length && (
               <p className="estimate-muted">
                 Agregá al menos un concepto para poder marcarlo como enviado.
               </p>
             )}
-            {error && (
-              <EstimateError
-                title="No pudimos marcarlo como enviado."
-                message={error}
-              />
+            {draft && canDecide && expired && (
+              <p className="estimate-muted">
+                Actualizá la vigencia para poder emitir el presupuesto.
+              </p>
+            )}
+            {estimate.status === 'SENT' && canDecide && (
+              <>
+                <div className="estimate-actions">
+                  {canAccept && (
+                    <button type="button" onClick={() => setDecision('accept')}>
+                      Registrar aceptación
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setDecision('reject')}
+                  >
+                    Registrar rechazo
+                  </button>
+                </div>
+                {expired && (
+                  <p className="estimate-muted">
+                    La vigencia terminó. Podés registrar el rechazo.
+                  </p>
+                )}
+              </>
             )}
             <EstimatePdfDownload id={estimate.id} number={estimate.number} />
             {phone ? (
@@ -231,6 +354,22 @@ function EstimateDetails({
           </section>
         </div>
       </div>
+      {decision && (
+        <EstimateDecisionDialog
+          decision={decision}
+          estimate={estimate}
+          onSaved={saveDecision}
+          onDismiss={() => setDecision(undefined)}
+          onRefresh={onRefresh}
+        />
+      )}
+      {converting && canOpenOrder && canConvert && (
+        <EstimateConversionDialog
+          estimate={estimate}
+          onCreated={linkOrder}
+          onDismiss={() => setConverting(false)}
+        />
+      )}
     </EstimateLayout>
   );
 }

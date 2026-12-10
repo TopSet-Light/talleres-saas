@@ -1,4 +1,9 @@
 import { request, requestPdf } from '../../../shared/api/http';
+import type {
+  CreatedWorkOrder,
+  WorkOrderIntake,
+  WorkOrderStatus,
+} from '../../work-orders/api/work-orders';
 
 export type EstimateStatus = 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED';
 export type EstimateItemType = 'PART' | 'LABOR' | 'OTHER';
@@ -62,6 +67,12 @@ export type Estimate = Omit<EstimateSummary, 'contactName' | 'customer'> & {
   discountAmount: string;
   items: EstimateItem[];
   version: number | null;
+  acceptedAt: string | null;
+  acceptedVersion: number | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  convertedAt: string | null;
+  workOrder: { id: string; number: string; status: WorkOrderStatus } | null;
   sourceWorkOrder: { id: string; number: string } | null;
 };
 
@@ -116,4 +127,32 @@ export function sendEstimate(id: string) {
 
 export function getEstimatePdf(id: string) {
   return requestPdf(estimatePath(id) + '/pdf');
+}
+
+export function acceptEstimate(id: string, version: number) {
+  return request<Estimate>(estimatePath(id) + '/accept', {
+    method: 'POST',
+    body: { version },
+  });
+}
+
+export function rejectEstimate(id: string, reason?: string) {
+  return request<Estimate>(estimatePath(id) + '/reject', {
+    method: 'POST',
+    body: reason ? { reason } : {},
+  });
+}
+
+export function convertEstimate(id: string, body: WorkOrderIntake) {
+  return request<CreatedWorkOrder>(estimatePath(id) + '/work-order', {
+    method: 'POST',
+    body,
+  });
+}
+
+export function createEstimateFromOrder(workOrderId: string) {
+  return request<Estimate>(base + '/from-work-order', {
+    method: 'POST',
+    body: { workOrderId },
+  });
 }

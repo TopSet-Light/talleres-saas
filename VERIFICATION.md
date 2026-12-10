@@ -475,3 +475,9 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - Pasaron `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 106 pruebas del frontend y 33 del backend.
 - Las pruebas de frontend con respuestas HTTP simuladas verifican la navegación desde el menú, la búsqueda por patente, el alta con cliente registrado o contacto, la edición y remoción de ítems, el reintento de un guardado parcial, la descarga tras un error y el cambio de estado solo mediante **Marcar como enviado**. También verifican los permisos y el enlace de WhatsApp con número válido, faltante o inválido.
 - Se compararon las seis pantallas del frontend compilado con Figma en Chromium a 1440 y 390 px. A 320 px también se verificó que el contenido entre en el ancho disponible. La prueba usó una API simulada, descargó un PDF generado por la plantilla del backend y comprobó el mensaje y el número del enlace sin abrir una conversación real.
+
+## TS-45 · Respuestas de presupuestos y flujo con OT · 10 de diciembre de 2026
+
+- Pasaron `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 114 pruebas de frontend y 33 de backend.
+- Las pruebas de pantalla con API simulada cubren la confirmación de emisión, el reintento de una acción fallida, la aceptación con versión vigente, el rechazo con motivo y la conversión con datos fijos o por completar. También verifican el alta de borrador desde una OT abierta, los permisos y la navegación entre las fichas vinculadas.
+- Se revisaron los recorridos de Figma en Chromium a 1440 y 390 px. A 320 px se comprobó que no haya desbordamiento horizontal. Las acciones se ejecutaron contra respuestas HTTP simuladas.

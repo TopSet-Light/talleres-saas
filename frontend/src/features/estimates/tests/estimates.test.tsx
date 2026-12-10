@@ -49,6 +49,12 @@ function draft(changes: Partial<Estimate> = {}): Estimate {
     discount: null,
     terms: null,
     notes: null,
+    acceptedAt: null,
+    acceptedVersion: null,
+    rejectedAt: null,
+    rejectionReason: null,
+    convertedAt: null,
+    workOrder: null,
     sourceWorkOrder: null,
     version: null,
     ...changes,
@@ -342,6 +348,14 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
   ).toBeVisible();
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como enviado' }));
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Marcar como enviado' }),
+  );
+  expect(
+    dialog.getByText(/Se guardará una copia de la cotización emitida/),
+  ).toBeVisible();
+  expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(0);
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar envío' }));
   expect(
     await screen.findByText('Presupuesto marcado como enviado.'),
   ).toBeVisible();
