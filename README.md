@@ -30,7 +30,7 @@ TS-39 incorpora en la ficha de la OT el checklist, la entrega estimada, las foto
 - Liquidar el trabajo realizado, registrar anticipos y cobros, y consultar el saldo pendiente.
 - Controlar repuestos mediante entradas, consumos vinculados a órdenes y ajustes de stock.
 
-La facturación electrónica con ARCA queda para una versión posterior. En el MVP se gestionan liquidaciones y comprobantes internos. Estos módulos todavía no están implementados.
+La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros. Los comprobantes internos quedan para una entrega posterior.
 
 ## Tecnologías y decisiones
 
@@ -816,6 +816,16 @@ Desde la ficha de un borrador, **Marcar como enviado** pide confirmar la emisió
 Dueño y Recepción pueden abrir **Ver versiones** desde la ficha de un presupuesto emitido. El historial identifica la copia vigente y la aceptada. Cada versión se consulta en solo lectura con sus conceptos, importes, condiciones, vigencia original y PDF. La ficha muestra el vencimiento guardado y, cuando corresponde, la fecha de aceptación.
 
 En Borrador, la vigencia se actualiza en el editor. En Enviado, **Emitir nueva versión** parte de la cotización vigente y permite ajustar la fecha de vencimiento y el resto de la cotización. Un Enviado vencido también se puede revisar. Si la API detecta una versión más reciente, el editor conserva lo ingresado e indica volver a la última emisión antes de continuar.
+
+## API de liquidaciones y cobros (TS-47)
+
+Las rutas resuelven el taller desde la sesión. Dueño y Recepción pueden consultar y liquidar con `pricing.manage`, y registrar movimientos con `payments.register`. Mecánico recibe 403. Una orden ajena o inexistente devuelve 404.
+
+- `GET /api/work-orders/:id/billing` devuelve el resumen de cobros de la orden.
+- `POST /api/work-orders/:id/settlement` genera una liquidación definitiva por orden. El cuerpo contiene `items`, un arreglo con `workOrderItemId` y `unitPrice` por cada ítem activo. La API toma de la orden el tipo, la descripción, el código y la cantidad. Se puede generar desde **Lista para entregar** o **Entregada**. La copia definitiva y el correlativo por taller (`LIQ-0001`) se guardan juntos. Repetir los mismos precios recupera la liquidación. Enviar precios distintos después de emitirla devuelve 409.
+- `POST /api/work-orders/:id/payments` recibe `operationId` (UUID), `method` (`CASH` o `TRANSFER`) y `amount` como texto decimal positivo. Antes de liquidar registra un `ADVANCE`. Después registra un `PAYMENT` y rechaza importes mayores al saldo. El cliente debe conservar el mismo `operationId` para reintentar una carga. Reutilizarlo con importe o medio distinto devuelve 409. Una orden cancelada conserva sus movimientos registrados.
+
+Ambos `POST` devuelven HTTP 201 y el mismo resumen que el `GET`, con `workOrderId`, `currency`, `canSettle`, `canRegisterPayment`, `settlement`, `totalPaid`, `balance`, `credit` y `payments`. Cada movimiento incluye fecha, importe, medio, tipo y autor. Los importes se envían como texto decimal con punto y hasta dos decimales. La respuesta usa dos decimales para dinero. La API redondea cada línea de la liquidación a centavos antes de sumar. Antes de liquidar, `balance` es `null`. Después, los anticipos reducen el saldo y, si superan el total, la diferencia queda en `credit`. El estado operativo de la OT es independiente de los movimientos.
 
 ## CI y pull requests en GitHub
 

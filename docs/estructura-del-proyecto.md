@@ -134,6 +134,8 @@ TS-45 conecta las decisiones de presupuestos con la ficha de OT. La conversión 
 
 TS-46 agrega `estimates/pages/EstimateVersionsPage.tsx` para consultar las copias emitidas. Las revisiones reutilizan el editor de presupuestos y guardan cabecera e ítems con el endpoint de emisión de versiones.
 
+TS-47 incorpora `backend/src/modules/settlements/` para liquidar órdenes y registrar o consultar sus cobros. Las tablas `liquidacion`, `item_liquidacion` y `cobro_ot` conservan el detalle definitivo y los movimientos. El saldo se deriva del total y de los cobros. El módulo usa el bloqueo de Órdenes para serializar escrituras sobre la misma orden y reutiliza la numeración transaccional de Configuración del taller. [Contrato de liquidaciones y cobros](../README.md#api-de-liquidaciones-y-cobros-ts-47)
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

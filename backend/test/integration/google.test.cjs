@@ -711,7 +711,7 @@ test('TS-20 · ingreso con Google para cuentas vinculadas en PostgreSQL real', a
           await prisma.documentNumbering.count({
             where: { workshopId: created.workshop.id },
           }),
-          2,
+          3,
         );
 
         const returning = new Browser(api);
