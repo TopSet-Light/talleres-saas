@@ -32,7 +32,7 @@ TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT rea
 - Liquidar el trabajo realizado, registrar anticipos y cobros, y consultar el saldo pendiente.
 - Controlar repuestos mediante entradas, consumos vinculados a órdenes y ajustes de stock.
 
-La facturación electrónica con ARCA queda para una versión posterior. En el MVP se gestionan liquidaciones y comprobantes internos. Estos módulos todavía no están implementados.
+La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros. Los comprobantes internos quedan para una entrega posterior.
 
 ## Tecnologías y decisiones
 
@@ -822,6 +822,16 @@ Dueño y Recepción pueden abrir **Ver versiones** desde la ficha de un presupue
 
 En Borrador, la vigencia se actualiza en el editor. En Enviado, **Emitir nueva versión** parte de la cotización vigente y permite ajustar la fecha de vencimiento y el resto de la cotización. Un Enviado vencido también se puede revisar. Si la API detecta una versión más reciente, el editor conserva lo ingresado e indica volver a la última emisión antes de continuar.
 
+## API de liquidaciones y cobros (TS-47)
+
+Las rutas resuelven el taller desde la sesión. Dueño y Recepción pueden consultar y liquidar con `pricing.manage`, y registrar movimientos con `payments.register`. Mecánico recibe 403. Una orden ajena o inexistente devuelve 404.
+
+- `GET /api/work-orders/:id/billing` devuelve el resumen de cobros de la orden.
+- `POST /api/work-orders/:id/settlement` genera una liquidación definitiva por orden. El cuerpo contiene `items`, un arreglo con `workOrderItemId` y `unitPrice` por cada ítem activo. La API toma de la orden el tipo, la descripción, el código y la cantidad. Se puede generar desde **Lista para entregar** o **Entregada**. La copia definitiva y el correlativo por taller (`LIQ-0001`) se guardan juntos. Repetir los mismos precios recupera la liquidación. Enviar precios distintos después de emitirla devuelve 409.
+- `POST /api/work-orders/:id/payments` recibe `operationId` (UUID), `method` (`CASH` o `TRANSFER`) y `amount` como texto decimal positivo. Antes de liquidar registra un `ADVANCE`. Después registra un `PAYMENT` y rechaza importes mayores al saldo. El cliente debe conservar el mismo `operationId` para reintentar una carga. Reutilizarlo con importe o medio distinto devuelve 409. Una orden cancelada conserva sus movimientos registrados.
+
+Ambos `POST` devuelven HTTP 201 y el mismo resumen que el `GET`, con `workOrderId`, `currency`, `canSettle`, `canRegisterPayment`, `settlement`, `totalPaid`, `balance`, `credit` y `payments`. Cada movimiento incluye fecha, importe, medio, tipo y autor. Los importes se envían como texto decimal con punto y hasta dos decimales. La respuesta usa dos decimales para dinero. La API redondea cada línea de la liquidación a centavos antes de sumar. Antes de liquidar, `balance` es `null`. Después, los anticipos reducen el saldo y, si superan el total, la diferencia queda en `credit`. El estado operativo de la OT es independiente de los movimientos.
+
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 
 EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y auditoría](docs/decisiones/0007-historial-busqueda-auditoria.md).
@@ -836,7 +846,7 @@ EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y aud
 - **Historial del cliente.** `GET /api/customers/:id/history` devuelve en `workOrders` las OT donde el cliente figuraba como titular al ingreso, incluso si después vendió el vehículo: `{ id, number, status, date, vehicle }`, con `date` en la fecha de ingreso y `vehicle { brand, model, plate }`. El Mecánico ve solo sus OT y las que no tienen mecánico. `estimates` lista los presupuestos dirigidos a la ficha: `{ id, number, status, date, amount, vehicle, title? }`, con `amount` como texto decimal; `vehicle` es `null` y `title` trae la descripción libre cuando el presupuesto no tiene un vehículo registrado. Solo Dueño/Administrador y Recepción (`estimates.manage`) los consultan; para el Mecánico la categoría es `restricted`.
 - **Búsqueda.** `q` requiere entre 2 y 160 caracteres, salvo un correlativo de OT de un dígito (`7`). Los vehículos coinciden por patente o VIN, como en `GET /api/vehicles`, y además por marca y modelo (cada palabra en alguno de los dos: `toyota hilux`). Los clientes usan la búsqueda de `GET /api/customers`, que desde TS-59 no distingue tildes ni mayúsculas en el nombre (`sofia` encuentra «Sofía»), y devuelven el resumen. Las OT coinciden por número visible (`OT-0042`), correlativo (`42`) o prefijo y correlativo (`OT-42`), y también aparecen las OT de los clientes y vehículos encontrados. Devuelven `id`, `number`, `status`, `receivedAt`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. El Mecánico solo encuentra sus OT y las que no tienen mecánico.
 - **Auditoría.** `limit` va de 1 a 100 (50 por defecto). `before` recibe el `nextCursor` de la página anterior. También se puede filtrar por `entityType` (`payment` o `product`) y `entityId`. Cada evento trae `id`, `action`, `entityType`, `entityId`, `reference`, `changes` (`{ campo: { from, to } }`), `details`, `createdAt` y `user { id, name }`.
-- Los módulos de cobros y precios registran los eventos con `AuditService.record(tx, access, evento)` dentro de la transacción de la operación, así una operación fallida no deja evento. La tabla `evento_auditoria` solo admite altas: un trigger rechaza modificaciones y borrados. TS-59 deja la base lista. Los eventos se registrarán cuando existan los cobros (TS-47 y TS-49) y el catálogo (TS-51).
+- Los módulos de cobros y precios registran los eventos con `AuditService.record(tx, access, evento)` dentro de la transacción de la operación, así una operación fallida no deja evento. La tabla `evento_auditoria` solo admite altas: un trigger rechaza modificaciones y borrados. TS-59 deja la base lista. Los cobros de TS-47 todavía no registran eventos: falta conectarlos, junto con TS-49 y los precios del catálogo (TS-51).
 
 Aplicá la migración `202612100005_audit_events` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar la auditoría.
 
