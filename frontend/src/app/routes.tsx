@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, Outlet, RouteObject } from 'react-router';
 import { App } from '../App';
 import { AcceptInvitationPage } from '../features/auth/pages/invitations/AcceptInvitationPage';
@@ -36,8 +37,16 @@ import { WorkOrderPage } from '../features/work-orders/pages/WorkOrderPage';
 import { WorkOrdersBoardPage } from '../features/work-orders/pages/WorkOrdersBoardPage';
 
 import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
-import { EstimatePage } from '../features/estimates/pages/EstimatePage';
 import { EstimateEditorPage } from '../features/estimates/pages/EstimateEditorPage';
+
+const EstimatePage = lazy(async () => ({
+  default: (await import('../features/estimates/pages/EstimatePage'))
+    .EstimatePage,
+}));
+const EstimateFromOrderPage = lazy(async () => ({
+  default: (await import('../features/estimates/pages/EstimateFromOrderPage'))
+    .EstimateFromOrderPage,
+}));
 
 function NotFound() {
   return (
@@ -162,12 +171,28 @@ export const routes: RouteObject[] = [
         path: 'presupuestos',
         element: (
           <RequireSession permission="estimates.manage">
-            <Outlet />
+            <Suspense
+              fallback={
+                <main className="page">
+                  <output>Cargando presupuesto…</output>
+                </main>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </RequireSession>
         ),
         children: [
           { index: true, element: <EstimatesPage /> },
           { path: 'nuevo', element: <EstimateEditorPage /> },
+          {
+            path: 'desde-orden/:orderId',
+            element: (
+              <RequireSession permission="workOrders.read">
+                <EstimateFromOrderPage />
+              </RequireSession>
+            ),
+          },
           { path: ':id', element: <EstimatePage /> },
           { path: ':id/editar', element: <EstimatePage view="edit" /> },
           { path: ':id/pdf', element: <EstimatePage view="pdf" /> },

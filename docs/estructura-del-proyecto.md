@@ -130,6 +130,8 @@ TS-43 agrega emisión y consulta de versiones en `estimates.service.ts`, y redis
 
 TS-44 incorpora `frontend/src/features/estimates/` con el listado, la edición de borradores, la ficha, la vista previa de PDF y el mensaje de WhatsApp. Presupuestos y el ingreso de órdenes comparten el buscador `shared/ui/RecordLookup.tsx`. El flujo usa el [contrato de la API de presupuestos](../README.md#api-de-presupuestos-ts-41).
 
+TS-45 conecta las decisiones de presupuestos con la ficha de OT. La conversión reutiliza `IntakeForm` para cargar los datos de ingreso y el alta desde una orden usa `estimates/pages/EstimateFromOrderPage.tsx`.
+
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
 ## Frontend

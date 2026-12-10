@@ -803,6 +803,13 @@ TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y
 - Desde la ficha podés descargar el PDF y abrir WhatsApp con el folio, el total y la vigencia en el mensaje. Adjuntá el PDF desde el chat. Si falta un número válido, podés ingresarlo en la pantalla del mensaje para ese envío.
 - La transición a Enviado se registra con **Marcar como enviado**.
 
+### Respuestas y órdenes de trabajo en el frontend (TS-45)
+
+Desde la ficha de un borrador, **Marcar como enviado** pide confirmar la emisión. Desde un Enviado, Dueño y Recepción pueden registrar la aceptación de la versión vigente o el rechazo con un motivo opcional. La ficha se actualiza cuando la API confirma la operación.
+
+- **Convertir en OT** aparece en los presupuestos aceptados que pueden generar una orden. El formulario conserva el cliente y el vehículo registrados y pide los datos de ingreso. Se puede abrir la OT desde el presupuesto convertido y volver a la cotización original desde la orden con el permiso de Presupuestos.
+- **Nuevo presupuesto desde OT** inicia un borrador con el cliente y el vehículo de una orden abierta. La API carga el diagnóstico o el problema informado como observaciones. Una vez guardado, se pueden editar los conceptos o volver a la OT de origen.
+
 ## CI y pull requests en GitHub
 
 El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.

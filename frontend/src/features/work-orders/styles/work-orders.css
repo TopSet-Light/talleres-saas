@@ -708,3 +708,15 @@ fieldset.work-order-main {
     border-radius: 12px;
   }
 }
+
+.work-order-estimate .alert {
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.work-order-estimate > a {
+  justify-self: start;
+}

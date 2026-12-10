@@ -100,6 +100,13 @@ function WorkOrderDetails({
   const has = (permission: string) =>
     me?.permissions.includes(permission) ?? false;
   const open = !isClosed(order.status);
+  const canEstimate = has('estimates.manage');
+  const originalEstimateUrl =
+    canEstimate && order.estimate
+      ? '/presupuestos/' + encodeURIComponent(order.estimate.id)
+      : null;
+  const newEstimateUrl =
+    '/presupuestos/desde-orden/' + encodeURIComponent(order.id);
   const customer = useQuery(getCustomer, order.customerId);
   const vehicle = useQuery(getVehicle, order.vehicleId);
   const client =
@@ -170,7 +177,9 @@ function WorkOrderDetails({
         </p>
       </WorkOrderHeader>
       <div className="work-order-content work-order-detail-tools">
-        <Link to="/ordenes">‹ Órdenes</Link>
+        <Link to={originalEstimateUrl ?? '/ordenes'}>
+          ‹ {originalEstimateUrl ? 'Presupuesto' : 'Órdenes'}
+        </Link>
         <nav className="work-order-switch" aria-label="Secciones de la orden">
           {(Object.keys(tabs) as (keyof typeof tabs)[]).map((tab) => (
             <button
@@ -274,6 +283,20 @@ function WorkOrderDetails({
                 .
               </Alert>
             ))}
+            {originalEstimateUrl && order.estimate && (
+              <section className="work-order-panel work-order-estimate">
+                <h2>Presupuesto de origen</h2>
+                <Alert tone="info">
+                  <strong>{order.estimate.number}</strong>
+                </Alert>
+                <Link
+                  className="button-link secondary"
+                  to={originalEstimateUrl}
+                >
+                  Ver cotización original
+                </Link>
+              </section>
+            )}
             <section className="work-order-panel">
               <div className="work-order-status-heading">
                 <h2 className="work-order-eyebrow">Estado operativo</h2>
@@ -358,6 +381,14 @@ function WorkOrderDetails({
                 />
               )}
             </section>
+            {canEstimate && open && (
+              <Link
+                className="button-link primary work-order-next"
+                to={newEstimateUrl}
+              >
+                Nuevo presupuesto desde OT
+              </Link>
+            )}
             <section className="work-order-panel work-order-activity">
               <h2 className="work-order-eyebrow">Actividad de la orden</h2>
               <p>

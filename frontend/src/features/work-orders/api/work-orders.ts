@@ -69,6 +69,7 @@ export type WorkOrderDetail = WorkOrder &
     receptionUpdatedAt: string | null;
     photos: WorkOrderPhoto[];
     items: WorkOrderItem[];
+    estimate?: { id: string; number: string } | null;
     allowedTransitions: WorkOrderStatus[];
   };
 
@@ -108,9 +109,8 @@ type VehicleInput =
       vehicle: Pick<Vehicle, 'plate' | 'brand' | 'model' | 'year' | 'vin'>;
     };
 
-type Intake = CustomerInput &
-  VehicleInput &
-  Pick<WorkOrder, 'receivedAt' | 'mileage' | 'reportedIssue'>;
+type IntakeFields = Pick<WorkOrder, 'receivedAt' | 'mileage' | 'reportedIssue'>;
+export type WorkOrderIntake = CustomerInput & VehicleInput & IntakeFields;
 
 export type CreatedWorkOrder = WorkOrder & {
   warnings?: { code: 'POSSIBLE_DUPLICATE'; matches: DuplicateMatch[] }[];
@@ -119,7 +119,7 @@ export type CreatedWorkOrder = WorkOrder & {
 export const orderPath = (id: string) => `/ordenes/${encodeURIComponent(id)}`;
 const resource = (id: string) => `/work-orders/${encodeURIComponent(id)}`;
 
-export function createWorkOrder(body: Intake) {
+export function createWorkOrder(body: WorkOrderIntake) {
   return request<CreatedWorkOrder>('/work-orders', { method: 'POST', body });
 }
 
