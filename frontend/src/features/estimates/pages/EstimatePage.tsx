@@ -24,7 +24,6 @@ import {
   estimateRecipient,
   estimateVehicle,
   EstimateWhatsAppPage,
-  estimateWhatsapp,
 } from '../components/EstimateDocuments';
 import {
   EstimateError,
@@ -34,7 +33,7 @@ import {
   estimateUrl,
 } from '../components/EstimateLayout';
 import { dateOnly, localDate } from '../lib/format';
-import { whatsappLink } from '../lib/whatsapp';
+import { whatsappNumber } from '../lib/whatsapp';
 import { EstimateEditorPage } from './EstimateEditorPage';
 import { EstimateVersionsPage } from './EstimateVersionsPage';
 
@@ -140,10 +139,7 @@ function EstimateDetails({
     !estimate.workOrder;
   const expired = estimate.validUntil < localDate();
   const canAccept = estimate.version !== null && !expired;
-  const { phone, message } = estimateWhatsapp(
-    estimate,
-    me?.workshop.name ?? 'tu taller',
-  );
+  const phone = whatsappNumber((estimate.customer ?? estimate.contact)?.phone);
   const issued = estimate.sentAt
     ? 'Emitido ' + dateOnly(localDate(new Date(estimate.sentAt)))
     : null;
@@ -369,29 +365,16 @@ function EstimateDetails({
               </>
             )}
             <EstimatePdfDownload id={estimate.id} number={estimate.number} />
-            {phone ? (
-              <a
-                className="button-link"
-                href={whatsappLink(phone, message)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Compartir por WhatsApp
-              </a>
-            ) : (
+            {!phone && (
               <p className="estimate-muted">
-                Falta un número válido. Ingresalo con código de área en el
-                mensaje de WhatsApp.
+                Falta un número válido para abrir el chat directo.
               </p>
             )}
-            <Link to={url + '/whatsapp'}>
+            <Link className="button-link" to={url + '/whatsapp'}>
               {phone
-                ? 'Ver mensaje de WhatsApp'
+                ? 'Compartir por WhatsApp'
                 : 'Ingresar número para WhatsApp'}
             </Link>
-            <p className="estimate-muted">
-              Adjuntá el PDF manualmente desde el chat.
-            </p>
           </section>
         </div>
       </div>

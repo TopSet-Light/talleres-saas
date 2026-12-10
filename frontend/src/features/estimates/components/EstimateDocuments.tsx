@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -34,7 +34,7 @@ export function estimateVehicle(estimate: Estimate) {
     : estimate.vehicleDescription;
 }
 
-export function estimateWhatsapp(estimate: Estimate, workshop: string) {
+function estimateWhatsapp(estimate: Estimate, workshop: string) {
   const recipient = estimate.customer ?? estimate.contact;
   const name = recipient?.name?.trim().split(/\s+/)[0];
   const greeting = name ? 'Hola, ' + name + '.' : 'Hola.';
@@ -52,6 +52,15 @@ export function estimateWhatsapp(estimate: Estimate, workshop: string) {
       dateOnly(estimate.validUntil) +
       '.',
   };
+}
+
+function pdfFilename(number: string, version?: number) {
+  return (
+    'presupuesto-' +
+    number +
+    (version === undefined ? '' : '-v' + version) +
+    '.pdf'
+  );
 }
 
 export function EstimatePdfDownload({
@@ -75,11 +84,7 @@ export function EstimatePdfDownload({
       const href = URL.createObjectURL(pdf);
       const link = document.createElement('a');
       link.href = href;
-      link.download =
-        'presupuesto-' +
-        number +
-        (version === undefined ? '' : '-v' + version) +
-        '.pdf';
+      link.download = pdfFilename(number, version);
       document.body.append(link);
       link.click();
       link.remove();
@@ -156,10 +161,6 @@ export function EstimatePdfPage({
   const { result, retry } = useQuery(getEstimatePdf, estimate.id);
   const me = useMe();
   const detailUrl = estimateUrl(estimate.id);
-  const { phone, message } = estimateWhatsapp(
-    estimate,
-    me?.workshop.name ?? 'tu taller',
-  );
   const version = estimate.version ? 'Versión ' + estimate.version : 'Borrador';
   return (
     <EstimateLayout
@@ -167,25 +168,6 @@ export function EstimatePdfPage({
       section="Documentos / Vista previa"
       subtitle={'Vista previa · ' + estimate.number + ' · ' + version}
       back={{ to: detailUrl, label: 'Presupuesto' }}
-      actions={
-        phone ? (
-          <a
-            href={whatsappLink(phone, message)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="button-link primary estimate-desktop"
-          >
-            Abrir WhatsApp
-          </a>
-        ) : (
-          <Link
-            to={detailUrl + '/whatsapp'}
-            className="button-link primary estimate-desktop"
-          >
-            Ver mensaje de WhatsApp
-          </Link>
-        )
-      }
     >
       <div className="estimate-grid">
         <div className="estimate-pdf-sheet estimate-desktop">
@@ -222,20 +204,92 @@ export function EstimatePdfPage({
           />
         </div>
         <div className="estimate-panel estimate-pdf-share">
-          <div>
-            <h2>Compartir por WhatsApp</h2>
-            <p>Descargá el PDF y adjuntalo manualmente al mensaje.</p>
-          </div>
+          <Link to={detailUrl + '/whatsapp'} className="button-link primary">
+            Compartir por WhatsApp
+          </Link>
           <EstimatePdfDownload id={estimate.id} number={estimate.number} />
           <Link to={detailUrl} className="button-link estimate-desktop">
             Volver al presupuesto
           </Link>
-          <Link to={detailUrl + '/whatsapp'} className="button-link">
-            Ver mensaje de WhatsApp
-          </Link>
         </div>
       </div>
     </EstimateLayout>
+  );
+}
+
+function ShareEstimatePdf({
+  estimate,
+  message,
+}: Readonly<{ estimate: Estimate; message: string }>) {
+  const { id, number, version } = estimate;
+  const readPdf = useCallback(
+    (key: string) =>
+      version === null
+        ? getEstimatePdf(key)
+        : getEstimateVersionPdf(key, version),
+    [version],
+  );
+  const { result, retry } = useQuery(readPdf, id);
+  const pdf = result.status === 'success' ? result.data : undefined;
+  const file = useMemo(
+    () =>
+      pdf &&
+      new File([pdf], pdfFilename(number, version ?? undefined), {
+        type: 'application/pdf',
+      }),
+    [number, pdf, version],
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const shareData = file ? { files: [file], text: message } : undefined;
+  const canShare = shareData && navigator.canShare(shareData);
+
+  async function share() {
+    if (!shareData || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await navigator.share(shareData);
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError')) {
+        setError(
+          'Podés reintentar o descargar el PDF para adjuntarlo en WhatsApp.',
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (result.status === 'loading') return <output>Preparando PDF…</output>;
+  if (result.status === 'error')
+    return (
+      <EstimateError
+        title="No pudimos preparar el PDF."
+        message={result.message}
+        retry={retry}
+      />
+    );
+  if (!canShare) return null;
+
+  return (
+    <div className="estimate-download">
+      <p className="estimate-muted">
+        Elegí WhatsApp y el contacto en el menú de compartir de tu dispositivo.
+      </p>
+      <button
+        className="primary"
+        type="button"
+        disabled={busy}
+        onClick={() => void share()}
+      >
+        Compartir PDF y mensaje
+      </button>
+      {error && (
+        <EstimateError title="No pudimos compartir el PDF." message={error} />
+      )}
+    </div>
   );
 }
 
@@ -256,7 +310,7 @@ export function EstimateWhatsAppPage({
       title="Compartir por WhatsApp"
       section="Cotizaciones / Envío"
       subtitle={estimate.number + ' · ' + estimateRecipient(estimate)}
-      back={{ to: detailUrl + '/pdf', label: 'Vista previa' }}
+      back={{ to: detailUrl, label: 'Presupuesto' }}
     >
       <div className="estimate-grid">
         <section className="estimate-panel estimate-whatsapp">
@@ -264,6 +318,14 @@ export function EstimateWhatsAppPage({
             <h2>Mensaje preparado</h2>
             <p className="estimate-message">{message}</p>
           </div>
+          {typeof navigator.share === 'function' &&
+            typeof navigator.canShare === 'function' && (
+              <ShareEstimatePdf
+                key={estimate.version}
+                estimate={estimate}
+                message={message}
+              />
+            )}
           {!phone && (
             <Field
               label="Teléfono para WhatsApp"
@@ -271,7 +333,7 @@ export function EstimateWhatsAppPage({
               type="tel"
               value={temporaryNumber}
               placeholder="Ej. +54 9 351 555 0123"
-              hint="Ingresá un número válido para este envío."
+              hint="Ingresá un número válido para abrir el chat directo."
               error={
                 temporaryNumber && !number
                   ? 'Revisá el código de área y el número.'
@@ -281,13 +343,18 @@ export function EstimateWhatsAppPage({
             />
           )}
           <Alert tone="info">
-            <strong>Adjuntá el PDF manualmente</strong>
-            <p>El archivo se agrega desde el chat de WhatsApp.</p>
+            <strong>Envío desde el chat directo</strong>
+            <p>Descargá el PDF y adjuntalo al mensaje en WhatsApp.</p>
           </Alert>
+          <EstimatePdfDownload
+            id={estimate.id}
+            number={estimate.number}
+            version={estimate.version ?? undefined}
+          />
           <div className="estimate-actions">
             {number && (
               <a
-                className="button-link primary"
+                className="button-link"
                 href={whatsappLink(number, message)}
                 target="_blank"
                 rel="noopener noreferrer"

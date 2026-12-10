@@ -790,7 +790,7 @@ Para emitir una revisión, enviá la misma cabecera completa de `PUT /api/estima
 
 La revisión se admite en Enviado, incluso si venció. La nueva vigencia debe ser hoy o posterior. La aceptación requiere la última versión emitida y se permite hasta el final de `validUntil` en Argentina. La API registra `acceptedAt` en el momento de la aceptación y devuelve esa fecha al consultar la versión aceptada. La conversión a OT usa las referencias de esa versión.
 
-El PDF A4 sigue el [diseño de presupuesto comercial de Figma](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=53-179). Muestra el logo del taller o su inicial, las fechas, los conceptos y los importes en ARS. Incluye datos de contacto, condiciones y observaciones cuando están disponibles. El PDF histórico conserva el contenido comercial de la emisión y muestra el logo actual del taller.
+El PDF A4 sigue el [diseño de presupuesto comercial de Figma](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=53-179). Muestra el logo del taller o su inicial, las fechas y una tabla con el concepto, su tipo y el importe en ARS. Incluye datos de contacto, condiciones y observaciones cuando están disponibles. El PDF histórico conserva el contenido comercial de la emisión y muestra el logo actual del taller.
 
 Aplicá la migración `202612100004_estimate_revisions` antes de habilitar las revisiones.
 
@@ -800,7 +800,8 @@ TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y
 
 - Podés guardar un borrador para un cliente registrado o un contacto sin ficha. El vehículo es opcional y se puede buscar entre los registrados o describir en texto libre.
 - El editor permite agregar, editar y quitar conceptos, y aplicar un descuento global en porcentaje o pesos. La ficha muestra los importes confirmados por la API. Si falla un guardado, el editor conserva los cambios e identifica qué operaciones ya se completaron para poder reintentar.
-- Desde la ficha podés descargar el PDF y abrir WhatsApp con el folio, el total y la vigencia en el mensaje. Adjuntá el PDF desde el chat. Si falta un número válido, podés ingresarlo en la pantalla del mensaje para ese envío.
+- Desde el editor, **Volver a presupuestos** abre el listado.
+- Desde la ficha o la vista previa, **Compartir por WhatsApp** prepara un mensaje con el folio, el total y la vigencia. En dispositivos compatibles, **Compartir PDF y mensaje** abre el menú del sistema para elegir WhatsApp y el contacto. **Abrir WhatsApp** abre el chat directo con el texto preparado y permite adjuntar el PDF descargado. Si falta un número válido, podés ingresarlo en la pantalla del mensaje para abrir ese chat.
 - La transición a Enviado se registra con **Marcar como enviado**.
 
 ### Respuestas y órdenes de trabajo en el frontend (TS-45)

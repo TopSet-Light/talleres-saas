@@ -215,6 +215,11 @@ export function EstimateEditorPage({
           : 'Cotizá para un contacto nuevo o asociá una ficha existente.'
       }
       back={{ to: back, label: initial ? 'Presupuesto' : 'Presupuestos' }}
+      actions={
+        <Link className="button-link" to={estimatesUrl}>
+          Volver a presupuestos
+        </Link>
+      }
     >
       <form
         className="estimate-editor"

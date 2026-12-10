@@ -70,7 +70,9 @@ test('TS-41 · el PDF comercial incluye título, taller, destinatario, ítems, i
     'Valentina Acosta',
     'Toyota Etios · AB123CD',
     'Kit de frenos delanteros',
-    'Repuesto · Código FR-021',
+    'TIPO DE CONCEPTO',
+    'Repuesto',
+    'Código FR-021',
     'Mano de obra',
     '2,5',
     '$ 115.000,00',
@@ -134,6 +136,7 @@ test('TS-41 · muchas filas y descripciones largas se leen completas en varias p
   const total = pages(pdf);
   assert.ok(total >= 3, `esperaba varias páginas y hubo ${total}`);
   const text = pdfText(pdf).replace(/\n/g, ' ');
+  assert.ok(text.includes('Concepto libre'));
   for (let i = 1; i <= 80; i++) {
     assert.ok(text.includes(`Concepto ${i}:`), `falta la fila ${i}`);
     assert.ok(text.includes(`fin-${i}`), `la fila ${i} quedó cortada`);
@@ -179,7 +182,7 @@ test('TS-41 · una fila más alta que una página repite el encabezado en cada p
   for (const [i, page] of texts.entries()) {
     if (/paso \d+|Fila siguiente/.test(page)) {
       assert.ok(
-        page.includes('CONCEPTO'),
+        page.includes('TIPO DE CONCEPTO'),
         `la página ${i + 1} no tiene encabezado`,
       );
     }
