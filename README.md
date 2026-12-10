@@ -810,6 +810,12 @@ Desde la ficha de un borrador, **Marcar como enviado** pide confirmar la emisió
 - **Convertir en OT** aparece en los presupuestos aceptados que pueden generar una orden. El formulario conserva el cliente y el vehículo registrados y pide los datos de ingreso. Se puede abrir la OT desde el presupuesto convertido y volver a la cotización original desde la orden con el permiso de Presupuestos.
 - **Nuevo presupuesto desde OT** inicia un borrador con el cliente y el vehículo de una orden abierta. La API carga el diagnóstico o el problema informado como observaciones. Una vez guardado, se pueden editar los conceptos o volver a la OT de origen.
 
+### Historial de versiones en el frontend (TS-46)
+
+Dueño y Recepción pueden abrir **Ver versiones** desde la ficha de un presupuesto emitido. El historial identifica la copia vigente y la aceptada. Cada versión se consulta en solo lectura con sus conceptos, importes, condiciones, vigencia original y PDF. La ficha muestra el vencimiento guardado y, cuando corresponde, la fecha de aceptación.
+
+En Borrador, la vigencia se actualiza en el editor. En Enviado, **Emitir nueva versión** parte de la cotización vigente y permite ajustar la fecha de vencimiento y el resto de la cotización. Un Enviado vencido también se puede revisar. Si la API detecta una versión más reciente, el editor conserva lo ingresado e indica volver a la última emisión antes de continuar.
+
 ## CI y pull requests en GitHub
 
 El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.

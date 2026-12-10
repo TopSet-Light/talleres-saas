@@ -4,7 +4,11 @@ import { orderPath } from '../../work-orders/api/work-orders';
 import { statusLabels } from '../../work-orders/lib/status';
 import type { Estimate } from '../api/estimates';
 import { dateOnly, localDate, pesos } from '../lib/format';
-import { EstimateStatusBadge, estimatesUrl } from './EstimateLayout';
+import {
+  EstimateStatusBadge,
+  estimateUrl,
+  estimatesUrl,
+} from './EstimateLayout';
 
 export function EstimateOutcome({
   estimate,
@@ -44,6 +48,18 @@ export function EstimateOutcome({
                   ' · Generada el ' + displayDate(estimate.convertedAt)}
               </p>
             </div>
+            {estimate.acceptedAt && (
+              <dl className="estimate-amounts">
+                <div>
+                  <dt>Fecha de aceptación</dt>
+                  <dd>
+                    <time dateTime={estimate.acceptedAt}>
+                      {displayDate(estimate.acceptedAt)}
+                    </time>
+                  </dd>
+                </div>
+              </dl>
+            )}
             <Alert tone="success">
               <strong>Orden de trabajo vinculada</strong>
               <p>La orden conserva el vínculo con la cotización aceptada.</p>
@@ -65,7 +81,11 @@ export function EstimateOutcome({
                 {estimate.acceptedAt && (
                   <div>
                     <dt>Fecha de aceptación</dt>
-                    <dd>{displayDate(estimate.acceptedAt)}</dd>
+                    <dd>
+                      <time dateTime={estimate.acceptedAt}>
+                        {displayDate(estimate.acceptedAt)}
+                      </time>
+                    </dd>
                   </div>
                 )}
                 <div>
@@ -115,6 +135,14 @@ export function EstimateOutcome({
               Volver a presupuestos
             </Link>
           </>
+        )}
+        {estimate.version !== null && (
+          <Link
+            className="button-link"
+            to={estimateUrl(estimate.id) + '/versiones'}
+          >
+            Ver versiones
+          </Link>
         )}
       </section>
     </div>

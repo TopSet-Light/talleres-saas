@@ -195,6 +195,12 @@ export const routes: RouteObject[] = [
           },
           { path: ':id', element: <EstimatePage /> },
           { path: ':id/editar', element: <EstimatePage view="edit" /> },
+          { path: ':id/revisar', element: <EstimatePage view="revise" /> },
+          { path: ':id/versiones', element: <EstimatePage view="versions" /> },
+          {
+            path: ':id/versiones/:version',
+            element: <EstimatePage view="versions" />,
+          },
           { path: ':id/pdf', element: <EstimatePage view="pdf" /> },
           { path: ':id/whatsapp', element: <EstimatePage view="whatsapp" /> },
         ],

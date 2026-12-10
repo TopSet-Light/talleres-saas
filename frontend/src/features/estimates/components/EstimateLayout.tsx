@@ -89,10 +89,12 @@ export function EstimateStatusBadge({
 export function EstimateTotals({
   subtotal,
   discount,
+  discountLabel = 'Descuento',
   total,
 }: Readonly<{
   subtotal: string | bigint;
   discount: string | bigint;
+  discountLabel?: string;
   total: string | bigint;
 }>) {
   const discountCents =
@@ -104,7 +106,7 @@ export function EstimateTotals({
         <dd>{pesos(subtotal)}</dd>
       </div>
       <div>
-        <dt>Descuento</dt>
+        <dt>{discountLabel}</dt>
         <dd>
           {discountCents > 0n ? '−' : ''}
           {pesos(discountCents)}

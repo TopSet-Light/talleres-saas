@@ -5,7 +5,11 @@ import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { useMe } from '../../auth/providers/session';
-import { getEstimatePdf, type Estimate } from '../api/estimates';
+import {
+  getEstimatePdf,
+  getEstimateVersionPdf,
+  type Estimate,
+} from '../api/estimates';
 import { dateOnly, pesos, vehicleLabel } from '../lib/format';
 import { whatsappLink, whatsappNumber } from '../lib/whatsapp';
 import {
@@ -53,7 +57,8 @@ export function estimateWhatsapp(estimate: Estimate, workshop: string) {
 export function EstimatePdfDownload({
   id,
   number,
-}: Readonly<{ id: string; number: string }>) {
+  version,
+}: Readonly<{ id: string; number: string; version?: number }>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [downloaded, setDownloaded] = useState(false);
@@ -64,11 +69,17 @@ export function EstimatePdfDownload({
     setError('');
     setDownloaded(false);
     try {
-      const pdf = await getEstimatePdf(id);
+      const pdf = await (version === undefined
+        ? getEstimatePdf(id)
+        : getEstimateVersionPdf(id, version));
       const href = URL.createObjectURL(pdf);
       const link = document.createElement('a');
       link.href = href;
-      link.download = 'presupuesto-' + number + '.pdf';
+      link.download =
+        'presupuesto-' +
+        number +
+        (version === undefined ? '' : '-v' + version) +
+        '.pdf';
       document.body.append(link);
       link.click();
       link.remove();
@@ -94,7 +105,11 @@ export function EstimatePdfDownload({
         />
       )}
       {downloaded && (
-        <output>PDF preparado. Podés adjuntarlo en WhatsApp.</output>
+        <output>
+          {version === undefined
+            ? 'PDF preparado. Podés adjuntarlo en WhatsApp.'
+            : 'PDF de la versión preparado.'}
+        </output>
       )}
     </div>
   );

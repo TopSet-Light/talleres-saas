@@ -6,6 +6,7 @@ import {
   addEstimateItem,
   createEstimate,
   removeEstimateItem,
+  reviseEstimate,
   updateEstimate,
   updateEstimateItem,
   type Estimate,
@@ -30,7 +31,7 @@ import {
   type DraftHeader,
   type DraftItem,
 } from '../lib/editor';
-import { estimateItemTypes, pesos } from '../lib/format';
+import { estimateItemTypes, localDate, pesos } from '../lib/format';
 
 export function EstimateEditorPage({
   initial,
@@ -48,6 +49,8 @@ export function EstimateEditorPage({
   const itemCounter = useRef(0);
   const totals = estimateTotals(rows, form);
   const back = saved ? estimateUrl(saved.id) : estimatesUrl;
+  const revisionVersion = initial?.status === 'SENT' ? initial.version : null;
+  const revision = revisionVersion !== null;
 
   useEffect(() => {
     active.current = true;
@@ -78,6 +81,48 @@ export function EstimateEditorPage({
     if (id) setRemovedIds((current) => [...current, id]);
   }
 
+  async function saveDraft(header: ReturnType<typeof estimateHeaderBody>) {
+    let current = saved;
+    if (!current) {
+      current = await createEstimate(header);
+      setSaved(current);
+    }
+    const id = current.id;
+    for (const itemId of removedIds) {
+      if (current.items.some((item) => item.id === itemId)) {
+        current = await removeEstimateItem(id, itemId);
+        setSaved(current);
+      }
+      setRemovedIds((pending) =>
+        pending.filter((removedId) => removedId !== itemId),
+      );
+    }
+    for (const row of rows) {
+      if (!row.dirty) continue;
+      let itemId = row.id;
+      if (itemId) {
+        current = await updateEstimateItem(id, itemId, row.input);
+      } else {
+        const existingIds = new Set(current.items.map((item) => item.id));
+        current = await addEstimateItem(id, row.input);
+        itemId = current.items.find((item) => !existingIds.has(item.id))?.id;
+      }
+      setSaved(current);
+      setRows((pending) =>
+        pending.map((item) =>
+          item.key === row.key ? { ...item, id: itemId, dirty: false } : item,
+        ),
+      );
+    }
+
+    return updateEstimate(id, {
+      ...header,
+      terms: header.terms === undefined ? current.terms : header.terms,
+      validUntil: header.validUntil ?? current.validUntil,
+      discount: totals.discount,
+    });
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -89,6 +134,28 @@ export function EstimateEditorPage({
       );
       return;
     }
+    if (revision && (!form.validUntil || form.validUntil < localDate())) {
+      setError(
+        new ApiError(
+          400,
+          'Actualizá el vencimiento para emitir la versión.',
+          undefined,
+          {
+            validUntil: 'Ingresá una fecha de hoy o posterior.',
+          },
+        ),
+      );
+      return;
+    }
+    if (revision && rows.length === 0) {
+      setError(
+        new ApiError(
+          400,
+          'Agregá al menos un concepto para emitir la versión.',
+        ),
+      );
+      return;
+    }
     if (totals.error || totals.subtotalError) {
       setError(new ApiError(400, totals.subtotalError || totals.error));
       return;
@@ -97,51 +164,24 @@ export function EstimateEditorPage({
     submitting.current = true;
     setBusy(true);
     setError(undefined);
-    let current = saved;
     const header = estimateHeaderBody(form);
     try {
-      if (!current) {
-        current = await createEstimate(header);
-        setSaved(current);
-      }
-      const id = current.id;
-      for (const itemId of removedIds) {
-        if (current.items.some((item) => item.id === itemId)) {
-          current = await removeEstimateItem(id, itemId);
-          setSaved(current);
-        }
-        setRemovedIds((pending) =>
-          pending.filter((removedId) => removedId !== itemId),
-        );
-      }
-      for (const row of rows) {
-        if (!row.dirty) continue;
-        let itemId = row.id;
-        if (itemId) {
-          current = await updateEstimateItem(id, itemId, row.input);
-        } else {
-          const existingIds = new Set(current.items.map((item) => item.id));
-          current = await addEstimateItem(id, row.input);
-          itemId = current.items.find((item) => !existingIds.has(item.id))?.id;
-        }
-        setSaved(current);
-        setRows((pending) =>
-          pending.map((item) =>
-            item.key === row.key ? { ...item, id: itemId, dirty: false } : item,
-          ),
-        );
-      }
-
-      const updated = await updateEstimate(id, {
-        ...header,
-        terms: header.terms === undefined ? current.terms : header.terms,
-        validUntil: header.validUntil ?? current.validUntil,
-        discount: totals.discount,
-      });
+      const updated =
+        revisionVersion !== null && initial
+          ? await reviseEstimate(initial.id, {
+              ...header,
+              validUntil: form.validUntil,
+              discount: totals.discount,
+              version: revisionVersion,
+              items: rows.map(({ input }) => input),
+            })
+          : await saveDraft(header);
       if (active.current) {
         navigate(estimateUrl(updated.id), {
           replace: true,
-          state: { savedEstimateId: updated.id },
+          state: revision
+            ? { revisedEstimateId: updated.id, revisedVersion: updated.version }
+            : { savedEstimateId: updated.id },
         });
       }
     } catch (reason) {
@@ -154,10 +194,20 @@ export function EstimateEditorPage({
 
   return (
     <EstimateLayout
-      title={initial ? 'Editar presupuesto' : 'Nuevo presupuesto'}
+      title={
+        revision
+          ? 'Nueva versión del presupuesto'
+          : initial
+            ? 'Editar presupuesto'
+            : 'Nuevo presupuesto'
+      }
       section="Cotizaciones / Editor"
       subtitle={
-        initial ? initial.number : 'Cotizá para un cliente o un contacto.'
+        revision
+          ? initial?.number + ' · Versión vigente ' + revisionVersion
+          : initial
+            ? initial.number
+            : 'Cotizá para un cliente o un contacto.'
       }
       desktopSubtitle={
         initial
@@ -173,8 +223,16 @@ export function EstimateEditorPage({
       >
         {error && (
           <EstimateError
-            title="No pudimos guardar el presupuesto."
-            message={error.message}
+            title={
+              revision
+                ? 'No pudimos emitir la versión.'
+                : 'No pudimos guardar el presupuesto.'
+            }
+            message={
+              error.code === 'ESTIMATE_VERSION_MISMATCH'
+                ? 'La versión vigente cambió. Volvé a la ficha para consultar la última emisión antes de editarla.'
+                : error.message
+            }
           />
         )}
         <fieldset className="estimate-grid" disabled={busy}>
@@ -276,6 +334,12 @@ export function EstimateEditorPage({
           </div>
           <section className="estimate-panel estimate-editor-summary">
             <h2>Resumen</h2>
+            {revision && (
+              <p className="estimate-muted">
+                Al emitir, esta cotización será la versión vigente. Las
+                anteriores quedan disponibles en el historial.
+              </p>
+            )}
             <EstimateTotals
               subtotal={totals.subtotal}
               discount={totals.discountAmount}
@@ -283,7 +347,13 @@ export function EstimateEditorPage({
             />
             <div className="estimate-actions">
               <button type="submit">
-                {busy ? 'Guardando…' : 'Guardar presupuesto'}
+                {busy
+                  ? revision
+                    ? 'Emitiendo…'
+                    : 'Guardando…'
+                  : revision
+                    ? 'Emitir nueva versión'
+                    : 'Guardar presupuesto'}
               </button>
               <Link
                 to={back}

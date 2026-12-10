@@ -481,3 +481,9 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - Pasaron `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 114 pruebas de frontend y 33 de backend.
 - Las pruebas de pantalla con API simulada cubren la confirmación de emisión, el reintento de una acción fallida, la aceptación con versión vigente, el rechazo con motivo y la conversión con datos fijos o por completar. También verifican el alta de borrador desde una OT abierta, los permisos y la navegación entre las fichas vinculadas.
 - Se revisaron los recorridos de Figma en Chromium a 1440 y 390 px. A 320 px se comprobó que no haya desbordamiento horizontal. Las acciones se ejecutaron contra respuestas HTTP simuladas.
+
+## TS-46 · Historial de versiones y fechas de presupuestos · 10 de diciembre de 2026
+
+- Pasaron `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 120 pruebas de frontend y 33 de backend.
+- Las pruebas de pantalla con API simulada verifican la consulta en solo lectura y la descarga del PDF de una versión anterior, los indicadores de versión vigente y aceptada, las fechas guardadas y la actualización del vencimiento en borrador. También cubren la emisión de una revisión con cabecera e ítems en un solo pedido y la conservación de cambios ante un conflicto de versión.
+- Se revisaron la ficha, el historial y el editor en Chromium a 1440 y 390 px y se comprobó que no desborden a 320 px. Se descargó el PDF histórico y se comprobó que la ficha muestre la nueva vigencia al volver de la emisión. La verificación usó respuestas HTTP simuladas.
