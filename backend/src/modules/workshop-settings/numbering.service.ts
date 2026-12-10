@@ -4,6 +4,7 @@ import type { DocumentKind, Prisma } from '@prisma/client';
 export const DEFAULT_PREFIXES: Record<DocumentKind, string> = {
   WORK_ORDER: 'OT-',
   ESTIMATE: 'PRE-',
+  SETTLEMENT: 'LIQ-',
 };
 
 /**
@@ -15,7 +16,7 @@ export function formatDocumentNumber(prefix: string, value: number) {
 }
 
 /**
- * Correlativos por taller y tipo. Los módulos de órdenes y presupuestos lo usan dentro de la
+ * Correlativos por taller y tipo. Los módulos lo usan dentro de la
  * misma transacción que crea el documento: el UPDATE incrementa y devuelve el valor en una
  * sola operación, así dos altas simultáneas nunca reciben el mismo número, y si la
  * transacción se revierte el número no se consume.

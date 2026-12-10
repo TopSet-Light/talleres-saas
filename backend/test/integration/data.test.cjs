@@ -121,6 +121,8 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612100002_estimate_statuses',
             '202612100003_estimate_decisions',
             '202612100004_estimate_revisions',
+            '202612100005_settlement_document_kind',
+            '202612100006_work_order_billing',
           ],
         );
       },
@@ -201,6 +203,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
           [
             ['WORK_ORDER', 'OT-', 1],
             ['ESTIMATE', 'PRE-', 1],
+            ['SETTLEMENT', 'LIQ-', 1],
           ],
         );
         await rejects(
