@@ -62,15 +62,25 @@ function readError(status: number, body: unknown) {
   return new ApiError(status, message, code, fields);
 }
 
+type RequestOptions = { method?: string; body?: unknown };
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
 /** Pedidos a rutas relativas /api; la cookie de sesión la envía el navegador. */
-export async function request<T>(
+async function send<T>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: RequestOptions,
+  read: (response: Response) => Promise<T>,
 ): Promise<T> {
   const startedIn = sessionVersion;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let response: Response;
   try {
     const payload = options.body;
     const isFormData = payload instanceof FormData;
@@ -78,7 +88,7 @@ export async function request<T>(
     if (isFormData) body = payload;
     else if (payload !== undefined) body = JSON.stringify(payload);
 
-    response = await fetch(`/api${path}`, {
+    const response = await fetch(`/api${path}`, {
       method: options.method ?? 'GET',
       headers:
         payload === undefined || isFormData
@@ -88,23 +98,41 @@ export async function request<T>(
       credentials: 'same-origin',
       signal: controller.signal,
     });
-  } catch {
+    if (!response.ok) {
+      const error = readError(response.status, await readJson(response));
+      if (error.status === 401 && error.code === 'UNAUTHENTICATED')
+        onUnauthorized?.(startedIn);
+      throw error;
+    }
+    const result = await read(response);
+    if (controller.signal.aborted) throw new ApiError(0, NETWORK_ERROR);
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
     throw new ApiError(0, NETWORK_ERROR);
   } finally {
     clearTimeout(timer);
   }
-  if (response.status === 204) return undefined as T;
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    body = undefined;
-  }
-  if (!response.ok) {
-    const error = readError(response.status, body);
-    if (error.status === 401 && error.code === 'UNAUTHENTICATED')
-      onUnauthorized?.(startedIn);
-    throw error;
-  }
-  return body as T;
+}
+
+export function request<T>(path: string, options: RequestOptions = {}) {
+  return send(
+    path,
+    options,
+    async (response) =>
+      (response.status === 204 ? undefined : await readJson(response)) as T,
+  );
+}
+
+export function requestPdf(path: string) {
+  return send(path, {}, async (response) => {
+    const pdf = await response.blob();
+    if (pdf.type !== 'application/pdf' || !pdf.size) {
+      throw new ApiError(
+        response.status,
+        'El servidor no devolvió un PDF válido.',
+      );
+    }
+    return pdf;
+  });
 }

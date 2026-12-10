@@ -316,10 +316,6 @@
     margin-bottom: 4px;
   }
 
-  .vehicle-state-filter:has(option[value='']:checked) {
-    display: none;
-  }
-
   .vehicle-form fieldset {
     gap: 10px;
   }
@@ -334,6 +330,9 @@
 }
 
 @media (min-width: 900px) {
+  .workspace-modal .vehicle-mobile {
+    display: none;
+  }
   .workspace-layout .vehicle-page {
     gap: 22px;
     padding: 24px 32px;

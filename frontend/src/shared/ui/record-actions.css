@@ -1,0 +1,45 @@
+.record-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.record-actions button.secondary {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  background: white;
+  color: var(--taller-primary);
+}
+
+.record-actions button.secondary:not(.record-edit) {
+  color: #b42318;
+}
+
+.record-actions button.secondary:hover {
+  background: #f1f5f9;
+}
+
+@media (max-width: 899px) {
+  .record-actions-cell {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .record-actions button.secondary {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 900px) {
+  .record-actions-heading {
+    width: 116px;
+  }
+}

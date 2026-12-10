@@ -423,3 +423,36 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - Los UUID de cliente y vehículo en mayúsculas se aceptan al convertir y al editar un presupuesto creado desde una OT.
 - Las pruebas nuevas fallan sin las correcciones (5 fallas) y pasan con ellas.
 - `pnpm test` aprobó 81 pruebas del frontend y 32 del backend. `pnpm --filter backend test:data` aprobó 126 contra PostgreSQL descartable. Build, ESLint, Prettier y `git diff --check` pasaron.
+
+## TS-39 · Recepción, fotos, cancelación y PDF de la OT · 9 de diciembre de 2026
+
+- Pasaron `pnpm build`, ESLint, Prettier y `git diff --check`. `pnpm test` aprobó 86 pruebas de frontend y 32 de backend.
+- Las pruebas de pantalla con respuestas HTTP simuladas cubren la reapertura de una recepción guardada, el reintento de una foto conservando el checklist sin guardar, la cancelación con motivo y su historial, y el reintento del PDF.
+- `pnpm --filter backend test:data` aprobó 126 pruebas contra PostgreSQL 17.11 descartable. Incluye las rutas de recepción, fotos, cancelación y PDF, con el almacenamiento de fotos sustituido por memoria.
+- En Edge se verificaron recepción, fotos, PDF y cancelación con una API simulada a 390 y 1440 px, sin desbordamiento horizontal. En escritorio también se confirmó la descarga del archivo y su apertura en otra pestaña.
+
+### Arrastre de tarjetas en el Kanban
+
+- Pasaron 91 pruebas de frontend. Las nuevas verifican que la tarjeta se mueve después de la respuesta de la API, que los destinos no permitidos se ignoran, que un rechazo conserva la columna y que finalizar, entregar y cancelar requieren confirmación.
+- En Edge se verificaron el resaltado del destino y el cambio de columna con mouse a 1440 px y con entrada táctil emulada a 390 px. La prueba usó una API simulada.
+
+### Modales de ingreso y de estado
+
+- La compilación del frontend y sus 94 pruebas pasaron. Se verificaron el alta desde Lista con reintento y actualización de la vista, y el cambio de estado desde Tablero y Lista.
+- Edge mostró los modales de ingreso y estado a 390 y 1440 px con una API simulada. Se verificaron el cierre con Escape, la devolución del foco al botón de origen y que el contenido quedara dentro del ancho del modal.
+
+### Altas y acciones en las grillas de Clientes y Vehículos
+
+- Pasaron 96 pruebas de frontend y 32 de backend. Se verificaron las altas en modal, las rutas de edición y el archivado con confirmación, reintento y consulta de fichas archivadas.
+- Pasaron 127 pruebas de integración con PostgreSQL descartable. La nueva ruta para archivar vehículos respeta los permisos, rechaza accesos desde otro taller y conserva la titularidad y las órdenes del vehículo.
+- En Edge se revisaron las dos grillas, los modales de alta y el archivado a 390 y 1440 px con una API simulada.
+
+### Edición desde las grillas
+
+- Pasaron la compilación del frontend y sus 96 pruebas. Las de Clientes y Vehículos verifican la carga de los datos actuales, el reintento de una consulta fallida y la actualización de la grilla después de editar en el modal.
+- En Edge se guardaron cambios desde ambos modales a 390 y 1440 px con una API simulada. Se verificó que las grillas reflejaran los cambios y conservaran la búsqueda y el filtro.
+
+### Tablero y lista de órdenes en móvil
+
+- Pasaron la compilación del frontend y sus 96 pruebas. Las pruebas de órdenes verifican que se muestra una sola vista a la vez y que el cambio de estado se conserva al alternar entre Tablero y Lista.
+- En Edge, con una API simulada, se verificaron ambas vistas y el modal de estado a 320, 390 y 1440 px. Se comprobó que «Sin órdenes» quede dentro de su columna y que ambas vistas se ajusten al ancho disponible.

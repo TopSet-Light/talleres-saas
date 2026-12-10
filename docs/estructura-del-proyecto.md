@@ -85,6 +85,8 @@ TS-32 mantiene las observaciones, los períodos de titularidad y las rutas de fo
 
 TS-31 agrega `frontend/src/features/vehicles/` con las pantallas de listado, ficha, alta, edición y lectura de kilometraje de la visita. La ruta `/vehiculos` se integra con la navegación y la ficha de Clientes. El hook de consultas que usaba Clientes se comparte en `src/shared/api/useQuery.ts`.
 
+Los listados de Clientes y Vehículos reutilizan `shared/ui/Modal.tsx` para abrir los formularios de alta y edición y confirmar el archivado. Los formularios también se comparten con las rutas de alta y edición directa. La API archiva el vehículo con su campo `active`.
+
 TS-33 incorpora las secciones de observaciones, fotos y titularidad en `frontend/src/features/vehicles/components/`. El alta y el cambio de titular comparten el selector de clientes. Las miniaturas se cargan desde la ruta privada de la API con la sesión del navegador.
 
 La API valida la decodificación de las fotos con Sharp en `backend/src/modules/vehicles/vehicle-photo-image.ts`. El servicio de fotos registra los intentos de carga en `foto_vehiculo` antes de escribir en R2 y retira las cargas interrumpidas cuando se recuperan PostgreSQL y R2.
@@ -94,6 +96,8 @@ TS-34 incorpora `backend/src/modules/work-orders/` y la tabla `orden_trabajo`. E
 TS-35 agrega `frontend/src/features/work-orders/` con el formulario de ingreso y la ficha de la OT. El formulario reutiliza las consultas de búsqueda y campos de Clientes y Vehículos. Inicio y la ficha de vehículo ofrecen accesos al mismo flujo.
 
 TS-37 incorpora `/ordenes` al mismo módulo y conecta el tablero y la ficha con las operaciones de TS-36. Ambos usan el formulario de estado y las transiciones que devuelve la API para el rol de la sesión. La ficha agrega las secciones de diagnóstico, repuestos y servicios e historial.
+
+TS-39 agrega las secciones de Recepción y PDF a la ficha y la confirmación de cancelación al formulario de estado que comparten la ficha y el tablero. Las fotos de órdenes y de vehículos reutilizan los controles de carga y vista previa de `frontend/src/shared/ui/PhotoEvidence.tsx`.
 
 TS-36 suma al mismo módulo del backend:
 

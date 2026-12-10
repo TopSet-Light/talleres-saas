@@ -13,9 +13,18 @@ const dateTime = new Intl.DateTimeFormat('es-AR', {
   timeStyle: 'short',
 });
 
+const argentinaDateTime = new Intl.DateTimeFormat('es-AR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
+
 export function formatDateTime(value: string) {
   return dateTime.format(new Date(value));
 }
+
+export const formatArgentinaDateTime = (value: string) =>
+  argentinaDateTime.format(new Date(value));
 
 /** Los enlaces de los emails llevan el token en el fragmento: #token=... */
 export function tokenFromHash(hash: string) {

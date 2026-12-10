@@ -82,11 +82,598 @@ const detail: WorkOrderDetail = {
   statusChangedAt: available.createdAt,
   finishedAt: null,
   deliveredAt: null,
+  cancelledAt: null,
+  estimatedDeliveryAt: null,
+  fuelLevel: null,
+  damages: null,
+  belongings: null,
+  receptionUpdatedAt: null,
+  photos: [],
   items: [],
   allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
 };
 const boardRoute =
   'GET /api/work-orders?status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY%2CDELIVERED%2CCANCELLED&limit=500';
+
+it('crea la orden en un modal, conserva el borrador ante un error y refresca la vista actual', async () => {
+  let hasOrder = false;
+  let attempts = 0;
+  let complete!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    complete = resolve;
+  });
+  mockApi({
+    ...endpoints,
+    [boardRoute]: () =>
+      json(200, {
+        items: hasOrder ? [{ ...detail, customer, vehicle }] : [],
+        truncated: false,
+      }),
+    'POST /api/work-orders': async () => {
+      if (++attempts === 1) return json(400, { message: 'Revisá el ingreso.' });
+      const response = await pending;
+      hasOrder = response.ok;
+      return response;
+    },
+  });
+  const router = renderAt('/ordenes');
+  fireEvent.click(await screen.findByRole('button', { name: 'Lista' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ Nuevo ingreso' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Nuevo ingreso' }));
+  expect(router.state.location.pathname).toBe('/ordenes');
+  fireEvent.change(dialog.getByRole('searchbox', { name: 'Cliente' }), {
+    target: { value: 'Sofía' },
+  });
+  fireEvent.click(
+    await dialog.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
+  );
+  fireEvent.change(dialog.getByRole('searchbox', { name: 'Vehículo' }), {
+    target: { value: 'AB123CD' },
+  });
+  fireEvent.click(
+    await dialog.findByRole('button', { name: /Fiat Cronos · AB 123 CD/ }),
+  );
+  fillReception();
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar ingreso' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Revisá el ingreso.',
+  );
+  expect(dialog.getByLabelText('Motivo del ingreso')).toHaveValue(
+    available.reportedIssue,
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar ingreso' }));
+  expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeDisabled();
+  fireEvent(
+    screen.getByRole('dialog'),
+    new Event('cancel', { cancelable: true }),
+  );
+  expect(screen.getByRole('dialog')).toBeVisible();
+  complete(json(201, available));
+
+  const orderLink = await screen.findByRole('link', { name: 'Ver orden' });
+  const rows = await screen.findByRole('table', {
+    name: 'Lista de órdenes de trabajo',
+  });
+  expect(
+    await within(rows).findByRole('link', { name: 'OT-0042' }),
+  ).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(orderLink).toHaveAttribute('href', '/ordenes/order');
+  expect(router.state.location.pathname).toBe('/ordenes');
+});
+
+it.each(['Tablero', 'Lista'])(
+  'gestiona el estado en un modal desde %s y conserva la vista',
+  async (view) => {
+    const fetchMock = mockApi({
+      ...endpoints,
+      [boardRoute]: () =>
+        json(200, {
+          items: [{ ...detail, customer, vehicle }],
+          truncated: false,
+        }),
+      'POST /api/work-orders/order/status': () =>
+        json(200, {
+          ...detail,
+          status: 'IN_DIAGNOSIS',
+          statusVersion: 1,
+          allowedTransitions: [],
+        }),
+    });
+    const router = renderAt('/ordenes');
+    fireEvent.click(await screen.findByRole('button', { name: view }));
+    const listName = 'Lista de órdenes de trabajo';
+    const origin =
+      view === 'Lista'
+        ? await screen.findByRole('table', { name: listName })
+        : await screen.findByRole('region', { name: 'Ingresado' });
+    const otherView =
+      view === 'Lista'
+        ? screen.queryByRole('region', { name: 'Ingresado' })
+        : screen.queryByRole('table', { name: listName });
+    expect(otherView).not.toBeInTheDocument();
+    const manage = within(origin).getByRole('button', {
+      name: 'Gestionar estado de OT-0042',
+    });
+    fireEvent.click(manage);
+    const modal = screen.getByRole('dialog', { name: 'Estado de OT-0042' });
+    expect(within(modal).getByRole('heading')).toHaveFocus();
+    fireEvent(modal, new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toHaveLength(
+      0,
+    );
+
+    fireEvent.click(manage);
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Estado de OT-0042' }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Cambiar estado' }));
+    fireEvent.change(dialog.getByLabelText('Próximo estado'), {
+      target: { value: 'IN_DIAGNOSIS' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirmar estado' }));
+    expect(
+      await screen.findByText('OT-0042 pasó a En diagnóstico.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: view })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: view === 'Lista' ? 'Tablero' : 'Lista',
+      }),
+    );
+    const switchedView =
+      view === 'Lista'
+        ? screen.getByRole('region', { name: 'En diagnóstico' })
+        : screen.getByRole('table', { name: listName });
+    expect(within(switchedView).getByText('OT-0042')).toBeVisible();
+    expect(origin).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/ordenes');
+  },
+);
+
+function dragCard(handle: HTMLElement, column: HTMLElement) {
+  const hitTest = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    value: () => column,
+  });
+  function pointer(type: string, x: number) {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      clientX: x,
+      clientY: 180,
+      button: 0,
+    });
+    fireEvent(handle, Object.assign(event, { pointerId: 1 }));
+  }
+  try {
+    pointer('pointerdown', 30);
+    pointer('pointermove', 250);
+    pointer('pointerup', 250);
+    fireEvent.click(handle, { detail: 1 });
+  } finally {
+    if (hitTest) Object.defineProperty(document, 'elementFromPoint', hitTest);
+    else Reflect.deleteProperty(document, 'elementFromPoint');
+  }
+}
+
+it('mueve una tarjeta solo después de que la API confirma el cambio soltado', async () => {
+  let complete!: (value: Response) => void;
+  const response = new Promise<Response>((resolve) => {
+    complete = resolve;
+  });
+  const fetchMock = mockApi({
+    ...endpoints,
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...detail, vehicle, customer }],
+        truncated: false,
+      }),
+    'POST /api/work-orders/order/status': () => response,
+  });
+  renderAt('/ordenes');
+  const from = await screen.findByRole('region', { name: 'Ingresado' });
+  const to = screen.getByRole('region', { name: 'En diagnóstico' });
+  dragCard(within(from).getByRole('button', { name: 'Mover OT-0042' }), to);
+  expect(within(from).getByRole('link', { name: /OT-0042/ })).toBeVisible();
+  expect(within(to).queryByRole('link')).not.toBeInTheDocument();
+  expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
+    {
+      status: 'IN_DIAGNOSIS',
+      note: null,
+      expectedStatus: 'RECEIVED',
+      expectedStatusVersion: 0,
+    },
+  ]);
+  complete(json(200, { ...detail, status: 'IN_DIAGNOSIS', statusVersion: 1 }));
+  expect(
+    await within(to).findByRole('link', { name: /OT-0042/ }),
+  ).toBeVisible();
+  expect(within(from).queryByRole('link')).not.toBeInTheDocument();
+});
+
+it('ignora una columna prohibida y conserva la tarjeta si el servidor rechaza el arrastre', async () => {
+  const fetchMock = mockApi({
+    ...endpoints,
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...detail, vehicle, customer }],
+        truncated: false,
+      }),
+    'POST /api/work-orders/order/status': () =>
+      json(409, {
+        code: 'STATUS_CHANGED',
+        message: 'Otra persona cambió el estado de la orden.',
+      }),
+  });
+  renderAt('/ordenes');
+  const from = await screen.findByRole('region', { name: 'Ingresado' });
+  const handle = within(from).getByRole('button', { name: 'Mover OT-0042' });
+  dragCard(handle, screen.getByRole('region', { name: 'Entregado' }));
+  expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toHaveLength(
+    0,
+  );
+  dragCard(handle, screen.getByRole('region', { name: 'En diagnóstico' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Otra persona cambió el estado de la orden.',
+  );
+  expect(within(from).getByRole('link', { name: /OT-0042/ })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Recargar tablero' }),
+  ).toBeVisible();
+});
+
+it.each([
+  ['READY_FOR_DELIVERY', 'Listo para entregar', 'Confirmar finalización'],
+  ['DELIVERED', 'Entregado', 'Confirmar entrega'],
+  ['CANCELLED', 'Cancelado', 'Confirmar cancelación'],
+] as const)(
+  'confirma un arrastre a %s antes de cambiar el estado',
+  async (status, column, confirmation) => {
+    const initial = {
+      ...detail,
+      status: 'IN_REPAIR',
+      statusVersion: 4,
+      allowedTransitions: [status],
+    };
+    const fetchMock = mockApi({
+      ...endpoints,
+      [boardRoute]: () =>
+        json(200, {
+          items: [{ ...initial, vehicle, customer }],
+          truncated: false,
+        }),
+      'POST /api/work-orders/order/status': () =>
+        json(200, {
+          ...initial,
+          status,
+          statusVersion: 5,
+          allowedTransitions: [],
+        }),
+    });
+    renderAt('/ordenes');
+    const from = await screen.findByRole('region', { name: 'En reparación' });
+    const to = screen.getByRole('region', { name: column });
+    dragCard(within(from).getByRole('button', { name: 'Mover OT-0042' }), to);
+    expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toHaveLength(
+      0,
+    );
+    if (status === 'CANCELLED') {
+      fireEvent.change(screen.getByLabelText('Motivo de la cancelación'), {
+        target: { value: 'Retiró el vehículo.' },
+      });
+    }
+    fireEvent.click(screen.getByRole('button', { name: confirmation }));
+    expect(
+      await within(to).findByRole('link', { name: /OT-0042/ }),
+    ).toBeVisible();
+    expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
+      {
+        status,
+        note: status === 'CANCELLED' ? 'Retiró el vehículo.' : null,
+        expectedStatus: 'IN_REPAIR',
+        expectedStatusVersion: 4,
+      },
+    ]);
+  },
+);
+
+it('guarda los cuatro datos de recepción y los muestra al volver a abrir la ficha', async () => {
+  let current = detail;
+  let attempts = 0;
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/work-orders/order': () => json(200, current),
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...current, customer, vehicle }],
+        truncated: false,
+      }),
+    'PUT /api/work-orders/order/reception': (body) => {
+      if (++attempts === 1)
+        return json(400, {
+          message: 'Revisá los datos ingresados.',
+          fields: {
+            estimatedDeliveryAt:
+              'La entrega estimada no puede ser anterior al ingreso.',
+          },
+        });
+      current = {
+        ...current,
+        ...(body as Pick<
+          WorkOrderDetail,
+          'fuelLevel' | 'damages' | 'belongings'
+        >),
+        estimatedDeliveryAt: '2026-12-10T21:00:00.000Z',
+        receptionUpdatedAt: detail.createdAt,
+      };
+      return json(200, current);
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Recepción' }));
+  fireEvent.change(screen.getByLabelText('Fecha estimada de entrega'), {
+    target: { value: '2026-12-10T18:00' },
+  });
+  fireEvent.change(screen.getByLabelText('Combustible'), {
+    target: { value: 'HALF' },
+  });
+  fireEvent.change(screen.getByLabelText('Daños y accesorios'), {
+    target: { value: ' Raspón en el lateral ' },
+  });
+  fireEvent.change(screen.getByLabelText('Pertenencias'), {
+    target: { value: ' Balizas ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar recepción' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'La entrega estimada no puede ser anterior al ingreso.',
+  );
+  expect(screen.getByLabelText('Daños y accesorios')).toHaveValue(
+    ' Raspón en el lateral ',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar recepción' }));
+  await screen.findByText('Recepción guardada.');
+  expect(calls(fetchMock, 'PUT /api/work-orders/order/reception')[1]).toEqual({
+    estimatedDeliveryAt: '2026-12-10T18:00:00-03:00',
+    fuelLevel: 'HALF',
+    damages: 'Raspón en el lateral',
+    belongings: 'Balizas',
+  });
+  fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
+  const entered = await screen.findByRole('region', { name: 'Ingresado' });
+  fireEvent.click(within(entered).getByRole('link', { name: /OT-0042/ }));
+  expect(await screen.findByText('Entrega estimada')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Recepción' }));
+  expect(screen.getByLabelText('Fecha estimada de entrega')).toHaveValue(
+    '2026-12-10T18:00',
+  );
+  expect(screen.getByLabelText('Combustible')).toHaveValue('HALF');
+  expect(screen.getByLabelText('Daños y accesorios')).toHaveValue(
+    'Raspón en el lateral',
+  );
+  expect(screen.getByLabelText('Pertenencias')).toHaveValue('Balizas');
+});
+
+it('reintenta la foto seleccionada sin perder un checklist sin guardar', async () => {
+  const postedPhotos: File[] = [];
+  const photo = {
+    id: 'photo-1',
+    contentType: 'image/png',
+    size: 12,
+    createdAt: detail.createdAt,
+  };
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'POST /api/work-orders/order/photos': (body) => {
+      postedPhotos.push((body as FormData).get('photo') as File);
+      return postedPhotos.length === 1
+        ? json(503, { message: 'El almacenamiento no está disponible.' })
+        : json(201, photo);
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Recepción' }));
+  fireEvent.change(screen.getByLabelText('Daños y accesorios'), {
+    target: { value: 'Paragolpes rayado' },
+  });
+  const input = screen.getByLabelText('Elegí una foto');
+  const tooLarge = new File(
+    [new Uint8Array(2 * 1024 * 1024 + 1)],
+    'grande.png',
+    { type: 'image/png' },
+  );
+  fireEvent.change(input, { target: { files: [tooLarge] } });
+  expect(screen.getByRole('alert')).toHaveTextContent('hasta 2 MB');
+  expect(postedPhotos).toHaveLength(0);
+  const file = new File(['foto'], 'lateral.png', { type: 'image/png' });
+  fireEvent.change(input, { target: { files: [file] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Adjuntar foto' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'El almacenamiento no está disponible.',
+  );
+  expect(screen.getByLabelText('Daños y accesorios')).toHaveValue(
+    'Paragolpes rayado',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }));
+  const image = await screen.findByRole('img', { name: 'Foto 1 de la orden' });
+  expect(image).toHaveAttribute('src', '/api/work-orders/order/photos/photo-1');
+  expect(screen.getByLabelText('Daños y accesorios')).toHaveValue(
+    'Paragolpes rayado',
+  );
+  expect(postedPhotos.map(({ name, size }) => ({ name, size }))).toEqual([
+    { name: file.name, size: file.size },
+    { name: file.name, size: file.size },
+  ]);
+  fireEvent.error(image);
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar vista' }));
+  expect(
+    screen.getByRole('link', { name: 'Abrir foto 1 de la orden' }),
+  ).toHaveAttribute('target', '_blank');
+});
+
+it('cancela con confirmación y motivo, y actualiza la ficha, el historial y el tablero', async () => {
+  let current = detail;
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/order': () => json(200, current),
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...current, customer, vehicle }],
+        truncated: false,
+      }),
+    'POST /api/work-orders/order/status': () => {
+      current = {
+        ...current,
+        status: 'CANCELLED',
+        statusVersion: 1,
+        allowedTransitions: [],
+        cancelledAt: detail.createdAt,
+      };
+      return json(200, current);
+    },
+    'GET /api/work-orders/order/history': () =>
+      json(200, [
+        {
+          id: 'cancelled',
+          fromStatus: 'RECEIVED',
+          toStatus: 'CANCELLED',
+          note: 'El cliente retiró el vehículo.',
+          user: owner.user,
+          createdAt: detail.createdAt,
+        },
+      ]),
+  });
+  const statusRequest = 'POST /api/work-orders/order/status';
+  renderAt('/ordenes/order');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Cancelar orden' }),
+  );
+  expect(calls(fetchMock, statusRequest)).toEqual([]);
+  fireEvent.change(screen.getByLabelText('Motivo de la cancelación'), {
+    target: { value: '   ' },
+  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar cancelación' }),
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Ingresá el motivo de la cancelación.',
+  );
+  expect(calls(fetchMock, statusRequest)).toEqual([]);
+  fireEvent.change(screen.getByLabelText('Motivo de la cancelación'), {
+    target: { value: ' El cliente retiró el vehículo. ' },
+  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar cancelación' }),
+  );
+  await screen.findByText('Estado actualizado a Cancelado.');
+  expect(screen.getByText('Cancelado', { exact: true })).toBeVisible();
+  expect(calls(fetchMock, statusRequest)).toEqual([
+    {
+      status: 'CANCELLED',
+      note: 'El cliente retiró el vehículo.',
+      expectedStatus: 'RECEIVED',
+      expectedStatusVersion: 0,
+    },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  expect(
+    await screen.findByText('El cliente retiró el vehículo.'),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
+  const cancelled = await screen.findByRole('region', { name: 'Cancelado' });
+  expect(
+    within(cancelled).getByRole('link', { name: /OT-0042/ }),
+  ).toBeVisible();
+});
+
+it('exhibe el checklist y las fotos sin edición ni cancelación en una orden cerrada', async () => {
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/order': () =>
+      json(200, {
+        ...detail,
+        status: 'DELIVERED',
+        allowedTransitions: [],
+        fuelLevel: 'HALF',
+        damages: 'Raspón',
+        photos: [{ id: 'photo-1' }],
+      }),
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Recepción' }));
+  expect(screen.getByText('½ tanque')).toBeVisible();
+  expect(screen.getByRole('img', { name: 'Foto 1 de la orden' })).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Guardar recepción' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: '+ Adjuntar fotos' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
+  expect(
+    screen.queryByRole('button', { name: 'Cancelar orden' }),
+  ).not.toBeInTheDocument();
+});
+
+it('reintenta el PDF y ofrece descarga y apertura para imprimir a quien puede leer la orden', async () => {
+  let attempts = 0;
+  const createObjectURL = vi.fn(() => 'blob:ot-0042');
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }),
+  );
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        role: 'MECHANIC',
+        permissions: ['workOrders.read', 'customers.read'],
+      }),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/pdf': () => {
+      attempts++;
+      if (attempts === 1)
+        return json(503, { message: 'El PDF no está disponible.' });
+      if (attempts === 2) return json(200, { message: 'Respuesta inesperada' });
+      return new Response('%PDF-1.7', {
+        headers: { 'Content-Type': 'application/pdf' },
+      });
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'PDF' }));
+  expect(screen.getByText('Preparando PDF…')).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'El PDF no está disponible.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'El servidor no devolvió un PDF válido.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  const download = await screen.findByRole('link', { name: 'Descargar PDF' });
+  expect(download).toHaveAttribute('href', 'blob:ot-0042');
+  expect(download).toHaveAttribute('download', 'OT-0042.pdf');
+  expect(
+    screen.getByRole('link', { name: 'Abrir para imprimir' }),
+  ).toHaveAttribute('target', '_blank');
+  expect(createObjectURL).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'application/pdf' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:ot-0042');
+});
 
 it('abre la orden desde Ingresado y el tablero muestra la finalización y entrega confirmadas', async () => {
   let current = detail;

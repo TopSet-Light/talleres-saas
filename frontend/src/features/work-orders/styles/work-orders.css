@@ -308,6 +308,15 @@ fieldset.work-order-main {
   margin-top: 14px;
 }
 
+.workspace-modal-body .work-order-status-form,
+.workspace-modal-body .work-order-content {
+  margin: 0;
+}
+
+.work-order-intake-modal .work-order-panel {
+  background: #f8fafc;
+}
+
 .work-order-switch,
 .work-order-actions {
   display: flex;
@@ -316,7 +325,6 @@ fieldset.work-order-main {
   gap: 8px;
 }
 
-.work-order-switch.work-order-desktop,
 .work-order-board-status.work-order-desktop {
   display: none;
 }
@@ -367,17 +375,45 @@ fieldset.work-order-main {
   border-bottom: 0;
 }
 
+@media (max-width: 899px) {
+  .work-order-table table,
+  .work-order-table tbody {
+    display: block;
+  }
+  .work-order-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .work-order-table tbody tr {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+  }
+  .work-order-table tbody tr + tr {
+    border-top: 1px solid var(--taller-line);
+  }
+  .work-order-table tbody :is(th, td) {
+    border: 0;
+    padding: 0;
+  }
+}
+
 .work-order-board-tools input {
   width: 100%;
 }
 
-.work-order-column {
+.work-order-columns-board .work-order-column {
   min-width: 0;
   align-content: start;
   margin: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
+  padding: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
 }
 
 .work-order-column > h2 {
@@ -386,6 +422,7 @@ fieldset.work-order-main {
 }
 
 .work-order-card {
+  position: relative;
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -393,6 +430,66 @@ fieldset.work-order-main {
   border-radius: 12px;
   padding: 14px;
   background: white;
+}
+
+.work-order-card:has(.work-order-drag-handle) :is(a strong, a h3) {
+  padding-right: 34px;
+}
+
+.work-order-card .work-order-drag-handle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  color: #475569;
+  font-size: 21px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.work-order-card .work-order-drag-handle:active {
+  cursor: grabbing;
+}
+
+.work-order-card[data-dragging='true'] {
+  opacity: 0.55;
+}
+
+.work-order-column[data-drop-allowed='true'] {
+  outline: 1px dashed var(--taller-primary);
+  outline-offset: 2px;
+}
+
+.work-order-columns-board .work-order-column[data-drop-over='true'] {
+  outline: 2px solid var(--taller-primary);
+  background: #dbeafe;
+}
+
+.work-order-drag-preview {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  width: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--taller-primary);
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 4px 14px #0f172a22;
+  pointer-events: none;
+  font-size: 13px;
+}
+
+.work-order-drag-preview strong {
+  color: var(--taller-primary);
 }
 
 .work-order-card a {
@@ -441,6 +538,52 @@ fieldset.work-order-main {
 
 .work-order-edit-panel {
   max-width: 740px;
+}
+
+.work-order-checklist {
+  display: grid;
+  gap: 12px;
+}
+
+.work-order-checklist dt {
+  color: #475569;
+  font-size: 13px;
+}
+
+.work-order-checklist dd {
+  margin-top: 3px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-order-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.work-order-photo-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+}
+
+.work-order-photo-error {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.work-order-status-form button.danger {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fee2e2;
 }
 
 .work-order-status-form .field {
@@ -502,9 +645,6 @@ fieldset.work-order-main {
   .work-order-board-tools .work-order-board-search {
     margin-left: auto;
   }
-  .work-order-switch.work-order-desktop {
-    display: flex;
-  }
   .work-order-board-status.work-order-desktop {
     display: grid;
   }
@@ -524,10 +664,14 @@ fieldset.work-order-main {
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   }
   .work-order-columns-board .work-order-column {
-    background: #f8fafc;
-    border: 1px solid var(--taller-line);
-    border-radius: 12px;
-    padding: 8px;
+    min-height: 80px;
+  }
+  .work-order-card .work-order-drag-handle {
+    width: 32px;
+    min-height: 32px;
+  }
+  .work-order-card:has(.work-order-drag-handle) a h3 {
+    padding-right: 0;
   }
   .work-order-columns-board .work-order-card {
     padding: 10px;

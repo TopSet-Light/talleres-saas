@@ -297,6 +297,98 @@ describe('TS-33 vehicle evidence and ownership', () => {
 });
 
 describe('TS-31 · Vehículos', () => {
+  it('abre el alta en un modal y permite editar o archivar desde la grilla', async () => {
+    let current: Vehicle | undefined;
+    const fetchMock = mockApi({
+      ...session,
+      'GET /api/vehicles': () => json(200, current ? [current] : []),
+      'POST /api/vehicles': () => {
+        current = vehicle;
+        return json(201, current);
+      },
+      [`GET ${vehiclePath}`]: () => json(200, current),
+      [`PATCH ${vehiclePath}`]: (body) => {
+        current = { ...vehicle, ...current, ...(body as Partial<Vehicle>) };
+        return json(200, current);
+      },
+      [`PATCH ${vehiclePath}/archive`]: () => {
+        current = { ...vehicle, active: false };
+        return json(200, current);
+      },
+    });
+    const router = renderAt('/vehiculos');
+    fireEvent.click(
+      await screen.findByRole('button', { name: '+ Nuevo vehículo' }),
+    );
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Nuevo vehículo' }),
+    );
+    const ownerOption = await dialog.findByRole('option', {
+      name: /Titular de prueba/,
+    });
+    fireEvent.change(dialog.getByLabelText('Titular'), {
+      target: { value: (ownerOption as HTMLOptionElement).value },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Guardar vehículo' }));
+    expect(
+      await screen.findByText('Vehículo guardado correctamente.'),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe('/vehiculos');
+    expect(
+      await screen.findByRole('button', {
+        name: 'Editar vehículo Fiat Cronos · AB 123 CD',
+      }),
+    ).toHaveAttribute('aria-haspopup', 'dialog');
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Archivar vehículo Fiat Cronos · AB 123 CD',
+      }),
+    );
+    const confirmation = within(
+      screen.getByRole('dialog', { name: 'Archivar vehículo' }),
+    );
+    expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
+    fireEvent.click(
+      confirmation.getByRole('button', { name: 'Confirmar archivo' }),
+    );
+    expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Estado del vehículo'), {
+      target: { value: 'inactivos' },
+    });
+    expect(
+      await screen.findByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /Archivar vehículo/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Editar vehículo Fiat Cronos · AB 123 CD',
+      }),
+    );
+    const editor = within(
+      screen.getByRole('dialog', { name: 'Editar vehículo' }),
+    );
+    const model = await editor.findByLabelText('Modelo');
+    expect(model).toHaveValue('Cronos');
+    fireEvent.change(model, { target: { value: 'Cronos actualizado' } });
+    fireEvent.click(editor.getByRole('button', { name: 'Guardar cambios' }));
+    expect(
+      await screen.findByRole('link', {
+        name: 'Fiat Cronos actualizado · AB 123 CD',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls(fetchMock, `PATCH ${vehiclePath}`)).toEqual([
+      expect.objectContaining({ model: 'Cronos actualizado' }),
+    ]);
+    expect(router.state.location.pathname).toBe('/vehiculos');
+    expect(router.state.location.search).toBe('?estado=inactivos');
+  });
+
   it('busca por patente o VIN, distingue los estados y conserva la búsqueda al abrir una ficha', async () => {
     let attempts = 0;
     mockApi({

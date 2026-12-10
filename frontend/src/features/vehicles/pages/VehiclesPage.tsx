@@ -1,13 +1,21 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
+import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
+import { Modal } from '../../../shared/ui/Modal';
+import {
+  RecordActions,
+  type RecordAction,
+} from '../../../shared/ui/RecordActions';
 import { useMe } from '../../auth/providers/session';
 import { listCustomers } from '../../customers/api/customers';
 import { CustomerBack } from '../../customers/components/CustomerBack';
 import { customerName } from '../../customers/lib/format';
-import { listVehicles, type Vehicle } from '../api/vehicles';
+import { archiveVehicle, listVehicles, type Vehicle } from '../api/vehicles';
 import { VehicleQueryError } from '../components/VehicleQueryError';
 import { vehicleMileage, vehicleName, vehiclePlate } from '../lib/format';
+import { VehicleEditor, VehicleForm } from './VehicleFormPage';
 
 export function VehiclesPage() {
   const me = useMe();
@@ -15,7 +23,13 @@ export function VehiclesPage() {
   const [params, setParams] = useSearchParams();
   const input = useRef<HTMLInputElement>(null);
   const query = params.get('q') ?? '';
-  const filter = params.get('estado') ?? '';
+  const filter = params.get('estado') || 'activos';
+  const canWrite = me?.permissions.includes('customers.write') ?? false;
+  const [dialog, setDialog] = useState<
+    { kind: 'create' } | { kind: RecordAction; vehicle: Vehicle }
+  >();
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ message: string; detail?: string }>();
   const { result, retry } = useQuery(listVehicles, query.trim(), 250);
   const { result: customers, retry: retryCustomers } = useQuery(
     listCustomers,
@@ -33,14 +47,6 @@ export function VehiclesPage() {
     setParams(next, { replace: true });
   }
 
-  const newVehicle = me?.permissions.includes('customers.write') && (
-    <Link
-      className="button-link primary vehicle-create"
-      to={`/vehiculos/nuevo${search}`}
-    >
-      + Nuevo vehículo
-    </Link>
-  );
   function isVehicleVisible(vehicle: Vehicle) {
     if (filter === 'activos') return vehicle.active;
     if (filter === 'inactivos') return !vehicle.active;
@@ -53,6 +59,21 @@ export function VehiclesPage() {
       ? customers.data.map((customer) => [customer.id, customerName(customer)])
       : [],
   );
+
+  const formModal = {
+    onPending: setSaving,
+    onSaved: (saved: Vehicle) => {
+      setNotice({
+        message:
+          dialog?.kind === 'edit'
+            ? 'Cambios guardados correctamente.'
+            : 'Vehículo guardado correctamente.',
+        detail: `/vehiculos/${encodeURIComponent(saved.id)}${search}`,
+      });
+      setDialog(undefined);
+      retry();
+    },
+  };
 
   return (
     <main className="vehicle-page vehicle-list">
@@ -85,12 +106,27 @@ export function VehiclesPage() {
           value={filter}
           onChange={(event) => setFilter('estado', event.target.value)}
         >
-          <option value="">Todos</option>
           <option value="activos">Activos</option>
           <option value="inactivos">Inactivos</option>
+          <option value="todos">Todos</option>
         </select>
       </div>
-      {newVehicle}
+      {canWrite && (
+        <button
+          type="button"
+          className="primary vehicle-create"
+          aria-haspopup="dialog"
+          onClick={() => setDialog({ kind: 'create' })}
+        >
+          + Nuevo vehículo
+        </button>
+      )}
+      {notice && (
+        <Alert tone="success">
+          {notice.message}{' '}
+          {notice.detail && <Link to={notice.detail}>Ver ficha</Link>}
+        </Alert>
+      )}
       {result.status === 'loading' && <output>Buscando vehículos…</output>}
       {result.status === 'error' && (
         <VehicleQueryError
@@ -109,15 +145,52 @@ export function VehiclesPage() {
                 retry={retryCustomers}
               />
             )}
-            <VehicleResults vehicles={vehicles} names={names} search={search} />
+            <VehicleResults
+              vehicles={vehicles}
+              names={names}
+              search={search}
+              onAction={
+                canWrite
+                  ? (kind, vehicle) => setDialog({ kind, vehicle })
+                  : undefined
+              }
+            />
           </>
         ) : (
           <output className="vehicle-panel">
-            {query.trim() || filter
+            {query.trim() || filter !== 'activos' || result.data.length
               ? 'No encontramos vehículos para esta búsqueda.'
               : 'Todavía no hay vehículos registrados.'}
           </output>
         ))}
+      {dialog && dialog.kind !== 'archive' && canWrite && (
+        <Modal
+          title={dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'}
+          size="form"
+          busy={saving}
+          onDismiss={() => setDialog(undefined)}
+        >
+          {dialog.kind === 'edit' ? (
+            <VehicleEditor id={dialog.vehicle.id} modal={formModal} />
+          ) : (
+            <VehicleForm modal={formModal} />
+          )}
+        </Modal>
+      )}
+      {dialog?.kind === 'archive' && canWrite && (
+        <ArchiveDialog
+          title="Archivar vehículo"
+          label={`${vehicleName(dialog.vehicle)} · ${vehiclePlate(dialog.vehicle.plate)}`}
+          message="La ficha quedará disponible en Inactivos, junto con sus órdenes e historial."
+          archive={() => archiveVehicle(dialog.vehicle.id)}
+          onDismiss={() => setDialog(undefined)}
+          onArchived={() => {
+            setDialog(undefined);
+            setNotice({ message: 'Vehículo archivado.' });
+            retry();
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -126,10 +199,12 @@ function VehicleResults({
   vehicles,
   names,
   search,
+  onAction,
 }: Readonly<{
   vehicles: Vehicle[];
   names: Map<string, string>;
   search: string;
+  onAction?: (kind: RecordAction, vehicle: Vehicle) => void;
 }>) {
   return (
     <div className="vehicle-results">
@@ -141,6 +216,11 @@ function VehicleResults({
             <th scope="col">Titular</th>
             <th scope="col">Kilometraje</th>
             <th scope="col">Estado</th>
+            {onAction && (
+              <th className="record-actions-heading" scope="col">
+                Acciones
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -196,6 +276,19 @@ function VehicleResults({
                     {vehicle.active ? 'Activo' : 'Inactivo'}
                   </span>
                 </td>
+                {onAction && (
+                  <td className="record-actions-cell">
+                    <RecordActions
+                      label={`vehículo ${name} · ${plate}`}
+                      onEdit={() => onAction('edit', vehicle)}
+                      onArchive={
+                        vehicle.active
+                          ? () => onAction('archive', vehicle)
+                          : undefined
+                      }
+                    />
+                  </td>
+                )}
               </tr>
             );
           })}

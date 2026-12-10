@@ -1,11 +1,24 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
-import { listCustomers, type CustomerSummary } from '../api/customers';
+import {
+  archiveCustomer,
+  listCustomers,
+  type Customer,
+  type CustomerSummary,
+} from '../api/customers';
 import { CustomerBack } from '../components/CustomerBack';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
 import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
+import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
+import { Modal } from '../../../shared/ui/Modal';
+import {
+  RecordActions,
+  type RecordAction,
+} from '../../../shared/ui/RecordActions';
+import { CustomerEditor, CustomerForm } from './CustomerFormPage';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 
 const SEARCH_LABEL = 'Buscar por nombre, teléfono, DNI o CUIT';
@@ -15,7 +28,13 @@ export function CustomersPage() {
   const { hash, search } = useLocation();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
-  const status = params.get('estado') ?? '';
+  const status = params.get('estado') || 'activos';
+  const canWrite = me?.permissions.includes('customers.write') ?? false;
+  const [dialog, setDialog] = useState<
+    { kind: 'create' } | { kind: RecordAction; customer: CustomerSummary }
+  >();
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ message: string; detail?: string }>();
   const { result, retry } = useQuery(listCustomers, query.trim(), 250);
   const input = useRef<HTMLInputElement>(null);
 
@@ -38,6 +57,22 @@ export function CustomersPage() {
           return true;
         })
       : [];
+
+  const cancelTo = `/clientes${search}`;
+  const formModal = {
+    onPending: setSaving,
+    onSaved: (saved: Customer, reviewing: boolean) => {
+      setNotice({
+        message:
+          dialog?.kind === 'edit'
+            ? 'Cambios guardados correctamente.'
+            : 'Cliente guardado correctamente.',
+        detail: `/clientes/${encodeURIComponent(saved.id)}${search}`,
+      });
+      if (!reviewing) setDialog(undefined);
+      retry();
+    },
+  };
 
   return (
     <main className="customers-page customer-list-page">
@@ -71,19 +106,27 @@ export function CustomersPage() {
             value={status}
             onChange={(event) => setFilter('estado', event.target.value)}
           >
-            <option value="">Todos</option>
             <option value="activos">Activos</option>
             <option value="archivados">Archivados</option>
+            <option value="todos">Todos</option>
           </select>
         </label>
       </div>
-      {me?.permissions.includes('customers.write') && (
-        <Link
-          className="button-link primary customer-new"
-          to={`/clientes/nuevo${search}`}
+      {canWrite && (
+        <button
+          type="button"
+          className="primary customer-new"
+          aria-haspopup="dialog"
+          onClick={() => setDialog({ kind: 'create' })}
         >
           + Nuevo cliente
-        </Link>
+        </button>
+      )}
+      {notice && (
+        <Alert tone="success">
+          {notice.message}{' '}
+          {notice.detail && <Link to={notice.detail}>Ver ficha</Link>}
+        </Alert>
       )}
       {result.status === 'loading' && <output>Cargando clientes…</output>}
       {result.status === 'error' && (
@@ -95,14 +138,54 @@ export function CustomersPage() {
       )}
       {result.status === 'success' &&
         (customers.length ? (
-          <CustomerResults customers={customers} search={search} />
+          <CustomerResults
+            customers={customers}
+            search={search}
+            onAction={
+              canWrite
+                ? (kind, customer) => setDialog({ kind, customer })
+                : undefined
+            }
+          />
         ) : (
           <output className="customer-empty">
-            {query.trim() || status
+            {query.trim() || status !== 'activos' || result.data.length
               ? 'No encontramos clientes que coincidan con la búsqueda.'
               : 'Todavía no hay clientes registrados.'}
           </output>
         ))}
+      {dialog && dialog.kind !== 'archive' && canWrite && (
+        <Modal
+          title={dialog.kind === 'edit' ? 'Editar cliente' : 'Nuevo cliente'}
+          size="form"
+          busy={saving}
+          onDismiss={() => setDialog(undefined)}
+        >
+          {dialog.kind === 'edit' ? (
+            <CustomerEditor
+              id={dialog.customer.id}
+              cancelTo={cancelTo}
+              modal={formModal}
+            />
+          ) : (
+            <CustomerForm cancelTo={cancelTo} modal={formModal} />
+          )}
+        </Modal>
+      )}
+      {dialog?.kind === 'archive' && canWrite && (
+        <ArchiveDialog
+          title="Archivar cliente"
+          label={customerName(dialog.customer)}
+          message="La ficha quedará disponible en Archivados, junto con sus vehículos e historial."
+          archive={() => archiveCustomer(dialog.customer.id)}
+          onDismiss={() => setDialog(undefined)}
+          onArchived={() => {
+            setDialog(undefined);
+            setNotice({ message: 'Cliente archivado.' });
+            retry();
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -110,9 +193,11 @@ export function CustomersPage() {
 function CustomerResults({
   customers,
   search,
+  onAction,
 }: Readonly<{
   customers: CustomerSummary[];
   search: string;
+  onAction?: (kind: RecordAction, customer: CustomerSummary) => void;
 }>) {
   return (
     <div className="customer-results">
@@ -124,6 +209,11 @@ function CustomerResults({
             <th scope="col">Teléfono</th>
             <th scope="col">Vehículos</th>
             <th scope="col">Estado</th>
+            {onAction && (
+              <th className="record-actions-heading" scope="col">
+                Acciones
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -149,6 +239,19 @@ function CustomerResults({
                 <td className="customer-result-status">
                   <CustomerStatus active={customer.active} />
                 </td>
+                {onAction && (
+                  <td className="record-actions-cell">
+                    <RecordActions
+                      label={`cliente ${customerName(customer)}`}
+                      onEdit={() => onAction('edit', customer)}
+                      onArchive={
+                        customer.active
+                          ? () => onAction('archive', customer)
+                          : undefined
+                      }
+                    />
+                  </td>
+                )}
               </tr>
             );
           })}

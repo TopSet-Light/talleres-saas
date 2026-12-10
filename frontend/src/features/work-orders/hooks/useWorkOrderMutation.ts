@@ -23,5 +23,5 @@ export function useWorkOrderMutation(onPending?: (pending: boolean) => void) {
     }
   }
 
-  return { run, pending, error };
+  return { run, pending, error, clearError: () => setError(undefined) };
 }

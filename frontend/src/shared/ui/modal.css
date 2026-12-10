@@ -1,0 +1,52 @@
+html:has(.workspace-modal[open]) {
+  overflow: hidden;
+}
+
+.workspace-modal {
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: white;
+  color: var(--taller-ink);
+}
+
+.workspace-modal-wide {
+  width: min(1080px, calc(100% - 24px));
+}
+
+.workspace-modal-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--taller-line);
+  background: white;
+}
+
+.workspace-modal-header h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.workspace-modal-body {
+  padding: 16px;
+}
+
+.workspace-modal-form {
+  width: min(760px, calc(100% - 24px));
+}
+
+@media (min-width: 900px) {
+  .workspace-modal-header,
+  .workspace-modal-body {
+    padding: 20px 24px;
+  }
+}

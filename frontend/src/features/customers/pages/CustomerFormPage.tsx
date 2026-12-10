@@ -36,12 +36,19 @@ function formValues(customer?: Customer) {
 type FormValues = ReturnType<typeof formValues>;
 const textFields = ['name', 'taxId', 'email', 'address', 'notes'] as const;
 
-function CustomerForm({
+type CustomerFormModal = {
+  onSaved: (customer: Customer, reviewing: boolean) => void;
+  onPending: (pending: boolean) => void;
+};
+
+export function CustomerForm({
   customer,
   cancelTo,
+  modal,
 }: Readonly<{
   customer?: Customer;
   cancelTo: string;
+  modal?: CustomerFormModal;
 }>) {
   const navigate = useNavigate();
   const { search } = useLocation();
@@ -104,6 +111,7 @@ function CustomerForm({
     );
     const type = values.type !== initial.type ? { type: values.type } : {};
     setSaving(true);
+    modal?.onPending(true);
     try {
       const saved = stored
         ? await updateCustomer(stored.id, {
@@ -119,6 +127,11 @@ function CustomerForm({
         setInitial(values);
         setMatches(warnings);
         setReviewing(true);
+        modal?.onSaved(saved, true);
+        return;
+      }
+      if (modal) {
+        modal.onSaved(saved, false);
         return;
       }
       void navigate(`/clientes/${saved.id}${search}`, {
@@ -140,6 +153,7 @@ function CustomerForm({
       setMessage(apiError.message);
     } finally {
       if (mounted.current) setSaving(false);
+      modal?.onPending(false);
     }
   }
 
@@ -159,22 +173,26 @@ function CustomerForm({
 
   return (
     <>
-      <header className="customer-heading">
-        <div>
-          <p className="customer-eyebrow">Gestión / Formulario</p>
-          <h1 ref={heading} tabIndex={-1}>
-            <span className="customer-desktop">Alta y edición de cliente</span>
-            <span className="customer-mobile">
-              {stored ? 'Editar cliente' : 'Nuevo cliente'}
-            </span>
-          </h1>
-          <p>
-            {stored
-              ? `${customerName(stored)} · ${CUSTOMER_TYPE_LABEL[stored.type]}`
-              : 'El teléfono alcanza para registrar el contacto inicial.'}
-          </p>
-        </div>
-      </header>
+      {!modal && (
+        <header className="customer-heading">
+          <div>
+            <p className="customer-eyebrow">Gestión / Formulario</p>
+            <h1 ref={heading} tabIndex={-1}>
+              <span className="customer-desktop">
+                Alta y edición de cliente
+              </span>
+              <span className="customer-mobile">
+                {stored ? 'Editar cliente' : 'Nuevo cliente'}
+              </span>
+            </h1>
+            <p>
+              {stored
+                ? `${customerName(stored)} · ${CUSTOMER_TYPE_LABEL[stored.type]}`
+                : 'El teléfono alcanza para registrar el contacto inicial.'}
+            </p>
+          </div>
+        </header>
+      )}
       <form
         className={`customer-panel customer-form ${stored ? 'customer-form-edit' : 'customer-form-new'}`}
         data-expanded={expanded}
@@ -307,7 +325,7 @@ function CustomerForm({
                 ? 'Guardar cambios'
                 : 'Guardar cliente'}
           </button>
-          {!matches.length && (
+          {!modal && !matches.length && (
             <Link className="button-link" to={cancelTo}>
               Cancelar
             </Link>
@@ -342,21 +360,36 @@ export function EditCustomerPage() {
   const { id = '' } = useParams();
   const { search } = useLocation();
   const detail = `/clientes/${id}${search}`;
-  const { result, retry } = useQuery(getCustomer, id);
   return (
     <main className="customers-page">
       <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
-      {result.status === 'loading' && <output>Cargando ficha…</output>}
-      {result.status === 'error' && (
-        <CustomerQueryError
-          title="No pudimos cargar la ficha."
-          message={result.message}
-          retry={retry}
-        />
-      )}
-      {result.status === 'success' && (
-        <CustomerForm key={id} customer={result.data} cancelTo={detail} />
-      )}
+      <CustomerEditor id={id} cancelTo={detail} />
     </main>
+  );
+}
+
+export function CustomerEditor({
+  id,
+  cancelTo,
+  modal,
+}: Readonly<{ id: string; cancelTo: string; modal?: CustomerFormModal }>) {
+  const { result, retry } = useQuery(getCustomer, id);
+  if (result.status === 'loading') return <output>Cargando ficha…</output>;
+  if (result.status === 'error') {
+    return (
+      <CustomerQueryError
+        title="No pudimos cargar la ficha."
+        message={result.message}
+        retry={retry}
+      />
+    );
+  }
+  return (
+    <CustomerForm
+      key={id}
+      customer={result.data}
+      cancelTo={cancelTo}
+      modal={modal}
+    />
   );
 }

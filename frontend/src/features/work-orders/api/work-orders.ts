@@ -1,4 +1,4 @@
-import { request } from '../../../shared/api/http';
+import { request, requestPdf } from '../../../shared/api/http';
 import type { Customer, DuplicateMatch } from '../../customers/api/customers';
 import type { Vehicle } from '../../vehicles/api/vehicles';
 
@@ -41,18 +41,36 @@ export type WorkOrderItem = WorkOrderItemInput & {
   loadedBy: Person | null;
 };
 
-export type WorkOrderDetail = WorkOrder & {
-  diagnosis: string | null;
-  technicalNotes: string | null;
-  diagnosisBy: Person | null;
-  diagnosisAt: string | null;
-  mechanic: Person | null;
-  statusChangedAt: string;
-  finishedAt: string | null;
-  deliveredAt: string | null;
-  items: WorkOrderItem[];
-  allowedTransitions: WorkOrderStatus[];
+export type WorkOrderReception = {
+  estimatedDeliveryAt: string | null;
+  fuelLevel: 'EMPTY' | 'QUARTER' | 'HALF' | 'THREE_QUARTERS' | 'FULL' | null;
+  damages: string | null;
+  belongings: string | null;
 };
+
+export type WorkOrderPhoto = {
+  id: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+};
+
+export type WorkOrderDetail = WorkOrder &
+  WorkOrderReception & {
+    diagnosis: string | null;
+    technicalNotes: string | null;
+    diagnosisBy: Person | null;
+    diagnosisAt: string | null;
+    mechanic: Person | null;
+    statusChangedAt: string;
+    finishedAt: string | null;
+    deliveredAt: string | null;
+    cancelledAt: string | null;
+    receptionUpdatedAt: string | null;
+    photos: WorkOrderPhoto[];
+    items: WorkOrderItem[];
+    allowedTransitions: WorkOrderStatus[];
+  };
 
 export type WorkOrderCard = Pick<
   WorkOrderDetail,
@@ -119,6 +137,28 @@ export const listMechanics = () => request<Person[]>('/work-orders/mechanics');
 
 export const getWorkOrderHistory = (id: string) =>
   request<StateChange[]>(`${resource(id)}/history`);
+
+export function saveWorkOrderReception(id: string, body: WorkOrderReception) {
+  return request<WorkOrderDetail>(`${resource(id)}/reception`, {
+    method: 'PUT',
+    body,
+  });
+}
+
+export function addWorkOrderPhoto(id: string, photo: File) {
+  const body = new FormData();
+  body.set('photo', photo);
+  return request<WorkOrderPhoto>(`${resource(id)}/photos`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export const workOrderPhotoUrl = (id: string, photoId: string) =>
+  `/api${resource(id)}/photos/${encodeURIComponent(photoId)}`;
+
+export const getWorkOrderPdf = (id: string) =>
+  requestPdf(`${resource(id)}/pdf`);
 
 export function saveDiagnosis(
   id: string,

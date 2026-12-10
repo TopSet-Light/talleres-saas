@@ -147,10 +147,22 @@ export class VehiclesService {
     if (!Object.values(dto).some((value) => value !== undefined)) {
       throw validationError({ body: 'Enviá al menos un campo para editar.' });
     }
+    return this.updateProfile(workshopId, id, dto);
+  }
+
+  archive({ workshopId }: Access, id: string) {
+    return this.updateProfile(workshopId, id, { active: false });
+  }
+
+  private async updateProfile(
+    workshopId: string,
+    id: string,
+    data: Prisma.VehicleUpdateInput,
+  ) {
     try {
       return await this.prisma.vehicle.update({
         where: { workshopId_id: { workshopId, id } },
-        data: dto,
+        data,
         select: vehicleProfile,
       });
     } catch (error) {

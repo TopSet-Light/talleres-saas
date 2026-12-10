@@ -6,7 +6,7 @@ import {
   type WorkOrderStatus,
 } from '../api/work-orders';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
-import { statusLabels } from '../lib/status';
+import { statusConfirmation, statusLabels } from '../lib/status';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
 
 type StatusOrder = Pick<
@@ -18,28 +18,38 @@ const confirmationLabels = {
   change: 'Confirmar estado',
   finish: 'Confirmar finalización',
   deliver: 'Confirmar entrega',
+  cancel: 'Confirmar cancelación',
 };
 
 export function WorkOrderStatusActions({
   order,
+  initialTarget,
   onChanged,
   onReload,
   onPending,
 }: Readonly<{
   order: StatusOrder;
+  initialTarget?: WorkOrderStatus;
   onChanged: (updated: WorkOrderDetail) => void;
   onReload: () => void;
   onPending?: (pending: boolean) => void;
 }>) {
-  const [action, setAction] = useState<keyof typeof confirmationLabels>();
-  const [target, setTarget] = useState<WorkOrderStatus>();
-  const { run, pending, error } = useWorkOrderMutation(onPending);
+  const [action, setAction] = useState<
+    keyof typeof confirmationLabels | undefined
+  >(initialTarget ? statusConfirmation(initialTarget) : undefined);
+  const [target, setTarget] = useState(initialTarget);
+  const [noteError, setNoteError] = useState(false);
+  const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
   const transitions = order.allowedTransitions ?? [];
+  const canCancel = transitions.includes('CANCELLED');
+  const statusOptions = transitions.filter((status) => status !== 'CANCELLED');
   const canFinish = transitions.includes('READY_FOR_DELIVERY');
   const canDeliver = transitions.includes('DELIVERED');
   if (!transitions.length) return null;
 
   function open(next: typeof action, status?: WorkOrderStatus) {
+    clearError();
+    setNoteError(false);
     setAction(next);
     setTarget(status);
   }
@@ -47,13 +57,15 @@ export function WorkOrderStatusActions({
   if (!action) {
     return (
       <div className="work-order-actions">
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => open('change')}
-        >
-          Cambiar estado
-        </button>
+        {statusOptions.length > 0 && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => open('change')}
+          >
+            Cambiar estado
+          </button>
+        )}
         {canFinish && (
           <button
             type="button"
@@ -67,22 +79,36 @@ export function WorkOrderStatusActions({
             Registrar entrega
           </button>
         )}
+        {canCancel && (
+          <button
+            type="button"
+            className="danger"
+            onClick={() => open('cancel', 'CANCELLED')}
+          >
+            Cancelar orden
+          </button>
+        )}
       </div>
     );
   }
 
   const submitLabel = pending ? 'Guardando…' : confirmationLabels[action];
+  const cancelling = action === 'cancel';
 
   return (
     <form
       className="work-order-status-form"
-      aria-label={`Estado de ${order.number}`}
+      aria-label={`${cancelling ? 'Cancelar orden' : 'Estado de'} ${order.number}`}
       onSubmit={(event) => {
         event.preventDefault();
         if (!target || !transitions.includes(target)) return;
         const values = new FormData(event.currentTarget);
         const noteValue = values.get('note');
         const note = typeof noteValue === 'string' ? noteValue.trim() : '';
+        if (cancelling && !note) {
+          setNoteError(true);
+          return;
+        }
         void run(async () => {
           const updated = await changeWorkOrderStatus(
             order,
@@ -95,6 +121,15 @@ export function WorkOrderStatusActions({
       }}
     >
       <fieldset disabled={pending} className="work-order-main">
+        {cancelling && (
+          <>
+            <h3>Cancelar orden de trabajo</h3>
+            <p>
+              La orden {order.number} quedará cancelada. El motivo, la fecha y
+              el responsable quedarán en el historial.
+            </p>
+          </>
+        )}
         <p>
           Estado actual <strong>{statusLabels[order.status]}</strong>
         </p>
@@ -109,7 +144,7 @@ export function WorkOrderStatusActions({
               }
             >
               <option value="">Elegí un estado</option>
-              {transitions.map((status) => (
+              {statusOptions.map((status) => (
                 <option key={status} value={status}>
                   {statusLabels[status]}
                 </option>
@@ -122,18 +157,26 @@ export function WorkOrderStatusActions({
           </p>
         )}
         <label className="field">
-          {target === 'CANCELLED' ? 'Motivo de la cancelación' : 'Observación'}
+          {cancelling ? 'Motivo de la cancelación' : 'Observación'}
           <textarea
             name="note"
             rows={2}
             maxLength={1000}
-            required={target === 'CANCELLED'}
+            required={cancelling}
+            aria-invalid={noteError || Boolean(error?.fields.note) || undefined}
+            onChange={() => setNoteError(false)}
           />
         </label>
+        {noteError && (
+          <p className="field-error" role="alert">
+            Ingresá el motivo de la cancelación.
+          </p>
+        )}
         <WorkOrderMutationError error={error} />
         <div className="work-order-actions">
           <button
             type="submit"
+            className={cancelling ? 'danger' : undefined}
             disabled={!target || error?.code === 'STATUS_CHANGED'}
           >
             {submitLabel}

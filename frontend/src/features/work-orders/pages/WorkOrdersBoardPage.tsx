@@ -7,8 +7,10 @@ import { useQuery } from '../../../shared/api/useQuery';
 import { formatDateTime } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
 import {
+  changeWorkOrderStatus,
   listWorkOrders,
   orderPath,
+  type CreatedWorkOrder,
   type WorkOrderCard,
   type WorkOrderDetail,
   type WorkOrderStatus,
@@ -18,7 +20,17 @@ import {
   WorkOrderStatusBadge,
 } from '../components/WorkOrderHeader';
 import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
-import { isClosed, statuses, statusLabels } from '../lib/status';
+import { Modal } from '../../../shared/ui/Modal';
+import { IntakeForm } from './IntakePage';
+import { WorkOrderMutationError } from '../components/WorkOrderMutationError';
+import { useBoardDrag } from '../hooks/useBoardDrag';
+import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
+import {
+  isClosed,
+  statuses,
+  statusConfirmation,
+  statusLabels,
+} from '../lib/status';
 import '../styles/work-orders.css';
 
 const filters = [
@@ -39,6 +51,8 @@ export function WorkOrdersBoardPage() {
   const [mode, setMode] = useState<'board' | 'list'>('board');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<CreatedWorkOrder>();
   const visible =
     filters.find((item) => item.label === filter)?.statuses ??
     statuses.filter((status) => status === filter);
@@ -56,15 +70,26 @@ export function WorkOrdersBoardPage() {
       >
         <p>Seguí cada vehículo desde el ingreso hasta la entrega.</p>
         {me?.permissions.includes('workOrders.open') && (
-          <Link
-            className="button-link primary work-order-heading-action"
-            to="/ordenes/nueva"
+          <button
+            type="button"
+            className="primary work-order-heading-action"
+            aria-haspopup="dialog"
+            disabled={busy}
+            onClick={() => setCreating(true)}
           >
             + Nuevo ingreso
-          </Link>
+          </button>
         )}
       </WorkOrderHeader>
       <div className="work-order-content work-order-main">
+        {created && (
+          <Alert tone="success">
+            {created.number} quedó en Ingresado.{' '}
+            <Link to={orderPath(created.id)} state={{ createdOrder: created }}>
+              Ver orden
+            </Link>
+          </Alert>
+        )}
         <div className="work-order-board-tools">
           <div
             className="work-order-switch work-order-desktop"
@@ -149,6 +174,25 @@ export function WorkOrdersBoardPage() {
           />
         )}
       </div>
+      {creating && (
+        <Modal
+          title="Nuevo ingreso"
+          busy={busy}
+          size="wide"
+          onDismiss={() => setCreating(false)}
+        >
+          <IntakeForm
+            modal={{
+              onPending: setBusy,
+              onCreated: (order) => {
+                setCreated(order);
+                setCreating(false);
+                retry();
+              },
+            }}
+          />
+        </Modal>
+      )}
     </main>
   );
 }
@@ -181,12 +225,18 @@ function BoardOrders({
 }>) {
   const [orders, setOrders] = useState(initial);
   const [feedback, setFeedback] = useState('');
-  const [selectedId, setSelectedId] = useState<string>();
-  const selectedHeading = useRef<HTMLHeadingElement>(null);
+  const [selection, setSelection] = useState<{
+    id: string;
+    target?: WorkOrderStatus;
+  }>();
+  const moveError = useRef<HTMLDivElement>(null);
+  const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
+  const { drag, preview, start, move, end, cancel, ignoreClick } =
+    useBoardDrag(drop);
   useEffect(() => {
-    if (selectedId) selectedHeading.current?.focus();
-  }, [selectedId]);
-  const selected = orders.find((order) => order.id === selectedId);
+    if (error) moveError.current?.focus();
+  }, [error]);
+  const selected = orders.find((order) => order.id === selection?.id);
   const needle = normalize(search.trim());
   const matches = orders.filter(({ number, vehicle, customer, mechanic }) => {
     const label = [
@@ -212,7 +262,26 @@ function BoardOrders({
         ),
     );
     setFeedback(`${updated.number} pasó a ${statusLabels[updated.status]}.`);
-    setSelectedId(undefined);
+    setSelection(undefined);
+  }
+
+  function openStatus(order: WorkOrderCard, target?: WorkOrderStatus) {
+    clearError();
+    setFeedback('');
+    setSelection({ id: order.id, target });
+  }
+
+  function drop(order: WorkOrderCard, status: WorkOrderStatus) {
+    if (busy) return;
+    if (statusConfirmation(status)) {
+      openStatus(order, status);
+    } else {
+      setFeedback('');
+      setSelection(undefined);
+      void run(async () =>
+        update(await changeWorkOrderStatus(order, status, null)),
+      );
+    }
   }
 
   function manageStatus(order: WorkOrderCard) {
@@ -222,8 +291,9 @@ function BoardOrders({
           type="button"
           className="secondary"
           disabled={busy}
+          aria-haspopup="dialog"
           aria-label={`Gestionar estado de ${order.number}`}
-          onClick={() => setSelectedId(order.id)}
+          onClick={() => openStatus(order)}
         >
           Gestionar estado
         </button>
@@ -237,6 +307,11 @@ function BoardOrders({
         className="work-order-column"
         key={status}
         aria-labelledby={`column-${status}`}
+        data-board-status={status}
+        data-drop-allowed={
+          drag?.order.allowedTransitions.includes(status) || undefined
+        }
+        data-drop-over={drag?.over === status || undefined}
       >
         <h2 id={`column-${status}`}>
           <WorkOrderStatusBadge status={status} />
@@ -244,7 +319,33 @@ function BoardOrders({
         {matches
           .filter((order) => order.status === status)
           .map((order) => (
-            <article className="work-order-card" key={order.id}>
+            <article
+              className="work-order-card"
+              key={order.id}
+              data-dragging={drag?.order.id === order.id || undefined}
+            >
+              {order.allowedTransitions.some((target) =>
+                visible.includes(target),
+              ) && (
+                <button
+                  type="button"
+                  className="secondary work-order-drag-handle"
+                  aria-label={`Mover ${order.number}`}
+                  title="Arrastrá a otra columna"
+                  aria-haspopup="dialog"
+                  disabled={busy}
+                  onPointerDown={(event) => start(event, order)}
+                  onPointerMove={move}
+                  onPointerUp={end}
+                  onPointerCancel={cancel}
+                  onLostPointerCapture={cancel}
+                  onClick={(event) => {
+                    if (!ignoreClick(event.detail)) openStatus(order);
+                  }}
+                >
+                  <span aria-hidden="true">⠿</span>
+                </button>
+              )}
               <Link to={orderPath(order.id)}>
                 <strong>{order.number}</strong>
                 <h3>{vehicleName(order.vehicle)}</h3>
@@ -281,48 +382,62 @@ function BoardOrders({
         </Alert>
       )}
       {feedback && <Alert tone="success">{feedback}</Alert>}
-      {selected && (
-        <section
-          className="work-order-panel work-order-edit-panel"
-          key={selected.id}
-        >
-          <div className="work-order-status-heading">
-            <h2 ref={selectedHeading} tabIndex={-1}>
-              Estado de {selected.number}
-            </h2>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => setSelectedId(undefined)}
-            >
-              Cerrar
+      {pending && <output>Actualizando el estado de la orden…</output>}
+      {error && (
+        <div ref={moveError} tabIndex={-1} className="work-order-actions">
+          <WorkOrderMutationError error={error} />
+          {error.code === 'STATUS_CHANGED' && (
+            <button type="button" className="secondary" onClick={retry}>
+              Recargar tablero
             </button>
-          </div>
+          )}
+        </div>
+      )}
+      {drag && (
+        <div
+          ref={preview}
+          className="work-order-drag-preview"
+          aria-hidden="true"
+        >
+          <strong>{drag.order.number}</strong>
+          <span>
+            {drag.over
+              ? statusLabels[drag.over]
+              : vehicleName(drag.order.vehicle)}
+          </span>
+        </div>
+      )}
+      {selected && (
+        <Modal
+          key={`${selected.id}:${selection?.target ?? ''}`}
+          title={`Estado de ${selected.number}`}
+          busy={busy}
+          onDismiss={() => setSelection(undefined)}
+        >
           <WorkOrderStatusActions
             order={selected}
+            initialTarget={selection?.target}
             onChanged={update}
             onReload={retry}
             onPending={onPending}
           />
-        </section>
+        </Modal>
       )}
-      <div
-        className={`work-order-main${mode === 'list' ? ' work-order-mobile' : ''}`}
-      >
-        {active.length > 0 && (
-          <div className="work-order-columns work-order-columns-board">
-            {columns(active)}
-          </div>
-        )}
-        {closed.length > 0 && (
-          <div className="work-order-columns work-order-columns-board work-order-columns-closed">
-            {columns(closed)}
-          </div>
-        )}
-      </div>
-      {mode === 'list' && (
-        <div className="work-order-table work-order-desktop">
+      {mode === 'board' ? (
+        <div className="work-order-main">
+          {active.length > 0 && (
+            <div className="work-order-columns work-order-columns-board">
+              {columns(active)}
+            </div>
+          )}
+          {closed.length > 0 && (
+            <div className="work-order-columns work-order-columns-board work-order-columns-closed">
+              {columns(closed)}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="work-order-table">
           <table aria-label="Lista de órdenes de trabajo">
             <thead>
               <tr>
@@ -344,17 +459,29 @@ function BoardOrders({
                     {vehicleName(order.vehicle)} ·{' '}
                     {vehiclePlate(order.vehicle.plate)}
                   </td>
-                  <td>{order.mechanic?.name ?? 'Sin asignar'}</td>
+                  <td>
+                    <span className="work-order-mobile" aria-hidden="true">
+                      Mecánico:{' '}
+                    </span>
+                    {order.mechanic?.name ?? 'Sin asignar'}
+                  </td>
                   <td>
                     <WorkOrderStatusBadge status={order.status} />
                   </td>
-                  <td>{formatDateTime(order.receivedAt)}</td>
+                  <td>
+                    <span className="work-order-mobile" aria-hidden="true">
+                      Ingreso:{' '}
+                    </span>
+                    {formatDateTime(order.receivedAt)}
+                  </td>
                   <td>{manageStatus(order)}</td>
                 </tr>
               ))}
               {listed.length === 0 && (
                 <tr>
-                  <td colSpan={6}>Sin órdenes</td>
+                  <td colSpan={6}>
+                    Sin órdenes
+                  </td>
                 </tr>
               )}
             </tbody>

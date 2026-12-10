@@ -29,7 +29,11 @@ import {
   vehicleName,
   vehiclePlate,
 } from '../../vehicles/lib/format';
-import { createWorkOrder, orderPath } from '../api/work-orders';
+import {
+  createWorkOrder,
+  orderPath,
+  type CreatedWorkOrder,
+} from '../api/work-orders';
 import { IntakeLookup } from '../components/IntakeLookup';
 import {
   WorkOrderStatusBadge,
@@ -103,16 +107,21 @@ function PrefilledIntake({
   );
 }
 
-function IntakeForm({
+export function IntakeForm({
   initialVehicle,
   initialCustomer,
   customerLoadError,
   back = '/',
+  modal,
 }: Readonly<{
   initialVehicle?: Vehicle;
   initialCustomer?: CustomerSummary;
   customerLoadError?: string;
   back?: string;
+  modal?: {
+    onCreated: (order: CreatedWorkOrder) => void;
+    onPending: (pending: boolean) => void;
+  };
 }>) {
   const navigate = useNavigate();
   const issueId = useId();
@@ -143,8 +152,11 @@ function IntakeForm({
     event.preventDefault();
     if (inFlight.current) return;
     const form = new FormData(event.currentTarget);
-    const mileage = String(form.get('mileage') ?? '');
-    const reportedIssue = String(form.get('reportedIssue') ?? '').trim();
+    const mileageValue = form.get('mileage');
+    const mileage = typeof mileageValue === 'string' ? mileageValue : '';
+    const reportedIssueValue = form.get('reportedIssue');
+    const reportedIssue =
+      typeof reportedIssueValue === 'string' ? reportedIssueValue.trim() : '';
     const date = new Date(receivedAt);
     const invalid: Record<string, string> = {};
     const plate = vehicleDraft.plate.trim().replace(/[\s-]/g, '').toUpperCase();
@@ -182,6 +194,7 @@ function IntakeForm({
 
     inFlight.current = true;
     setSaving(true);
+    modal?.onPending(true);
     try {
       const order = await createWorkOrder({
         ...(newCustomer
@@ -209,10 +222,14 @@ function IntakeForm({
         mileage: Number(mileage),
         reportedIssue,
       });
-      await navigate(orderPath(order.id), {
-        replace: true,
-        state: { createdOrder: order },
-      });
+      if (modal) {
+        modal.onCreated(order);
+      } else {
+        await navigate(orderPath(order.id), {
+          replace: true,
+          state: { createdOrder: order },
+        });
+      }
     } catch (cause) {
       const api = toApiError(cause);
       setFields({
@@ -227,6 +244,7 @@ function IntakeForm({
     } finally {
       inFlight.current = false;
       setSaving(false);
+      modal?.onPending(false);
     }
   }
 
@@ -240,15 +258,24 @@ function IntakeForm({
     ? customerDraft.name.trim() || customerDraft.phone.trim()
     : customer && customerName(customer);
 
+  const Container = modal ? 'div' : 'main';
   return (
-    <main className="work-order-page work-order-intake">
-      <WorkOrderHeader title="Nuevo ingreso" section="Alta">
-        <p className="work-order-desktop">
-          Buscá o registrá al cliente y su vehículo. Al confirmar se genera la
-          orden.
-        </p>
-        <p className="work-order-mobile">Registrá una orden desde recepción.</p>
-      </WorkOrderHeader>
+    <Container
+      className={
+        modal ? 'work-order-intake-modal' : 'work-order-page work-order-intake'
+      }
+    >
+      {!modal && (
+        <WorkOrderHeader title="Nuevo ingreso" section="Alta">
+          <p className="work-order-desktop">
+            Buscá o registrá al cliente y su vehículo. Al confirmar se genera la
+            orden.
+          </p>
+          <p className="work-order-mobile">
+            Registrá una orden desde recepción.
+          </p>
+        </WorkOrderHeader>
+      )}
       <form
         className="work-order-content work-order-grid"
         noValidate
@@ -541,12 +568,14 @@ function IntakeForm({
             <button type="submit" disabled={saving}>
               {saving ? 'Confirmando…' : 'Confirmar ingreso'}
             </button>
-            <Link className="button-link" to={back}>
-              {initialVehicle ? 'Volver al vehículo' : 'Volver al inicio'}
-            </Link>
+            {!modal && (
+              <Link className="button-link" to={back}>
+                {initialVehicle ? 'Volver al vehículo' : 'Volver al inicio'}
+              </Link>
+            )}
           </div>
         </aside>
       </form>
-    </main>
+    </Container>
   );
 }
