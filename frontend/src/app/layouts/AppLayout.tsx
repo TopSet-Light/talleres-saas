@@ -21,6 +21,7 @@ const modulePaths: Record<string, string> = {
   '▤': '/ordenes',
   person: '/clientes',
   car: '/vehiculos',
+  document: '/presupuestos',
 };
 
 function Header({
@@ -226,7 +227,8 @@ function LayoutContent() {
   const { pathname, search } = useLocation();
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
-  const customers = /^\/(clientes|vehiculos|ordenes)(?:\/|$)/i.test(pathname);
+  const customers =
+    /^\/(clientes|vehiculos|ordenes|presupuestos)(?:\/|$)/i.test(pathname);
   const home =
     customers ||
     showAccount ||

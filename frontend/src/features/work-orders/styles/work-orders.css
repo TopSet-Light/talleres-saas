@@ -132,38 +132,6 @@ fieldset.work-order-main {
 .work-order-next {
   justify-self: start;
 }
-.intake-selection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 6px;
-}
-.intake-selection > button {
-  min-height: 44px;
-  padding-inline: 9px;
-}
-.intake-lookup {
-  display: grid;
-  gap: 6px;
-}
-.intake-lookup output {
-  font-size: 13px;
-  color: #475569;
-}
-.intake-results {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 200px;
-  overflow: auto;
-  display: grid;
-  gap: 4px;
-}
-.intake-results button {
-  width: 100%;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
 .intake-actions {
   display: flex;
   gap: 10px;
