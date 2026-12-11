@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -38,11 +38,17 @@ import { WorkOrderPdf } from '../components/WorkOrderPdf';
 import { isClosed, statusLabels } from '../lib/status';
 import '../styles/work-orders.css';
 
+const WorkOrderBillingPanel = lazy(async () => ({
+  default: (await import('../components/WorkOrderBilling'))
+    .WorkOrderBillingPanel,
+}));
+
 const tabs = {
   summary: 'Resumen',
   reception: 'Recepción',
   diagnosis: 'Diagnóstico',
   items: 'Repuestos y servicios',
+  billing: 'Liquidación y cobros',
   history: 'Historial',
   pdf: 'PDF',
 } as const;
@@ -96,11 +102,13 @@ function WorkOrderDetails({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [refreshError, setRefreshError] = useState('');
+  const paymentOperations = useRef(new Map<string, string>());
   const me = useMe();
   const has = (permission: string) =>
     me?.permissions.includes(permission) ?? false;
   const open = !isClosed(order.status);
   const canEstimate = has('estimates.manage');
+  const canReadBilling = has('pricing.manage');
   const originalEstimateUrl =
     canEstimate && order.estimate
       ? '/presupuestos/' + encodeURIComponent(order.estimate.id)
@@ -181,17 +189,19 @@ function WorkOrderDetails({
           ‹ {originalEstimateUrl ? 'Presupuesto' : 'Órdenes'}
         </Link>
         <nav className="work-order-switch" aria-label="Secciones de la orden">
-          {(Object.keys(tabs) as (keyof typeof tabs)[]).map((tab) => (
-            <button
-              type="button"
-              key={tab}
-              aria-pressed={section === tab}
-              disabled={busy}
-              onClick={() => showSection(tab)}
-            >
-              {tabs[tab]}
-            </button>
-          ))}
+          {(Object.keys(tabs) as (keyof typeof tabs)[])
+            .filter((tab) => tab !== 'billing' || canReadBilling)
+            .map((tab) => (
+              <button
+                type="button"
+                key={tab}
+                aria-pressed={section === tab}
+                disabled={busy}
+                onClick={() => showSection(tab)}
+              >
+                {tabs[tab]}
+              </button>
+            ))}
         </nav>
         {feedback && <Alert tone="success">{feedback}</Alert>}
         {refreshError && (
@@ -257,6 +267,18 @@ function WorkOrderDetails({
               onPending={setBusy}
               onAdded={itemAdded}
             />
+          )}
+          {section === 'billing' && canReadBilling && (
+            <Suspense
+              fallback={<output>Cargando liquidación y cobros…</output>}
+            >
+              <WorkOrderBillingPanel
+                order={order}
+                canRegisterPayment={has('payments.register')}
+                paymentOperations={paymentOperations}
+                onPending={setBusy}
+              />
+            </Suspense>
           )}
           {section === 'history' && <WorkOrderHistory id={order.id} />}
         </div>
