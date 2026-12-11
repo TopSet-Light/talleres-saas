@@ -13,6 +13,8 @@ import { CustomersController } from './modules/customers/customers.controller';
 import { CustomersModule } from './modules/customers/customers.module';
 import { EstimatesController } from './modules/estimates/estimates.controller';
 import { EstimatesModule } from './modules/estimates/estimates.module';
+import { ProductsController } from './modules/products/products.controller';
+import { ProductsModule } from './modules/products/products.module';
 import { SettlementsController } from './modules/settlements/settlements.controller';
 import { SettlementsModule } from './modules/settlements/settlements.module';
 import { EmployeesController } from './modules/users/employees.controller';
@@ -49,6 +51,7 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
     WorkOrdersModule,
     WorkshopSettingsModule,
     EstimatesModule,
+    ProductsModule,
     SettlementsModule,
     SearchModule,
     AuditModule,
@@ -68,6 +71,7 @@ export class AppModule implements NestModule {
         WorkOrdersController,
         WorkshopSettingsController,
         EstimatesController,
+        ProductsController,
         SettlementsController,
         SearchController,
         AuditController,

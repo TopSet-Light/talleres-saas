@@ -24,11 +24,13 @@ El punto 07 dejó `taller`, `usuario` (email único y normalizado) y `pertenenci
 | Desactivar y reactivar accesos                |         ✅          |    ❌     |      ❌      |
 | Clientes, vehículos y apertura de OT          |         ✅          |    ✅     | Solo lectura |
 | Diagnóstico y consumo de repuestos            |         ✅          |    ✅     |      ✅      |
+| Consulta de catálogo y stock                  |         ✅          |    ✅     |      ✅      |
 | Precios, presupuestos, liquidaciones y cobros |         ✅          |    ✅     |      ❌      |
 
 - TS-19 implementa las filas de gestión de empleados. Las demás quedan definidas para que cada módulo futuro las aplique con el mismo mecanismo.
 - Que Recepción registre cobros es una propuesta a confirmar con el taller piloto; el PDF solo fija que diagnosticar no habilita precios ni cobros.
 - Los permisos se definen en código como una lista explícita por rol, no como roles editables por el usuario.
+- TS-51 usa el permiso de precios para dar de alta productos y cambiar el stock mínimo. Mecánico consulta el catálogo sin costo ni precio de venta.
 - Un taller puede tener varios dueños. Nadie puede desactivarse ni quitarse el rol de dueño a sí mismo, y no se puede dejar un taller sin dueños activos.
 
 ## 2. Contraseñas

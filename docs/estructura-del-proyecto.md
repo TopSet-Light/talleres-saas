@@ -142,6 +142,8 @@ TS-49 amplía `backend/src/modules/settlements/` con el PDF privado del cobro y 
 
 TS-50 agrega `WorkOrderPaymentHistory.tsx` y `WorkOrderPaymentAdjustment.tsx` a la ficha para descargar comprobantes y revisar los ajustes antes de confirmarlos. La UI usa el permiso `payments.adjust` que devuelve la sesión. La API valida ese permiso y aplica los límites de cada movimiento.
 
+TS-51 incorpora `backend/src/modules/products/` y la tabla `producto` con código único por taller. La consulta de stock bajo compara la existencia con el mínimo configurado. El módulo usa `AuditModule` para registrar los precios iniciales. [Contrato de la API de productos](../README.md#api-de-productos-y-stock-bajo-ts-51)
+
 TS-59 conecta el historial de Vehículos con `work-orders/work-order-history.reader.ts`, que se registra como `VEHICLE_HISTORY_READER` sin importar `WorkOrdersModule`. El historial de Clientes usa `work-orders/work-order-customer-history.reader.ts` y `estimates/estimate-customer-history.reader.ts` del mismo modo. Agrega `backend/src/modules/search/`, que reutiliza las consultas de Clientes, Vehículos y OT, y `backend/src/modules/audit/` con la tabla `evento_auditoria`. Los módulos de cobros y catálogo importarán `AuditModule` para registrar sus cambios. Las decisiones están en `docs/decisiones/0007-historial-busqueda-auditoria.md`.
 
 TS-60 agrega `frontend/src/features/search/` con **Buscar en el taller** y los filtros de fecha y mecánico en `work-orders/components/WorkOrderFilters.tsx`. La etiqueta de estado de la OT tiene sus estilos en `work-orders/styles/status-badge.css` porque también la usa la ficha de Vehículos.
