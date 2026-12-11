@@ -24,6 +24,8 @@ TS-39 incorpora en la ficha de la OT el checklist, la entrega estimada, las foto
 
 TS-51 incorpora la [API del catálogo de productos y stock bajo](#api-de-productos-y-stock-bajo-ts-51) (EP-07, INV-01, INV-02, INV-07 e INV-08).
 
+TS-52 incorpora el catálogo de Productos y stock en escritorio y móvil, y adapta el comprobante de liquidación y cobro al modelo A4 de Figma.
+
 TS-53 incorpora la [API de movimientos de stock](#api-de-movimientos-de-stock-ts-53) (EP-07, INV-03 a INV-06 e INV-09).
 
 TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT reales, agregan la búsqueda global por patente, cliente o número de OT, y los filtros del tablero por fecha de ingreso, estado y mecánico. También incorporan la base de auditoría de precios y cobros (EP-10, HIS-01 a HIS-05). Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
@@ -833,6 +835,7 @@ En Borrador, la vigencia se actualiza en el editor. En Enviado, **Emitir nueva v
 
 Las rutas resuelven el taller desde la sesión. Dueño y Recepción pueden consultar y liquidar con `pricing.manage`, y registrar movimientos con `payments.register`. Mecánico recibe 403. Una orden ajena o inexistente devuelve 404.
 
+- `GET /api/billing` lista las órdenes del taller con total liquidado, cobrado neto, saldo y disponibilidad para registrar un movimiento. Incluye órdenes aptas para anticipos aunque todavía carezcan de cobros. Admite `q` por liquidación, OT o cliente, `method`, `balance` (`pending`, `paid` o `unsettled`), `sort` (`recent` u `oldest`) y `page`. Devuelve `{ items, hasMore }` con hasta 30 filas.
 - `GET /api/work-orders/:id/billing` devuelve el resumen de cobros de la orden.
 - `POST /api/work-orders/:id/settlement` genera una liquidación definitiva por orden. El cuerpo contiene `items`, un arreglo con `workOrderItemId` y `unitPrice` por cada ítem activo. La API toma de la orden el tipo, la descripción, el código y la cantidad. Se puede generar desde **Lista para entregar** o **Entregada**. La copia definitiva y el correlativo por taller (`LIQ-0001`) se guardan juntos. Repetir los mismos precios recupera la liquidación. Enviar precios distintos después de emitirla devuelve 409.
 - `POST /api/work-orders/:id/payments` recibe `operationId` (UUID), `method` (`CASH` o `TRANSFER`) y `amount` como texto decimal positivo. Antes de liquidar registra un `ADVANCE`. Después registra un `PAYMENT` y rechaza importes mayores al saldo. El cliente debe conservar el mismo `operationId` para reintentar una carga. Reutilizarlo con importe o medio distinto devuelve 409. Una orden cancelada conserva sus movimientos registrados.
@@ -842,6 +845,10 @@ Ambos `POST` devuelven HTTP 201 y el mismo resumen que el `GET`, con `workOrderI
 ### Liquidación y cobros en la ficha (TS-48)
 
 En la ficha de una orden, Dueño y Recepción pueden abrir **Liquidación y cobros**. Ahí pueden registrar un anticipo, indicar los precios unitarios definitivos de los ítems activos cuando la OT esté habilitada, y registrar cobros parciales mientras quede saldo. La ficha muestra el número y detalle confirmados, el saldo, el historial de cobros y, por separado, el estado operativo. Si falla un guardado, conserva lo ingresado. Un reintento de cobro con el mismo importe y medio reutiliza su identificador de operación mientras se mantiene abierta la ficha.
+
+### Panel de liquidaciones y cobros
+
+Dueño y Recepción pueden abrir **Liquidaciones y cobros** desde la barra lateral o desde **Menú** en móvil. Elegí una orden para consultar su liquidación e historial, o usá **Registrar anticipo** antes de liquidar y **Registrar cobro** cuando quede saldo. Si el taller todavía carece de órdenes, el panel ofrece un enlace a **Órdenes de trabajo**.
 
 ### Comprobantes, devoluciones y correcciones (TS-49)
 
@@ -856,6 +863,8 @@ Aplicá la migración `202612100007_payment_adjustments` con el procedimiento de
 
 En **Órdenes de trabajo**, abrí una orden y entrá a **Liquidación y cobros**. Desde el historial, Dueño/Administrador y Recepción pueden abrir o descargar el comprobante de cada cobro. Dueño/Administrador también puede registrar devoluciones y correcciones según el importe neto disponible y el saldo de la orden. La ficha muestra el cobro original, el importe y el motivo antes de confirmar. Si el servidor rechaza el ajuste, se puede editar o reintentar con los datos cargados. El historial muestra cada ajuste debajo de su cobro y el saldo se actualiza con la respuesta de la API.
 
+El comprobante usa el modelo A4 de la sección **Documentos PDF** de Figma. Incluye el folio, los datos registrados de la OT, el detalle definitivo cuando el cobro corresponde a una liquidación, los pagos registrados hasta ese cobro y su resumen en ARS. Los anticipos muestran el importe recibido y la liquidación pendiente.
+
 ## API de productos y stock bajo (TS-51)
 
 | Método y ruta                           | Operación                                                                                                                                         |
@@ -863,16 +872,21 @@ En **Órdenes de trabajo**, abrí una orden y entrá a **Liquidación y cobros**
 | `POST /api/products`                    | Da de alta un producto y devuelve la ficha con HTTP 201.                                                                                          |
 | `GET /api/products?q=texto`             | Devuelve una lista ordenada por nombre y código. Con `q`, busca coincidencias parciales por código, nombre o categoría sin distinguir mayúsculas. |
 | `GET /api/products/:id`                 | Devuelve la ficha. Un producto inexistente o de otro taller devuelve HTTP 404.                                                                    |
+| `PUT /api/products/:id`                 | Guarda los datos de catálogo, costo, precio y mínimo, y devuelve la ficha actualizada.                                                            |
 | `GET /api/products/low-stock?q=texto`   | Devuelve la lista filtrada por `currentStock <= minimumStock`. La búsqueda por texto es opcional.                                                 |
 | `PATCH /api/products/:id/minimum-stock` | Actualiza el mínimo con `{ "minimumStock": "2.500" }` y devuelve la ficha.                                                                        |
 
-El alta requiere `code` (código o SKU), `name`, `cost`, `salePrice` y `minimumStock`. `description`, `category`, `brand`, `location` y `supplier` son textos opcionales. El código se guarda en mayúsculas, sin espacios en los extremos. Un duplicado dentro del taller devuelve HTTP 409. Cada taller puede usar su propio código.
+El alta y la edición requieren `code` (código o SKU), `name`, `cost`, `salePrice` y `minimumStock`. `description`, `category`, `brand`, `location` y `supplier` son textos opcionales. En la edición, un campo opcional vacío se guarda como `null`. El código se guarda en mayúsculas, sin espacios en los extremos. Un duplicado dentro del taller devuelve HTTP 409. Cada taller puede usar su propio código.
 
 Los importes y cantidades se envían como texto decimal no negativo, con punto decimal. `cost` y `salePrice` admiten hasta dos decimales, y `minimumStock` hasta tres. La API devuelve importes como texto con dos decimales y cantidades como texto decimal. `currentStock` empieza en cero y se actualiza con los movimientos de stock. La consulta compara ambos valores en PostgreSQL en cada solicitud, e incluye el caso en que la existencia y el mínimo son cero.
 
-Dueño/Administrador y Recepción pueden dar de alta, consultar precios y cambiar el mínimo. Mecánico puede consultar el catálogo y el stock bajo. Sus respuestas omiten `cost` y `salePrice`. Todas las operaciones toman el taller de la sesión autenticada. El alta y el registro de los precios iniciales en la auditoría se guardan en una sola transacción.
+Dueño/Administrador y Recepción pueden dar de alta, editar, consultar precios y cambiar el mínimo. Mecánico puede consultar el catálogo y el stock bajo. Sus respuestas omiten `cost` y `salePrice`. Todas las operaciones toman el taller de la sesión autenticada. La auditoría de precios se guarda en la misma transacción que el alta o la edición.
 
 Aplicá la migración `202612110001_products` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar el catálogo.
+
+### Catálogo de productos en el frontend (TS-52)
+
+Abrí **Productos y stock** desde la barra lateral en escritorio o desde **Menú** en móvil. El catálogo busca por código, nombre o categoría. **Stock bajo** consulta las existencias iguales o inferiores al mínimo del producto. La ficha muestra ambos valores. Dueño y Recepción pueden abrir **Nuevo producto** desde el listado y **Editar producto** desde la ficha. Ambas acciones usan un modal. Si falla el guardado, el formulario conserva los valores para corregirlos o reintentar.
 
 ## API de movimientos de stock (TS-53)
 

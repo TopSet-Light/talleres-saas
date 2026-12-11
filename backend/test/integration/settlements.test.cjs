@@ -99,12 +99,24 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
   };
 
   await t.test(
+    'El panel se puede consultar antes de registrar órdenes o cobros',
+    async () => {
+      assert.equal((await new Browser(api).get('/billing')).status, 401);
+      assert.equal((await mechanic.get('/billing')).status, 403);
+      const panel = await reception.get('/billing');
+      assert.equal(panel.status, 200);
+      assert.deepEqual(panel.body, { items: [], hasMore: false });
+    },
+  );
+
+  await t.test(
     'records an advance, freezes the final detail and updates the balance independently of order status',
     async () => {
-      const { route, settlement } = await orderWithItems(owner, '0000-4747', [
-        service,
-        part,
-      ]);
+      const { route, settlement, order } = await orderWithItems(
+        owner,
+        '0000-4747',
+        [service, part],
+      );
       assert.equal(
         (await new Browser(api).get(`${route}/billing`)).status,
         401,
@@ -127,6 +139,32 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(empty.body.settlement, null);
       assert.deepEqual(empty.body.payments, []);
       assert.equal(empty.body.balance, null);
+      const available = await reception.get(
+        `/billing?q=${order.number}&balance=unsettled`,
+      );
+      assert.equal(available.status, 200);
+      assert.deepEqual(
+        available.body.items.map(
+          ({ id, total, totalPaid, canRegisterPayment }) => ({
+            id,
+            total,
+            totalPaid,
+            canRegisterPayment,
+          }),
+        ),
+        [
+          {
+            id: order.id,
+            total: null,
+            totalPaid: '0.00',
+            canRegisterPayment: true,
+          },
+        ],
+      );
+      assert.deepEqual(
+        (await foreign.get(`/billing?q=${order.number}`)).body.items,
+        [],
+      );
       const beforeReady = await owner.post(`${route}/settlement`, settlement);
       assert.equal(beforeReady.body.code, 'WORK_ORDER_NOT_READY_TO_SETTLE');
 
@@ -137,6 +175,12 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(advance.payments[0].method, 'TRANSFER');
       assert.ok(advance.payments[0].createdAt);
       assert.equal(advance.balance, null);
+      const cashOnly = await reception.get('/billing?method=CASH');
+      assert.equal(cashOnly.status, 200);
+      assert.deepEqual(cashOnly.body.items, []);
+      const transfers = await reception.get('/billing?method=TRANSFER');
+      assert.equal(transfers.status, 200);
+      assert.equal(transfers.body.items[0].totalPaid, '100000.00');
       assert.equal(
         (await owner.post(`${route}/payments`, { ...deposit, amount: '2' }))
           .body.code,
@@ -221,7 +265,45 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(final.totalPaid, '250000.00');
       assert.equal(final.payments.length, 3);
       assert.equal(final.canRegisterPayment, false);
+      const paidOverview = await reception.get(
+        '/billing?q=LIQ-0001&balance=paid&sort=oldest&page=1',
+      );
+      assert.equal(paidOverview.status, 200);
+      assert.equal(paidOverview.body.items[0].balance, '0.00');
+      assert.equal(paidOverview.body.items[0].canRegisterPayment, false);
       assert.equal((await owner.get(route)).body.status, 'READY_FOR_DELIVERY');
+      const last = final.payments.find(({ amount }) => amount === '99999.99');
+      const print = await owner.raw(
+        'GET',
+        `${route}/payments/${last.id}/receipt`,
+      );
+      assert.equal(print.status, 200);
+      const file = Buffer.from(await print.arrayBuffer());
+      assert.match(
+        file.toString('latin1'),
+        /\/MediaBox \[0 0 595\.28 841\.89\]/,
+      );
+      const [page] = pdfPages(file);
+      for (const value of [
+        'LIQ-0001',
+        'COMPROBANTE · PAGO FINAL',
+        'Anticipo aplicado',
+        '$ 250.000,00',
+        '$ 0,00',
+      ]) {
+        assert.ok(page.includes(value), value);
+      }
+      assert.ok(!page.includes('Crédito a favor'));
+      const advancePrint = await owner.raw(
+        'GET',
+        `${route}/payments/${advance.payments[0].id}/receipt`,
+      );
+      assert.equal(advancePrint.status, 200);
+      const [advancePage] = pdfPages(
+        Buffer.from(await advancePrint.arrayBuffer()),
+      );
+      assert.ok(advancePage.includes('Liquidación pendiente.'));
+      assert.ok(!advancePage.includes('LIQ-0001'));
     },
   );
 
@@ -392,7 +474,11 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
         hour12: false,
       }).format(new Date(recorded.createdAt));
       for (const expected of [
-        'Comprobante interno de cobro',
+        'Liquidación y cobro',
+        'Control general del vehículo',
+        'Detalle de la reparación',
+        'Pagos registrados',
+        'Saldo pendiente',
         'Sin validez fiscal',
         order.number,
         recorded.id,

@@ -39,6 +39,10 @@ export function MorePage() {
   const modulePaths: Record<string, string | undefined> = {
     car: canReadCustomers ? '/vehiculos' : undefined,
     document: estimates ? '/presupuestos' : undefined,
+    box: me?.permissions.includes('products.read') ? '/productos' : undefined,
+    $: me?.permissions.includes('pricing.manage')
+      ? '/liquidaciones'
+      : undefined,
   };
   const settings = (
     <ModuleLabel
