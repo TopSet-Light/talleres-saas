@@ -18,7 +18,8 @@ import { visibleTo } from '../work-orders/work-order-view';
 import { validateVehiclePhoto } from './vehicle-photo-image';
 import { VehiclesService } from './vehicles.service';
 
-export const VEHICLE_PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const VEHICLE_PHOTO_MAX_KB = 500;
+export const VEHICLE_PHOTO_MAX_BYTES = VEHICLE_PHOTO_MAX_KB * 1000;
 const UPLOAD_GRACE_MS = 5 * 60_000;
 const CLEANUP_INTERVAL_MS = 60_000;
 const CLEANUP_BATCH_SIZE = 20;
@@ -100,7 +101,9 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
   ) {
     await this.vehicles.get(access, vehicleId);
     if (content && content.length > VEHICLE_PHOTO_MAX_BYTES) {
-      throw new PayloadTooLargeException('La foto puede pesar hasta 2 MB.');
+      throw new PayloadTooLargeException(
+        `La foto puede pesar hasta ${VEHICLE_PHOTO_MAX_KB} KB.`,
+      );
     }
     const format = content && (await validateVehiclePhoto(content));
     if (!content || !format) {
@@ -109,8 +112,7 @@ export class VehiclePhotosService implements OnModuleInit, OnModuleDestroy {
         code: 'VALIDATION_ERROR',
         message: 'Revisá la foto.',
         fields: {
-          photo:
-            'Elegí una foto JPEG, PNG o WebP válida de hasta 2 MB y 24 megapíxeles.',
+          photo: `Elegí una foto JPEG, PNG o WebP válida de hasta ${VEHICLE_PHOTO_MAX_KB} KB y 24 megapíxeles.`,
         },
       });
     }

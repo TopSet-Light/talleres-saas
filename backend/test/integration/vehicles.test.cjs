@@ -326,13 +326,15 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
         assert.equal(rejected.status, 400);
         assert.ok((await rejected.json()).fields.photo);
       }
-      const maxSize = 2 * 1024 * 1024;
+      const maxSize = 500_000;
       const oversized = await upload(
         reception,
         Buffer.concat([png, Buffer.alloc(maxSize + 1 - png.length)]),
       );
       assert.equal(oversized.status, 413);
-      assert.equal((await oversized.json()).code, 'FILE_TOO_LARGE');
+      const error = await oversized.json();
+      assert.equal(error.code, 'FILE_TOO_LARGE');
+      assert.match(error.fields.photo, /500 KB/);
       assert.equal(storage.save.mock.callCount(), 0);
       assert.equal(
         await prisma.vehiclePhoto.count({ where: { vehicleId } }),

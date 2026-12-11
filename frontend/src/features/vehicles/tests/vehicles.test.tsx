@@ -95,21 +95,25 @@ describe('TS-33 vehicle evidence and ownership', () => {
     fireEvent.change(fileInput, {
       target: {
         files: [
-          new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'grande.png', {
+          new File([new Uint8Array(500_001)], 'grande.png', {
             type: 'image/png',
           }),
         ],
       },
     });
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'La foto puede pesar hasta 2 MB.',
+      'La foto puede pesar hasta 500 KB.',
     );
     expect(
       screen.queryByRole('button', { name: 'Adjuntar foto' }),
     ).not.toBeInTheDocument();
     fireEvent.change(fileInput, {
       target: {
-        files: [new File(['abc'], 'prueba.png', { type: 'image/png' })],
+        files: [
+          new File([new Uint8Array(500_000)], 'prueba.png', {
+            type: 'image/png',
+          }),
+        ],
       },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Adjuntar foto' }));

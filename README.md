@@ -410,7 +410,7 @@ Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en m
 
 El historial distingue un error recuperable, una consulta vacía y Órdenes de trabajo pendiente de integración. Cuando hay datos, muestra la fecha de ingreso, el identificador de la orden y el cliente registrado. La confirmación del ingreso, el número visible de OT y la navegación a la orden quedan pendientes de EP-04.
 
-Desde la ficha, Dueño/Administrador y Recepción pueden guardar observaciones, adjuntar una foto JPEG, PNG o WebP de hasta 2 MB por vez y cambiar el titular. Las fotos y el editor de observaciones están juntos debajo del historial. Si falla una carga, se puede reintentar con el archivo seleccionado y se conserva el borrador de observaciones. La confirmación muestra el titular actual y el nuevo. Después de guardar, la ficha actualiza la titularidad y sus períodos anteriores. Las listas de los clientes afectados se vuelven a consultar al abrir sus fichas. Mecánico puede consultar las observaciones, fotografías y titularidad.
+Desde la ficha, Dueño/Administrador y Recepción pueden guardar observaciones, adjuntar una foto JPEG, PNG o WebP de hasta 500 KB por vez y cambiar el titular. Las fotos y el editor de observaciones están juntos debajo del historial. Si falla una carga, se puede reintentar con el archivo seleccionado y se conserva el borrador de observaciones. La confirmación muestra el titular actual y el nuevo. Después de guardar, la ficha actualiza la titularidad y sus períodos anteriores. Las listas de los clientes afectados se vuelven a consultar al abrir sus fichas. Mecánico puede consultar las observaciones, fotografías y titularidad.
 
 Referencias de Figma [listado de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=12-144) y [listado móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-431).
 
@@ -446,7 +446,7 @@ El cambio de titular y el cierre y apertura de períodos ocurren en la misma esc
 
 - `POST /api/vehicles/:id/photos` admite un archivo por solicitud en `multipart/form-data`, campo `photo`, con permiso `customers.write`. Devuelve 201 con `id`, `contentType`, `size` en bytes y `createdAt`.
 - `GET /api/vehicles/:id/photos` lista esos metadatos para usuarios con `customers.read`. `GET /api/vehicles/:id/photos/:photoId` devuelve la imagen con ese mismo permiso y sin caché.
-- El servidor verifica la firma, el cierre del archivo y la decodificación de JPEG, PNG y WebP. Admite hasta **2 MB (2.097.152 bytes) inclusive** y **24 megapíxeles decodificados**. Una imagen dañada, truncada o en un formato incompatible devuelve 400. Una foto que supera el tamaño en bytes devuelve 413 y un recurso ajeno devuelve 404. La ficha de vehículos usa estas rutas desde TS-33.
+- El servidor verifica la firma, el cierre del archivo y la decodificación de JPEG, PNG y WebP. Las nuevas cargas admiten hasta **500 KB (500.000 bytes) inclusive** y **24 megapíxeles decodificados**. Las fotos cargadas anteriormente se siguen consultando con su tamaño original. Una imagen dañada, truncada o en un formato incompatible devuelve 400. Una foto que supera el tamaño en bytes devuelve 413 y un recurso ajeno devuelve 404. La ficha de vehículos usa estas rutas desde TS-33.
 
 La API conserva los metadatos y la clave privada del objeto en PostgreSQL y escribe el archivo en un bucket privado de Cloudflare R2 Standard. Creá un bucket para cada entorno que necesite fotos, mantené deshabilitados el acceso `r2.dev` y los dominios públicos, y usá un token **Object Read & Write** limitado a ese bucket. Cargá `R2_ACCOUNT_ID`, `R2_VEHICLE_PHOTOS_BUCKET`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en el entorno privado de la API. Con las cuatro variables vacías, la carga devuelve 503 y el resto de la API puede iniciar. [Credenciales de R2](https://developers.cloudflare.com/r2/api/tokens/)
 
@@ -602,7 +602,7 @@ En la ficha, **Recepción** permite guardar la fecha y hora estimadas de entrega
 
 **Fotos**:
 
-- Se aceptan JPEG, PNG o WebP de hasta 2 MB y hasta 20 por orden.
+- Se aceptan JPEG, PNG o WebP de hasta 500 KB por foto y hasta 20 por orden.
 - Los errores posibles son:
   - 400 en `fields.photo` si el archivo es inválido;
   - 413 `FILE_TOO_LARGE` si supera el tamaño;

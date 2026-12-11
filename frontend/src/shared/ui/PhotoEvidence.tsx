@@ -2,7 +2,8 @@ import { type SubmitEvent, useId, useRef, useState } from 'react';
 import { toApiError } from '../api/http';
 import { Alert } from './Alert';
 
-const maxPhotoBytes = 2 * 1024 * 1024;
+export const maxPhotoKb = 500;
+const maxPhotoBytes = maxPhotoKb * 1000;
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function PhotoUpload({
@@ -32,7 +33,7 @@ export function PhotoUpload({
     setError('');
     if (!file) return;
     if (file.size > maxPhotoBytes) {
-      setError('La foto puede pesar hasta 2 MB.');
+      setError(`La foto puede pesar hasta ${maxPhotoKb} KB.`);
     } else if (
       !file.size ||
       (!photoTypes.includes(file.type) &&
@@ -83,7 +84,7 @@ export function PhotoUpload({
           onChange={(event) => select(event.currentTarget.files?.[0])}
         />
         <p className="field-hint" id={`${id}-hint`}>
-          JPEG, PNG o WebP, hasta 2 MB por foto.
+          JPEG, PNG o WebP, hasta {maxPhotoKb} KB por foto.
         </p>
       </div>
       {error && <Alert tone="error">{error}</Alert>}

@@ -1000,15 +1000,15 @@ it('reintenta la foto seleccionada sin perder un checklist sin guardar', async (
     target: { value: 'Paragolpes rayado' },
   });
   const input = screen.getByLabelText('Elegí una foto');
-  const tooLarge = new File(
-    [new Uint8Array(2 * 1024 * 1024 + 1)],
-    'grande.png',
-    { type: 'image/png' },
-  );
+  const tooLarge = new File([new Uint8Array(500_001)], 'grande.png', {
+    type: 'image/png',
+  });
   fireEvent.change(input, { target: { files: [tooLarge] } });
-  expect(screen.getByRole('alert')).toHaveTextContent('hasta 2 MB');
+  expect(screen.getByRole('alert')).toHaveTextContent('hasta 500 KB');
   expect(postedPhotos).toHaveLength(0);
-  const file = new File(['foto'], 'lateral.png', { type: 'image/png' });
+  const file = new File([new Uint8Array(500_000)], 'lateral.png', {
+    type: 'image/png',
+  });
   fireEvent.change(input, { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'Adjuntar foto' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(

@@ -5,9 +5,12 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { VEHICLE_PHOTO_MAX_BYTES } from './vehicle-photos.service';
+import {
+  VEHICLE_PHOTO_MAX_BYTES,
+  VEHICLE_PHOTO_MAX_KB,
+} from './vehicle-photos.service';
 
-/** Multer rechaza al alcanzar el límite. El servicio acepta 2 MB inclusive. */
+/** Multer rechaza al alcanzar su límite. El servicio admite el máximo inclusive. */
 export const photoUploadOptions = {
   limits: { fileSize: VEHICLE_PHOTO_MAX_BYTES + 1, files: 1, fields: 0 },
 };
@@ -23,8 +26,10 @@ export class PhotoSizeFilter implements ExceptionFilter {
       .json({
         statusCode: 413,
         code: 'FILE_TOO_LARGE',
-        message: 'La foto puede pesar hasta 2 MB.',
-        fields: { photo: 'Elegí una foto JPEG, PNG o WebP de hasta 2 MB.' },
+        message: `La foto puede pesar hasta ${VEHICLE_PHOTO_MAX_KB} KB.`,
+        fields: {
+          photo: `Elegí una foto JPEG, PNG o WebP de hasta ${VEHICLE_PHOTO_MAX_KB} KB.`,
+        },
       });
   }
 }
