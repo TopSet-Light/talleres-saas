@@ -40,7 +40,7 @@ export function WorkOrderPdf({
   );
 }
 
-function PdfActions({
+export function PdfActions({
   pdf,
   filename,
 }: Readonly<{ pdf: Blob; filename: string }>) {

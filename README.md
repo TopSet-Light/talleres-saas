@@ -32,7 +32,7 @@ TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT rea
 - Liquidar el trabajo realizado, registrar anticipos y cobros, y consultar el saldo pendiente.
 - Controlar repuestos mediante entradas, consumos vinculados a órdenes y ajustes de stock.
 
-La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros, y TS-48 agrega el flujo en la ficha de la orden. Los comprobantes internos quedan para una entrega posterior.
+La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros, TS-48 agrega el flujo en la ficha de la orden, y TS-49 incorpora la API de comprobantes internos y ajustes de cobros.
 
 ## Tecnologías y decisiones
 
@@ -836,6 +836,19 @@ Ambos `POST` devuelven HTTP 201 y el mismo resumen que el `GET`, con `workOrderI
 
 En la ficha de una orden, Dueño y Recepción pueden abrir **Liquidación y cobros**. Ahí pueden registrar un anticipo, indicar los precios unitarios definitivos de los ítems activos cuando la OT esté habilitada, y registrar cobros parciales mientras quede saldo. La ficha muestra el número y detalle confirmados, el saldo, el historial de cobros y, por separado, el estado operativo. Si falla un guardado, conserva lo ingresado. Un reintento de cobro con el mismo importe y medio reutiliza su identificador de operación mientras se mantiene abierta la ficha.
 
+### Comprobantes, devoluciones y correcciones (TS-49)
+
+- `GET /api/work-orders/:id/payments/:paymentId/receipt` devuelve un PDF privado que identifica la OT y el cobro, con fecha y hora argentina, importe original y medio de pago. Dueño/Administrador y Recepción pueden consultarlo. El PDF sigue reflejando el cobro original después de cualquier ajuste. Tiene la leyenda **Sin validez fiscal**.
+- `POST /api/work-orders/:id/payments/:paymentId/adjustments` requiere el permiso `payments.adjust` de Dueño/Administrador. El cuerpo lleva `operationId` (UUID), `type` (`REFUND` o `CORRECTION`), `amount` (texto decimal con hasta dos decimales) y `reason` (1 a 500 caracteres sin contar espacios al inicio y al final). En una devolución se envía un importe positivo. En una corrección positiva se suma ese importe al cobro y en una negativa se resta. Los ajustes registran el movimiento dentro del taller.
+- La API responde 403 si falta el permiso y 404 si el cobro no pertenece a la OT y al taller de la sesión. Devuelve 409 si el ajuste dejaría el neto del cobro por debajo de cero, si un aumento superaría el saldo de la OT o el máximo de anticipos, o si se reutiliza el identificador de operación con otros datos. En órdenes canceladas se permiten devoluciones y correcciones negativas. Reintentar con los mismos datos reutiliza el movimiento.
+- El `POST` responde 201 con el resumen de cobros. `payments[].amount` conserva el importe original y `payments[].netAmount` incluye sus ajustes. `adjustments` lista cada movimiento con su cobro de origen, tipo, importe con signo, motivo, fecha y autor. Los ajustes se reflejan en `totalPaid`, `balance` y `credit`. El alta, el efecto sobre el saldo y el registro de auditoría comparten una transacción.
+
+Aplicá la migración `202612100007_payment_adjustments` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba). Los historiales existentes se conservan y la auditoría de cobros empieza con los nuevos registros y ajustes.
+
+### Comprobantes y ajustes en la ficha (TS-50)
+
+En **Órdenes de trabajo**, abrí una orden y entrá a **Liquidación y cobros**. Desde el historial, Dueño/Administrador y Recepción pueden abrir o descargar el comprobante de cada cobro. Dueño/Administrador también puede registrar devoluciones y correcciones según el importe neto disponible y el saldo de la orden. La ficha muestra el cobro original, el importe y el motivo antes de confirmar. Si el servidor rechaza el ajuste, se puede editar o reintentar con los datos cargados. El historial muestra cada ajuste debajo de su cobro y el saldo se actualiza con la respuesta de la API.
+
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 
 EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y auditoría](docs/decisiones/0007-historial-busqueda-auditoria.md).
@@ -850,7 +863,7 @@ EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y aud
 - **Historial del cliente.** `GET /api/customers/:id/history` devuelve en `workOrders` las OT donde el cliente figuraba como titular al ingreso, incluso si después vendió el vehículo: `{ id, number, status, date, vehicle }`, con `date` en la fecha de ingreso y `vehicle { brand, model, plate }`. El Mecánico ve solo sus OT y las que no tienen mecánico. `estimates` lista los presupuestos dirigidos a la ficha: `{ id, number, status, date, amount, vehicle, title? }`, con `amount` como texto decimal; `vehicle` es `null` y `title` trae la descripción libre cuando el presupuesto no tiene un vehículo registrado. Solo Dueño/Administrador y Recepción (`estimates.manage`) los consultan; para el Mecánico la categoría es `restricted`.
 - **Búsqueda.** `q` requiere entre 2 y 160 caracteres, salvo un correlativo de OT de un dígito (`7`). Los vehículos coinciden por patente o VIN, como en `GET /api/vehicles`, y además por marca y modelo (cada palabra en alguno de los dos: `toyota hilux`). Los clientes usan la búsqueda de `GET /api/customers`, que desde TS-59 no distingue tildes ni mayúsculas en el nombre (`sofia` encuentra «Sofía»), y devuelven el resumen. Las OT coinciden por número visible (`OT-0042`), correlativo (`42`) o prefijo y correlativo (`OT-42`), y también aparecen las OT de los clientes y vehículos encontrados. Devuelven `id`, `number`, `status`, `receivedAt`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. El Mecánico solo encuentra sus OT y las que no tienen mecánico.
 - **Auditoría.** `limit` va de 1 a 100 (50 por defecto). `before` recibe el `nextCursor` de la página anterior. También se puede filtrar por `entityType` (`payment` o `product`) y `entityId`. Cada evento trae `id`, `action`, `entityType`, `entityId`, `reference`, `changes` (`{ campo: { from, to } }`), `details`, `createdAt` y `user { id, name }`.
-- Los módulos de cobros y precios registran los eventos con `AuditService.record(tx, access, evento)` dentro de la transacción de la operación, así una operación fallida no deja evento. La tabla `evento_auditoria` solo admite altas: un trigger rechaza modificaciones y borrados. TS-59 deja la base lista. Los cobros de TS-47 todavía no registran eventos: falta conectarlos, junto con TS-49 y los precios del catálogo (TS-51).
+- TS-49 registra altas, devoluciones y correcciones de cobros con `AuditService.record(tx, access, evento)` dentro de la transacción de la operación. Si una escritura falla, toda la operación se revierte. La tabla `evento_auditoria` solo admite altas. La auditoría de precios se incorpora con TS-51.
 
 Aplicá la migración `202612100005_audit_events` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar la auditoría.
 

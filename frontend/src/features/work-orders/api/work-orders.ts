@@ -49,6 +49,27 @@ export type WorkOrderPaymentInput = {
   amount: string;
 };
 
+export type WorkOrderPaymentAdjustmentInput = {
+  operationId: string;
+  type: 'REFUND' | 'CORRECTION';
+  amount: string;
+  reason: string;
+};
+
+export type WorkOrderPayment = WorkOrderPaymentInput & {
+  id: string;
+  type: 'ADVANCE' | 'PAYMENT';
+  createdAt: string;
+  netAmount?: string;
+};
+
+export type WorkOrderPaymentAdjustment = WorkOrderPaymentAdjustmentInput & {
+  id: string;
+  paymentId: string;
+  createdAt: string;
+  createdById: string;
+};
+
 export type SettlementPrice = { workOrderItemId: string; unitPrice: string };
 
 export type WorkOrderBilling = {
@@ -66,11 +87,8 @@ export type WorkOrderBilling = {
     createdAt: string;
     items: (WorkOrderItemInput & SettlementPrice & { amount: string })[];
   } | null;
-  payments: (WorkOrderPaymentInput & {
-    id: string;
-    type: 'ADVANCE' | 'PAYMENT';
-    createdAt: string;
-  })[];
+  payments: WorkOrderPayment[];
+  adjustments?: WorkOrderPaymentAdjustment[];
 };
 
 export type WorkOrderReception = {
@@ -215,6 +233,22 @@ export const workOrderPhotoUrl = (id: string, photoId: string) =>
 
 export const getWorkOrderPdf = (id: string) =>
   requestPdf(`${resource(id)}/pdf`);
+
+export const getWorkOrderPaymentReceipt = (id: string, paymentId: string) =>
+  requestPdf(
+    `${resource(id)}/payments/${encodeURIComponent(paymentId)}/receipt`,
+  );
+
+export function adjustWorkOrderPayment(
+  id: string,
+  paymentId: string,
+  body: WorkOrderPaymentAdjustmentInput,
+) {
+  return request<WorkOrderBilling>(
+    `${resource(id)}/payments/${encodeURIComponent(paymentId)}/adjustments`,
+    { method: 'POST', body },
+  );
+}
 
 export function saveDiagnosis(
   id: string,
