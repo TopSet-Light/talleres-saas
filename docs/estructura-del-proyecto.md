@@ -144,6 +144,8 @@ TS-50 agrega `WorkOrderPaymentHistory.tsx` y `WorkOrderPaymentAdjustment.tsx` a 
 
 TS-51 incorpora `backend/src/modules/products/` y la tabla `producto` con código único por taller. La consulta de stock bajo compara la existencia con el mínimo configurado. El módulo usa `AuditModule` para registrar los precios iniciales. [Contrato de la API de productos](../README.md#api-de-productos-y-stock-bajo-ts-51)
 
+TS-53 incorpora `backend/src/modules/inventory/` y el historial inmutable `movimiento_stock`. El módulo de OT delega la escritura del consumo y de las devoluciones a Inventario dentro de la transacción de la orden. Los cambios de saldo se serializan con un bloqueo de la fila del producto. [Contrato de la API de movimientos](../README.md#api-de-movimientos-de-stock-ts-53)
+
 TS-59 conecta el historial de Vehículos con `work-orders/work-order-history.reader.ts`, que se registra como `VEHICLE_HISTORY_READER` sin importar `WorkOrdersModule`. El historial de Clientes usa `work-orders/work-order-customer-history.reader.ts` y `estimates/estimate-customer-history.reader.ts` del mismo modo. Agrega `backend/src/modules/search/`, que reutiliza las consultas de Clientes, Vehículos y OT, y `backend/src/modules/audit/` con la tabla `evento_auditoria`. Los módulos de cobros y catálogo importarán `AuditModule` para registrar sus cambios. Las decisiones están en `docs/decisiones/0007-historial-busqueda-auditoria.md`.
 
 TS-60 agrega `frontend/src/features/search/` con **Buscar en el taller** y los filtros de fecha y mecánico en `work-orders/components/WorkOrderFilters.tsx`. La etiqueta de estado de la OT tiene sus estilos en `work-orders/styles/status-badge.css` porque también la usa la ficha de Vehículos.

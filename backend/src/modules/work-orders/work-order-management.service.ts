@@ -7,6 +7,9 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { isUniqueViolation } from '../auth/auth.service';
+import { hasPermission } from '../auth/permissions';
+import type { ReturnStockDto } from '../inventory/dto';
+import { InventoryService } from '../inventory/inventory.service';
 import type {
   AssignMechanicDto,
   ChangeStatusDto,
@@ -87,7 +90,10 @@ function receivedDate(
  */
 @Injectable()
 export class WorkOrderManagementService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventory: InventoryService,
+  ) {}
 
   /** OT-07. Órdenes que el usuario puede ver, con su estado actual. */
   async list(access: Access, query: ListWorkOrdersQuery) {
@@ -367,40 +373,75 @@ export class WorkOrderManagementService {
 
   /**
    * OT-08. Idempotente por `operationId`: un reintento con los mismos datos devuelve la línea
-   * existente (`created: false`); con otros datos responde 409. Cuando se integre Stock, el
-   * movimiento se registrará en esta misma transacción con el mismo identificador.
+   * existente (`created: false`); con otros datos responde 409. El consumo de catálogo se
+   * registra en la misma transacción y con el mismo identificador.
    */
   async addItem(access: Access, id: string, dto: CreateWorkOrderItemDto) {
+    if (dto.productId && dto.type !== 'PART') {
+      throw validation({
+        productId: 'Solo los repuestos pueden vincularse al catálogo.',
+      });
+    }
+    if (dto.negativeStockReason) {
+      if (!dto.productId) {
+        throw validation({
+          negativeStockReason: 'Elegí un repuesto del catálogo.',
+        });
+      }
+      if (!hasPermission(access.role, 'inventory.allowNegative'))
+        throw forbidden();
+    }
     const replay = await this.findReplay(access, id, dto);
     if (replay) return { created: false, item: replay };
     try {
-      const item = await this.prisma.$transaction(async (tx) => {
+      return await this.prisma.$transaction(async (tx) => {
         const order = await lockWorkOrder(tx, access, id);
+        // Otro pedido con el mismo ID pudo completarse mientras esperábamos el bloqueo.
+        const concurrent = await this.findReplay(access, id, dto, tx);
+        if (concurrent) return { created: false, item: concurrent };
         if (isClosed(order.status)) throw workOrderClosed();
+        const product = dto.productId
+          ? await this.inventory.lockProduct(tx, access, dto.productId)
+          : null;
+        const description = product?.name ?? dto.description;
+        if (!description)
+          throw validation({ description: 'Ingresá la descripción.' });
         const taken = this.takeIfUnassigned(access, order);
         if (taken.mechanicId)
           await tx.workOrder.update({ where: { id: order.id }, data: taken });
-        return tx.workOrderItem.create({
+        const item = await tx.workOrderItem.create({
           data: {
             workshopId: access.workshopId,
             workOrderId: order.id,
             operationId: dto.operationId,
             type: dto.type,
-            description: dto.description,
-            code: dto.code ?? null,
+            description,
+            code: product?.code ?? dto.code ?? null,
+            productId: product?.id,
             quantity: new Prisma.Decimal(dto.quantity),
             loadedById: access.userId,
           },
           select: itemSelect,
         });
+        if (product) {
+          await this.inventory.consume(tx, access, product, {
+            operationId: item.operationId,
+            quantity: item.quantity,
+            workOrderId: order.id,
+            workOrderItemId: item.id,
+            negativeStockReason: dto.negativeStockReason,
+          });
+        }
+        return { created: true, item: toItem(item) };
       });
-      return { created: true, item: toItem(item) };
     } catch (error) {
       // Dos envíos simultáneos con el mismo identificador: uno crea y el otro recibe la misma línea.
       if (!isUniqueViolation(error)) throw error;
       const concurrent = await this.findReplay(access, id, dto);
-      if (!concurrent) throw error;
-      return { created: false, item: concurrent };
+      if (concurrent) return { created: false, item: concurrent };
+      if (dto.productId)
+        await this.inventory.assertOperationAvailable(access, dto.operationId);
+      throw error;
     }
   }
 
@@ -444,8 +485,34 @@ export class WorkOrderManagementService {
     return toItem(item);
   }
 
-  private async findVisible(access: Access, id: string) {
-    const order = await this.prisma.workOrder.findFirst({
+  async returnItem(
+    access: Access,
+    id: string,
+    itemId: string,
+    dto: ReturnStockDto,
+  ) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const order = await lockWorkOrder(tx, access, id);
+        return this.inventory.returnFromItem(
+          tx,
+          access,
+          {
+            workOrderId: order.id,
+            workOrderItemId: itemId.toLowerCase(),
+          },
+          dto,
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error))
+        await this.inventory.assertOperationAvailable(access, dto.operationId);
+      throw error;
+    }
+  }
+
+  private async findVisible(access: Access, id: string, tx: Tx = this.prisma) {
+    const order = await tx.workOrder.findFirst({
       where: { workshopId: access.workshopId, id, ...visibleTo(access) },
       select: { id: true },
     });
@@ -480,8 +547,9 @@ export class WorkOrderManagementService {
     access: Access,
     id: string,
     dto: CreateWorkOrderItemDto,
+    tx: Tx = this.prisma,
   ) {
-    const existing = await this.prisma.workOrderItem.findUnique({
+    const existing = await tx.workOrderItem.findUnique({
       where: {
         workshopId_operationId: {
           workshopId: access.workshopId,
@@ -492,11 +560,18 @@ export class WorkOrderManagementService {
     });
     if (!existing) return null;
     const { workOrderId, ...item } = existing;
+    const consumption = item.stockMovements.find(
+      ({ type }) => type === 'CONSUMPTION',
+    );
     const same =
       workOrderId === id.toLowerCase() &&
       existing.type === dto.type &&
-      existing.description === dto.description &&
-      existing.code === (dto.code ?? null) &&
+      existing.productId === (dto.productId ?? null) &&
+      (existing.productId
+        ? (consumption?.negativeStockReason ?? null) ===
+          (dto.negativeStockReason ?? null)
+        : existing.description === dto.description &&
+          existing.code === (dto.code ?? null)) &&
       existing.quantity.equals(new Prisma.Decimal(dto.quantity));
     if (!same) {
       throw conflict(
@@ -505,7 +580,7 @@ export class WorkOrderManagementService {
       );
     }
     // El reintento también respeta el alcance del mecánico.
-    await this.findVisible(access, id);
+    await this.findVisible(access, id, tx);
     return toItem(item);
   }
 }
