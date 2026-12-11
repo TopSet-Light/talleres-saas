@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
@@ -14,11 +15,25 @@ import { AccessGuard } from '../auth/access.guard';
 import {
   AdjustPaymentDto,
   CreateSettlementDto,
+  ListBillingDto,
   RegisterPaymentDto,
 } from './dto';
 import { SettlementsService } from './settlements.service';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
+
+@Controller('billing')
+@UseGuards(AccessGuard)
+@RequirePermission('pricing.manage')
+export class BillingOverviewController {
+  constructor(private readonly settlements: SettlementsService) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  list(@CurrentAccess() access: Access, @Query() query: ListBillingDto) {
+    return this.settlements.listBilling(access, query);
+  }
+}
 
 @Controller('work-orders/:id')
 @UseGuards(AccessGuard)

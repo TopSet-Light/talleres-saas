@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, type Product } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, type AuditChanges } from '../audit/audit.service';
 import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
 import type { CreateProductDto } from './dto';
@@ -16,6 +16,20 @@ function productNotFound() {
     code: 'PRODUCT_NOT_FOUND',
     message: 'No se encontró el producto.',
   });
+}
+
+function rethrowWriteError(error: unknown): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  ) {
+    throw new ConflictException({
+      statusCode: 409,
+      code: 'PRODUCT_CODE_EXISTS',
+      message: 'Ya hay un producto con ese código en el taller.',
+    });
+  }
+  throw error;
 }
 
 function productView(product: Product, access: Access) {
@@ -53,31 +67,67 @@ export class ProductsService {
         const created = await tx.product.create({
           data: { ...dto, workshopId: access.workshopId },
         });
-        await this.audit.record(tx, access, {
-          action: 'product.priceChanged',
-          entityType: 'product',
-          entityId: created.id,
-          reference: created.code,
-          changes: {
-            cost: { from: null, to: created.cost.toFixed(2) },
-            salePrice: { from: null, to: created.salePrice.toFixed(2) },
-          },
-        });
+        await this.recordPrices(tx, access, created);
         return created;
       });
       return productView(product, access);
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException({
-          statusCode: 409,
-          code: 'PRODUCT_CODE_EXISTS',
-          message: 'Ya hay un producto con ese código en el taller.',
+      rethrowWriteError(error);
+    }
+  }
+
+  async update(access: Access, id: string, dto: CreateProductDto) {
+    try {
+      const product = await this.prisma.$transaction(async (tx) => {
+        // El bloqueo conserva el precio anterior correcto ante ediciones concurrentes.
+        const [previous] = await tx.$queryRaw<
+          Pick<Product, 'cost' | 'salePrice'>[]
+        >`
+          SELECT costo AS cost, precio_venta AS "salePrice"
+          FROM producto
+          WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid
+          FOR UPDATE`;
+        if (!previous) throw productNotFound();
+        const updated = await tx.product.update({
+          where: { workshopId_id: { workshopId: access.workshopId, id } },
+          data: {
+            ...dto,
+            description: dto.description ?? null,
+            category: dto.category ?? null,
+            brand: dto.brand ?? null,
+            location: dto.location ?? null,
+            supplier: dto.supplier ?? null,
+          },
         });
-      }
-      throw error;
+        await this.recordPrices(tx, access, updated, previous);
+        return updated;
+      });
+      return productView(product, access);
+    } catch (error) {
+      rethrowWriteError(error);
+    }
+  }
+
+  private async recordPrices(
+    tx: Prisma.TransactionClient,
+    access: Access,
+    product: Product,
+    previous?: Pick<Product, 'cost' | 'salePrice'>,
+  ) {
+    const changes: AuditChanges = {};
+    for (const field of ['cost', 'salePrice'] as const) {
+      const before = previous?.[field].toFixed(2) ?? null;
+      const after = product[field].toFixed(2);
+      if (before !== after) changes[field] = { from: before, to: after };
+    }
+    if (Object.keys(changes).length) {
+      await this.audit.record(tx, access, {
+        action: 'product.priceChanged',
+        entityType: 'product',
+        entityId: product.id,
+        reference: product.code,
+        changes,
+      });
     }
   }
 

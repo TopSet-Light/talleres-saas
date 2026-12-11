@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -48,6 +49,16 @@ export class ProductsController {
   @Get(':id')
   get(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
     return this.products.get(access, id);
+  }
+
+  @Put(':id')
+  @RequirePermission('pricing.manage')
+  update(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: CreateProductDto,
+  ) {
+    return this.products.update(access, id, dto);
   }
 
   @Patch(':id/minimum-stock')

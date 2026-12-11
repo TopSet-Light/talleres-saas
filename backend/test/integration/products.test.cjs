@@ -229,4 +229,46 @@ test('TS-51 · Catálogo y stock bajo a través de la API', async (t) => {
       );
     },
   );
+
+  await t.test(
+    'edita el catálogo con permisos, conserva el saldo y audita el cambio de precio',
+    async () => {
+      const detail = `${route}/${product.id}`;
+      const changes = {
+        ...fields,
+        code: ' FIL-S53 ',
+        name: 'Filtro actualizado',
+        category: null,
+        salePrice: '225.50',
+        minimumStock: '3',
+      };
+      await ok(anonymous.put(detail, changes), 401);
+      await ok(mechanic.put(detail, changes), 403);
+      await ok(other.put(detail, changes), 404);
+      await ok(owner.put(detail, { ...changes, currentStock: '99' }), 400);
+      await ok(owner.put(detail, { ...changes, salePrice: '225.501' }), 400);
+      const duplicate = await ok(
+        owner.put(detail, { ...changes, code: 'fil-simultáneo' }),
+        409,
+      );
+      assert.equal(duplicate.code, 'PRODUCT_CODE_EXISTS');
+      const updated = await ok(reception.put(detail, changes));
+      assert.equal(updated.code, 'FIL-S53');
+      assert.equal(updated.name, changes.name);
+      assert.equal(updated.category, null);
+      assert.equal(updated.currentStock, '2.126');
+      assert.equal(updated.minimumStock, '3');
+      assert.equal(updated.salePrice, '225.50');
+      assert.deepEqual(await ok(owner.get(detail)), updated);
+      assert.deepEqual(await ok(owner.put(detail, changes)), updated);
+      const { items } = await ok(
+        owner.get(`/audit-events?entityType=product&entityId=${product.id}`),
+      );
+      assert.equal(items.length, 2);
+      const edit = items.find(({ reference }) => reference === updated.code);
+      assert.deepEqual(edit.changes, {
+        salePrice: { from: fields.salePrice, to: '225.50' },
+      });
+    },
+  );
 });

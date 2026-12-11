@@ -17,7 +17,10 @@ import { InventoryController } from './modules/inventory/inventory.controller';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { ProductsController } from './modules/products/products.controller';
 import { ProductsModule } from './modules/products/products.module';
-import { SettlementsController } from './modules/settlements/settlements.controller';
+import {
+  BillingOverviewController,
+  SettlementsController,
+} from './modules/settlements/settlements.controller';
 import { SettlementsModule } from './modules/settlements/settlements.module';
 import { EmployeesController } from './modules/users/employees.controller';
 import { InvitationsController } from './modules/users/invitations.controller';
@@ -77,6 +80,7 @@ export class AppModule implements NestModule {
         InventoryController,
         ProductsController,
         SettlementsController,
+        BillingOverviewController,
         SearchController,
         AuditController,
       );

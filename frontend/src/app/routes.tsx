@@ -35,6 +35,15 @@ import {
 import { IntakePage } from '../features/work-orders/pages/IntakePage';
 import { WorkOrderPage } from '../features/work-orders/pages/WorkOrderPage';
 import { WorkOrdersBoardPage } from '../features/work-orders/pages/WorkOrdersBoardPage';
+import {
+  BillingLayout,
+  BillingOrderPage,
+  BillingPage,
+} from '../features/billing/pages/BillingPage';
+import { ProductsLayout } from '../features/products/ProductsLayout';
+import { ProductsPage } from '../features/products/pages/ProductsPage';
+import { ProductPage } from '../features/products/pages/ProductPage';
+import { NewProductPage } from '../features/products/pages/NewProductPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
 
 import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
@@ -175,6 +184,38 @@ export const routes: RouteObject[] = [
             <WorkOrderPage />
           </RequireSession>
         ),
+      },
+      {
+        path: 'liquidaciones',
+        element: (
+          <RequireSession permission="pricing.manage">
+            <BillingLayout />
+          </RequireSession>
+        ),
+        children: [
+          { index: true, element: <BillingPage /> },
+          { path: ':id', element: <BillingOrderPage /> },
+        ],
+      },
+      {
+        path: 'productos',
+        element: (
+          <RequireSession permission="products.read">
+            <ProductsLayout />
+          </RequireSession>
+        ),
+        children: [
+          { index: true, element: <ProductsPage /> },
+          {
+            path: 'nuevo',
+            element: (
+              <RequireSession permission="pricing.manage">
+                <NewProductPage />
+              </RequireSession>
+            ),
+          },
+          { path: ':id', element: <ProductPage /> },
+        ],
       },
       {
         path: 'presupuestos',

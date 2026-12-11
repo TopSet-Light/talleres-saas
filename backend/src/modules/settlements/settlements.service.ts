@@ -14,6 +14,7 @@ import { NumberingService } from '../workshop-settings/numbering.service';
 import type {
   AdjustPaymentDto,
   CreateSettlementDto,
+  ListBillingDto,
   RegisterPaymentDto,
 } from './dto';
 import { createPaymentReceipt } from './payment-receipt';
@@ -95,6 +96,79 @@ export class SettlementsService {
     private readonly numbering: NumberingService,
     private readonly audit: AuditService,
   ) {}
+
+  async listBilling({ workshopId }: Access, query: ListBillingDto) {
+    const page = query.page ?? 1;
+    const size = 30;
+    const pattern = `%${(query.q ?? '').replace(/[\\%_]/g, '\\$&')}%`;
+    const search = query.q
+      ? Prisma.sql`AND (ot.numero ILIKE ${pattern} OR liq.numero ILIKE ${pattern} OR cliente.name ILIKE ${pattern})`
+      : Prisma.empty;
+    const method = query.method
+      ? Prisma.sql`AND EXISTS (
+          SELECT 1 FROM cobro_ot c
+          WHERE c.taller_id = ot.taller_id AND c.orden_id = ot.id AND c.medio::text = ${query.method}
+        )`
+      : Prisma.empty;
+    const net = Prisma.sql`COALESCE(cobros.total, 0) + COALESCE(ajustes.total, 0)`;
+    const balanceConditions = {
+      pending: Prisma.sql`AND liq.total > (${net})`,
+      paid: Prisma.sql`AND liq.total <= (${net})`,
+      unsettled: Prisma.sql`AND liq.id IS NULL`,
+    };
+    const sort = query.sort === 'oldest' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        number: string;
+        customerName: string | null;
+        settlementNumber: string | null;
+        total: Prisma.Decimal | null;
+        totalPaid: Prisma.Decimal;
+        cancelled: boolean;
+      }[]
+    >`
+      SELECT ot.id, ot.numero AS number, cliente.name AS "customerName",
+             liq.numero AS "settlementNumber", liq.total, (${net}) AS "totalPaid",
+             ot.estado = 'CANCELLED' AS cancelled
+      FROM orden_trabajo ot
+      JOIN cliente ON cliente.taller_id = ot.taller_id AND cliente.id = ot.cliente_id
+      LEFT JOIN liquidacion liq ON liq.taller_id = ot.taller_id AND liq.orden_id = ot.id
+      LEFT JOIN LATERAL (
+        SELECT SUM(c.importe) AS total, MAX(c.created_at) AS latest
+        FROM cobro_ot c WHERE c.taller_id = ot.taller_id AND c.orden_id = ot.id
+      ) cobros ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT SUM(a.importe) AS total, MAX(a.created_at) AS latest
+        FROM ajuste_cobro_ot a WHERE a.taller_id = ot.taller_id AND a.orden_id = ot.id
+      ) ajustes ON TRUE
+      WHERE ot.taller_id = ${workshopId}::uuid
+        AND (ot.estado <> 'CANCELLED' OR liq.id IS NOT NULL OR cobros.latest IS NOT NULL)
+        ${search} ${method} ${query.balance ? balanceConditions[query.balance] : Prisma.empty}
+      ORDER BY GREATEST(ot.ingreso_at, liq.created_at, cobros.latest, ajustes.latest) ${sort}, ot.id ${sort}
+      LIMIT ${size + 1} OFFSET ${(page - 1) * size}
+    `;
+    return {
+      items: rows
+        .slice(0, size)
+        .map(({ total, totalPaid, cancelled, ...order }) => {
+          const remainder = total?.minus(totalPaid);
+          return {
+            ...order,
+            total: total?.toFixed(2) ?? null,
+            totalPaid: totalPaid.toFixed(2),
+            balance:
+              remainder === undefined
+                ? null
+                : Prisma.Decimal.max(remainder, zero).toFixed(2),
+            canRegisterPayment:
+              !cancelled &&
+              (remainder === undefined || remainder.greaterThan(0)),
+          };
+        }),
+      hasMore: rows.length > size,
+    };
+  }
 
   getBilling(access: Access, workOrderId: string) {
     const key = { workshopId: access.workshopId, workOrderId };
@@ -259,10 +333,53 @@ export class SettlementsService {
           id: paymentId,
         },
       },
-      select: { ...paymentSelect, workOrder: { select: { number: true } } },
+      select: {
+        ...paymentSelect,
+        workOrder: {
+          select: {
+            number: true,
+            mileage: true,
+            reportedIssue: true,
+            diagnosis: true,
+            fuelLevel: true,
+            damages: true,
+            belongings: true,
+            customer: { select: { name: true } },
+            vehicle: { select: { brand: true, model: true, plate: true } },
+            workshop: { select: { name: true } },
+            settlement: { select: settlementSelect },
+          },
+        },
+      },
     });
     if (!payment) throw paymentNotFound();
-    return createPaymentReceipt(payment);
+    const key = { workshopId: access.workshopId, workOrderId };
+    const payments = await this.prisma.workOrderPayment.findMany({
+      where: {
+        ...key,
+        OR: [
+          { createdAt: { lt: payment.createdAt } },
+          { createdAt: payment.createdAt, id: { lte: payment.id } },
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: paymentSelect,
+    });
+    const adjustments = await this.prisma.workOrderPaymentAdjustment.findMany({
+      where: {
+        ...key,
+        // Los ajustes posteriores al comprobante pertenecen al historial de cobros.
+        paymentId: {
+          in: payments
+            .filter(({ id }) => id !== payment.id)
+            .map(({ id }) => id),
+        },
+        createdAt: { lte: payment.createdAt },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: adjustmentSelect,
+    });
+    return createPaymentReceipt(payment, payments, adjustments);
   }
 
   adjustPayment(
