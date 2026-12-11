@@ -520,3 +520,34 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 | Entorno de pruebas           | Con Node 26, `jsdom` y `Request` nativo rechazaban el `AbortSignal` al navegar (45 y luego 42 fallos). Se agregó un parche en `frontend/src/test-setup.ts` que descarta el `signal` de jsdom en tests; bajó a 9 fallos. Con Node 22 se había visto 8 fallos antes del parche. |
 | Contrato con la API de TS-49 | **Pendiente**: no se contrastó contra el backend ni contra una API real. Las pruebas usan respuestas simuladas.                                                                                                                                                               |
 | Formato                      | `git diff --check` sin observaciones.                                                                                                                                                                                                                                         |
+
+## TS-51 · Catálogo de productos y stock bajo · 11 de diciembre de 2026
+
+- Con Node 22.23.4 y pnpm 10.26.2 pasaron `pnpm build`, `pnpm lint`, `pnpm format:check` y `git diff --check`. Pasaron 136 pruebas de frontend y 34 de backend.
+- Pasaron 145 pruebas de integración con PostgreSQL 17.11 descartable. La API de productos se verificó con dos talleres, búsqueda por código, nombre y categoría, alta simultánea con el mismo código, validación exacta de importes y cantidades, permisos y auditoría de precios.
+- La consulta de stock bajo se verificó por debajo, en el límite y por encima del mínimo. La prueba actualizó el mínimo vía HTTP y escribió la existencia directamente con Prisma para simular el saldo que actualizará la tarea de Movimientos de stock.
+- La migración `202612110001_products` se aplicó solo en las bases descartables de integración.
+
+## TS-53 · Movimientos de stock y consumos de OT · 11 de diciembre de 2026
+
+- Con Node 22.23.4 y pnpm 10.26.2 pasaron `pnpm build`, `pnpm test`, ESLint, Prettier y `git diff --check`. Pasaron 136 pruebas de frontend y 34 de backend.
+- Pasaron 151 pruebas de integración con PostgreSQL 17.11 descartable. Las pruebas de TS-53 cubren permisos, aislamiento entre talleres, entradas y ajustes con reintentos, stock bajo después de un movimiento, consumos concurrentes de dos OT, reintentos simultáneos de una línea y autorización de stock negativo.
+- Un error forzado en la inserción del movimiento verificó que PostgreSQL revierte la existencia, la línea y la asignación del mecánico. También se verificó el historial paginado y que dos devoluciones concurrentes no superen la salida original, incluso después de anular la línea y cerrar la OT.
+- La migración `202612110002_stock_movements` se aplicó solo en las bases descartables de integración.
+
+## TS-52 · Catálogo de productos y PDF de liquidación y cobro · 11 de diciembre de 2026
+
+- Pasaron `pnpm build`, `pnpm test`, lint, formato y `git diff --check`. Pasaron 139 pruebas de frontend, 34 de backend y 151 de integración con PostgreSQL descartable.
+- Se verificaron listado, ficha y alta en Chromium a 1440, 390 y 320 px, con una API simulada. A 1440 px se midieron 1140 px para la tabla y 410 px para el buscador. A 390 px se midieron 358 px para las tarjetas y el buscador. A 320 px se verificó el ancho sin desbordamiento.
+- Las pruebas de pantalla cubren la búsqueda por código, nombre y categoría, una búsqueda vacía, el error con reintento, la conservación de los campos tras un alta rechazada, los permisos y el filtro de stock bajo. Los cuatro iconos de navegación del escritorio coinciden con los SVG de Figma.
+- Se renderizaron un pago final, un anticipo y una liquidación de cuatro páginas para inspeccionar el A4 de Figma, el detalle, el resumen y la repetición del encabezado de tabla. La integración HTTP comprobó acceso privado, importes, folio, saldo y la descarga de un anticipo anterior a la liquidación.
+
+### Acceso al panel de liquidaciones y cobros
+
+- Pasaron la compilación, 143 pruebas de frontend y 152 pruebas de integración con PostgreSQL descartable. Se verificó el acceso de Recepción con el panel vacío, la búsqueda de órdenes aptas para anticipos antes del primer pago, el filtro por medio, el saldo de una orden liquidada y el aislamiento entre talleres.
+- En Chromium a 1440, 390 y 320 px se recorrieron el acceso desde el menú, el listado con y sin órdenes y la carga de un anticipo desde el panel. La verificación de pantalla usó una API simulada.
+
+### Alta y edición de productos en modal
+
+- Pasaron las cuatro pruebas de pantalla de Productos y stock y las 153 pruebas de integración en PostgreSQL descartable. Se verificó que el alta conserve el filtro al cerrar el modal, que los errores conserven los datos y que la edición actualice la ficha, respete el aislamiento, conserve la existencia y audite solo los precios modificados.
+- En Chromium se verificaron apertura, cierre, precarga y desplazamiento de los modales a 1440, 390 y 320 px con respuestas simuladas. Se reconstruyó la API local y se comprobó que la ruta de edición exige sesión.

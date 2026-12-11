@@ -30,7 +30,8 @@ type Props = Readonly<{
   canRegisterPayment: boolean;
   canAdjustPayment: boolean;
   paymentOperations: RefObject<Map<string, string>>;
-  onPending: (pending: boolean) => void;
+  onPending?: (pending: boolean) => void;
+  paymentFirst?: boolean;
 }>;
 
 export function WorkOrderBillingPanel(props: Props) {
@@ -66,6 +67,7 @@ function BillingDetails({
   canRegisterPayment,
   canAdjustPayment,
   paymentOperations,
+  paymentFirst,
   onPending,
 }: Props & Readonly<{ initial: WorkOrderBilling }>) {
   const [billing, setBilling] = useState(initial);
@@ -143,10 +145,24 @@ function BillingDetails({
     });
   }
 
+  const paymentForm = canRegisterPayment && billing.canRegisterPayment && (
+    <section className="work-order-panel" aria-labelledby="payment-heading">
+      <h2 id="payment-heading">
+        {isAdvance ? 'Registrar anticipo' : 'Registrar cobro'}
+      </h2>
+      <PaymentForm
+        isAdvance={isAdvance}
+        pending={billingLocked}
+        onSubmit={pay}
+      />
+    </section>
+  );
+
   return (
     <>
       {notice && <Alert tone="success">{notice}</Alert>}
       {!adjustment && <WorkOrderMutationError error={error} />}
+      {paymentFirst && paymentForm}
       <section
         className="work-order-panel"
         aria-labelledby="settlement-heading"
@@ -234,18 +250,7 @@ function BillingDetails({
             </button>
           ))}
       </section>
-      {canRegisterPayment && billing.canRegisterPayment && (
-        <section className="work-order-panel" aria-labelledby="payment-heading">
-          <h2 id="payment-heading">
-            {isAdvance ? 'Registrar anticipo' : 'Registrar cobro'}
-          </h2>
-          <PaymentForm
-            isAdvance={isAdvance}
-            pending={billingLocked}
-            onSubmit={pay}
-          />
-        </section>
-      )}
+      {!paymentFirst && paymentForm}
       <WorkOrderPaymentHistory
         billing={billing}
         canAdjustPayment={canAdjustPayment}

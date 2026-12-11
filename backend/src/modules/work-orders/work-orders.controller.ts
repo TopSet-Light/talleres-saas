@@ -34,6 +34,7 @@ import {
   UpdateReceptionDto,
   VoidWorkOrderItemDto,
 } from './dto';
+import { ReturnStockDto } from '../inventory/dto';
 import { WorkOrderManagementService } from './work-order-management.service';
 import { WorkOrderPdfService } from './work-order-pdf.service';
 import { WorkOrderPhotosService } from './work-order-photos.service';
@@ -138,6 +139,25 @@ export class WorkOrdersController {
     @Body() dto: VoidWorkOrderItemDto,
   ) {
     return this.management.voidItem(access, id, itemId, dto);
+  }
+
+  @Post(':id/items/:itemId/returns')
+  @RequirePermission('inventory.consume')
+  async returnItem(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Param('itemId', uuid()) itemId: string,
+    @Body() dto: ReturnStockDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { created, movement } = await this.management.returnItem(
+      access,
+      id,
+      itemId,
+      dto,
+    );
+    res.status(created ? 201 : 200);
+    return movement;
   }
 
   /** OT-09 y OT-11 · Entrega estimada y checklist (reemplazo completo). */

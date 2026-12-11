@@ -19,6 +19,7 @@ import {
 } from 'class-validator';
 import { trimText } from '../../common/tokens';
 import { CreateCustomerDto } from '../customers/dto';
+import { StockReason } from '../inventory/dto';
 import { MAX_MILEAGE, VehicleIntakeDetailsDto } from '../vehicles/dto';
 
 export class CreateWorkOrderDto {
@@ -196,14 +197,28 @@ export class CreateWorkOrderItemDto {
   })
   type!: 'SERVICE' | 'PART';
 
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @ValidateIf((_, value: unknown) => value !== null && value !== undefined)
+  @IsUUID(undefined, { message: 'Elegí un producto válido.' })
+  productId?: string | null;
+
+  @StockReason()
+  negativeStockReason?: string | null;
+
   @Transform(({ value }: { value: unknown }) => trimText(value))
+  @ValidateIf(
+    (dto: CreateWorkOrderItemDto, value: unknown) =>
+      !dto.productId || value !== undefined,
+  )
   @IsString({ message: 'Ingresá la descripción.' })
   @IsNotEmpty({ message: 'Ingresá la descripción.' })
   @NotContains('\u0000', {
     message: 'La descripción contiene un carácter inválido.',
   })
   @MaxLength(300, { message: 'La descripción admite hasta 300 caracteres.' })
-  description!: string;
+  description?: string;
 
   @Transform(optionalText)
   @ValidateIf((_, value: unknown) => value !== null && value !== undefined)

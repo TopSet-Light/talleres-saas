@@ -4,14 +4,48 @@ import {
   ArrayMinSize,
   IsArray,
   IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
   Length,
+  Max,
+  MaxLength,
+  Min,
   NotContains,
   ValidateNested,
 } from 'class-validator';
 import { trimText } from '../../common/tokens';
+
+export class ListBillingDto {
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  @NotContains('\u0000')
+  q?: string;
+
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  method?: PaymentMethod;
+
+  @IsOptional()
+  @IsIn(['pending', 'paid', 'unsettled'])
+  balance?: 'pending' | 'paid' | 'unsettled';
+
+  @IsOptional()
+  @IsIn(['recent', 'oldest'])
+  sort?: 'recent' | 'oldest';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  page?: number;
+}
 
 class SettlementPriceDto {
   @Transform(({ value }: { value: unknown }) =>

@@ -13,8 +13,8 @@ const modules = [
   ['person', 'Clientes', 'customers.read'],
   ['car', 'Vehículos', 'customers.read'],
   ['document', 'Presupuestos', 'estimates.manage'],
-  ['$', 'Liquidaciones y cobros', 'payments.register'],
-  ['box', 'Productos y stock', 'inventory.consume'],
+  ['$', 'Liquidaciones y cobros', 'pricing.manage'],
+  ['box', 'Productos y stock', 'products.read'],
 ];
 
 const modulePaths: Record<string, string> = {
@@ -22,6 +22,8 @@ const modulePaths: Record<string, string> = {
   person: '/clientes',
   car: '/vehiculos',
   document: '/presupuestos',
+  box: '/productos',
+  $: '/liquidaciones',
 };
 
 function Header({
@@ -236,7 +238,7 @@ function LayoutContent() {
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
   const customers =
-    /^\/(clientes|vehiculos|ordenes|presupuestos|buscar)(?:\/|$)/i.test(
+    /^\/(clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
       pathname,
     );
   const home =

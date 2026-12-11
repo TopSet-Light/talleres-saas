@@ -74,7 +74,7 @@ El mapa vive en `backend/src/modules/work-orders/status.ts`. Cada transición es
   - Si llegan reintentos simultáneos, uno crea la línea y los demás reciben la misma.
   - Reusar el id con otros datos o en otra orden responde 409 `OPERATION_ID_REUSED`.
 - **No se borran:** una línea se anula una sola vez, con motivo, y queda visible en la ficha. Un trigger impide borrar líneas o cambiarlas después de cargadas.
-- **Stock (futuro):** el movimiento de inventario se registrará en la misma transacción que la línea, con el mismo `operationId`. Así el consumo es atómico y un reintento no descuenta dos veces. Una anulación generará el movimiento compensatorio.
+- **Stock (TS-53):** una línea con producto de catálogo se guarda junto con su consumo, con el mismo `operationId`. La devolución explícita agrega un movimiento compensatorio vinculado a la salida original. La anulación conserva su propia operación en la OT.
 
 ## 8. Tablero (OT-07)
 

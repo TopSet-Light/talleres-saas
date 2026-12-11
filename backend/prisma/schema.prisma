@@ -72,6 +72,13 @@ enum VehiclePhotoStatus {
   DELETING
 }
 
+enum StockMovementType {
+  ENTRY
+  CONSUMPTION
+  ADJUSTMENT
+  RETURN
+}
+
 // `name` es el nombre comercial; los demás datos comerciales están en WorkshopSettings.
 model Workshop {
   id          String              @id @default(uuid()) @db.Uuid
@@ -85,8 +92,33 @@ model Workshop {
   numbering   DocumentNumbering[]
   workOrders  WorkOrder[]
   estimates   Estimate[]
+  products    Product[]
 
   @@map("taller")
+}
+
+model Product {
+  id           String   @id @default(uuid()) @db.Uuid
+  workshopId   String   @map("taller_id") @db.Uuid
+  code         String   @map("codigo") @db.VarChar(60)
+  name         String   @map("nombre") @db.VarChar(160)
+  description  String?  @map("descripcion") @db.VarChar(500)
+  category     String?  @map("categoria") @db.VarChar(120)
+  brand        String?  @map("marca") @db.VarChar(120)
+  location     String?  @map("ubicacion") @db.VarChar(120)
+  supplier     String?  @map("proveedor") @db.VarChar(160)
+  cost         Decimal  @map("costo") @db.Decimal(14, 2)
+  salePrice    Decimal  @map("precio_venta") @db.Decimal(14, 2)
+  minimumStock Decimal  @map("stock_minimo") @db.Decimal(12, 3)
+  currentStock Decimal  @default(0) @map("existencia") @db.Decimal(12, 3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  workshop     Workshop @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  movements    StockMovement[]
+  workOrderItems WorkOrderItem[]
+
+  @@unique([workshopId, code])
+  @@unique([workshopId, id])
+  @@map("producto")
 }
 
 // Identidad de la persona. Credencial y sesiones viven en tablas propias.
@@ -124,6 +156,7 @@ model Membership {
   statusChanges        WorkOrderStatusChange[]
   loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
   voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
+  stockMovements       StockMovement[]
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
   createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
   sentEstimates        Estimate[]              @relation("EstimateSentBy")
@@ -283,6 +316,7 @@ model WorkOrderItem {
   type           WorkOrderItemType @map("tipo")
   description    String            @map("descripcion") @db.VarChar(300)
   code           String?           @map("codigo") @db.VarChar(60)
+  productId      String?           @map("producto_id") @db.Uuid
   quantity       Decimal           @map("cantidad") @db.Decimal(12, 3)
   loadedById     String            @map("cargado_por_id") @db.Uuid
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -293,11 +327,44 @@ model WorkOrderItem {
   loadedBy       Membership        @relation("WorkOrderItemLoadedBy", fields: [workshopId, loadedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   voidedBy       Membership?       @relation("WorkOrderItemVoidedBy", fields: [workshopId, voidedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   settlementItem SettlementItem?
+  product        Product?          @relation(fields: [workshopId, productId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  stockMovements StockMovement[]
 
   @@unique([workshopId, operationId])
   @@unique([workshopId, workOrderId, id])
+  @@unique([workshopId, workOrderId, id, productId])
   @@index([workshopId, workOrderId, createdAt])
   @@map("item_ot")
+}
+
+// EP-07. Las devoluciones referencian la salida original y el mismo ítem.
+model StockMovement {
+  id                  String            @id @default(uuid()) @db.Uuid
+  workshopId          String            @map("taller_id") @db.Uuid
+  productId           String            @map("producto_id") @db.Uuid
+  operationId         String            @default(uuid()) @map("operacion_id") @db.Uuid
+  type                StockMovementType @map("tipo")
+  quantity            Decimal           @map("cantidad") @db.Decimal(12, 3)
+  balanceAfter        Decimal           @map("saldo_resultante") @db.Decimal(12, 3)
+  reason              String?           @map("motivo") @db.VarChar(500)
+  negativeStockReason String?           @map("motivo_stock_negativo") @db.VarChar(500)
+  workOrderId         String?           @map("orden_id") @db.Uuid
+  workOrderItemId     String?           @map("item_ot_id") @db.Uuid
+  originalMovementId  String?           @map("movimiento_original_id") @db.Uuid
+  userId              String            @map("usuario_id") @db.Uuid
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  product             Product           @relation(fields: [workshopId, productId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  workOrderItem       WorkOrderItem?    @relation(fields: [workshopId, workOrderId, workOrderItemId, productId], references: [workshopId, workOrderId, id, productId], onDelete: Restrict, onUpdate: Restrict)
+  originalMovement    StockMovement?    @relation("StockMovementReturns", fields: [workshopId, productId, workOrderItemId, originalMovementId], references: [workshopId, productId, workOrderItemId, id], onDelete: Restrict, onUpdate: Restrict)
+  returns             StockMovement[]   @relation("StockMovementReturns")
+  user                Membership        @relation(fields: [workshopId, userId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, operationId])
+  @@unique([workshopId, productId, workOrderItemId, id])
+  @@index([workshopId, productId, createdAt, id])
+  @@index([workshopId, workOrderId, workOrderItemId])
+  @@index([originalMovementId])
+  @@map("movimiento_stock")
 }
 
 model Settlement {
