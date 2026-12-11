@@ -85,8 +85,31 @@ model Workshop {
   numbering   DocumentNumbering[]
   workOrders  WorkOrder[]
   estimates   Estimate[]
+  products    Product[]
 
   @@map("taller")
+}
+
+model Product {
+  id           String   @id @default(uuid()) @db.Uuid
+  workshopId   String   @map("taller_id") @db.Uuid
+  code         String   @map("codigo") @db.VarChar(60)
+  name         String   @map("nombre") @db.VarChar(160)
+  description  String?  @map("descripcion") @db.VarChar(500)
+  category     String?  @map("categoria") @db.VarChar(120)
+  brand        String?  @map("marca") @db.VarChar(120)
+  location     String?  @map("ubicacion") @db.VarChar(120)
+  supplier     String?  @map("proveedor") @db.VarChar(160)
+  cost         Decimal  @map("costo") @db.Decimal(14, 2)
+  salePrice    Decimal  @map("precio_venta") @db.Decimal(14, 2)
+  minimumStock Decimal  @map("stock_minimo") @db.Decimal(12, 3)
+  currentStock Decimal  @default(0) @map("existencia") @db.Decimal(12, 3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  workshop     Workshop @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, code])
+  @@unique([workshopId, id])
+  @@map("producto")
 }
 
 // Identidad de la persona. Credencial y sesiones viven en tablas propias.

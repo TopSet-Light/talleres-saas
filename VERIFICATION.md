@@ -520,3 +520,10 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 | Entorno de pruebas           | Con Node 26, `jsdom` y `Request` nativo rechazaban el `AbortSignal` al navegar (45 y luego 42 fallos). Se agregó un parche en `frontend/src/test-setup.ts` que descarta el `signal` de jsdom en tests; bajó a 9 fallos. Con Node 22 se había visto 8 fallos antes del parche. |
 | Contrato con la API de TS-49 | **Pendiente**: no se contrastó contra el backend ni contra una API real. Las pruebas usan respuestas simuladas.                                                                                                                                                               |
 | Formato                      | `git diff --check` sin observaciones.                                                                                                                                                                                                                                         |
+
+## TS-51 · Catálogo de productos y stock bajo · 11 de diciembre de 2026
+
+- Con Node 22.23.4 y pnpm 10.26.2 pasaron `pnpm build`, `pnpm lint`, `pnpm format:check` y `git diff --check`. Pasaron 136 pruebas de frontend y 34 de backend.
+- Pasaron 145 pruebas de integración con PostgreSQL 17.11 descartable. La API de productos se verificó con dos talleres, búsqueda por código, nombre y categoría, alta simultánea con el mismo código, validación exacta de importes y cantidades, permisos y auditoría de precios.
+- La consulta de stock bajo se verificó por debajo, en el límite y por encima del mínimo. La prueba actualizó el mínimo vía HTTP y escribió la existencia directamente con Prisma para simular el saldo que actualizará la tarea de Movimientos de stock.
+- La migración `202612110001_products` se aplicó solo en las bases descartables de integración.

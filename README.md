@@ -22,6 +22,8 @@ TS-37 conecta el tablero Kanban con la ficha operativa en escritorio y móvil (O
 
 TS-39 incorpora en la ficha de la OT el checklist, la entrega estimada, las fotos, la confirmación de cancelación y las acciones del PDF (OT-09 a OT-11 y OT-14 a OT-15).
 
+TS-51 incorpora la [API del catálogo de productos y stock bajo](#api-de-productos-y-stock-bajo-ts-51) (EP-07, INV-01, INV-02, INV-07 e INV-08).
+
 TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT reales, agregan la búsqueda global por patente, cliente o número de OT, y los filtros del tablero por fecha de ingreso, estado y mecánico. También incorporan la base de auditoría de precios y cobros (EP-10, HIS-01 a HIS-05). Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
 
 ## Alcance del MVP
@@ -79,6 +81,7 @@ backend/
     modules/customers/    # Clientes y consulta de vehículos asociados
     modules/vehicles/     # Alta, edición, búsqueda e historial de vehículos
     modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
+    modules/products/     # Catálogo, búsqueda y consulta de stock bajo
     modules/search/       # Búsqueda global de vehículos, clientes y OT
     modules/audit/        # Eventos de auditoría de precios y cobros
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
@@ -849,6 +852,24 @@ Aplicá la migración `202612100007_payment_adjustments` con el procedimiento de
 
 En **Órdenes de trabajo**, abrí una orden y entrá a **Liquidación y cobros**. Desde el historial, Dueño/Administrador y Recepción pueden abrir o descargar el comprobante de cada cobro. Dueño/Administrador también puede registrar devoluciones y correcciones según el importe neto disponible y el saldo de la orden. La ficha muestra el cobro original, el importe y el motivo antes de confirmar. Si el servidor rechaza el ajuste, se puede editar o reintentar con los datos cargados. El historial muestra cada ajuste debajo de su cobro y el saldo se actualiza con la respuesta de la API.
 
+## API de productos y stock bajo (TS-51)
+
+| Método y ruta                           | Operación                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/products`                    | Da de alta un producto y devuelve la ficha con HTTP 201.                                                                                          |
+| `GET /api/products?q=texto`             | Devuelve una lista ordenada por nombre y código. Con `q`, busca coincidencias parciales por código, nombre o categoría sin distinguir mayúsculas. |
+| `GET /api/products/:id`                 | Devuelve la ficha. Un producto inexistente o de otro taller devuelve HTTP 404.                                                                    |
+| `GET /api/products/low-stock?q=texto`   | Devuelve la lista filtrada por `currentStock <= minimumStock`. La búsqueda por texto es opcional.                                                 |
+| `PATCH /api/products/:id/minimum-stock` | Actualiza el mínimo con `{ "minimumStock": "2.500" }` y devuelve la ficha.                                                                        |
+
+El alta requiere `code` (código o SKU), `name`, `cost`, `salePrice` y `minimumStock`. `description`, `category`, `brand`, `location` y `supplier` son textos opcionales. El código se guarda en mayúsculas, sin espacios en los extremos. Un duplicado dentro del taller devuelve HTTP 409. Cada taller puede usar su propio código.
+
+Los importes y cantidades se envían como texto decimal no negativo, con punto decimal. `cost` y `salePrice` admiten hasta dos decimales, y `minimumStock` hasta tres. La API devuelve importes como texto con dos decimales y cantidades como texto decimal. `currentStock` empieza en cero y se reserva para Movimientos de stock. La consulta compara ambos valores en PostgreSQL en cada solicitud, e incluye el caso en que la existencia y el mínimo son cero.
+
+Dueño/Administrador y Recepción pueden dar de alta, consultar precios y cambiar el mínimo. Mecánico puede consultar el catálogo y el stock bajo. Sus respuestas omiten `cost` y `salePrice`. Todas las operaciones toman el taller de la sesión autenticada. El alta y el registro de los precios iniciales en la auditoría se guardan en una sola transacción.
+
+Aplicá la migración `202612110001_products` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar el catálogo.
+
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 
 EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y auditoría](docs/decisiones/0007-historial-busqueda-auditoria.md).
@@ -863,7 +884,7 @@ EP-10, HIS-01 a HIS-05. Las reglas están en [0007 · Historial, búsqueda y aud
 - **Historial del cliente.** `GET /api/customers/:id/history` devuelve en `workOrders` las OT donde el cliente figuraba como titular al ingreso, incluso si después vendió el vehículo: `{ id, number, status, date, vehicle }`, con `date` en la fecha de ingreso y `vehicle { brand, model, plate }`. El Mecánico ve solo sus OT y las que no tienen mecánico. `estimates` lista los presupuestos dirigidos a la ficha: `{ id, number, status, date, amount, vehicle, title? }`, con `amount` como texto decimal; `vehicle` es `null` y `title` trae la descripción libre cuando el presupuesto no tiene un vehículo registrado. Solo Dueño/Administrador y Recepción (`estimates.manage`) los consultan; para el Mecánico la categoría es `restricted`.
 - **Búsqueda.** `q` requiere entre 2 y 160 caracteres, salvo un correlativo de OT de un dígito (`7`). Los vehículos coinciden por patente o VIN, como en `GET /api/vehicles`, y además por marca y modelo (cada palabra en alguno de los dos: `toyota hilux`). Los clientes usan la búsqueda de `GET /api/customers`, que desde TS-59 no distingue tildes ni mayúsculas en el nombre (`sofia` encuentra «Sofía»), y devuelven el resumen. Las OT coinciden por número visible (`OT-0042`), correlativo (`42`) o prefijo y correlativo (`OT-42`), y también aparecen las OT de los clientes y vehículos encontrados. Devuelven `id`, `number`, `status`, `receivedAt`, `vehicle { id, plate, brand, model }` y `customer { id, name, phone }`. El Mecánico solo encuentra sus OT y las que no tienen mecánico.
 - **Auditoría.** `limit` va de 1 a 100 (50 por defecto). `before` recibe el `nextCursor` de la página anterior. También se puede filtrar por `entityType` (`payment` o `product`) y `entityId`. Cada evento trae `id`, `action`, `entityType`, `entityId`, `reference`, `changes` (`{ campo: { from, to } }`), `details`, `createdAt` y `user { id, name }`.
-- TS-49 registra altas, devoluciones y correcciones de cobros con `AuditService.record(tx, access, evento)` dentro de la transacción de la operación. Si una escritura falla, toda la operación se revierte. La tabla `evento_auditoria` solo admite altas. La auditoría de precios se incorpora con TS-51.
+- TS-49 registra altas, devoluciones y correcciones de cobros con `AuditService.record(tx, access, evento)`. TS-51 registra el costo y el precio de venta iniciales con el mismo servicio. Si una escritura falla, toda la operación se revierte. La tabla `evento_auditoria` solo admite altas.
 
 Aplicá la migración `202612100005_audit_events` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar la auditoría.
 
