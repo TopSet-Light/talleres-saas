@@ -24,6 +24,8 @@ TS-39 incorpora en la ficha de la OT el checklist, la entrega estimada, las foto
 
 TS-51 incorpora la [API del catálogo de productos y stock bajo](#api-de-productos-y-stock-bajo-ts-51) (EP-07, INV-01, INV-02, INV-07 e INV-08).
 
+TS-53 incorpora la [API de movimientos de stock](#api-de-movimientos-de-stock-ts-53) (EP-07, INV-03 a INV-06 e INV-09).
+
 TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT reales, agregan la búsqueda global por patente, cliente o número de OT, y los filtros del tablero por fecha de ingreso, estado y mecánico. También incorporan la base de auditoría de precios y cobros (EP-10, HIS-01 a HIS-05). Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
 
 ## Alcance del MVP
@@ -82,6 +84,7 @@ backend/
     modules/vehicles/     # Alta, edición, búsqueda e historial de vehículos
     modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
     modules/products/     # Catálogo, búsqueda y consulta de stock bajo
+    modules/inventory/    # Existencia e historial de movimientos de stock
     modules/search/       # Búsqueda global de vehículos, clientes y OT
     modules/audit/        # Eventos de auditoría de precios y cobros
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
@@ -483,7 +486,7 @@ Para mover una tarjeta, arrastrá su control de agarre hasta una columna resalta
 
 Referencias de Figma para el [tablero de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-2) y las [órdenes en móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-92).
 
-Desde la ficha podés guardar el diagnóstico y las observaciones, consultar el historial de estados y agregar servicios o repuestos con descripción, código opcional y cantidad. Dueño/Administrador y Recepción pueden asignar mecánicos activos. Los repuestos quedan registrados en la OT. La selección desde el catálogo y el movimiento de Stock quedan pendientes de EP-07.
+Desde la ficha podés guardar el diagnóstico y las observaciones, consultar el historial de estados y agregar servicios o repuestos con descripción, código opcional y cantidad. Dueño/Administrador y Recepción pueden asignar mecánicos activos. La API de la OT admite también el consumo con un producto del catálogo.
 
 **Finalizar orden** mueve la orden a **Listo para entregar**. Dueño/Administrador y Recepción pueden usar **Registrar entrega** para moverla a **Entregado**. Si se rechaza una transición, la pantalla conserva el estado que estaba mostrando e informa el motivo. Cuando otra persona cambió el estado, usá **Recargar estado** para consultar la versión actual.
 
@@ -555,6 +558,7 @@ Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`,
 - Ítem: `{ "operationId": "<uuid>", "type": "SERVICE" | "PART", "description": "…", "code": "FR-021", "quantity": "1.5" }`.
   - Generá el `operationId` una vez por carga y reutilizalo en los reintentos.
   - `quantity` acepta número o texto, mayor que cero, con hasta 3 decimales. Se devuelve como texto.
+  - Con `type: "PART"` y `productId`, el servidor toma el nombre y el código del catálogo. La ficha incluye `productId` y `returnedQuantity` para esas líneas. El campo `quantity` de la línea conserva la cantidad original.
   - No hay precios.
 - Anulación: `{ "reason": "…" }`, hasta 500 caracteres.
 
@@ -864,11 +868,31 @@ En **Órdenes de trabajo**, abrí una orden y entrá a **Liquidación y cobros**
 
 El alta requiere `code` (código o SKU), `name`, `cost`, `salePrice` y `minimumStock`. `description`, `category`, `brand`, `location` y `supplier` son textos opcionales. El código se guarda en mayúsculas, sin espacios en los extremos. Un duplicado dentro del taller devuelve HTTP 409. Cada taller puede usar su propio código.
 
-Los importes y cantidades se envían como texto decimal no negativo, con punto decimal. `cost` y `salePrice` admiten hasta dos decimales, y `minimumStock` hasta tres. La API devuelve importes como texto con dos decimales y cantidades como texto decimal. `currentStock` empieza en cero y se reserva para Movimientos de stock. La consulta compara ambos valores en PostgreSQL en cada solicitud, e incluye el caso en que la existencia y el mínimo son cero.
+Los importes y cantidades se envían como texto decimal no negativo, con punto decimal. `cost` y `salePrice` admiten hasta dos decimales, y `minimumStock` hasta tres. La API devuelve importes como texto con dos decimales y cantidades como texto decimal. `currentStock` empieza en cero y se actualiza con los movimientos de stock. La consulta compara ambos valores en PostgreSQL en cada solicitud, e incluye el caso en que la existencia y el mínimo son cero.
 
 Dueño/Administrador y Recepción pueden dar de alta, consultar precios y cambiar el mínimo. Mecánico puede consultar el catálogo y el stock bajo. Sus respuestas omiten `cost` y `salePrice`. Todas las operaciones toman el taller de la sesión autenticada. El alta y el registro de los precios iniciales en la auditoría se guardan en una sola transacción.
 
 Aplicá la migración `202612110001_products` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar el catálogo.
+
+## API de movimientos de stock (TS-53)
+
+| Método y ruta                                     | Permiso                       | Cuerpo y resultado                                                                                                                            |
+| ------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/products/:productId/stock-entries`     | Dueño y Recepción             | `operationId`, `quantity` positiva y `reason` opcional.                                                                                       |
+| `POST /api/products/:productId/stock-adjustments` | Dueño                         | `operationId`, `quantity` con signo y distinta de cero, y `reason` obligatorio.                                                               |
+| `GET /api/products/:productId/movements`          | Dueño y Recepción             | Devuelve `{ items, nextCursor }` en orden descendente de fecha. Admite `limit` de 1 a 100 (50 por defecto) y `before` con el cursor anterior. |
+| `POST /api/work-orders/:id/items`                 | Roles que pueden operar la OT | Para consumir stock, enviá `operationId`, `type: "PART"`, `productId` y `quantity` positiva. Devuelve la línea de OT.                         |
+| `POST /api/work-orders/:id/items/:itemId/returns` | Roles que pueden operar la OT | `operationId`, `quantity` positiva y `reason` opcional. Devuelve el movimiento vinculado al consumo original.                                 |
+
+Las altas devuelven HTTP 201. Un reintento con el mismo `operationId` y los mismos datos devuelve HTTP 200 con el registro existente. Reutilizar el ID con otros datos devuelve HTTP 409 `OPERATION_ID_REUSED`. Usá UUID por operación y texto decimal de hasta tres decimales para cantidades de entradas, ajustes y devoluciones.
+
+Cada movimiento trae `id`, `productId`, `operationId`, `type` (`ENTRY`, `CONSUMPTION`, `ADJUSTMENT` o `RETURN`), `quantity` con signo, `balanceAfter`, `createdAt`, `user { id, name }`, `reason` y, cuando corresponden, `workOrder { id, number }`, `workOrderItemId` y `originalMovementId`.
+
+Un descuento que dejaría stock negativo devuelve HTTP 409 `INSUFFICIENT_STOCK`. Dueño puede autorizarlo enviando `negativeStockReason` al consumir o ajustar. El historial registra el motivo, el usuario y `negativeOverride: true` cuando se usó la excepción.
+
+Anular una línea y devolver stock son operaciones independientes. La devolución se puede registrar explícitamente para una línea activa o anulada, incluso después de cerrar la OT, con el alcance normal del rol sobre esa orden. Afecta el stock y agrega un movimiento compensatorio. Si la suma devuelta superaría la cantidad consumida, la API devuelve HTTP 409 `RETURN_EXCEEDS_CONSUMPTION`. Los repuestos libres mantienen su flujo de carga en la OT y la devolución requiere un consumo de catálogo.
+
+Aplicá la migración `202612110002_stock_movements` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
 
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 

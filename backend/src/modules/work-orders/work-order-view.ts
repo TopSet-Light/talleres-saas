@@ -49,12 +49,16 @@ export const workOrderDetails = {
       type: true,
       description: true,
       code: true,
+      productId: true,
       quantity: true,
       createdAt: true,
       voidedAt: true,
       voidReason: true,
       loadedBy: person,
       voidedBy: person,
+      stockMovements: {
+        select: { type: true, quantity: true, negativeStockReason: true },
+      },
     },
   },
   // TS-38. Fotos confirmadas de la orden; el archivo se pide por su ruta.
@@ -74,11 +78,21 @@ export const toPerson = (member: Person) =>
   member ? { id: member.userId, name: member.user.name } : null;
 
 export function toItem(item: WorkOrderRecord['items'][number]) {
-  const { loadedBy, voidedBy, quantity, ...rest } = item;
+  const { loadedBy, voidedBy, quantity, productId, stockMovements, ...rest } =
+    item;
+  const returnedQuantity = stockMovements
+    .filter(({ type }) => type === 'RETURN')
+    .reduce(
+      (total, movement) => total.plus(movement.quantity),
+      quantity.minus(quantity),
+    );
   // Cantidad como texto decimal exacto (hasta 3 decimales), sin pasar por float.
   return {
     ...rest,
     quantity: quantity.toString(),
+    ...(productId
+      ? { productId, returnedQuantity: returnedQuantity.toFixed() }
+      : {}),
     loadedBy: toPerson(loadedBy),
     voidedBy: toPerson(voidedBy),
   };

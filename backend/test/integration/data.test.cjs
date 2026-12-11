@@ -126,6 +126,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612100006_work_order_billing',
             '202612100007_payment_adjustments',
             '202612110001_products',
+            '202612110002_stock_movements',
           ],
         );
       },

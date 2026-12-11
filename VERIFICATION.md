@@ -527,3 +527,10 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Pasaron 145 pruebas de integración con PostgreSQL 17.11 descartable. La API de productos se verificó con dos talleres, búsqueda por código, nombre y categoría, alta simultánea con el mismo código, validación exacta de importes y cantidades, permisos y auditoría de precios.
 - La consulta de stock bajo se verificó por debajo, en el límite y por encima del mínimo. La prueba actualizó el mínimo vía HTTP y escribió la existencia directamente con Prisma para simular el saldo que actualizará la tarea de Movimientos de stock.
 - La migración `202612110001_products` se aplicó solo en las bases descartables de integración.
+
+## TS-53 · Movimientos de stock y consumos de OT · 11 de diciembre de 2026
+
+- Con Node 22.23.4 y pnpm 10.26.2 pasaron `pnpm build`, `pnpm test`, ESLint, Prettier y `git diff --check`. Pasaron 136 pruebas de frontend y 34 de backend.
+- Pasaron 151 pruebas de integración con PostgreSQL 17.11 descartable. Las pruebas de TS-53 cubren permisos, aislamiento entre talleres, entradas y ajustes con reintentos, stock bajo después de un movimiento, consumos concurrentes de dos OT, reintentos simultáneos de una línea y autorización de stock negativo.
+- Un error forzado en la inserción del movimiento verificó que PostgreSQL revierte la existencia, la línea y la asignación del mecánico. También se verificó el historial paginado y que dos devoluciones concurrentes no superen la salida original, incluso después de anular la línea y cerrar la OT.
+- La migración `202612110002_stock_movements` se aplicó solo en las bases descartables de integración.
