@@ -41,6 +41,38 @@ export type WorkOrderItem = WorkOrderItemInput & {
   loadedBy: Person | null;
 };
 
+export type WorkOrderPaymentMethod = 'CASH' | 'TRANSFER';
+
+export type WorkOrderPaymentInput = {
+  operationId: string;
+  method: WorkOrderPaymentMethod;
+  amount: string;
+};
+
+export type SettlementPrice = { workOrderItemId: string; unitPrice: string };
+
+export type WorkOrderBilling = {
+  workOrderId: string;
+  currency: 'ARS';
+  canSettle: boolean;
+  canRegisterPayment: boolean;
+  totalPaid: string;
+  balance: string | null;
+  credit: string;
+  settlement: {
+    id: string;
+    number: string;
+    total: string;
+    createdAt: string;
+    items: (WorkOrderItemInput & SettlementPrice & { amount: string })[];
+  } | null;
+  payments: (WorkOrderPaymentInput & {
+    id: string;
+    type: 'ADVANCE' | 'PAYMENT';
+    createdAt: string;
+  })[];
+};
+
 export type WorkOrderReception = {
   estimatedDeliveryAt: string | null;
   fuelLevel: 'EMPTY' | 'QUARTER' | 'HALF' | 'THREE_QUARTERS' | 'FULL' | null;
@@ -125,6 +157,30 @@ export function createWorkOrder(body: WorkOrderIntake) {
 
 export function getWorkOrder(id: string) {
   return request<WorkOrderDetail>(resource(id));
+}
+
+export function getWorkOrderBilling(id: string) {
+  return request<WorkOrderBilling>(`${resource(id)}/billing`);
+}
+
+export function createWorkOrderSettlement(
+  id: string,
+  items: SettlementPrice[],
+) {
+  return request<WorkOrderBilling>(`${resource(id)}/settlement`, {
+    method: 'POST',
+    body: { items },
+  });
+}
+
+export function registerWorkOrderPayment(
+  id: string,
+  body: WorkOrderPaymentInput,
+) {
+  return request<WorkOrderBilling>(`${resource(id)}/payments`, {
+    method: 'POST',
+    body,
+  });
 }
 
 export function listWorkOrders(query: string) {

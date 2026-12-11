@@ -32,7 +32,7 @@ TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT rea
 - Liquidar el trabajo realizado, registrar anticipos y cobros, y consultar el saldo pendiente.
 - Controlar repuestos mediante entradas, consumos vinculados a órdenes y ajustes de stock.
 
-La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros. Los comprobantes internos quedan para una entrega posterior.
+La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros, y TS-48 agrega el flujo en la ficha de la orden. Los comprobantes internos quedan para una entrega posterior.
 
 ## Tecnologías y decisiones
 
@@ -831,6 +831,10 @@ Las rutas resuelven el taller desde la sesión. Dueño y Recepción pueden consu
 - `POST /api/work-orders/:id/payments` recibe `operationId` (UUID), `method` (`CASH` o `TRANSFER`) y `amount` como texto decimal positivo. Antes de liquidar registra un `ADVANCE`. Después registra un `PAYMENT` y rechaza importes mayores al saldo. El cliente debe conservar el mismo `operationId` para reintentar una carga. Reutilizarlo con importe o medio distinto devuelve 409. Una orden cancelada conserva sus movimientos registrados.
 
 Ambos `POST` devuelven HTTP 201 y el mismo resumen que el `GET`, con `workOrderId`, `currency`, `canSettle`, `canRegisterPayment`, `settlement`, `totalPaid`, `balance`, `credit` y `payments`. Cada movimiento incluye fecha, importe, medio, tipo y autor. Los importes se envían como texto decimal con punto y hasta dos decimales. La respuesta usa dos decimales para dinero. La API redondea cada línea de la liquidación a centavos antes de sumar. Antes de liquidar, `balance` es `null`. Después, los anticipos reducen el saldo y, si superan el total, la diferencia queda en `credit`. El estado operativo de la OT es independiente de los movimientos.
+
+### Liquidación y cobros en la ficha (TS-48)
+
+En la ficha de una orden, Dueño y Recepción pueden abrir **Liquidación y cobros**. Ahí pueden registrar un anticipo, indicar los precios unitarios definitivos de los ítems activos cuando la OT esté habilitada, y registrar cobros parciales mientras quede saldo. La ficha muestra el número y detalle confirmados, el saldo, el historial de cobros y, por separado, el estado operativo. Si falla un guardado, conserva lo ingresado. Un reintento de cobro con el mismo importe y medio reutiliza su identificador de operación mientras se mantiene abierta la ficha.
 
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 

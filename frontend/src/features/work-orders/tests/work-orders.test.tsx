@@ -7,7 +7,12 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
-import type { WorkOrder, WorkOrderDetail } from '../api/work-orders';
+import type {
+  WorkOrder,
+  WorkOrderBilling,
+  WorkOrderDetail,
+  WorkOrderPaymentInput,
+} from '../api/work-orders';
 
 const customer = {
   id: 'client',
@@ -94,6 +99,272 @@ const detail: WorkOrderDetail = {
 };
 const boardRoute =
   'GET /api/work-orders?status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY%2CDELIVERED%2CCANCELLED&limit=500';
+
+const emptyBilling: WorkOrderBilling = {
+  workOrderId: available.id,
+  currency: 'ARS',
+  canSettle: false,
+  canRegisterPayment: true,
+  totalPaid: '0.00',
+  balance: null,
+  credit: '0.00',
+  settlement: null,
+  payments: [],
+};
+const billingSession = {
+  ...session,
+  permissions: [...session.permissions, 'pricing.manage', 'payments.register'],
+};
+
+async function openBilling() {
+  const sections = await screen.findByRole('navigation', {
+    name: 'Secciones de la orden',
+  });
+  fireEvent.click(
+    within(sections).getByRole('button', { name: 'Liquidación y cobros' }),
+  );
+}
+
+it('records an advance, reuses its operation ID on retry and preserves the operating status', async () => {
+  let listAttempts = 0;
+  let saves = 0;
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, billingSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/billing': () =>
+      ++listAttempts === 1
+        ? json(503, { message: 'Servicio temporalmente no disponible.' })
+        : json(200, emptyBilling),
+    'POST /api/work-orders/order/payments': async (input) => {
+      if (++saves === 1)
+        return json(503, { message: 'No se confirmó el anticipo.' });
+      await waiting;
+      return json(201, {
+        ...emptyBilling,
+        totalPaid: '100000.00',
+        payments: [
+          {
+            ...(input as WorkOrderPaymentInput),
+            id: 'advance',
+            type: 'ADVANCE',
+            createdAt: '2026-12-10T15:10:00Z',
+          },
+        ],
+      });
+    },
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Servicio temporalmente no disponible.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(
+    await screen.findByText('Todavía no hay movimientos registrados.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Generar liquidación' }),
+  ).not.toBeInTheDocument();
+  const amount = screen.getByRole('textbox', { name: 'Importe (ARS)' });
+  const method = screen.getByRole('combobox', { name: 'Medio de pago' });
+  fireEvent.change(amount, { target: { value: '100000,00' } });
+  fireEvent.change(method, { target: { value: 'TRANSFER' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar anticipo' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No se confirmó el anticipo.',
+  );
+  expect(amount).toHaveValue('100000,00');
+  expect(method).toHaveValue('TRANSFER');
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar anticipo' }));
+  const saving = screen.getByRole('button', { name: 'Guardando…' });
+  expect(saving).toBeDisabled();
+  fireEvent.submit(saving.closest('form')!);
+  expect(calls(mock, 'POST /api/work-orders/order/payments')).toHaveLength(2);
+  expect(calls(mock, 'POST /api/work-orders/order/payments')[1]).toEqual(
+    calls(mock, 'POST /api/work-orders/order/payments')[0],
+  );
+  expect(calls(mock, 'POST /api/work-orders/order/payments')[0]).toMatchObject({
+    amount: '100000.00',
+    method: 'TRANSFER',
+  });
+  finish();
+  await screen.findByText('Movimiento registrado.');
+  const history = within(
+    screen.getByRole('region', { name: 'Historial de cobros' }),
+  );
+  expect(history.getByText('Anticipo · $ 100.000,00')).toBeInTheDocument();
+  expect(history.getByText(/Transferencia/)).toHaveTextContent('Transferencia');
+  expect(history.getByText(/10\/12\/26.*12:10/)).toHaveAttribute(
+    'datetime',
+    '2026-12-10T15:10:00Z',
+  );
+  expect(screen.getByText('Ingresado')).toBeVisible();
+  expect(amount).toHaveValue('');
+});
+
+it('generates a settlement using active order items and renders the server balance after a partial payment', async () => {
+  const labor = {
+    id: 'labor',
+    type: 'SERVICE',
+    description: 'Cambio de pastillas',
+    code: null,
+    quantity: '1',
+    voidedAt: null,
+    voidReason: null,
+    loadedBy: null,
+  } as const;
+  const part = {
+    ...labor,
+    id: 'part',
+    type: 'PART',
+    description: 'Pastillas',
+    quantity: '2',
+  } as const;
+  const voided = {
+    ...part,
+    id: 'voided',
+    description: 'Ítem anulado',
+    voidedAt: '2026-12-10T15:10:00Z',
+  };
+  const before = { ...emptyBilling, canSettle: true, totalPaid: '100000.00' };
+  const settled: WorkOrderBilling = {
+    ...before,
+    canSettle: false,
+    balance: '150000.00',
+    settlement: {
+      id: 'settlement',
+      number: 'LIQ-0001',
+      total: '250000.00',
+      createdAt: '2026-12-10T15:10:00Z',
+      items: [
+        {
+          ...labor,
+          workOrderItemId: labor.id,
+          unitPrice: '150000.00',
+          amount: '150000.00',
+        },
+        {
+          ...part,
+          workOrderItemId: part.id,
+          unitPrice: '50000.00',
+          amount: '100000.00',
+        },
+      ],
+    },
+  };
+  let attempts = 0;
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, billingSession),
+    'GET /api/work-orders/order': () =>
+      json(200, {
+        ...detail,
+        status: 'READY_FOR_DELIVERY',
+        items: [labor, part, voided],
+      }),
+    'GET /api/work-orders/order/billing': () => json(200, before),
+    'POST /api/work-orders/order/settlement': () =>
+      ++attempts === 1
+        ? json(409, { message: 'No se pudo confirmar la liquidación.' })
+        : json(201, settled),
+    'POST /api/work-orders/order/payments': (input) =>
+      json(201, {
+        ...settled,
+        totalPaid: '150000.01',
+        balance: '99999.99',
+        payments: [
+          {
+            ...(input as WorkOrderPaymentInput),
+            id: 'partial',
+            type: 'PAYMENT',
+            createdAt: '2026-12-10T16:15:00Z',
+          },
+        ],
+      }),
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Generar liquidación' }),
+  );
+  const price = screen.getByRole('textbox', {
+    name: 'Precio unitario de Cambio de pastillas',
+  });
+  expect(
+    screen.queryByRole('textbox', { name: 'Precio unitario de Ítem anulado' }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(price, { target: { value: '150000' } });
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Precio unitario de Pastillas' }),
+    { target: { value: '50000' } },
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar liquidación' }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No se pudo confirmar la liquidación.',
+  );
+  expect(price).toHaveValue('150000');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar liquidación' }),
+  );
+  expect(
+    await screen.findByRole('heading', { name: 'Liquidación LIQ-0001' }),
+  ).toBeVisible();
+  expect(calls(mock, 'POST /api/work-orders/order/settlement')[1]).toEqual({
+    items: [
+      { workOrderItemId: 'labor', unitPrice: '150000.00' },
+      { workOrderItemId: 'part', unitPrice: '50000.00' },
+    ],
+  });
+  const summary = within(
+    screen.getByRole('region', { name: 'Liquidación LIQ-0001' }),
+  );
+  expect(
+    summary.getByText('Total liquidado').nextElementSibling,
+  ).toHaveTextContent('$ 250.000,00');
+  expect(
+    summary.getByText('Saldo pendiente').nextElementSibling,
+  ).toHaveTextContent('$ 150.000,00');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Importe (ARS)' }), {
+    target: { value: '50000,01' },
+  });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'CASH' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cobro' }));
+  expect(await screen.findByText('Cobro · $ 50.000,01')).toBeVisible();
+  expect(
+    summary.getByText('Saldo pendiente').nextElementSibling,
+  ).toHaveTextContent('$ 99.999,99');
+  expect(screen.getByText('Listo para entregar')).toBeVisible();
+});
+
+it('does not expose billing or request financial data without the pricing permission', async () => {
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        role: 'MECHANIC',
+        permissions: ['workOrders.read'],
+      }),
+    'GET /api/work-orders/order': () => json(200, detail),
+  });
+  renderAt('/ordenes/order');
+  const sections = await screen.findByRole('navigation', {
+    name: 'Secciones de la orden',
+  });
+  expect(
+    within(sections).queryByRole('button', { name: 'Liquidación y cobros' }),
+  ).not.toBeInTheDocument();
+  expect(calls(mock, 'GET /api/work-orders/order/billing')).toHaveLength(0);
+});
 
 it('crea la orden en un modal, conserva el borrador ante un error y refresca la vista actual', async () => {
   let hasOrder = false;
