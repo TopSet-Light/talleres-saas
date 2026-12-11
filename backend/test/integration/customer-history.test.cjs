@@ -60,8 +60,8 @@ test('TS-28 · Historial, archivo y duplicados con dos talleres', async (t) => {
 
       const history = {
         customerId: created.body.id,
-        workOrders: { status: 'unavailable' },
-        estimates: { status: 'unavailable' },
+        workOrders: { status: 'available', items: [] },
+        estimates: { status: 'available', items: [] },
         payments: { status: 'unavailable' },
       };
       const before = await a.get(`${route}/history`);
@@ -86,7 +86,11 @@ test('TS-28 · Historial, archivo y duplicados con dos talleres', async (t) => {
         assert.deepEqual(response.body, archived);
       }
       assert.deepEqual((await a.get(route)).body, archived);
-      assert.deepEqual((await mechanic.get(`${route}/history`)).body, history);
+      // El Mecánico no consulta presupuestos: la categoría figura como restringida.
+      assert.deepEqual((await mechanic.get(`${route}/history`)).body, {
+        ...history,
+        estimates: { status: 'restricted' },
+      });
       assert.deepEqual(
         (await mechanic.get(`${route}/vehicles`)).body,
         beforeVehicles.body,

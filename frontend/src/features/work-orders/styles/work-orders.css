@@ -158,16 +158,6 @@ fieldset.work-order-main {
   line-height: 16px;
   text-transform: uppercase;
 }
-.work-order-status {
-  width: fit-content;
-  background: #dbeafe;
-  color: #1e40af;
-  border-radius: 999px;
-  padding: 4px 9px;
-  font-weight: 600;
-  font-size: 11px;
-  line-height: 16px;
-}
 .work-order-status-heading {
   display: grid;
   gap: 8px;
@@ -227,32 +217,6 @@ fieldset.work-order-main {
   background: var(--taller-primary);
   border-color: var(--taller-primary);
 }
-.work-order-status:is(
-  [data-status='IN_DIAGNOSIS'],
-  [data-status='IN_TESTING']
-) {
-  background: #ede9fe;
-  color: #5b21b6;
-}
-
-.work-order-status[data-status='AWAITING_APPROVAL'] {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.work-order-status:is(
-  [data-status='READY_FOR_DELIVERY'],
-  [data-status='DELIVERED']
-) {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.work-order-status[data-status='CANCELLED'] {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
 .work-order-board-tools,
 .work-order-detail-tools,
 .work-order-columns,
@@ -341,6 +305,26 @@ fieldset.work-order-main {
 
 .work-order-table tbody tr:last-child > * {
   border-bottom: 0;
+}
+
+/* HIS-05 · Fecha de ingreso y mecánico se combinan con el estado. */
+.work-order-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.work-order-filters .field-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.work-order-clear-filters {
+  justify-self: start;
 }
 
 @media (max-width: 899px) {
@@ -612,6 +596,12 @@ fieldset.work-order-main {
   }
   .work-order-board-tools .work-order-board-search {
     margin-left: auto;
+  }
+  .work-order-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    flex-basis: 100%;
   }
   .work-order-board-status.work-order-desktop {
     display: grid;

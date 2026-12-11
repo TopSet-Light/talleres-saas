@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
+import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
 import { Modal } from '../../../shared/ui/Modal';
@@ -35,6 +36,8 @@ export function VehiclesPage() {
     listCustomers,
     '',
   );
+
+  const searchText = useSearchDraft(query, (text) => setFilter('q', text));
 
   useEffect(() => {
     if (hash === '#buscar-vehiculos') input.current?.focus();
@@ -96,8 +99,9 @@ export function VehiclesPage() {
             type="search"
             placeholder="Buscar patente o VIN"
             maxLength={160}
-            value={query}
-            onChange={(event) => setFilter('q', event.target.value)}
+            value={searchText.value}
+            autoComplete="off"
+            onChange={(event) => searchText.onChange(event.target.value)}
           />
         </label>
         <select

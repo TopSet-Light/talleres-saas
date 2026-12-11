@@ -35,3 +35,20 @@ test('CLI-05: historial con operaciones, historial vacío y módulo no disponibl
     payments: { status: 'unavailable' },
   });
 });
+
+test('HIS-02: una categoría que el rol no puede leer figura como restringida', async () => {
+  const access = { workshopId: 'taller-a', role: 'MECHANIC' };
+  const prisma = {
+    customer: { findUnique: async () => ({ id: 'cliente-a' }) },
+  };
+  const service = new CustomersService(prisma, {
+    workOrders: async () => [],
+    estimates: async () => null,
+  });
+  assert.deepEqual(await service.getHistory(access, 'cliente-a'), {
+    customerId: 'cliente-a',
+    workOrders: { status: 'available', items: [] },
+    estimates: { status: 'restricted' },
+    payments: { status: 'unavailable' },
+  });
+});

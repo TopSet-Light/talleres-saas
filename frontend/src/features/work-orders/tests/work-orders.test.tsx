@@ -587,6 +587,16 @@ it('cancela con confirmación y motivo, y actualiza la ficha, el historial y el 
   expect(
     await screen.findByText('El cliente retiró el vehículo.'),
   ).toBeVisible();
+  // HIS-03 · Cada cambio muestra la transición, la fecha y el autor.
+  const change = (
+    await screen.findByText('El cliente retiró el vehículo.')
+  ).closest('li') as HTMLElement;
+  expect(within(change).getByText('Ingresado → Cancelado')).toBeVisible();
+  expect(within(change).getByText(/Dueña Norte/)).toBeVisible();
+  expect(within(change).getByRole('time')).toHaveAttribute(
+    'datetime',
+    detail.createdAt,
+  );
   fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
   const cancelled = await screen.findByRole('region', { name: 'Cancelado' });
   expect(
@@ -1136,4 +1146,74 @@ it('permite consultar la ficha por enlace directo al mecánico y restringe el al
     ).toBeVisible(),
   );
   expect(calls(fetchMock, 'POST /api/work-orders')).toHaveLength(0);
+});
+
+it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista sin filtros', async () => {
+  const mechanic = { id: 'm1', name: 'Mecánico Uno' };
+  const filtered =
+    'GET /api/work-orders?status=IN_REPAIR&receivedFrom=2026-12-01&receivedTo=2026-12-09&mechanicId=m1&limit=500';
+  const inverted =
+    'GET /api/work-orders?status=IN_REPAIR&mechanicId=m1&limit=500';
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/mechanics': () => json(200, [mechanic]),
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...detail, customer, vehicle }],
+        truncated: false,
+      }),
+    [filtered]: () => json(200, { items: [], truncated: false }),
+    [inverted]: () => json(200, { items: [], truncated: false }),
+  });
+  renderAt('/ordenes');
+  await screen.findByRole('link', { name: /OT-0042/ });
+  expect(screen.queryByRole('button', { name: 'Quitar filtros' })).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Filtrar por estado'), {
+    target: { value: 'IN_REPAIR' },
+  });
+  fireEvent.change(screen.getByLabelText('Ingreso desde'), {
+    target: { value: '2026-12-01' },
+  });
+  fireEvent.change(screen.getByLabelText('Ingreso hasta'), {
+    target: { value: '2026-12-09' },
+  });
+  await screen.findByRole('option', { name: 'Mecánico Uno' });
+  fireEvent.change(screen.getByLabelText('Mecánico'), {
+    target: { value: 'm1' },
+  });
+  await waitFor(() => expect(calls(fetchMock, filtered)).toHaveLength(1));
+  expect(await screen.findByText('Sin órdenes')).toBeVisible();
+
+  // Un rango invertido se informa y no se envía a la API.
+  fireEvent.change(screen.getByLabelText('Ingreso desde'), {
+    target: { value: '2026-12-10' },
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'La fecha final no puede ser anterior a la inicial.',
+  );
+  await waitFor(() => expect(calls(fetchMock, inverted)).toHaveLength(1));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+  expect(await screen.findByRole('link', { name: /OT-0042/ })).toBeVisible();
+  expect(screen.getByLabelText('Ingreso desde')).toHaveValue('');
+  expect(screen.getByLabelText('Mecánico')).toHaveValue('');
+  expect(screen.getByLabelText('Filtrar por estado')).toHaveValue('Todas');
+});
+
+it('HIS-05 · el Mecánico filtra por fecha sin el selector de mecánicos', async () => {
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        role: 'MECHANIC',
+        permissions: ['customers.read', 'workOrders.read'],
+      }),
+    [boardRoute]: () => json(200, { items: [], truncated: false }),
+  });
+  renderAt('/ordenes');
+  expect(await screen.findByLabelText('Ingreso desde')).toBeVisible();
+  expect(screen.queryByLabelText('Mecánico')).toBeNull();
 });

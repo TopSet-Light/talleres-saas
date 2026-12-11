@@ -18,6 +18,10 @@ import { SettlementsModule } from './modules/settlements/settlements.module';
 import { EmployeesController } from './modules/users/employees.controller';
 import { InvitationsController } from './modules/users/invitations.controller';
 import { UsersModule } from './modules/users/users.module';
+import { AuditController } from './modules/audit/audit.controller';
+import { AuditModule } from './modules/audit/audit.module';
+import { SearchController } from './modules/search/search.controller';
+import { SearchModule } from './modules/search/search.module';
 import { VehiclesController } from './modules/vehicles/vehicles.controller';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 import { WorkOrdersController } from './modules/work-orders/work-orders.controller';
@@ -46,6 +50,8 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
     WorkshopSettingsModule,
     EstimatesModule,
     SettlementsModule,
+    SearchModule,
+    AuditModule,
   ],
   providers: [{ provide: APP_PIPE, useFactory: createValidationPipe }],
 })
@@ -63,6 +69,8 @@ export class AppModule implements NestModule {
         WorkshopSettingsController,
         EstimatesController,
         SettlementsController,
+        SearchController,
+        AuditController,
       );
   }
 }

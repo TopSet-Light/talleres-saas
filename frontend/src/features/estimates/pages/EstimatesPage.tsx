@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
+import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { listEstimates, type EstimateSummary } from '../api/estimates';
 import {
   EstimateError,
@@ -83,6 +84,8 @@ export function EstimatesPage() {
     setParams(next, { replace: true });
   }
 
+  const searchText = useSearchDraft(search, (text) => filter('q', text));
+
   return (
     <EstimateLayout
       title="Presupuestos"
@@ -102,8 +105,9 @@ export function EstimatesPage() {
             type="search"
             aria-label="Buscar presupuestos"
             placeholder="Buscar número, contacto o patente"
-            value={search}
-            onChange={(event) => filter('q', event.target.value)}
+            value={searchText.value}
+            autoComplete="off"
+            onChange={(event) => searchText.onChange(event.target.value)}
           />
         </div>
         <div className="estimate-actions">

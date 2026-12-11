@@ -499,9 +499,10 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
     'VEH-04 y VEH-05 · historial, cliente de la OT y rollback de una escritura real',
     async () => {
       const access = { workshopId, role: 'OWNER' };
+      // TS-59 conecta el lector real de OT: sin órdenes, el historial está disponible y vacío.
       assert.deepEqual((await mechanic.get(`${route}/history`)).body, {
         vehicleId,
-        workOrders: { status: 'unavailable' },
+        workOrders: { status: 'available', items: [] },
       });
       // Tabla de pruebas que representa la persistencia que conectará EP-04.
       await prisma.$executeRaw`

@@ -35,6 +35,7 @@ import {
 import { IntakePage } from '../features/work-orders/pages/IntakePage';
 import { WorkOrderPage } from '../features/work-orders/pages/WorkOrderPage';
 import { WorkOrdersBoardPage } from '../features/work-orders/pages/WorkOrdersBoardPage';
+import { SearchPage } from '../features/search/pages/SearchPage';
 
 import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
 import { EstimateEditorPage } from '../features/estimates/pages/EstimateEditorPage';
@@ -140,6 +141,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSession permission="workOrders.open">
             <IntakePage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'buscar',
+        element: (
+          <RequireSession permission="workOrders.read">
+            <SearchPage />
           </RequireSession>
         ),
       },

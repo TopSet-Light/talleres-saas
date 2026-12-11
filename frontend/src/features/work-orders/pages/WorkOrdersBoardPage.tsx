@@ -20,6 +20,12 @@ import {
   WorkOrderStatusBadge,
 } from '../components/WorkOrderHeader';
 import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
+import {
+  filterParams,
+  noFilters,
+  WorkOrderFilters,
+  type WorkOrderFilterValues,
+} from '../components/WorkOrderFilters';
 import { Modal } from '../../../shared/ui/Modal';
 import { IntakeForm } from './IntakePage';
 import { WorkOrderMutationError } from '../components/WorkOrderMutationError';
@@ -53,11 +59,14 @@ export function WorkOrdersBoardPage() {
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedWorkOrder>();
+  const [extra, setExtra] = useState<WorkOrderFilterValues>(noFilters);
+  const filtered = filter !== 'Todas' || Object.values(extra).some(Boolean);
   const visible =
     filters.find((item) => item.label === filter)?.statuses ??
     statuses.filter((status) => status === filter);
   const query = new URLSearchParams({
     status: visible.join(','),
+    ...filterParams(extra),
     limit: '500',
   }).toString();
   const { result, retry } = useQuery(listWorkOrders, query);
@@ -115,6 +124,7 @@ export function WorkOrdersBoardPage() {
             <span className="visually-hidden">Buscar órdenes</span>
             <input
               type="search"
+              autoComplete="off"
               placeholder="Buscar patente, cliente u OT"
               value={search}
               onChange={(event) => setSearch(event.currentTarget.value)}
@@ -153,6 +163,27 @@ export function WorkOrdersBoardPage() {
               </button>
             ))}
           </div>
+          <WorkOrderFilters
+            values={extra}
+            onChange={setExtra}
+            canFilterMechanic={
+              me?.permissions.includes('workOrders.assign') ?? false
+            }
+            disabled={busy}
+          />
+          {filtered && (
+            <button
+              type="button"
+              className="secondary work-order-clear-filters"
+              disabled={busy}
+              onClick={() => {
+                setFilter('Todas');
+                setExtra(noFilters);
+              }}
+            >
+              Quitar filtros
+            </button>
+          )}
         </div>
         {result.status === 'loading' && <output>Cargando órdenes…</output>}
         {result.status === 'error' && (

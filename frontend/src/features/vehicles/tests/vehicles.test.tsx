@@ -586,6 +586,8 @@ describe('TS-31 · Vehículos', () => {
                 items: [
                   {
                     id: 'orden-a',
+                    number: 'OT-0042',
+                    status: 'DELIVERED',
                     customerId: previous.id,
                     receivedAt: '2026-11-06T14:30:00.000Z',
                     mileage: 65000,
@@ -608,7 +610,12 @@ describe('TS-31 · Vehículos', () => {
     fireEvent.click(
       within(history).getByRole('button', { name: 'Reintentar' }),
     );
-    expect(await within(history).findByText('Orden orden-a')).toBeVisible();
+    // HIS-02 · Número visible, estado y enlace a la ficha de la OT.
+    expect(
+      await within(history).findByRole('link', { name: 'OT-0042' }),
+    ).toHaveAttribute('href', '/ordenes/orden-a');
+    expect(within(history).getByText('Entregado')).toBeVisible();
+    expect(within(history).getByText(/65\.000 km/)).toBeVisible();
     expect(
       await within(history).findByText(
         /Cliente registrado: Titular de la reparación/,
@@ -621,6 +628,25 @@ describe('TS-31 · Vehículos', () => {
     expect(
       screen.getByRole('link', { name: 'Volver al cliente' }),
     ).toHaveAttribute('href', `/clientes/${customer.id}?q=prueba#vehiculos`);
+  });
+
+  it('HIS-02 · distingue un historial vacío de uno con error', async () => {
+    mockApi({
+      ...session,
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () =>
+        json(200, { workOrders: { status: 'available', items: [] } }),
+    });
+    renderAt(`/vehiculos/${vehicle.id}`);
+    const history = await screen.findByRole('region', {
+      name: 'Historial de reparaciones',
+    });
+    expect(
+      await within(history).findByText(
+        'Este vehículo todavía no tiene reparaciones registradas.',
+      ),
+    ).toBeVisible();
+    expect(within(history).queryByRole('alert')).toBeNull();
   });
 
   it('permite la lectura y protege las rutas de edición e ingreso', async () => {

@@ -15,6 +15,8 @@ import { VehicleNotes } from '../components/VehicleNotes';
 import { VehicleOwnership } from '../components/VehicleOwnership';
 import { VehiclePhotos } from '../components/VehiclePhotos';
 import { vehicleMileage, vehicleName, vehiclePlate } from '../lib/format';
+import { orderPath } from '../../work-orders/api/work-orders';
+import { WorkOrderStatusBadge } from '../../work-orders/components/WorkOrderHeader';
 
 const repairDate = new Intl.DateTimeFormat('es-AR', {
   day: '2-digit',
@@ -188,13 +190,18 @@ function RepairList({ items }: Readonly<{ items: VehicleRepair[] }>) {
       <ul className="vehicle-repairs">
         {items.map((repair) => (
           <li key={repair.id}>
-            <strong>Orden {repair.id}</strong>
+            <Link to={orderPath(repair.id)}>
+              <strong>{repair.number}</strong>
+            </Link>
+            <WorkOrderStatusBadge status={repair.status} />
             <p className="vehicle-caption">
               <time dateTime={repair.receivedAt}>
                 {repairDate.format(new Date(repair.receivedAt))}
               </time>
+              {' · '}
+              {vehicleMileage(repair.mileage)}
               {' · Cliente registrado: '}
-              {names.get(repair.customerId) ?? repair.customerId}
+              {names.get(repair.customerId) ?? 'Cliente no disponible'}
             </p>
           </li>
         ))}

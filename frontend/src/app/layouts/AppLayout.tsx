@@ -38,6 +38,7 @@ function Header({
   const orders = /^\/ordenes(?:\/|$)|^\/vehiculos\/[^/]+\/ingreso\/?$/.test(
     pathname,
   );
+  const searching = /^\/buscar\/?$/.test(pathname);
   const [accountOpen, setAccountOpen] = useState(false);
   const me = state.status === 'authenticated' ? state.me : null;
 
@@ -163,15 +164,22 @@ function Header({
               Órdenes
             </button>
           )}
-          <button type="button" disabled>
-            <MenuIcon className="mobile-nav-icon" name="search" />
-            Buscar
-          </button>
+          {me.permissions.includes('workOrders.read') ? (
+            <NavLink to="/buscar">
+              <MenuIcon className="mobile-nav-icon" name="search" />
+              Buscar
+            </NavLink>
+          ) : (
+            <button type="button" disabled>
+              <MenuIcon className="mobile-nav-icon" name="search" />
+              Buscar
+            </button>
+          )}
           <NavLink
             to="/mas"
             end
             className={
-              showAccount || (customers && !orders)
+              showAccount || (customers && !orders && !searching)
                 ? 'account-nav-active'
                 : undefined
             }
@@ -228,7 +236,9 @@ function LayoutContent() {
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
   const customers =
-    /^\/(clientes|vehiculos|ordenes|presupuestos)(?:\/|$)/i.test(pathname);
+    /^\/(clientes|vehiculos|ordenes|presupuestos|buscar)(?:\/|$)/i.test(
+      pathname,
+    );
   const home =
     customers ||
     showAccount ||

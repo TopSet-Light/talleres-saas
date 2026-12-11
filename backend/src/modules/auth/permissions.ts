@@ -26,6 +26,8 @@ export const PERMISSIONS = {
   'pricing.manage': ['OWNER', 'RECEPTION'],
   'estimates.manage': ['OWNER', 'RECEPTION'],
   'payments.register': ['OWNER', 'RECEPTION'],
+  // HIS-04 · Consulta de cambios de precios y cobros (Administración → Auditoría).
+  'audit.read': ['OWNER'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

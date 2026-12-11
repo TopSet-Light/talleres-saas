@@ -133,6 +133,7 @@ model Membership {
   estimateVersions     EstimateVersion[]
   settlements          Settlement[]
   registeredPayments   WorkOrderPayment[]
+  auditEvents          AuditEvent[]
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -274,22 +275,22 @@ model WorkOrderStatusChange {
 // OT-08. Servicios y repuestos usados; sin precios (se liquidan en otro módulo).
 // operationId hace idempotente la carga: un reintento no duplica la línea.
 model WorkOrderItem {
-  id          String            @id @default(uuid()) @db.Uuid
-  workshopId  String            @map("taller_id") @db.Uuid
-  workOrderId String            @map("orden_id") @db.Uuid
-  operationId String            @map("operacion_id") @db.Uuid
-  type        WorkOrderItemType @map("tipo")
-  description String            @map("descripcion") @db.VarChar(300)
-  code        String?           @map("codigo") @db.VarChar(60)
-  quantity    Decimal           @map("cantidad") @db.Decimal(12, 3)
-  loadedById  String            @map("cargado_por_id") @db.Uuid
-  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  voidedAt    DateTime?         @map("anulado_at") @db.Timestamptz(3)
-  voidedById  String?           @map("anulado_por_id") @db.Uuid
-  voidReason  String?           @map("motivo_anulacion") @db.VarChar(500)
-  workOrder   WorkOrder         @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  loadedBy    Membership        @relation("WorkOrderItemLoadedBy", fields: [workshopId, loadedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
-  voidedBy    Membership?       @relation("WorkOrderItemVoidedBy", fields: [workshopId, voidedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  id             String            @id @default(uuid()) @db.Uuid
+  workshopId     String            @map("taller_id") @db.Uuid
+  workOrderId    String            @map("orden_id") @db.Uuid
+  operationId    String            @map("operacion_id") @db.Uuid
+  type           WorkOrderItemType @map("tipo")
+  description    String            @map("descripcion") @db.VarChar(300)
+  code           String?           @map("codigo") @db.VarChar(60)
+  quantity       Decimal           @map("cantidad") @db.Decimal(12, 3)
+  loadedById     String            @map("cargado_por_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  voidedAt       DateTime?         @map("anulado_at") @db.Timestamptz(3)
+  voidedById     String?           @map("anulado_por_id") @db.Uuid
+  voidReason     String?           @map("motivo_anulacion") @db.VarChar(500)
+  workOrder      WorkOrder         @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  loadedBy       Membership        @relation("WorkOrderItemLoadedBy", fields: [workshopId, loadedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy       Membership?       @relation("WorkOrderItemVoidedBy", fields: [workshopId, voidedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   settlementItem SettlementItem?
 
   @@unique([workshopId, operationId])
@@ -675,4 +676,25 @@ model EstimateVersion {
 
   @@unique([workshopId, estimateId, version])
   @@map("version_presupuesto")
+}
+
+// HIS-04 / TEC-13 · Auditoría de operaciones sensibles (cambios de precios y cobros).
+// Solo se agrega: un trigger impide modificar o borrar filas. El módulo que audita guarda el
+// evento en la misma transacción que el cambio, así una operación fallida no deja evento.
+model AuditEvent {
+  id         String     @id @default(uuid()) @db.Uuid
+  workshopId String     @map("taller_id") @db.Uuid
+  userId     String     @map("usuario_id") @db.Uuid
+  action     String     @map("accion") @db.VarChar(60)
+  entityType String     @map("entidad") @db.VarChar(40)
+  entityId   String     @map("entidad_id") @db.Uuid
+  // Número visible del registro afectado al momento del evento, por ejemplo LIQ-0028.
+  reference  String?    @map("referencia") @db.VarChar(60)
+  changes    Json       @map("cambios")
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  user       Membership @relation(fields: [workshopId, userId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([workshopId, createdAt, id])
+  @@index([workshopId, entityType, entityId, createdAt])
+  @@map("evento_auditoria")
 }

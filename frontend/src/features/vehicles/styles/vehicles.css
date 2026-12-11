@@ -251,6 +251,19 @@
   overflow-wrap: anywhere;
 }
 
+/* HIS-02 · Número de la OT, enlace a su ficha y estado actual. */
+.vehicle-repairs li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.vehicle-repairs li > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .workspace-layout .vehicle-history {
   margin: 0;
   padding: 0;
@@ -417,6 +430,11 @@
   .vehicle-result-link a,
   .vehicle-card-link {
     font-size: 13px;
+  }
+
+  /* La patente abre la ficha con su historial: se ve como enlace. */
+  .vehicle-result-link a {
+    color: #1d4ed8;
   }
 
   .vehicle-detail-grid {

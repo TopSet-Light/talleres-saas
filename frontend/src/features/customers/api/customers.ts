@@ -36,10 +36,17 @@ export type HistoryOperation = {
   createdAt?: string;
   status?: string;
   amount?: string | number;
+  /** Vehículo de la operación; la pantalla le da formato a la patente. */
+  vehicle?: {
+    brand: string | null;
+    model: string | null;
+    plate: string | null;
+  } | null;
 };
 
 export type HistoryCategory =
   | { status: 'unavailable' }
+  | { status: 'restricted' }
   | { status: 'available'; items: HistoryOperation[] };
 
 type CustomerHistory = {

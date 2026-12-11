@@ -7,7 +7,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
@@ -19,6 +19,8 @@ export const VEHICLE_HISTORY_READER = Symbol('VEHICLE_HISTORY_READER');
 
 export type VehicleRepair = {
   id: string;
+  number?: string;
+  status?: WorkOrderStatus;
   customerId: string;
   receivedAt: Date;
   mileage: number;
@@ -117,8 +119,19 @@ export class VehiclesService {
     }
   }
 
-  list({ workshopId }: Access, query?: string) {
+  /** `limit` acota el resultado para la búsqueda global (HIS-01); sin él, lista todo. */
+  /**
+   * Busca por patente o VIN. `byModel` (búsqueda global, HIS-01) también acepta marca y modelo:
+   * cada palabra debe aparecer en alguno de los dos («fiat cronos», «hilux»).
+   */
+  list(
+    { workshopId }: Access,
+    query?: string,
+    limit?: number,
+    { byModel = false } = {},
+  ) {
     const plate = query && normalizePlate(query);
+    const words = byModel && query ? query.split(/\s+/).filter(Boolean) : [];
     return this.prisma.vehicle.findMany({
       where: {
         workshopId,
@@ -126,11 +139,34 @@ export class VehiclesService {
           ? [
               ...(plate ? [{ plate: { contains: literalSearch(plate) } }] : []),
               { vin: { contains: literalSearch(query), mode: 'insensitive' } },
+              ...(words.length
+                ? [
+                    {
+                      AND: words.map((word) => ({
+                        OR: [
+                          {
+                            brand: {
+                              contains: literalSearch(word),
+                              mode: 'insensitive' as const,
+                            },
+                          },
+                          {
+                            model: {
+                              contains: literalSearch(word),
+                              mode: 'insensitive' as const,
+                            },
+                          },
+                        ],
+                      })),
+                    },
+                  ]
+                : []),
             ]
           : undefined,
       },
       select: vehicleProfile,
       orderBy: [{ active: 'desc' }, { plate: 'asc' }, { id: 'asc' }],
+      take: limit,
     });
   }
 
