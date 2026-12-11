@@ -1,4 +1,4 @@
-import { PaymentMethod } from '@prisma/client';
+import { PaymentAdjustmentType, PaymentMethod } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
@@ -7,8 +7,11 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Length,
+  NotContains,
   ValidateNested,
 } from 'class-validator';
+import { trimText } from '../../common/tokens';
 
 class SettlementPriceDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -44,4 +47,26 @@ export class RegisterPaymentDto {
     message: 'Ingresá un importe mayor que cero, con hasta dos decimales.',
   })
   amount!: string;
+}
+
+export class AdjustPaymentDto {
+  @IsUUID(undefined, { message: 'Enviá un identificador de operación válido.' })
+  operationId!: string;
+
+  @IsEnum(PaymentAdjustmentType, { message: 'Elegí devolución o corrección.' })
+  type!: PaymentAdjustmentType;
+
+  @IsString({ message: 'Ingresá el importe como texto decimal.' })
+  @Matches(/^-?(?!0+(?:\.0+)?$)\d{1,12}(?:\.\d{1,2})?$/, {
+    message: 'Ingresá un importe distinto de cero, con hasta dos decimales.',
+  })
+  amount!: string;
+
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString({ message: 'Ingresá el motivo del ajuste.' })
+  @Length(1, 500, { message: 'El motivo debe tener entre 1 y 500 caracteres.' })
+  @NotContains('\u0000', {
+    message: 'El motivo contiene caracteres inválidos.',
+  })
+  reason!: string;
 }
