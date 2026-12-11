@@ -6,11 +6,16 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { Access, CurrentAccess, RequirePermission } from '../auth/access';
 import { AccessGuard } from '../auth/access.guard';
-import { CreateSettlementDto, RegisterPaymentDto } from './dto';
+import {
+  AdjustPaymentDto,
+  CreateSettlementDto,
+  RegisterPaymentDto,
+} from './dto';
 import { SettlementsService } from './settlements.service';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: 404 });
@@ -44,5 +49,36 @@ export class SettlementsController {
     @Body() dto: RegisterPaymentDto,
   ) {
     return this.settlements.registerPayment(access, id, dto);
+  }
+
+  @Get('payments/:paymentId/receipt')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async getPaymentReceipt(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Param('paymentId', uuid) paymentId: string,
+  ) {
+    const content = await this.settlements.getPaymentReceipt(
+      access,
+      id,
+      paymentId,
+    );
+    return new StreamableFile(content, {
+      type: 'application/pdf',
+      disposition: `inline; filename="comprobante-${paymentId}.pdf"`,
+      length: content.length,
+    });
+  }
+
+  @Post('payments/:paymentId/adjustments')
+  @RequirePermission('payments.adjust')
+  adjustPayment(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Param('paymentId', uuid) paymentId: string,
+    @Body() dto: AdjustPaymentDto,
+  ) {
+    return this.settlements.adjustPayment(access, id, paymentId, dto);
   }
 }

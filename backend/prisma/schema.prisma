@@ -133,6 +133,7 @@ model Membership {
   estimateVersions     EstimateVersion[]
   settlements          Settlement[]
   registeredPayments   WorkOrderPayment[]
+  paymentAdjustments   WorkOrderPaymentAdjustment[]
   auditEvents          AuditEvent[]
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
@@ -350,9 +351,36 @@ model WorkOrderPayment {
   workOrder   WorkOrder     @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy   Membership    @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
 
+  adjustments WorkOrderPaymentAdjustment[]
+
+  @@unique([workshopId, workOrderId, id])
   @@unique([workshopId, workOrderId, operationId])
   @@index([workshopId, workOrderId, createdAt, id])
   @@map("cobro_ot")
+}
+
+enum PaymentAdjustmentType {
+  REFUND
+  CORRECTION
+}
+
+model WorkOrderPaymentAdjustment {
+  id          String                @id @default(uuid()) @db.Uuid
+  workshopId  String                @map("taller_id") @db.Uuid
+  workOrderId String                @map("orden_id") @db.Uuid
+  paymentId   String                @map("cobro_id") @db.Uuid
+  operationId String                @map("operacion_id") @db.Uuid
+  createdById String                @map("creado_por_id") @db.Uuid
+  type        PaymentAdjustmentType @map("tipo")
+  amount      Decimal               @map("importe") @db.Decimal(14, 2)
+  reason      String                @map("motivo") @db.VarChar(500)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  payment     WorkOrderPayment      @relation(fields: [workshopId, workOrderId, paymentId], references: [workshopId, workOrderId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   Membership            @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, workOrderId, operationId])
+  @@index([workshopId, workOrderId, paymentId])
+  @@map("ajuste_cobro_ot")
 }
 
 model VehiclePhoto {

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { test } = require('node:test');
 const { PrismaService } = require('../../dist/database/prisma.service');
+const { pdfPages } = require('../pdf-text.cjs');
 const {
   setup,
   Browser,
@@ -285,6 +286,196 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
         order.settlement,
       );
       assert.equal(saved.settlement.number, 'LIQ-0004');
+    },
+  );
+
+  await t.test(
+    'TS-49 issues private receipts and audits adjustments without replacing the original payment',
+    async () => {
+      const { route, order, settlement } = await orderWithItems(
+        owner,
+        '0000-4752',
+        [{ ...service, unitPrice: '10.50' }],
+      );
+      const other = await orderWithItems(owner, '0000-4753', [service]);
+      await ready(owner, route);
+      await post(owner, `${route}/settlement`, settlement);
+      const original = payment('10.50', 'TRANSFER');
+      const {
+        payments: [recorded],
+      } = await post(owner, `${route}/payments`, original);
+      await post(owner, `${route}/payments`, original);
+      const receipt = `${route}/payments/${recorded.id}/receipt`;
+      const adjustment = `${route}/payments/${recorded.id}/adjustments`;
+      const refund = {
+        type: 'REFUND',
+        amount: '2.23',
+        reason: '  Devolución parcial  ',
+        operationId: randomUUID(),
+      };
+      assert.equal((await new Browser(api).get(receipt)).status, 401);
+      assert.equal(
+        (await new Browser(api).post(adjustment, refund)).status,
+        401,
+      );
+      assert.equal((await mechanic.get(receipt)).status, 403);
+      assert.equal((await foreign.get(receipt)).status, 404);
+      assert.equal(
+        (await owner.get(`${other.route}/payments/${recorded.id}/receipt`))
+          .status,
+        404,
+      );
+      assert.equal((await reception.post(adjustment, refund)).status, 403);
+      assert.equal((await mechanic.post(adjustment, refund)).status, 403);
+      assert.equal((await foreign.post(adjustment, refund)).status, 404);
+      assert.equal(
+        (
+          await owner.post(
+            `${other.route}/payments/${recorded.id}/adjustments`,
+            refund,
+          )
+        ).status,
+        404,
+      );
+      assert.equal(
+        (await owner.post(adjustment, { ...refund, amount: '-1' })).status,
+        400,
+      );
+      assert.equal(
+        (await owner.post(adjustment, { ...refund, amount: '0.00' })).status,
+        400,
+      );
+      assert.equal(
+        (await owner.post(adjustment, { ...refund, reason: ' ' })).status,
+        400,
+      );
+      assert.equal(
+        (await owner.post(adjustment, { ...refund, reason: 'motivo\u0000' }))
+          .status,
+        400,
+      );
+
+      const adjusted = await post(owner, adjustment, refund);
+      assert.equal(adjusted.totalPaid, '8.27');
+      assert.equal(adjusted.balance, '2.23');
+      assert.equal(adjusted.payments[0].amount, '10.50');
+      assert.equal(adjusted.payments[0].netAmount, '8.27');
+      assert.equal(adjusted.adjustments[0].amount, '-2.23');
+      assert.equal(adjusted.adjustments[0].reason, 'Devolución parcial');
+      assert.equal(adjusted.adjustments[0].paymentId, recorded.id);
+      assert.equal(adjusted.adjustments[0].createdById, recorded.createdById);
+      assert.ok(adjusted.adjustments[0].createdAt);
+      assert.deepEqual(
+        (await post(owner, adjustment, refund)).adjustments,
+        adjusted.adjustments,
+      );
+      assert.equal(
+        (await owner.post(adjustment, { ...refund, reason: 'Otro motivo' }))
+          .body.code,
+        'PAYMENT_ADJUSTMENT_OPERATION_REUSED',
+      );
+
+      const pdf = await reception.raw('GET', receipt);
+      assert.equal(pdf.status, 200);
+      assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+      assert.equal(
+        pdf.headers.get('content-disposition'),
+        `inline; filename="comprobante-${recorded.id}.pdf"`,
+      );
+      assert.equal(pdf.headers.get('cache-control'), 'private, no-store');
+      const pages = pdfPages(Buffer.from(await pdf.arrayBuffer()));
+      assert.equal(pages.length, 1);
+      const localDate = new Intl.DateTimeFormat('es-AR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'America/Argentina/Buenos_Aires',
+        hour12: false,
+      }).format(new Date(recorded.createdAt));
+      for (const expected of [
+        'Comprobante interno de cobro',
+        'Sin validez fiscal',
+        order.number,
+        recorded.id,
+        'Fecha y hora del cobro',
+        localDate,
+        'Transferencia',
+        '$ 10,50',
+      ]) {
+        assert.ok(pages[0].includes(expected), expected);
+      }
+
+      const correct = (amount) => ({
+        type: 'CORRECTION',
+        amount,
+        reason: 'Diferencia de caja',
+        operationId: randomUUID(),
+      });
+      assert.equal(
+        (await owner.post(adjustment, correct('2.24'))).body.code,
+        'PAYMENT_EXCEEDS_BALANCE',
+      );
+      assert.equal(
+        (await post(owner, adjustment, correct('0.11'))).balance,
+        '2.12',
+      );
+      assert.equal(
+        (await post(owner, adjustment, correct('-0.01'))).balance,
+        '2.13',
+      );
+      const reverse = (amount = '5.00') => ({
+        ...refund,
+        amount,
+        operationId: randomUUID(),
+      });
+      const attempts = await Promise.all([
+        owner.post(adjustment, reverse()),
+        owner.post(adjustment, reverse()),
+      ]);
+      assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
+      assert.equal(
+        attempts.find(({ status }) => status === 409).body.code,
+        'PAYMENT_ADJUSTMENT_EXCEEDS_PAYMENT',
+      );
+      const updated = await post(
+        reception,
+        `${route}/payments`,
+        payment('7.13'),
+      );
+      assert.equal(updated.totalPaid, '10.50');
+      assert.equal(updated.balance, '0.00');
+      assert.equal(updated.payments.length, 2);
+      assert.equal(updated.adjustments.length, 4);
+
+      const auditRoute = `/audit-events?entityType=payment&entityId=${recorded.id}`;
+      const audit = await owner.get(auditRoute);
+      assert.equal(audit.status, 200, audit.text);
+      assert.deepEqual(audit.body.items.map(({ action }) => action).sort(), [
+        'payment.corrected',
+        'payment.corrected',
+        'payment.refunded',
+        'payment.refunded',
+        'payment.registered',
+      ]);
+      const event = audit.body.items.find(
+        ({ reference }) => reference === adjusted.adjustments[0].id,
+      );
+      assert.deepEqual(event.changes.amount, { from: '10.50', to: '8.27' });
+      assert.equal(event.details.reason, 'Devolución parcial');
+      assert.equal(event.user.id, recorded.createdById);
+      assert.deepEqual((await foreign.get(auditRoute)).body.items, []);
+
+      await prisma.$executeRaw`ALTER TABLE evento_auditoria ADD CONSTRAINT qa_reject_refund_audit CHECK (accion <> 'payment.refunded') NOT VALID`;
+      try {
+        assert.equal(
+          (await owner.post(adjustment, reverse('1.00'))).status,
+          500,
+        );
+        const afterFailure = (await owner.get(`${route}/billing`)).body;
+        assert.equal(afterFailure.balance, '0.00');
+        assert.equal(afterFailure.adjustments.length, 4);
+      } finally {
+        await prisma.$executeRaw`ALTER TABLE evento_auditoria DROP CONSTRAINT qa_reject_refund_audit`;
+      }
     },
   );
 });

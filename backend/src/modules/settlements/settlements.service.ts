@@ -1,12 +1,22 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, type WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import type { Access } from '../auth/access';
 import { lineAmount, MAX_AMOUNT } from '../estimates/estimate-money';
 import { lockWorkOrder } from '../work-orders/work-order-lock';
 import { conflict, workOrderNotFound } from '../work-orders/work-order-view';
 import { NumberingService } from '../workshop-settings/numbering.service';
-import type { CreateSettlementDto, RegisterPaymentDto } from './dto';
+import type {
+  AdjustPaymentDto,
+  CreateSettlementDto,
+  RegisterPaymentDto,
+} from './dto';
+import { createPaymentReceipt } from './payment-receipt';
 
 type Tx = Prisma.TransactionClient;
 type OrderKey = { workshopId: string; workOrderId: string };
@@ -42,6 +52,25 @@ const paymentSelect = {
   createdById: true,
 } as const satisfies Prisma.WorkOrderPaymentSelect;
 
+const adjustmentSelect = {
+  id: true,
+  paymentId: true,
+  operationId: true,
+  type: true,
+  amount: true,
+  reason: true,
+  createdAt: true,
+  createdById: true,
+} as const satisfies Prisma.WorkOrderPaymentAdjustmentSelect;
+
+function paymentNotFound() {
+  return new NotFoundException({
+    statusCode: 404,
+    code: 'PAYMENT_NOT_FOUND',
+    message: 'No encontramos ese cobro en la orden.',
+  });
+}
+
 function canSettle(status: WorkOrderStatus) {
   return status === 'READY_FOR_DELIVERY' || status === 'DELIVERED';
 }
@@ -64,6 +93,7 @@ export class SettlementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly numbering: NumberingService,
+    private readonly audit: AuditService,
   ) {}
 
   getBilling(access: Access, workOrderId: string) {
@@ -195,24 +225,8 @@ export class SettlementsService {
         throw conflict('WORK_ORDER_CANCELLED', 'La orden está cancelada.');
       }
 
-      const settlement = await tx.settlement.findUnique({
-        where: { workshopId_workOrderId: key },
-        select: { total: true },
-      });
-      const paid = await tx.workOrderPayment.aggregate({
-        where: key,
-        _sum: { amount: true },
-      });
-      const updatedPaid = (paid._sum.amount ?? zero).plus(amount);
-      if (updatedPaid.greaterThan(settlement?.total ?? MAX_AMOUNT)) {
-        throw conflict(
-          'PAYMENT_EXCEEDS_BALANCE',
-          settlement
-            ? 'El importe supera el saldo pendiente.'
-            : 'El total de anticipos supera el máximo permitido.',
-        );
-      }
-      await tx.workOrderPayment.create({
+      const settlement = await this.checkPaymentIncrease(tx, key, amount);
+      const payment = await tx.workOrderPayment.create({
         data: {
           ...operation,
           amount,
@@ -221,8 +235,151 @@ export class SettlementsService {
           createdById: access.userId,
         },
       });
+      await this.audit.record(tx, access, {
+        action: 'payment.registered',
+        entityType: 'payment',
+        entityId: payment.id,
+        changes: { amount: { from: null, to: amount.toFixed(2) } },
+        details: { workOrderId, method: payment.method, type: payment.type },
+      });
       return this.billing(tx, key, order.status);
     });
+  }
+
+  async getPaymentReceipt(
+    access: Access,
+    workOrderId: string,
+    paymentId: string,
+  ) {
+    const payment = await this.prisma.workOrderPayment.findUnique({
+      where: {
+        workshopId_workOrderId_id: {
+          workshopId: access.workshopId,
+          workOrderId,
+          id: paymentId,
+        },
+      },
+      select: { ...paymentSelect, workOrder: { select: { number: true } } },
+    });
+    if (!payment) throw paymentNotFound();
+    return createPaymentReceipt(payment);
+  }
+
+  adjustPayment(
+    access: Access,
+    workOrderId: string,
+    paymentId: string,
+    dto: AdjustPaymentDto,
+  ) {
+    const key = { workshopId: access.workshopId, workOrderId };
+    const amount = new Prisma.Decimal(dto.amount);
+    const isRefund = dto.type === 'REFUND';
+    if (isRefund && amount.lessThan(0)) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Revisá los datos ingresados.',
+        fields: { amount: 'Ingresá un importe positivo para la devolución.' },
+      });
+    }
+    const delta = isRefund ? amount.negated() : amount;
+    return this.prisma.$transaction(async (tx) => {
+      const order = await lockWorkOrder(tx, access, workOrderId);
+      const payment = await tx.workOrderPayment.findUnique({
+        where: { workshopId_workOrderId_id: { ...key, id: paymentId } },
+        select: { id: true, amount: true },
+      });
+      if (!payment) throw paymentNotFound();
+      const operation = { ...key, operationId: dto.operationId };
+      const previous = await tx.workOrderPaymentAdjustment.findUnique({
+        where: { workshopId_workOrderId_operationId: operation },
+        select: adjustmentSelect,
+      });
+      if (previous) {
+        if (
+          previous.paymentId !== payment.id ||
+          previous.type !== dto.type ||
+          previous.reason !== dto.reason ||
+          !previous.amount.equals(delta)
+        ) {
+          throw conflict(
+            'PAYMENT_ADJUSTMENT_OPERATION_REUSED',
+            'El identificador ya se usó con otros datos de ajuste.',
+          );
+        }
+        return this.billing(tx, key, order.status);
+      }
+
+      const offsets = await tx.workOrderPaymentAdjustment.aggregate({
+        where: { ...key, paymentId: payment.id },
+        _sum: { amount: true },
+      });
+      const before = payment.amount.plus(offsets._sum.amount ?? zero);
+      const after = before.plus(delta);
+      if (after.lessThan(0)) {
+        throw conflict(
+          'PAYMENT_ADJUSTMENT_EXCEEDS_PAYMENT',
+          'El importe supera el neto disponible de este cobro.',
+        );
+      }
+      if (delta.greaterThan(0)) {
+        if (order.status === 'CANCELLED') {
+          throw conflict('WORK_ORDER_CANCELLED', 'La orden está cancelada.');
+        }
+        await this.checkPaymentIncrease(tx, key, delta);
+      }
+
+      const adjustment = await tx.workOrderPaymentAdjustment.create({
+        data: {
+          ...operation,
+          paymentId: payment.id,
+          type: dto.type,
+          amount: delta,
+          reason: dto.reason,
+          createdById: access.userId,
+        },
+      });
+      await this.audit.record(tx, access, {
+        action: isRefund ? 'payment.refunded' : 'payment.corrected',
+        entityType: 'payment',
+        entityId: payment.id,
+        reference: adjustment.id,
+        changes: { amount: { from: before.toFixed(2), to: after.toFixed(2) } },
+        details: { workOrderId, reason: dto.reason, amount: delta.toFixed(2) },
+      });
+      return this.billing(tx, key, order.status);
+    });
+  }
+
+  private async checkPaymentIncrease(
+    tx: Tx,
+    key: OrderKey,
+    amount: Prisma.Decimal,
+  ) {
+    const settlement = await tx.settlement.findUnique({
+      where: { workshopId_workOrderId: key },
+      select: { total: true },
+    });
+    const payments = await tx.workOrderPayment.aggregate({
+      where: key,
+      _sum: { amount: true },
+    });
+    const adjustments = await tx.workOrderPaymentAdjustment.aggregate({
+      where: key,
+      _sum: { amount: true },
+    });
+    const updatedPaid = (payments._sum.amount ?? zero)
+      .plus(adjustments._sum.amount ?? zero)
+      .plus(amount);
+    if (updatedPaid.greaterThan(settlement?.total ?? MAX_AMOUNT)) {
+      throw conflict(
+        'PAYMENT_EXCEEDS_BALANCE',
+        settlement
+          ? 'El importe supera el saldo pendiente.'
+          : 'El total de anticipos supera el máximo permitido.',
+      );
+    }
+    return settlement;
   }
 
   private findSettlement(tx: Tx, key: OrderKey) {
@@ -239,7 +396,20 @@ export class SettlementsService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: paymentSelect,
     });
-    const totalPaid = sumAmounts(payments);
+    const adjustments = await tx.workOrderPaymentAdjustment.findMany({
+      where: key,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: adjustmentSelect,
+    });
+    const adjustmentTotals = new Map<string, Prisma.Decimal>();
+    for (const adjustment of adjustments) {
+      const current = adjustmentTotals.get(adjustment.paymentId) ?? zero;
+      adjustmentTotals.set(
+        adjustment.paymentId,
+        current.plus(adjustment.amount),
+      );
+    }
+    const totalPaid = sumAmounts(payments).plus(sumAmounts(adjustments));
     const remainder = settlement?.total.minus(totalPaid);
     const balance = remainder && Prisma.Decimal.max(remainder, zero);
     return {
@@ -265,6 +435,13 @@ export class SettlementsService {
       payments: payments.map((payment) => ({
         ...payment,
         amount: payment.amount.toFixed(2),
+        netAmount: payment.amount
+          .plus(adjustmentTotals.get(payment.id) ?? zero)
+          .toFixed(2),
+      })),
+      adjustments: adjustments.map((adjustment) => ({
+        ...adjustment,
+        amount: adjustment.amount.toFixed(2),
       })),
     };
   }
