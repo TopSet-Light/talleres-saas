@@ -507,3 +507,16 @@ Solo backend, sobre la rama de TS-41 actualizada con sus correcciones de revisi�
 - Se levantó el entorno con Docker Compose y una base local nueva, con datos ficticios de dos talleres, y se recorrieron Inicio, Buscar, Órdenes, la ficha y el historial de una OT, Clientes, Vehículos y Presupuestos con Dueña y Mecánico.
 - Se corrigieron: el foco del buscador de Inicio, que no incluía el ícono, y el historial de autocompletado del navegador en los buscadores; la búsqueda de clientes que distinguía tildes (`sofia` no encontraba «Sofía»); las letras que se perdían al tipear rápido en los buscadores de Clientes, Vehículos y Presupuestos; el ancho de **Buscar en el taller**, limitado a 760 px, y su barra superior; la falta de las OT de un cliente o una patente en la búsqueda global; la búsqueda por marca o modelo; la patente sin formato y el formato de fecha en el historial del cliente; y la patente y el nombre de las grillas de Vehículos y Clientes, que no se veían como enlaces.
 - Después de las correcciones pasaron `pnpm test` (129 de frontend y 34 de backend) y `pnpm --filter backend test:data` (135 de integración). En celular (390 px) se revisaron Buscar y Vehículos con el navegador integrado: Chrome no permitió achicar la ventana.
+
+## Comprobantes y ajustes de cobros (TS-50) — 10 de diciembre de 2026
+
+Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows, Node.js 26.13.0 (los Dockerfiles usan 22.23.4), pnpm 10.26.2.
+
+| Comprobación | Resultado y evidencia |
+| --- | --- |
+| Tipos | `pnpm --filter frontend typecheck` aprobado. |
+| Pruebas de TS-50 | `vitest run src/features/work-orders --maxWorkers=1`: 37/37 aprobadas, incluidas comprobante con reintento y sin acciones para recepción, devolución con revisión y reintento con el mismo `operationId`, y direcciones de corrección. |
+| Suite completa del frontend | **No verde en Node 26**: 9 fallos en la última corrida. Uno (`Ver comprobante`) pasó aislado y por archivo, por lo que se atribuye a timeouts por carga. Los otros 8 están en `estimates` (presupuestos), fuera del alcance de TS-50 y no investigados. |
+| Entorno de pruebas | Con Node 26, `jsdom` y `Request` nativo rechazaban el `AbortSignal` al navegar (45 y luego 42 fallos). Se agregó un parche en `frontend/src/test-setup.ts` que descarta el `signal` de jsdom en tests; bajó a 9 fallos. Con Node 22 se había visto 8 fallos antes del parche. |
+| Contrato con la API de TS-49 | **Pendiente**: no se contrastó contra el backend ni contra una API real. Las pruebas usan respuestas simuladas. |
+| Formato | `git diff --check` sin observaciones. |

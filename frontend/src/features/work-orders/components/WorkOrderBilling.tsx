@@ -2,9 +2,10 @@ import { type RefObject, type SubmitEvent, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
-import { decimalInput, pesos } from '../../estimates/lib/format';
+import { pesos } from '../../estimates/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import {
+  adjustWorkOrderPayment,
   createWorkOrderSettlement,
   getWorkOrderBilling,
   registerWorkOrderPayment,
@@ -12,25 +13,22 @@ import {
   type WorkOrderBilling,
   type WorkOrderDetail,
   type WorkOrderItem,
+  type WorkOrderPayment,
   type WorkOrderPaymentMethod,
 } from '../api/work-orders';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
+import { moneyInput } from '../lib/billing';
 import { WorkOrderStatusBadge } from './WorkOrderHeader';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
+import { type AdjustmentValues } from './WorkOrderPaymentAdjustment';
+import { WorkOrderPaymentHistory } from './WorkOrderPaymentHistory';
 
 const itemTypes = { SERVICE: 'Mano de obra', PART: 'Repuesto' };
-const paymentMethods = { CASH: 'Efectivo', TRANSFER: 'Transferencia' };
-
-function moneyInput(value: FormDataEntryValue | null) {
-  const normalized = typeof value === 'string' ? decimalInput(value) : '';
-  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(normalized)) return null;
-  const [whole, cents = ''] = normalized.split('.');
-  return `${BigInt(whole)}.${cents.padEnd(2, '0')}`;
-}
 
 type Props = Readonly<{
   order: WorkOrderDetail;
   canRegisterPayment: boolean;
+  canAdjustPayment: boolean;
   paymentOperations: RefObject<Map<string, string>>;
   onPending: (pending: boolean) => void;
 }>;
@@ -66,14 +64,20 @@ function BillingDetails({
   order,
   initial,
   canRegisterPayment,
+  canAdjustPayment,
   paymentOperations,
   onPending,
 }: Props & Readonly<{ initial: WorkOrderBilling }>) {
   const [billing, setBilling] = useState(initial);
   const [showPrices, setShowPrices] = useState(false);
   const [notice, setNotice] = useState('');
+  const [adjustment, setAdjustment] = useState<{
+    paymentId: string;
+    type: AdjustmentValues['type'];
+  }>();
   const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
-  const { settlement, payments } = billing;
+  const { settlement } = billing;
+  const billingLocked = pending || Boolean(adjustment);
   const activeItems = (order.items ?? []).filter(
     (item) => item.voidedAt === null,
   );
@@ -112,10 +116,37 @@ function BillingDetails({
     });
   }
 
+  function adjust(payment: WorkOrderPayment, values: AdjustmentValues) {
+    const signature = JSON.stringify([
+      payment.id,
+      values.type,
+      values.amount,
+      values.reason,
+    ]);
+    setNotice('');
+    void run(async () => {
+      const operations = paymentOperations.current;
+      const operationId = operations.get(signature) ?? crypto.randomUUID();
+      operations.set(signature, operationId);
+      const updated = await adjustWorkOrderPayment(order.id, payment.id, {
+        ...values,
+        operationId,
+      });
+      operations.delete(signature);
+      setBilling(updated);
+      setAdjustment(undefined);
+      setNotice(
+        values.type === 'REFUND'
+          ? 'Devolución registrada.'
+          : 'Corrección registrada.',
+      );
+    });
+  }
+
   return (
     <>
       {notice && <Alert tone="success">{notice}</Alert>}
-      <WorkOrderMutationError error={error} />
+      {!adjustment && <WorkOrderMutationError error={error} />}
       <section
         className="work-order-panel"
         aria-labelledby="settlement-heading"
@@ -185,7 +216,7 @@ function BillingDetails({
           (showPrices ? (
             <SettlementForm
               items={activeItems}
-              pending={pending}
+              pending={billingLocked}
               onSubmit={settle}
               onCancel={() => {
                 clearError();
@@ -196,7 +227,7 @@ function BillingDetails({
             <button
               className="work-order-next"
               type="button"
-              disabled={pending}
+              disabled={billingLocked}
               onClick={() => setShowPrices(true)}
             >
               Generar liquidación
@@ -208,32 +239,31 @@ function BillingDetails({
           <h2 id="payment-heading">
             {isAdvance ? 'Registrar anticipo' : 'Registrar cobro'}
           </h2>
-          <PaymentForm isAdvance={isAdvance} pending={pending} onSubmit={pay} />
+          <PaymentForm
+            isAdvance={isAdvance}
+            pending={billingLocked}
+            onSubmit={pay}
+          />
         </section>
       )}
-      <section className="work-order-panel" aria-labelledby="payments-heading">
-        <h2 id="payments-heading">Historial de cobros</h2>
-        {payments.length ? (
-          <ul className="work-order-records">
-            {payments.map((payment) => (
-              <li key={payment.id}>
-                <strong>
-                  {payment.type === 'ADVANCE' ? 'Anticipo' : 'Cobro'} ·{' '}
-                  {pesos(payment.amount)}
-                </strong>
-                <p>
-                  {paymentMethods[payment.method]} ·{' '}
-                  <time dateTime={payment.createdAt}>
-                    {formatArgentinaDateTime(payment.createdAt)}
-                  </time>
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">Todavía no hay movimientos registrados.</p>
-        )}
-      </section>
+      <WorkOrderPaymentHistory
+        billing={billing}
+        canAdjustPayment={canAdjustPayment}
+        pending={pending}
+        editing={adjustment}
+        error={error}
+        onEdit={(paymentId, type) => {
+          clearError();
+          setNotice('');
+          setAdjustment({ paymentId, type });
+        }}
+        onBack={clearError}
+        onCancel={() => {
+          clearError();
+          setAdjustment(undefined);
+        }}
+        onAdjust={adjust}
+      />
     </>
   );
 }

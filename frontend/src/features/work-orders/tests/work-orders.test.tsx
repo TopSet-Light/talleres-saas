@@ -11,6 +11,8 @@ import type {
   WorkOrder,
   WorkOrderBilling,
   WorkOrderDetail,
+  WorkOrderPayment,
+  WorkOrderPaymentAdjustmentInput,
   WorkOrderPaymentInput,
 } from '../api/work-orders';
 
@@ -124,6 +126,249 @@ async function openBilling() {
     within(sections).getByRole('button', { name: 'Liquidación y cobros' }),
   );
 }
+
+const originalPayment: WorkOrderPayment = {
+  id: 'payment',
+  operationId: 'payment-operation',
+  amount: '100.00',
+  netAmount: '100.00',
+  type: 'PAYMENT',
+  method: 'TRANSFER',
+  createdAt: available.createdAt,
+};
+const settledBilling: WorkOrderBilling = {
+  ...emptyBilling,
+  totalPaid: originalPayment.amount,
+  balance: '0.00',
+  canRegisterPayment: false,
+  settlement: {
+    id: 'settlement',
+    number: 'LIQ-0042',
+    total: originalPayment.amount,
+    createdAt: available.createdAt,
+    items: [],
+  },
+  payments: [originalPayment],
+  adjustments: [],
+};
+const adjustmentSession = {
+  ...billingSession,
+  role: 'OWNER',
+  permissions: [...billingSession.permissions, 'payments.adjust'],
+};
+
+it('lets reception retry and download the original receipt without offering adjustments', async () => {
+  const createObjectURL = vi.fn(() => 'blob:payment-receipt');
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }),
+  );
+  let attempts = 0;
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, billingSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/billing': () => json(200, settledBilling),
+    'GET /api/work-orders/order/payments/payment/receipt': () =>
+      ++attempts === 1
+        ? json(503, { message: 'El comprobante no está disponible.' })
+        : new Response('%PDF-1.7', {
+            headers: { 'Content-Type': 'application/pdf' },
+          }),
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Ver comprobante' }),
+  );
+  expect(screen.getByText('Preparando comprobante…')).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'El comprobante no está disponible.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(
+    await screen.findByRole('link', { name: 'Descargar PDF' }),
+  ).toHaveAttribute('download', 'comprobante-payment.pdf');
+  expect(
+    screen.queryByRole('button', { name: 'Devolver cobro' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Corregir cobro' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar comprobante' }));
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:payment-receipt');
+});
+
+it('reviews and retries a refund using the same operation ID, then displays the linked history and new balance', async () => {
+  const path = 'POST /api/work-orders/order/payments/payment/adjustments';
+  let attempts = 0;
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, adjustmentSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/billing': () => json(200, settledBilling),
+    [path]: (body) => {
+      if (++attempts === 1)
+        return json(409, { message: 'La devolución no se confirmó.' });
+      return json(201, {
+        ...settledBilling,
+        canRegisterPayment: true,
+        totalPaid: '87.75',
+        balance: '12.25',
+        payments: [{ ...originalPayment, netAmount: '87.75' }],
+        adjustments: [
+          {
+            ...(body as WorkOrderPaymentAdjustmentInput),
+            id: 'refund',
+            amount: '-12.25',
+            paymentId: originalPayment.id,
+            createdAt: available.createdAt,
+            createdById: owner.user.id,
+          },
+        ],
+      });
+    },
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Devolver cobro' }),
+  );
+  expect(screen.getByText(/Cobro original · \$ 100,00/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Importe del ajuste (ARS)'), {
+    target: { value: '12,25' },
+  });
+  fireEvent.change(screen.getByLabelText('Motivo del ajuste'), {
+    target: { value: 'Pago duplicado' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  expect(calls(mock, path)).toHaveLength(0);
+  expect(screen.getByText('-$ 12,25')).toBeVisible();
+  expect(screen.getByText('Pago duplicado')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar devolución' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'La devolución no se confirmó.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Editar ajuste' }));
+  expect(screen.getByLabelText('Importe del ajuste (ARS)')).toHaveValue(
+    '12,25',
+  );
+  expect(screen.getByLabelText('Motivo del ajuste')).toHaveValue(
+    'Pago duplicado',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar devolución' }));
+  expect(await screen.findByText('Devolución registrada.')).toBeVisible();
+  expect(calls(mock, path)).toHaveLength(2);
+  expect(calls(mock, path)[0]).toEqual(calls(mock, path)[1]);
+  expect(calls(mock, path)[0]).toMatchObject({
+    type: 'REFUND',
+    amount: '12.25',
+    reason: 'Pago duplicado',
+  });
+  const adjustments = screen.getByRole('list', {
+    name: 'Ajustes de este cobro',
+  });
+  expect(within(adjustments).getByText('Devolución · -$ 12,25')).toBeVisible();
+  expect(within(adjustments).getByText(/Pago duplicado/)).toBeVisible();
+  expect(screen.getByText('Saldo pendiente').parentElement).toHaveTextContent(
+    '$ 12,25',
+  );
+});
+
+it('offers only available correction directions and submits a reduction as a negative decimal', async () => {
+  const path = 'POST /api/work-orders/order/payments/payment/adjustments';
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, adjustmentSession),
+    'GET /api/work-orders/order': () =>
+      json(200, { ...detail, status: 'CANCELLED' }),
+    'GET /api/work-orders/order/billing': () =>
+      json(200, {
+        ...settledBilling,
+        payments: [
+          originalPayment,
+          { ...originalPayment, id: 'refunded', netAmount: '0.00' },
+        ],
+      }),
+    [path]: () => json(201, settledBilling),
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Corregir cobro' }),
+  );
+  expect(
+    screen.getAllByRole('button', { name: 'Devolver cobro' }),
+  ).toHaveLength(1);
+  expect(
+    screen.queryByRole('option', { name: 'Aumentar el cobro' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Sentido de la corrección')).toHaveValue(
+    'decrease',
+  );
+  fireEvent.change(screen.getByLabelText('Importe del ajuste (ARS)'), {
+    target: { value: '0,01' },
+  });
+  fireEvent.change(screen.getByLabelText('Motivo del ajuste'), {
+    target: { value: 'Diferencia de caja' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  expect(screen.getByText('-$ 0,01')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar corrección' }));
+  expect(await screen.findByText('Corrección registrada.')).toBeVisible();
+  expect(calls(mock, path)[0]).toMatchObject({
+    type: 'CORRECTION',
+    amount: '-0.01',
+  });
+});
+
+it('allows a positive correction on a fully refunded payment when the order has an outstanding balance', async () => {
+  const path = 'POST /api/work-orders/order/payments/payment/adjustments';
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, adjustmentSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/billing': () =>
+      json(200, {
+        ...settledBilling,
+        totalPaid: '0.00',
+        balance: '100.00',
+        canRegisterPayment: true,
+        payments: [{ ...originalPayment, netAmount: '0.00' }],
+      }),
+    [path]: () => json(201, settledBilling),
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  expect(
+    screen.queryByRole('button', { name: 'Devolver cobro' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Corregir cobro' }),
+  );
+  expect(
+    screen.queryByRole('option', { name: 'Reducir el cobro' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Sentido de la corrección')).toHaveValue(
+    'increase',
+  );
+  fireEvent.change(screen.getByLabelText('Importe del ajuste (ARS)'), {
+    target: { value: '100' },
+  });
+  fireEvent.change(screen.getByLabelText('Motivo del ajuste'), {
+    target: { value: 'Regularización de caja' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  expect(screen.getByText('+$ 100,00')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar corrección' }));
+  expect(await screen.findByText('Corrección registrada.')).toBeVisible();
+  expect(calls(mock, path)[0]).toMatchObject({
+    type: 'CORRECTION',
+    amount: '100.00',
+  });
+});
 
 it('records an advance, reuses its operation ID on retry and preserves the operating status', async () => {
   let listAttempts = 0;

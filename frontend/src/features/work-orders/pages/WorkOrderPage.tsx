@@ -275,6 +275,7 @@ function WorkOrderDetails({
               <WorkOrderBillingPanel
                 order={order}
                 canRegisterPayment={has('payments.register')}
+                canAdjustPayment={has('payments.adjust')}
                 paymentOperations={paymentOperations}
                 onPending={setBusy}
               />
