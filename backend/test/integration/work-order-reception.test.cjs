@@ -297,7 +297,17 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
       const order = await open();
       const photosUrl = `${route}/${order.id}/photos`;
       const png = await makeImage('png');
-      const uploaded = await upload(reception, photosUrl, 'photo', png);
+      const maxSize = 500_000;
+      const maxSizePhoto = Buffer.concat([
+        png,
+        Buffer.alloc(maxSize - png.length),
+      ]);
+      const uploaded = await upload(
+        reception,
+        photosUrl,
+        'photo',
+        maxSizePhoto,
+      );
       assert.equal(uploaded.status, 201);
       const photo = await uploaded.json();
       assert.equal(photo.workOrderId, order.id);
@@ -309,7 +319,7 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
         {
           id: photo.id,
           contentType: 'image/png',
-          size: png.length,
+          size: maxSize,
           createdAt: photo.createdAt,
         },
       ]);
@@ -322,7 +332,7 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
       assert.equal(content.status, 200);
       assert.equal(content.headers.get('content-type'), 'image/png');
       assert.equal(content.headers.get('cache-control'), 'private, no-store');
-      assert.deepEqual(Buffer.from(await content.arrayBuffer()), png);
+      assert.deepEqual(Buffer.from(await content.arrayBuffer()), maxSizePhoto);
 
       // Otro taller no adjunta ni consulta fotos de esta OT; tampoco por el id de la foto.
       const foreignUpload = await upload(other, photosUrl, 'photo', png);
@@ -364,7 +374,7 @@ test('TS-38 · Datos de recepción, fotos, cancelación y PDF de la OT', async (
         reception,
         photosUrl,
         'photo',
-        Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024 + 1 - png.length)]),
+        Buffer.concat([png, Buffer.alloc(maxSize + 1 - png.length)]),
       );
       assert.equal(big.status, 413);
       assert.equal((await big.json()).code, 'FILE_TOO_LARGE');

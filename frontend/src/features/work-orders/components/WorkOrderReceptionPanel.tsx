@@ -1,7 +1,11 @@
 import type { SubmitEvent } from 'react';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { Field } from '../../../shared/ui/Field';
-import { PhotoPreview, PhotoUpload } from '../../../shared/ui/PhotoEvidence';
+import {
+  maxPhotoKb,
+  PhotoPreview,
+  PhotoUpload,
+} from '../../../shared/ui/PhotoEvidence';
 import {
   addWorkOrderPhoto,
   saveWorkOrderReception,
@@ -125,8 +129,8 @@ export function WorkOrderReceptionPanel({
           ) : (
             <>
               <p className="muted">
-                JPEG, PNG o WebP, hasta 2 MB por foto. Máximo 20 fotos por
-                orden.
+                JPEG, PNG o WebP, hasta {maxPhotoKb} KB por foto. Máximo 20
+                fotos por orden.
               </p>
               <PhotoUpload
                 className="work-order-main"
