@@ -23,7 +23,7 @@ import {
   NewCustomerPage,
 } from '../features/customers/pages/CustomerFormPage';
 import { AppLayout } from './layouts/AppLayout';
-import { HomePage } from './pages/HomePage';
+import { HomePage } from '../features/dashboard/pages/HomePage';
 import { MorePage } from './pages/MorePage';
 import { VehiclesLayout } from '../features/vehicles/VehiclesLayout';
 import { VehiclesPage } from '../features/vehicles/pages/VehiclesPage';

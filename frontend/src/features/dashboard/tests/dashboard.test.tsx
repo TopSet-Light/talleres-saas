@@ -1,0 +1,242 @@
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
+
+const reception = {
+  ...owner,
+  role: 'RECEPTION',
+  permissions: [
+    'workOrders.open',
+    'workOrders.read',
+    'workOrders.manage',
+    'pricing.manage',
+    'estimates.manage',
+    'products.read',
+  ],
+};
+
+const indicators = {
+  vehiclesInWorkshop: 2,
+  workOrdersByStatus: [
+    { status: 'RECEIVED', count: 2 },
+    { status: 'IN_DIAGNOSIS', count: 0 },
+    { status: 'AWAITING_APPROVAL', count: 0 },
+    { status: 'IN_REPAIR', count: 0 },
+    { status: 'IN_TESTING', count: 0 },
+    { status: 'READY_FOR_DELIVERY', count: 1 },
+    { status: 'DELIVERED', count: 4 },
+    { status: 'CANCELLED', count: 1 },
+  ],
+};
+
+const noItems = () => json(200, { items: [] });
+const noBalances = () => json(200, { items: [], hasMore: false });
+const emptyIndicators = () =>
+  json(200, {
+    vehiclesInWorkshop: 0,
+    workOrdersByStatus: indicators.workOrdersByStatus.map(({ status }) => ({
+      status,
+      count: 0,
+    })),
+  });
+
+const indicatorCards = () =>
+  within(screen.getByLabelText('Indicadores del taller'));
+const section = (name: string) => within(screen.getByRole('region', { name }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('muestra los seis indicadores y abre los pendientes en sus módulos', async () => {
+  const vehicle = {
+    id: 'car',
+    plate: 'AB123CD',
+    brand: 'Fiat',
+    model: 'Cronos',
+  };
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => json(200, reception),
+    'GET /api/dashboard/indicators': () => json(200, indicators),
+    'GET /api/dashboard/pending-deliveries': () =>
+      json(200, {
+        items: [
+          {
+            id: 'ot-42',
+            number: 'OT-0042',
+            status: 'READY_FOR_DELIVERY',
+            vehicle,
+          },
+        ],
+      }),
+    'GET /api/dashboard/pending-estimates': () =>
+      json(200, {
+        items: [
+          {
+            id: 'pre-13',
+            number: 'PRE-0013',
+            contactName: 'Sofía Ríos',
+            validUntil: '2026-12-10',
+            vehicle,
+          },
+        ],
+      }),
+    'GET /api/dashboard/pending-balances?page=1': () =>
+      json(200, {
+        items: [
+          {
+            id: 'ot-41',
+            number: 'OT-0041',
+            customerName: 'Eva Ruiz',
+            balance: '125000.25',
+          },
+        ],
+        hasMore: true,
+      }),
+    'GET /api/dashboard/pending-balances?page=2': () =>
+      json(200, {
+        items: [{ id: 'ot-40', number: 'OT-0040', balance: '24999.75' }],
+        hasMore: false,
+      }),
+    'GET /api/dashboard/low-stock': () =>
+      json(200, {
+        items: [
+          {
+            id: 'pastillas',
+            code: 'FR-021',
+            name: 'Pastillas delanteras',
+            currentStock: '1.5',
+            minimumStock: '2',
+          },
+        ],
+      }),
+  });
+  renderAt('/');
+  await screen.findByRole('link', { name: /Saldo pendiente.*150\.000,00/ });
+  expect(indicatorCards().getAllByRole('link')).toHaveLength(6);
+  expect(
+    indicatorCards().getByRole('link', { name: /Vehículos en el taller.*2/ }),
+  ).toBeInTheDocument();
+  expect(
+    indicatorCards().getByRole('link', { name: /Órdenes activas.*3/ }),
+  ).toBeInTheDocument();
+  expect(
+    indicatorCards().getByRole('link', { name: /Listos para entregar.*1/ }),
+  ).toHaveAttribute('href', '#entregas-pendientes');
+  expect(
+    indicatorCards().getByRole('link', {
+      name: /Presupuestos sin respuesta.*1/,
+    }),
+  ).toHaveAttribute('href', '#presupuestos-pendientes');
+  expect(
+    indicatorCards().getByRole('link', { name: /Alerta de stock mínimo.*1/ }),
+  ).toBeInTheDocument();
+  expect(
+    section('Órdenes por estado').getByText('Entregado').closest('div'),
+  ).toHaveTextContent('Entregado4');
+  expect(
+    section('Prioridades de hoy').getByRole('link', {
+      name: /OT-0042.*Fiat Cronos.*AB 123 CD/,
+    }),
+  ).toHaveAttribute('href', '/ordenes/ot-42');
+  expect(
+    section('Presupuestos sin respuesta').getByRole('link', {
+      name: /PRE-0013.*Sofía Ríos/,
+    }),
+  ).toHaveAttribute('href', '/presupuestos/pre-13');
+  expect(
+    section('Saldos pendientes en ARS').getByRole('link', {
+      name: /OT-0041.*125\.000,25/,
+    }),
+  ).toHaveAttribute('href', '/liquidaciones/ot-41');
+  expect(
+    section('Alertas de stock mínimo').getByRole('link', {
+      name: /FR-021.*Existencia: 1,5 unidades · Mínimo: 2 unidades/,
+    }),
+  ).toHaveAttribute('href', '/productos/pastillas');
+  expect(
+    calls(fetchMock, 'GET /api/dashboard/pending-balances?page=2'),
+  ).toHaveLength(1);
+});
+
+it('distingue carga, errores y vacíos y reintenta solo la consulta afectada', async () => {
+  let attempts = 0;
+  let failFirst!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    failFirst = resolve;
+  });
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => json(200, reception),
+    'GET /api/dashboard/indicators': emptyIndicators,
+    'GET /api/dashboard/pending-balances?page=1': noBalances,
+    'GET /api/dashboard/pending-deliveries': () =>
+      attempts++ === 0 ? pending : noItems(),
+    'GET /api/dashboard/pending-estimates': noItems,
+    'GET /api/dashboard/low-stock': noItems,
+  });
+  renderAt('/');
+  expect(
+    await screen.findByRole('link', { name: /Listos para entregar.*Cargando/ }),
+  ).toBeVisible();
+  failFirst(json(503, { message: 'No se pudieron consultar las entregas.' }));
+  expect(
+    await section('Prioridades de hoy').findByRole('alert'),
+  ).toHaveTextContent('No se pudieron consultar las entregas.');
+  expect(
+    screen.getByText('No hay presupuestos pendientes de respuesta.'),
+  ).toBeVisible();
+  expect(screen.getByText('No hay productos en stock mínimo.')).toBeVisible();
+  expect(
+    screen.getByText('No hay liquidaciones con saldo pendiente.'),
+  ).toBeVisible();
+  fireEvent.click(
+    section('Prioridades de hoy').getByRole('button', { name: 'Reintentar' }),
+  );
+  expect(
+    await screen.findByText('No hay vehículos listos para entregar.'),
+  ).toBeVisible();
+  expect(
+    indicatorCards().getByRole('link', { name: /Listos para entregar.*0/ }),
+  ).toBeVisible();
+  expect(
+    indicatorCards().getByRole('link', { name: /Saldo pendiente.*0,00/ }),
+  ).toBeVisible();
+  expect(
+    calls(fetchMock, 'GET /api/dashboard/pending-deliveries'),
+  ).toHaveLength(2);
+  expect(calls(fetchMock, 'GET /api/dashboard/indicators')).toHaveLength(1);
+});
+
+it('para Mecánico solo consulta los indicadores de OT y las alertas de stock', async () => {
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...reception,
+        role: 'MECHANIC',
+        permissions: ['workOrders.read', 'products.read'],
+      }),
+    'GET /api/dashboard/indicators': emptyIndicators,
+    'GET /api/dashboard/low-stock': noItems,
+  });
+  renderAt('/');
+  expect(
+    await screen.findByText('No hay productos en stock mínimo.'),
+  ).toBeVisible();
+  expect(indicatorCards().getAllByRole('link')).toHaveLength(3);
+  expect(
+    screen.queryByRole('region', { name: 'Saldos pendientes en ARS' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('region', { name: 'Presupuestos sin respuesta' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('region', { name: 'Prioridades de hoy' }),
+  ).not.toBeInTheDocument();
+  expect(
+    fetchMock.mock.calls
+      .map(([url]) => url)
+      .filter((url) => url.startsWith('/api/dashboard/'))
+      .sort(),
+  ).toEqual(['/api/dashboard/indicators', '/api/dashboard/low-stock']);
+});

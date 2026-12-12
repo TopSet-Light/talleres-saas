@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   anonymous,
@@ -340,7 +340,8 @@ it('cierra sesión y vuelve al login', async () => {
     'POST /api/auth/logout': () => json(204),
   });
   renderAt('/');
-  fireEvent.click(await screen.findByRole('link', { name: 'Cerrar sesión' }));
+  const sidebar = await screen.findByRole('complementary');
+  fireEvent.click(within(sidebar).getByRole('link', { name: 'Cerrar sesión' }));
   expect(
     await screen.findByRole('heading', { name: 'Cerrar sesión' }),
   ).toBeInTheDocument();
@@ -362,7 +363,8 @@ it('si el cierre de sesión falla, lo informa, mantiene la sesión y permite rei
     },
   });
   renderAt('/');
-  fireEvent.click(await screen.findByRole('link', { name: 'Cerrar sesión' }));
+  const sidebar = await screen.findByRole('complementary');
+  fireEvent.click(within(sidebar).getByRole('link', { name: 'Cerrar sesión' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
   expect(await screen.findByText(/No se cerró la sesión/)).toBeInTheDocument();
   expect(

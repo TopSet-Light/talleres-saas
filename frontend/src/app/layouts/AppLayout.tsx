@@ -37,6 +37,8 @@ function Header({
 }>) {
   const { state } = useSession();
   const { pathname } = useLocation();
+  const dashboard = pathname === '/';
+  const showModuleIcons = customers || dashboard;
   const orders = /^\/ordenes(?:\/|$)|^\/vehiculos\/[^/]+\/ingreso\/?$/.test(
     pathname,
   );
@@ -72,7 +74,7 @@ function Header({
             <span className="taller-symbol" aria-hidden="true">
               T
             </span>
-            {showAccount || customers ? (
+            {showAccount || showModuleIcons ? (
               <span className="mobile-account-brand">
                 Tsgarage<small>{me.workshop.name}</small>
               </span>
@@ -80,7 +82,7 @@ function Header({
               me.workshop.name
             )}
           </span>
-          {customers ? (
+          {showModuleIcons ? (
             <div className="customer-mobile-account">
               <Link className="home-role" to="/perfil">
                 {ROLE_LABELS[me.role]}
@@ -129,7 +131,7 @@ function Header({
                     className={icon === '▤' && orders ? 'active' : undefined}
                     key={label}
                   >
-                    <MenuIcon name={icon} customers={customers} />
+                    <MenuIcon name={icon} customers={showModuleIcons} />
                     {label}
                   </NavLink>
                 ) : (
@@ -138,7 +140,7 @@ function Header({
                     aria-disabled="true"
                     key={label}
                   >
-                    <MenuIcon name={icon} customers={customers} />
+                    <MenuIcon name={icon} customers={showModuleIcons} />
                     {label}
                   </span>
                 ),
@@ -250,7 +252,7 @@ function LayoutContent() {
     <div
       className={
         authenticated
-          ? `workspace-layout${home ? ' workspace-home' : ''}${customers ? ' workspace-customers' : ''}`
+          ? `workspace-layout${home ? ' workspace-home' : ''}${customers ? ' workspace-customers' : ''}${pathname === '/' ? ' workspace-dashboard' : ''}`
           : undefined
       }
     >
