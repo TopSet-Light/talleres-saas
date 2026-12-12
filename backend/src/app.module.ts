@@ -1,3 +1,5 @@
+import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { AppointmentsController } from './modules/appointments/appointments.controller';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -64,6 +66,7 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
     SearchModule,
     AuditModule,
     DashboardModule,
+    AppointmentsModule,
   ],
   providers: [{ provide: APP_PIPE, useFactory: createValidationPipe }],
 })
@@ -87,6 +90,7 @@ export class AppModule implements NestModule {
         SearchController,
         AuditController,
         DashboardController,
+        AppointmentsController,
       );
   }
 }

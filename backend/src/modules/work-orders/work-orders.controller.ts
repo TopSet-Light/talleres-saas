@@ -27,7 +27,7 @@ import {
 import {
   AssignMechanicDto,
   ChangeStatusDto,
-  CreateWorkOrderDto,
+  IntakeDto,
   CreateWorkOrderItemDto,
   ListWorkOrdersQuery,
   UpdateDiagnosisDto,
@@ -54,7 +54,7 @@ export class WorkOrdersController {
 
   @Post()
   @RequirePermission('workOrders.open')
-  create(@CurrentAccess() access: Access, @Body() dto: CreateWorkOrderDto) {
+  create(@CurrentAccess() access: Access, @Body() dto: IntakeDto) {
     return this.workOrders.create(access, dto);
   }
 

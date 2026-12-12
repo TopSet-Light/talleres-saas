@@ -6,6 +6,7 @@ const {
   mkdtempSync,
   mkdirSync,
   copyFileSync,
+  cpSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -127,6 +128,8 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612100007_payment_adjustments',
             '202612110001_products',
             '202612110002_stock_movements',
+            '202612120001_appointments',
+            '202612120002_appointment_intake',
           ],
         );
       },
@@ -754,6 +757,61 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
         await rejects(prisma.customer.delete({ where: { id: ids.customerA } }));
         await rejects(prisma.vehicle.delete({ where: { id } }));
         await rejects(prisma.workshop.delete({ where: { id: ids.workshopA } }));
+      },
+    );
+
+    await t.test(
+      'TS-62 actualiza la versión previa con talleres y vehículos existentes',
+      async () => {
+        const db = client('ts62_upgrade');
+        try {
+          const baseline = path.join(temp, 'ts62');
+          cpSync(path.join(backend, 'prisma'), baseline, {
+            recursive: true,
+            filter: (source) =>
+              !/^\d{12}_/.test(path.basename(source)) ||
+              path.basename(source) < '202612120001',
+          });
+          deploy('ts62_upgrade', path.join(baseline, 'schema.prisma'));
+          await seedDemo(db);
+          const agenda = '202612120001_appointments';
+          cpSync(
+            path.join(backend, 'prisma/migrations', agenda),
+            path.join(baseline, 'migrations', agenda),
+            { recursive: true },
+          );
+          deploy('ts62_upgrade', path.join(baseline, 'schema.prisma'));
+          const appointmentId = randomUUID();
+          await db.$executeRaw`INSERT INTO turno
+            (id, taller_id, cliente_id, vehiculo_id, date, "startMinute", "endMinute", reason)
+            VALUES (${appointmentId}::uuid, ${ids.workshopA}::uuid, ${ids.customerA}::uuid,
+              ${ids.vehicleA}::uuid, '2099-01-05', 480, 540, 'Control')`;
+          deploy('ts62_upgrade');
+          const vehicle = await db.vehicle.findUniqueOrThrow({
+            where: { id: ids.vehicleA },
+          });
+          assert.equal(vehicle.customerId, ids.customerA);
+          const existing = await db.appointment.findUniqueOrThrow({
+            where: { id: appointmentId },
+          });
+          assert.equal(existing.status, 'SCHEDULED');
+          assert.equal(existing.workOrderId, null);
+          await rejects(
+            db.appointment.create({
+              data: {
+                workshopId: ids.workshopA,
+                customerId: ids.customerB,
+                vehicleId: ids.vehicleA,
+                date: new Date('2099-01-05'),
+                startMinute: 480,
+                endMinute: 540,
+                reason: 'Control',
+              },
+            }),
+          );
+        } finally {
+          await db.$disconnect();
+        }
       },
     );
 

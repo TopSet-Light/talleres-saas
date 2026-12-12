@@ -570,3 +570,10 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Pasaron `pnpm build`, `pnpm test` (150 pruebas de frontend y 34 de backend), ESLint, Prettier y `git diff --check`.
 - Las pruebas de pantalla cubren los seis indicadores, los enlaces a las fichas, la suma de saldos de más de una página, los permisos de Mecánico y el reintento independiente de una consulta fallida.
 - En Chromium, con respuestas de API simuladas, se verificó la grilla, la navegación a OT y presupuestos y la ausencia de desbordamiento a 1440, 390 y 320 px. Los cuatro SVG de la barra lateral coincidieron con los exportados del frame de Inicio de escritorio.
+
+## TS-62 · Agenda, disponibilidad y gestión de turnos (EP-11)
+
+- Node.js 22.23.4 y pnpm 10.26.2. Pasaron las 34 pruebas de `pnpm --filter backend test` con acceso al servidor HTTP local.
+- `pnpm --filter backend test:data` pasó 168 pruebas con PostgreSQL 17 descartable. Se comprobó la instalación vacía, la actualización con datos, la conservación de un turno existente al incorporar el vínculo con OT y el rechazo de una relación cruzada en la base.
+- Nuevo ingreso devolvió una sola OT ante dos confirmaciones simultáneas y un reintento. Un fallo inducido al registrar el evento final revirtió la orden, el kilometraje y la numeración. Se verificaron el ingreso habitual, los cambios de titular, las fichas archivadas y el rechazo de turnos ajenos, cancelados o ausentes.
+- Las pruebas HTTP de agenda cubrieron roles, aislamiento entre talleres, fichas archivadas, disponibilidad y franjas consecutivas, dos reservas simultáneas para el último cupo, reprogramación fallida, historial, cancelación y ausencia.

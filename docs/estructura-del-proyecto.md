@@ -199,7 +199,7 @@ frontend/
     │   ├── workshop-settings/        Datos comerciales, logo y numeración
     │   ├── search/                   Búsqueda global dentro del taller
     │   ├── audit/                    Consulta autorizada de eventos sensibles
-    │   ├── appointments/             Futuro: turnos y agenda
+    │   ├── appointments/             TS-62: horarios, disponibilidad y turnos
     │   ├── suppliers/                Futuro: proveedores
     │   ├── purchases/                Futuro: órdenes y recepción de compras
     │   ├── fiscal-invoicing/         Futuro: facturación ARCA
@@ -318,7 +318,7 @@ Las siguientes agrupaciones son un mapa conceptual del PDF, **no un esquema SQL/
 | Liquidaciones y cobros                | Liquidación y sus detalles, Pago/anticipo y correcciones; asociación con la OT y saldo calculado. Comprobante interno separado de la factura fiscal futura.                                                               |
 | Productos y stock                     | Producto, MovimientoStock y vínculo del consumo con detalle de OT; cantidades, motivo, usuario e identificador de operación para idempotencia. Servicio frecuente es una idea posterior, no catálogo obligatorio del MVP. |
 | Configuración, documentos y auditoría | Datos comerciales y numeración por taller, metadatos de archivos privados y eventos de auditoría. El mecanismo de correlativos se definirá con sus garantías de concurrencia.                                             |
-| Turnos y compras (P2)                 | Turno/disponibilidad; Proveedor, OrdenCompra y recepción vinculada a movimientos de entrada. Modelo por definir al iniciar estas épicas.                                                                                  |
+| Turnos y compras                      | TS-62 incorpora agenda, turno y turno_evento. Proveedor, OrdenCompra y recepción vinculada a movimientos de entrada quedan para EP-12.                                                                                    |
 | ARCA (P2)                             | Factura vinculada a liquidación, CAE y notas de crédito. Modelo e integración fiscal por definir.                                                                                                                         |
 | SaaS comercial                        | Plan, Suscripción, límites y estado de activación/suspensión del taller. Separar permisos de administración de plataforma de los del dueño del taller.                                                                    |
 
@@ -348,6 +348,8 @@ Las migraciones se aplican tanto sobre una base vacía como sobre la versión an
 | EP-14 Suscripciones y administración SaaS | P1 comercial             | `subscriptions`, `saas-admin`                | `subscriptions`, `saas-admin`                |
 
 AUTH-07 y CFG describen la misma configuración comercial desde distintos criterios: mantener una implementación en `workshop-settings/`. HIS-02 se desarrolla con VEH-04 y HIS-03 con OT-12. EP-11 a EP-14 aún no tienen IDs de historia asignados en el PDF. El árbol no convierte esas épicas en trabajo aprobado para la entrega actual.
+
+TS-62 adelanta al MVP la [API de Agenda y turnos](../README.md#api-de-agenda-y-turnos-ts-62) de EP-11. El módulo `backend/src/modules/appointments/` comparte el cálculo de disponibilidad entre la consulta, la reserva y la reprogramación.
 
 ## Pruebas y documentación futura
 

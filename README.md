@@ -41,6 +41,7 @@ TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT rea
 - Preparar presupuestos en PDF, compartirlos por WhatsApp y convertir un presupuesto aceptado en una orden de trabajo.
 - Liquidar el trabajo realizado, registrar anticipos y cobros, y consultar el saldo pendiente.
 - Controlar repuestos mediante entradas, consumos vinculados a órdenes y ajustes de stock.
+- Gestionar la agenda interna de turnos mediante la [API de TS-62](#api-de-agenda-y-turnos-ts-62). El [backlog de EP-11](docs/decisiones/agenda-turnos-mvp.md) describe el flujo completo.
 
 La facturación electrónica con ARCA queda para una versión posterior. TS-47 incorpora la API de liquidaciones, anticipos y cobros, TS-48 agrega el flujo en la ficha de la orden, y TS-49 incorpora la API de comprobantes internos y ajustes de cobros.
 
@@ -92,6 +93,7 @@ backend/
     modules/products/     # Catálogo, búsqueda y consulta de stock bajo
     modules/inventory/    # Existencia e historial de movimientos de stock
     modules/dashboard/    # Indicadores de Inicio y pendientes de Recepción
+    modules/appointments/ # Horarios, disponibilidad, turnos e historial
     modules/search/       # Búsqueda global de vehículos, clientes y OT
     modules/audit/        # Eventos de auditoría de precios y cobros
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
@@ -112,6 +114,18 @@ README.md
 ```
 
 El código de las aplicaciones va en su `src/`; las migraciones están en `backend/prisma/migrations/`. El punto 07 impide relaciones cruzadas en la base; desde el 08, la API resuelve taller y rol desde la sesión y cada módulo de negocio debe filtrar por ese taller. No se ejecuta ninguna migración para comprobar `SELECT 1`. No se crea `infra/` sin archivos que lo justifiquen.
+
+## API de agenda y turnos (TS-62)
+
+EP-11. Dueño y Recepción usan `/api/appointments` con el permiso `appointments.manage`. El taller surge de la sesión. Solo el Dueño puede modificar la configuración mediante `settings.manage`. La migración `202612120001_appointments` agrega la agenda, los turnos y su historial.
+
+- `GET /schedule` y `PUT /schedule` consultan y reemplazan la semana completa. Ejemplo de un lunes con dos cupos simultáneos en hora argentina (UTC−3) `{"capacity":2,"windows":[{"weekday":1,"start":"08:00","end":"12:00"}]}`. Lunes es 1 y domingo 7. Se admiten varias franjas sin superposición por día. La agenda inicia con un cupo y sin franjas abiertas. Cambiar los horarios conserva las reservas existentes.
+- `GET /availability?date=2026-12-16&duration=60` devuelve los intervalos libres de ese día donde cabe la duración solicitada en minutos. Al reprogramar se puede enviar `excludeId` con el turno propio que se mueve. El servidor verifica de nuevo el cupo al guardar.
+- `GET /api/appointments?from=2026-12-14&to=2026-12-20` devuelve hasta 31 días inclusive, con datos del cliente y vehículo. `GET /:id` incluye el historial cronológico con usuario, fecha, acción y datos del turno después de cada cambio.
+- `POST /api/appointments` recibe `customerId`, `vehicleId`, `reason`, `date` (AAAA-MM-DD), `start` (HH:mm) y `duration` en minutos. Devuelve el turno en estado `SCHEDULED`.
+- `PATCH /:id/reason` y `PATCH /:id/cancel` requieren `reason`. Cancelar pasa a `CANCELLED` y libera el horario. `PATCH /:id/reschedule` recibe `date`, `start` y `duration`. `PATCH /:id/no-show` permite marcar `NO_SHOW` desde el final del turno.
+
+Los cambios requieren un turno agendado. La API devuelve 409 con `SLOT_UNAVAILABLE`, `TOO_EARLY` o `APPOINTMENT_CLOSED` según el conflicto. Las reservas y reprogramaciones se serializan por taller. El [ingreso desde un turno](#api-de-órdenes-de-trabajo) agrega el estado `RECEIVED` y devuelve el vínculo `workOrderId` en agenda, detalle e historial. El turno ingresado ocupa su franja hasta el final previsto.
 
 ## Despliegue en Coolify
 
@@ -506,7 +520,11 @@ TS-34 cubre OT-01 a OT-03. Dueño/Administrador y Recepción pueden abrir órden
 | `POST /api/work-orders`    | Devuelve 201 con la orden creada en estado `RECEIVED` (Ingresado).                                 |
 | `GET /api/work-orders/:id` | Devuelve 200 con la orden del taller autenticado. Devuelve 404 si la orden es ajena o inexistente. |
 
-Para el alta, enviá `customerId` o un objeto `customer` con los mismos campos de `POST /api/customers`. Enviá también `vehicleId` o un objeto `vehicle` con los datos opcionales `plate`, `brand`, `model`, `year` y `vin`. Un vehículo nuevo queda a nombre del cliente indicado. Para un vehículo existente, la OT registra el cliente del ingreso y conserva la titularidad vigente.
+Para el alta sin turno, enviá `customerId` o un objeto `customer` con los mismos campos de `POST /api/customers`. Enviá también `vehicleId` o un objeto `vehicle` con los datos opcionales `plate`, `brand`, `model`, `year` y `vin`. Un vehículo nuevo queda a nombre del cliente indicado. Para un vehículo existente, la OT registra el cliente del ingreso y conserva la titularidad vigente.
+
+Para ingresar desde Agenda (EP-11), aplicá `202612120002_appointment_intake` y enviá `appointmentId`, `mileage` y `reportedIssue` a `POST /api/work-orders`. La API usa las fichas del turno y comprueba que sigan activas y que el cliente siga siendo el titular. Si enviás identificadores de ficha deben coincidir. El flujo rechaza altas de fichas nuevas, turnos ajenos (404), cancelados o ausentes (409).
+
+La confirmación bloquea el turno y guarda la OT, el vínculo, el estado Ingresado y ambos historiales en una transacción. Si falla, el turno queda agendado. Si ya se confirmó, el mismo pedido devuelve 201 con la orden existente y conserva el kilometraje y el correlativo originales.
 
 El cuerpo requiere `mileage` como entero entre 0 y 2147483647 y `reportedIssue` como texto de hasta 2000 caracteres. `receivedAt` acepta fecha y hora ISO 8601 con segundos y zona horaria, por ejemplo `2026-12-08T08:30:00-03:00`. Si se omite, usa la hora de recepción de la solicitud. Los datos inválidos devuelven 400 con errores por campo. Los identificadores de clientes o vehículos ajenos se tratan como fichas inexistentes y devuelven 404.
 

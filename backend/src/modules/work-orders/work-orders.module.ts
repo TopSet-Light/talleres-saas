@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
+import { AppointmentsModule } from '../appointments/appointments.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustomersModule } from '../customers/customers.module';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -14,6 +15,7 @@ import { WorkOrdersService } from './work-orders.service';
 @Module({
   imports: [
     DatabaseModule,
+    AppointmentsModule,
     AuthModule,
     CustomersModule,
     InventoryModule,

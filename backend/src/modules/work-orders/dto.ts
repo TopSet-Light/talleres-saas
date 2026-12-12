@@ -69,6 +69,13 @@ export class CreateWorkOrderDto {
   reportedIssue!: string;
 }
 
+// La conversión de presupuestos usa el DTO base y tiene su propio origen.
+export class IntakeDto extends CreateWorkOrderDto {
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsUUID(undefined, { message: 'Elegí un turno válido.' })
+  appointmentId?: string;
+}
+
 // --- TS-36 · Gestión operativa ---------------------------------------------------------------
 
 const STATUSES = [
