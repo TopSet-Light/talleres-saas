@@ -81,6 +81,7 @@ enum StockMovementType {
 
 // `name` es el nombre comercial; los demás datos comerciales están en WorkshopSettings.
 model Workshop {
+  schedule AppointmentSchedule?
   id          String              @id @default(uuid()) @db.Uuid
   name        String              @db.VarChar(160)
   createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -140,6 +141,7 @@ model User {
 }
 
 model Membership {
+  appointmentEvents AppointmentEvent[]
   id                   String                  @id @default(uuid()) @db.Uuid
   workshopId           String                  @map("taller_id") @db.Uuid
   // MVP: una sola pertenencia por usuario, incluso si está inactiva.
@@ -176,6 +178,7 @@ model Membership {
 }
 
 model Customer {
+  appointments Appointment[]
   id               String             @id @default(uuid()) @db.Uuid
   workshopId       String             @map("taller_id") @db.Uuid
   type             CustomerType       @default(INDIVIDUAL)
@@ -201,6 +204,7 @@ model Customer {
 }
 
 model Vehicle {
+  appointments Appointment[]
   id               String             @id @default(uuid()) @db.Uuid
   workshopId       String             @map("taller_id") @db.Uuid
   customerId       String             @map("cliente_id") @db.Uuid
@@ -228,6 +232,7 @@ model Vehicle {
 }
 
 model WorkOrder {
+  appointment          Appointment?
   id                   String                  @id @default(uuid()) @db.Uuid
   workshopId           String                  @map("taller_id") @db.Uuid
   customerId           String                  @map("cliente_id") @db.Uuid
@@ -278,6 +283,7 @@ model WorkOrder {
   @@unique([workshopId, id])
   // Destino de la FK de fotos: la foto es del mismo vehículo que la orden.
   @@unique([workshopId, id, vehicleId])
+  @@unique([workshopId, id, customerId, vehicleId])
   @@unique([workshopId, sequence])
   @@unique([workshopId, number])
   @@index([workshopId, vehicleId])
@@ -792,4 +798,58 @@ model AuditEvent {
   @@index([workshopId, createdAt, id])
   @@index([workshopId, entityType, entityId, createdAt])
   @@map("evento_auditoria")
+}
+
+model AppointmentSchedule {
+  workshopId String   @id @map("taller_id") @db.Uuid
+  capacity   Int
+  windows    Json
+  workshop   Workshop @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("agenda")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CANCELLED
+  NO_SHOW
+  RECEIVED
+}
+
+model Appointment {
+  workOrderId String?            @map("orden_id") @db.Uuid
+  workOrder   WorkOrder?         @relation(fields: [workshopId, workOrderId, customerId, vehicleId], references: [workshopId, id, customerId, vehicleId], onDelete: Restrict, onUpdate: Restrict)
+  id          String             @id @default(uuid()) @db.Uuid
+  workshopId  String             @map("taller_id") @db.Uuid
+  customerId  String             @map("cliente_id") @db.Uuid
+  vehicleId   String             @map("vehiculo_id") @db.Uuid
+  date        DateTime           @db.Date
+  startMinute Int
+  endMinute   Int
+  reason      String             @db.VarChar(500)
+  status      AppointmentStatus  @default(SCHEDULED)
+  customer    Customer           @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle     Vehicle            @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  history     AppointmentEvent[]
+
+  @@unique([workshopId, workOrderId, customerId, vehicleId])
+  @@unique([workshopId, id])
+  @@index([workshopId, date, startMinute])
+  @@map("turno")
+}
+
+model AppointmentEvent {
+  id                 Int         @id @default(autoincrement())
+  workshopId         String      @map("taller_id") @db.Uuid
+  appointmentId      String      @map("turno_id") @db.Uuid
+  userId             String      @map("usuario_id") @db.Uuid
+  action             String
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  snapshot           Json
+  cancellationReason String?     @db.VarChar(500)
+  appointment        Appointment @relation(fields: [workshopId, appointmentId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  actor              Membership  @relation(fields: [workshopId, userId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([workshopId, appointmentId, id])
+  @@map("turno_evento")
 }

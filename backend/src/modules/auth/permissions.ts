@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   // AUTH-07 / CFG: datos comerciales, logo y numeración.
   'settings.read': ['OWNER'],
   'settings.manage': ['OWNER'],
+  'appointments.manage': ['OWNER', 'RECEPTION'],
   'customers.read': ['OWNER', 'RECEPTION', 'MECHANIC'],
   'customers.write': ['OWNER', 'RECEPTION'],
   'workOrders.open': ['OWNER', 'RECEPTION'],
