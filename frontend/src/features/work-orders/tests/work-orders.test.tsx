@@ -1733,3 +1733,188 @@ it('HIS-05 · el Mecánico filtra por fecha sin el selector de mecánicos', asyn
   expect(await screen.findByLabelText('Ingreso desde')).toBeVisible();
   expect(screen.queryByLabelText('Mecánico')).toBeNull();
 });
+
+it('busca un repuesto, conserva el consumo rechazado y reutiliza el UUID después de desconectarse', async () => {
+  let current = detail;
+  let attempts = 0;
+  const path = 'POST /api/work-orders/order/items';
+  const http = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...managedSession,
+        permissions: [...managedSession.permissions, 'products.read'],
+      }),
+    'GET /api/work-orders/order': () => json(200, current),
+    'GET /api/products?q=FR-021': () =>
+      json(200, [
+        {
+          id: 'pastillas',
+          code: 'FR-021',
+          name: 'Pastillas delanteras',
+          currentStock: '2',
+        },
+      ]),
+    [path]: () => {
+      attempts += 1;
+      if (attempts === 1)
+        return json(409, {
+          code: 'INSUFFICIENT_STOCK',
+          message: 'La existencia no alcanza para descontar esa cantidad.',
+        });
+      if (attempts === 2) {
+        current = {
+          ...detail,
+          items: [
+            {
+              id: 'consumo',
+              type: 'PART',
+              productId: 'pastillas',
+              description: 'Pastillas delanteras',
+              code: 'FR-021',
+              quantity: '2',
+              returnedQuantity: '0',
+              loadedBy: null,
+              voidedAt: null,
+              voidReason: null,
+            },
+          ],
+        };
+        throw new TypeError('Se cortó la conexión después de guardar');
+      }
+      return json(200, current.items[0]);
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Repuestos y servicios' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
+  );
+  fireEvent.change(screen.getByLabelText('Tipo'), {
+    target: { value: 'PART' },
+  });
+  fireEvent.change(
+    screen.getByRole('searchbox', { name: 'Repuesto del catálogo' }),
+    { target: { value: 'FR-021' } },
+  );
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: /FR-021 · Pastillas delanteras/,
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Cantidad'), {
+    target: { value: '3' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'La existencia no alcanza',
+  );
+  expect(screen.getByLabelText('Repuesto del catálogo')).toHaveValue(
+    'FR-021 · Pastillas delanteras · 2 unidades en stock',
+  );
+  expect(screen.getByLabelText('Cantidad')).toHaveValue('3');
+  fireEvent.change(screen.getByLabelText('Cantidad'), {
+    target: { value: '2' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'No pudimos conectar',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
+  expect(await screen.findByText('Pastillas delanteras')).toBeVisible();
+  const [rejected, sent, replay] = calls(http, path);
+  expect(rejected).toMatchObject({
+    productId: 'pastillas',
+    quantity: '3',
+    operationId: expect.any(String),
+  });
+  expect(sent).toMatchObject({
+    type: 'PART',
+    productId: 'pastillas',
+    quantity: '2',
+    operationId: expect.any(String),
+  });
+  expect(sent).not.toHaveProperty('description');
+  expect(sent).not.toEqual(rejected);
+  expect(replay).toEqual(sent);
+});
+
+it('repone el saldo de un consumo anulado en una OT cerrada y muestra la devolución', async () => {
+  const item = {
+    id: 'consumo',
+    type: 'PART' as const,
+    productId: 'pastillas',
+    description: 'Pastillas delanteras',
+    code: 'FR-021',
+    quantity: '3',
+    returnedQuantity: '1',
+    loadedBy: null,
+    voidedAt: detail.createdAt,
+    voidReason: 'Anulación del ítem',
+  };
+  let current: WorkOrderDetail = {
+    ...detail,
+    status: 'CANCELLED',
+    allowedTransitions: [],
+    items: [item],
+  };
+  const path = 'POST /api/work-orders/order/items/consumo/returns';
+  const http = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...managedSession,
+        permissions: [...managedSession.permissions, 'products.read'],
+      }),
+    'GET /api/work-orders/order': () => json(200, current),
+    [path]: () => {
+      current = { ...current, items: [{ ...item, returnedQuantity: '3' }] };
+      return json(201, {
+        id: 'devolucion',
+        productId: 'pastillas',
+        workOrderItemId: item.id,
+        originalMovementId: 'salida',
+        quantity: '2',
+        balanceAfter: '8',
+        type: 'RETURN',
+      });
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Repuestos y servicios' }),
+  );
+  expect(screen.getByText('Anulado · Anulación del ítem')).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Registrar devolución de Pastillas delanteras',
+    }),
+  );
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Registrar devolución' }),
+  );
+  expect(dialog.getByText('Consumo original: 3 unidades.')).toBeVisible();
+  expect(
+    dialog.getByText('Pendiente de devolución: 2 unidades.'),
+  ).toBeVisible();
+  fireEvent.change(dialog.getByLabelText('Cantidad'), {
+    target: { value: '2' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar movimiento' }));
+  expect(
+    await screen.findByText(/Existencia confirmada: 8 unidades/),
+  ).toBeVisible();
+  expect(
+    await screen.findByText('Devuelto al stock: 3 unidades.'),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', {
+      name: 'Registrar devolución de Pastillas delanteras',
+    }),
+  ).not.toBeInTheDocument();
+  expect(calls(http, path)).toEqual([
+    { quantity: '2', operationId: expect.any(String) },
+  ]);
+});

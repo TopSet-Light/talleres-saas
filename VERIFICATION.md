@@ -551,3 +551,10 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 
 - Pasaron las cuatro pruebas de pantalla de Productos y stock y las 153 pruebas de integración en PostgreSQL descartable. Se verificó que el alta conserve el filtro al cerrar el modal, que los errores conserven los datos y que la edición actualice la ficha, respete el aislamiento, conserve la existencia y audite solo los precios modificados.
 - En Chromium se verificaron apertura, cierre, precarga y desplazamiento de los modales a 1440, 390 y 320 px con respuestas simuladas. Se reconstruyó la API local y se comprobó que la ruta de edición exige sesión.
+
+## TS-54 · Movimientos de stock en productos y órdenes · 12 de diciembre de 2026
+
+- Pasaron la compilación, el chequeo de tipos, ESLint, Prettier, `git diff --check` y 147 pruebas de frontend.
+- Las pruebas de pantalla verifican la entrada y el ajuste con saldo confirmado, el motivo obligatorio, los cuatro tipos del historial, la selección de catálogo conservada ante stock insuficiente, el reintento con el mismo UUID y la devolución del remanente de una línea anulada en una OT cerrada.
+- En Chromium se recorrieron entrada, historial, consumo y devolución a 1440, 390 y 320 px con respuestas de API simuladas.
+- Pasaron las 153 pruebas de integración HTTP con PostgreSQL descartable. Incluyen los contratos de movimientos de TS-53 con concurrencia y aislamiento entre talleres.

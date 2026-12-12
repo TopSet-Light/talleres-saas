@@ -1,6 +1,10 @@
 import { request, requestPdf } from '../../../shared/api/http';
 import type { Customer, DuplicateMatch } from '../../customers/api/customers';
 import type { Vehicle } from '../../vehicles/api/vehicles';
+import type {
+  MovementInput,
+  StockMovement,
+} from '../../products/api/movements';
 
 export type WorkOrder = {
   id: string;
@@ -39,6 +43,8 @@ export type WorkOrderItem = WorkOrderItemInput & {
   voidedAt: string | null;
   voidReason: string | null;
   loadedBy: Person | null;
+  productId?: string;
+  returnedQuantity?: string;
 };
 
 export type WorkOrderPaymentMethod = 'CASH' | 'TRANSFER';
@@ -285,10 +291,32 @@ export function changeWorkOrderStatus(
 
 export function addWorkOrderItem(
   id: string,
-  body: WorkOrderItemInput & { operationId: string },
+  body: (
+    | WorkOrderItemInput
+    | {
+        type: 'PART';
+        quantity: string;
+        productId: string;
+        negativeStockReason?: string;
+      }
+  ) & { operationId: string },
 ) {
   return request<WorkOrderItem>(`${resource(id)}/items`, {
     method: 'POST',
     body,
   });
+}
+
+export function returnWorkOrderItem(
+  id: string,
+  itemId: string,
+  body: MovementInput & { operationId: string },
+) {
+  return request<StockMovement>(
+    `${resource(id)}/items/${encodeURIComponent(itemId)}/returns`,
+    {
+      method: 'POST',
+      body,
+    },
+  );
 }

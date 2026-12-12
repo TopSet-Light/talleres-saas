@@ -28,6 +28,8 @@ TS-52 incorpora el catálogo de Productos y stock en escritorio y móvil, y adap
 
 TS-53 incorpora la [API de movimientos de stock](#api-de-movimientos-de-stock-ts-53) (EP-07, INV-03 a INV-06 e INV-09).
 
+TS-54 conecta los [movimientos de stock en el frontend](#movimientos-de-stock-en-el-frontend-ts-54) con las fichas de producto y de OT.
+
 TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT reales, agregan la búsqueda global por patente, cliente o número de OT, y los filtros del tablero por fecha de ingreso, estado y mecánico. También incorporan la base de auditoría de precios y cobros (EP-10, HIS-01 a HIS-05). Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
 
 ## Alcance del MVP
@@ -907,6 +909,14 @@ Un descuento que dejaría stock negativo devuelve HTTP 409 `INSUFFICIENT_STOCK`.
 Anular una línea y devolver stock son operaciones independientes. La devolución se puede registrar explícitamente para una línea activa o anulada, incluso después de cerrar la OT, con el alcance normal del rol sobre esa orden. Afecta el stock y agrega un movimiento compensatorio. Si la suma devuelta superaría la cantidad consumida, la API devuelve HTTP 409 `RETURN_EXCEEDS_CONSUMPTION`. Los repuestos libres mantienen su flujo de carga en la OT y la devolución requiere un consumo de catálogo.
 
 Aplicá la migración `202612110002_stock_movements` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
+
+### Movimientos de stock en el frontend (TS-54)
+
+En la ficha del producto, Dueño y Recepción pueden registrar entradas y consultar el historial. Dueño puede ajustar el saldo con una cantidad positiva o negativa y un motivo. Después de guardar, la ficha muestra la existencia confirmada por la API. El historial incluye fecha, usuario, tipo, cantidad y, cuando corresponden, la OT, el motivo y la autorización de stock negativo.
+
+En **Repuestos y servicios** de una OT, elegí **Repuesto** y **Catálogo** para buscar por código, nombre o categoría y cargar la cantidad utilizada. Si el saldo es insuficiente, podés corregir la cantidad con el mismo repuesto seleccionado. El reintento de un consumo con los mismos datos conserva el identificador de la operación.
+
+Para reponer unidades, elegí **Registrar devolución** en la línea de catálogo. El formulario muestra la cantidad original y la pendiente de devolución. La confirmación muestra lo repuesto y la existencia resultante. La devolución está disponible para quienes pueden operar la OT, también para consumos de líneas anuladas o de órdenes cerradas.
 
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 

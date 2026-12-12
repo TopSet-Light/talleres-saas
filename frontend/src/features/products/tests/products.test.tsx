@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { Product } from '../api/products';
+import type { StockMovement } from '../api/movements';
 
 afterEach(() => {
   cleanup();
@@ -201,4 +202,126 @@ it('abre el filtro de stock bajo y protege el alta y los precios para Mecánico'
     screen.queryByRole('button', { name: 'Editar producto' }),
   ).not.toBeInTheDocument();
   expect(calls(http, 'GET /api/products/low-stock')).toHaveLength(1);
+});
+
+it('registra entradas y ajustes desde la ficha, conserva el error y muestra el historial', async () => {
+  const movement: StockMovement = {
+    id: 'consumo',
+    productId: product.id,
+    type: 'CONSUMPTION',
+    quantity: '-1',
+    balanceAfter: '1',
+    workOrder: { id: 'orden', number: 'OT-0001' },
+    workOrderItemId: 'linea',
+    originalMovementId: null,
+    reason: null,
+    negativeStockReason: null,
+    negativeOverride: false,
+    createdAt: '2026-12-12T12:00:00Z',
+    user: { id: 'mecanico', name: 'Mecánico de prueba' },
+  };
+  const history: StockMovement[] = [
+    {
+      ...movement,
+      id: 'devolucion',
+      type: 'RETURN',
+      quantity: '1',
+      reason: 'Repuesto sin usar',
+    },
+    movement,
+  ];
+  const entry = 'POST /api/products/pastillas/stock-entries';
+  const adjustment = 'POST /api/products/pastillas/stock-adjustments';
+  const http = mockApi({
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        permissions: [
+          ...session.permissions,
+          'inventory.read',
+          'inventory.receive',
+          'inventory.adjust',
+        ],
+      }),
+    'GET /api/products/pastillas': () => json(200, product),
+    'GET /api/products/pastillas/movements': () =>
+      json(200, { items: history, nextCursor: null }),
+    [entry]: () => {
+      const recorded: StockMovement = {
+        ...movement,
+        id: 'entrada',
+        workOrder: null,
+        type: 'ENTRY',
+        quantity: '2.5',
+        balanceAfter: '3.5',
+      };
+      history.unshift(recorded);
+      return json(201, recorded);
+    },
+    [adjustment]: () => {
+      const recorded: StockMovement = {
+        ...movement,
+        id: 'ajuste',
+        workOrder: null,
+        type: 'ADJUSTMENT',
+        reason: 'Conteo físico',
+        balanceAfter: '2.5',
+      };
+      history.unshift(recorded);
+      return json(201, recorded);
+    },
+  });
+  renderAt('/productos/pastillas');
+  expect(await screen.findByText('-1 unidad · Consumo')).toBeVisible();
+  expect(screen.getByText('+1 unidad · Devolución')).toBeVisible();
+  expect(screen.getAllByRole('link', { name: 'OT-0001' })[0]).toHaveAttribute(
+    'href',
+    '/ordenes/orden',
+  );
+  expect(screen.getByText('Repuesto sin usar')).toBeVisible();
+  expect(screen.getAllByText(/Mecánico de prueba/)).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar entrada' }));
+  let dialog = within(
+    screen.getByRole('dialog', { name: 'Registrar entrada' }),
+  );
+  fireEvent.change(dialog.getByLabelText('Cantidad'), {
+    target: { value: '2,5' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar movimiento' }));
+  expect(
+    await screen.findByText(/Existencia confirmada: 3,5 unidades/),
+  ).toBeVisible();
+  expect(await screen.findByText('+2,5 unidades · Entrada')).toBeVisible();
+  expect(calls(http, entry)[0]).toMatchObject({
+    quantity: '2.5',
+    operationId: expect.any(String),
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustar stock' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Ajustar stock' }));
+  fireEvent.change(dialog.getByLabelText('Cantidad'), {
+    target: { value: '-1' },
+  });
+  fireEvent.change(dialog.getByLabelText('Motivo'), {
+    target: { value: '  ' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar movimiento' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Ingresá el motivo',
+  );
+  expect(calls(http, adjustment)).toHaveLength(0);
+  expect(dialog.getByLabelText('Cantidad')).toHaveValue('-1');
+  fireEvent.change(dialog.getByLabelText('Motivo'), {
+    target: { value: 'Conteo físico' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar movimiento' }));
+  expect(
+    await screen.findByText(/Existencia confirmada: 2,5 unidades/),
+  ).toBeVisible();
+  expect(await screen.findByText('Conteo físico')).toBeVisible();
+  expect(calls(http, adjustment)[0]).toMatchObject({
+    quantity: '-1',
+    reason: 'Conteo físico',
+  });
 });

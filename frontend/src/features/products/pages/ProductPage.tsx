@@ -1,17 +1,32 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { Alert } from '../../../shared/ui/Alert';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useMe } from '../../auth/providers/session';
 import { pesos } from '../../estimates/lib/format';
 import { getProduct, type Product } from '../api/products';
 import { ProductDialog } from '../components/ProductForm';
-import { ProductQueryError, StockBadge, units } from './ProductsPage';
+import { recordStockMovement, type StockMovement } from '../api/movements';
+import { StockMovementDialog } from '../components/StockMovementDialog';
+import { StockHistory } from '../components/StockHistory';
+import { units } from '../lib/stock';
+import { ProductQueryError, StockBadge } from './ProductsPage';
 
 export function ProductPage() {
   const { id = '' } = useParams();
   const { search } = useLocation();
   const me = useMe();
   const canEdit = me?.permissions.includes('pricing.manage');
+  const canReceive = me?.permissions.includes('inventory.receive');
+  const canAdjust = me?.permissions.includes('inventory.adjust');
+  const canReadHistory = me?.permissions.includes('inventory.read');
+  const canAllowNegative = me?.permissions.includes('inventory.allowNegative');
+  const operations = useRef(new Map<string, string>());
+  const [moving, setMoving] = useState<{
+    id: string;
+    kind: 'entry' | 'adjustment';
+  }>();
+  const [movement, setMovement] = useState<StockMovement>();
   const [editing, setEditing] = useState<string>();
   const [saved, setSaved] = useState<{ id: string; product: Product }>();
   const { result, retry } = useQuery(getProduct, id);
@@ -69,6 +84,37 @@ export function ProductPage() {
               }}
             />
           )}
+          {movement?.productId === product.id && (
+            <Alert tone="success">
+              {movement.type === 'ENTRY'
+                ? 'Entrada registrada.'
+                : 'Ajuste registrado.'}{' '}
+              Existencia confirmada: {units(movement.balanceAfter)}.
+            </Alert>
+          )}
+          {moving?.id === product.id &&
+            (moving.kind === 'entry' ? canReceive : canAdjust) && (
+              <StockMovementDialog
+                kind={moving.kind}
+                scope={`${product.id}:${moving.kind}`}
+                operations={operations}
+                canAllowNegative={canAllowNegative}
+                onDismiss={() => setMoving(undefined)}
+                submit={(body) =>
+                  recordStockMovement(product.id, moving.kind, body)
+                }
+                onSaved={(updated) => {
+                  setSaved({
+                    id,
+                    product: { ...product, currentStock: updated.balanceAfter },
+                  });
+                  setMovement(updated);
+                  setMoving(undefined);
+                }}
+              >
+                <p>Existencia actual: {units(product.currentStock)}.</p>
+              </StockMovementDialog>
+            )}
           <div className="product-detail-columns">
             <section className="products-panel product-data">
               <h2>Datos del producto</h2>
@@ -120,7 +166,41 @@ export function ProductPage() {
                   </div>
                 )}
               </dl>
+              {(canReceive || canAdjust) && (
+                <div className="product-actions">
+                  {canReceive && (
+                    <button
+                      type="button"
+                      className="primary"
+                      aria-haspopup="dialog"
+                      onClick={() =>
+                        setMoving({ id: product.id, kind: 'entry' })
+                      }
+                    >
+                      Registrar entrada
+                    </button>
+                  )}
+                  {canAdjust && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-haspopup="dialog"
+                      onClick={() =>
+                        setMoving({ id: product.id, kind: 'adjustment' })
+                      }
+                    >
+                      Ajustar stock
+                    </button>
+                  )}
+                </div>
+              )}
             </section>
+            {canReadHistory && (
+              <StockHistory
+                key={`${product.id}:${movement?.id ?? ''}`}
+                productId={product.id}
+              />
+            )}
           </div>
         </>
       )}
