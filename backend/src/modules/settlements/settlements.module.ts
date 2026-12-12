@@ -13,5 +13,6 @@ import { SettlementsService } from './settlements.service';
   imports: [DatabaseModule, AuthModule, WorkshopSettingsModule, AuditModule],
   controllers: [BillingOverviewController, SettlementsController],
   providers: [SettlementsService],
+  exports: [SettlementsService],
 })
 export class SettlementsModule {}

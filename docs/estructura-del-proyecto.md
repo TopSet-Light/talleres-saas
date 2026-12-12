@@ -152,6 +152,10 @@ TS-53 incorpora `backend/src/modules/inventory/` y el historial inmutable `movim
 
 TS-54 usa `products/api/movements.ts` para las entradas, ajustes y el historial de la ficha. `work-orders/components/WorkOrderItems.tsx` integra el selector del catálogo y reutiliza el formulario de movimientos para las devoluciones.
 
+TS-55 incorpora `backend/src/modules/dashboard/` para los indicadores de Inicio y las consultas de pendientes de Recepción. El módulo consulta OT y presupuestos del taller y reutiliza las consultas de Liquidaciones y cobros y Productos y stock. [Contrato de la API del dashboard](../README.md#api-del-dashboard-ts-55)
+
+`frontend/src/features/dashboard/` organiza Inicio en `pages/HomePage.tsx`, los indicadores y las listas en `components/`, las consultas en `api/`, y los estilos y las pruebas en `styles/` y `tests/`. Reutiliza las rutas de las fichas, los formatos de los módulos y el encabezado autenticado.
+
 TS-59 conecta el historial de Vehículos con `work-orders/work-order-history.reader.ts`, que se registra como `VEHICLE_HISTORY_READER` sin importar `WorkOrdersModule`. El historial de Clientes usa `work-orders/work-order-customer-history.reader.ts` y `estimates/estimate-customer-history.reader.ts` del mismo modo. Agrega `backend/src/modules/search/`, que reutiliza las consultas de Clientes, Vehículos y OT, y `backend/src/modules/audit/` con la tabla `evento_auditoria`. Los módulos de cobros y catálogo importarán `AuditModule` para registrar sus cambios. Las decisiones están en `docs/decisiones/0007-historial-busqueda-auditoria.md`.
 
 TS-60 agrega `frontend/src/features/search/` con **Buscar en el taller** y los filtros de fecha y mecánico en `work-orders/components/WorkOrderFilters.tsx`. La etiqueta de estado de la OT tiene sus estilos en `work-orders/styles/status-badge.css` porque también la usa la ficha de Vehículos.

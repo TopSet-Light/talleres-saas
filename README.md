@@ -30,6 +30,8 @@ TS-53 incorpora la [API de movimientos de stock](#api-de-movimientos-de-stock-ts
 
 TS-54 conecta los [movimientos de stock en el frontend](#movimientos-de-stock-en-el-frontend-ts-54) con las fichas de producto y de OT.
 
+TS-55 incorpora la [API del dashboard](#api-del-dashboard-ts-55) para los indicadores de Inicio y los pendientes de Recepción (EP-08, DASH-01 a DASH-06).
+
 TS-59 y TS-60 conectan el historial de reparaciones del vehículo con sus OT reales, agregan la búsqueda global por patente, cliente o número de OT, y los filtros del tablero por fecha de ingreso, estado y mecánico. También incorporan la base de auditoría de precios y cobros (EP-10, HIS-01 a HIS-05). Ver [Historial, búsqueda y auditoría](#historial-búsqueda-y-auditoría-ts-59-y-ts-60).
 
 ## Alcance del MVP
@@ -89,6 +91,7 @@ backend/
     modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
     modules/products/     # Catálogo, búsqueda y consulta de stock bajo
     modules/inventory/    # Existencia e historial de movimientos de stock
+    modules/dashboard/    # Indicadores de Inicio y pendientes de Recepción
     modules/search/       # Búsqueda global de vehículos, clientes y OT
     modules/audit/        # Eventos de auditoría de precios y cobros
   test/                   # Pruebas HTTP, de timeout y unitarias (node:test)
@@ -286,7 +289,7 @@ La navegación a configuración depende de `settings.read` y la edición de `set
 
 Figma MCP confirmó acceso al archivo original para esta integración: [recuperación escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=14-156), [recuperación móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=31-364), [configuración escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=12-802) y [configuración móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=31-418). Se conservan las correcciones visuales posteriores solicitadas en TS-21; los campos adicionales del contrato comercial se adaptan a una columna en móvil y dos en escritorio.
 
-El [primer frame de Inicio y recepción](https://www.figma.com/design/mh465sVvHf7MLQjrVkLrq8/SaaS-Taller--Copy-?node-id=10-21) sirve de referencia para el Inicio autenticado. Los indicadores y las prioridades esperan los datos de EP-08.
+Inicio sigue las referencias de [escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=10-21) y [móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-37). Los indicadores y las prioridades usan la [API del dashboard](#api-del-dashboard-ts-55).
 
 Implementa AUTH-01 a AUTH-07 (TS-19, TS-20 y TS-21). Las decisiones y la matriz de permisos están en [docs/decisiones/0001-acceso.md](docs/decisiones/0001-acceso.md) y [docs/decisiones/0002-recuperacion-configuracion-google.md](docs/decisiones/0002-recuperacion-configuracion-google.md).
 
@@ -917,6 +920,32 @@ En la ficha del producto, Dueño y Recepción pueden registrar entradas y consul
 En **Repuestos y servicios** de una OT, elegí **Repuesto** y **Catálogo** para buscar por código, nombre o categoría y cargar la cantidad utilizada. Si el saldo es insuficiente, podés corregir la cantidad con el mismo repuesto seleccionado. El reintento de un consumo con los mismos datos conserva el identificador de la operación.
 
 Para reponer unidades, elegí **Registrar devolución** en la línea de catálogo. El formulario muestra la cantidad original y la pendiente de devolución. La confirmación muestra lo repuesto y la existencia resultante. La devolución está disponible para quienes pueden operar la OT, también para consumos de líneas anuladas o de órdenes cerradas.
+
+## API del dashboard (TS-55)
+
+EP-08, DASH-01 a DASH-06. Las consultas son de solo lectura y usan el taller de la sesión. Sin sesión devuelven 401 y con un rol sin permiso, 403.
+
+| Método y ruta                           | Permiso             | Resultado                                                                                                   |
+| --------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /api/dashboard/indicators`         | `workOrders.read`   | `{ vehiclesInWorkshop, workOrdersByStatus }`, con un `{ status, count }` por estado de OT.                  |
+| `GET /api/dashboard/pending-deliveries` | `workOrders.manage` | `{ items }` con las OT listas para entregar, de la finalización más antigua a la más reciente.              |
+| `GET /api/dashboard/pending-balances`   | `pricing.manage`    | `{ items, hasMore }`, como en `GET /api/billing?balance=pending`. Acepta `page` (1 a 10000, por defecto 1). |
+| `GET /api/dashboard/pending-estimates`  | `estimates.manage`  | `{ items }` con presupuestos enviados sin respuesta, del envío más antiguo al más reciente.                 |
+| `GET /api/dashboard/low-stock`          | `products.read`     | `{ items }` con `id`, `code`, `name`, `currentStock` y `minimumStock`, ordenados por nombre y código.       |
+
+- **Indicadores.** Cuentan una sola vez cada vehículo con alguna OT visible en `RECEIVED`, `IN_DIAGNOSIS`, `AWAITING_APPROVAL`, `IN_REPAIR`, `IN_TESTING` o `READY_FOR_DELIVERY`. El agrupamiento cuenta cada OT visible en su estado actual, incluidas las entregadas y canceladas. Mecánico ve sus OT asignadas y las que están sin asignar. Los estados sin OT devuelven `count: 0`.
+- **Entregas.** Solo se listan OT en `READY_FOR_DELIVERY`. Cada fila trae `id`, `number`, `status`, `finishedAt`, `estimatedDeliveryAt` y `vehicle { id, plate, brand, model }`.
+- **Cobros.** Se incluyen liquidaciones con saldo positivo después de anticipos, pagos y ajustes. Cada fila conserva los campos y los importes decimales de Liquidaciones y cobros.
+- **Presupuestos.** Se incluye el estado `SENT`, también cuando pasó la fecha de vigencia. Cada fila trae `id`, `number`, `status`, `sentAt`, `validUntil` como `AAAA-MM-DD`, `customer { id, name }`, `contactName`, `vehicle { id, plate, brand, model }` y `vehicleDescription`. Cliente, contacto y vehículo pueden venir como `null` según el presupuesto.
+- **Stock mínimo.** Se incluyen productos con `currentStock <= minimumStock`, con cantidades como texto decimal.
+
+Las consultas de pendientes y alertas devuelven `items: []` cuando no hay coincidencias.
+
+### Indicadores y prioridades en Inicio
+
+Inicio muestra las tarjetas y las listas según los permisos de la sesión. Recepción puede abrir una OT lista para entregar desde **Prioridades de hoy** y una cotización desde **Presupuestos sin respuesta**. La tarjeta **Saldo pendiente** suma los saldos de todas las páginas en ARS. En **Alertas de stock mínimo**, cada fila indica la existencia y el mínimo y abre la ficha del producto.
+
+Las consultas cargan por separado. Si falla una, su sección ofrece **Reintentar** y las demás siguen disponibles. Móvil usa dos columnas para las seis tarjetas y una columna para las listas.
 
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 

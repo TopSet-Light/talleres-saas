@@ -1,15 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useMe } from '../../features/auth/providers/session';
-
-const indicators = [
-  'Vehículos en el taller',
-  'Listos para entregar',
-  'Saldo pendiente',
-  'Presupuestos sin respuesta',
-  'Alerta de stock mínimo',
-  'Órdenes activas',
-];
+import { useMe } from '../../auth/providers/session';
+import { Dashboard } from '../components/Dashboard';
 
 const dateLabel = new Intl.DateTimeFormat('es-AR', {
   weekday: 'long',
@@ -83,49 +75,7 @@ export function HomePage() {
           </section>
         )}
 
-        <div className="home-indicators" aria-label="Indicadores del taller">
-          {indicators.map((label) => (
-            <div className="home-indicator" key={label}>
-              <span>
-                {label === 'Presupuestos sin respuesta' ? (
-                  <>
-                    <span className="home-label-desktop">{label}</span>
-                    <span className="home-label-mobile">
-                      Presupuestos enviados
-                    </span>
-                  </>
-                ) : (
-                  label
-                )}
-              </span>
-              <strong aria-label="Dato no disponible">—</strong>
-            </div>
-          ))}
-        </div>
-
-        <section
-          className="home-priorities"
-          aria-labelledby="home-priorities-title"
-        >
-          <div className="home-heading">
-            <div>
-              <h2 id="home-priorities-title">
-                <span className="home-label-desktop">Prioridades de hoy</span>
-                <span className="home-label-mobile">Prioridad de hoy</span>
-              </h2>
-              <p className="muted home-label-desktop">Operación del taller</p>
-            </div>
-            {me.permissions.includes('workOrders.read') && (
-              <Link className="button-link secondary" to="/ordenes">
-                Ver órdenes
-              </Link>
-            )}
-          </div>
-          <div className="home-priority-empty">
-            <strong>Prioridades del taller</strong>
-            <p className="muted">Pendientes de datos operativos.</p>
-          </div>
-        </section>
+        <Dashboard me={me} />
       </div>
     </main>
   );

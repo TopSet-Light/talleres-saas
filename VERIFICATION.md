@@ -558,3 +558,15 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Las pruebas de pantalla verifican la entrada y el ajuste con saldo confirmado, el motivo obligatorio, los cuatro tipos del historial, la selección de catálogo conservada ante stock insuficiente, el reintento con el mismo UUID y la devolución del remanente de una línea anulada en una OT cerrada.
 - En Chromium se recorrieron entrada, historial, consumo y devolución a 1440, 390 y 320 px con respuestas de API simuladas.
 - Pasaron las 153 pruebas de integración HTTP con PostgreSQL descartable. Incluyen los contratos de movimientos de TS-53 con concurrencia y aislamiento entre talleres.
+
+## TS-55 · API del dashboard · 12 de diciembre de 2026
+
+- Con Node 22.23.4 y pnpm 10.26.2 pasaron `pnpm --filter frontend typecheck`, `pnpm build`, ESLint, Prettier y `git diff --check`.
+- Pasaron 147 pruebas de frontend y 34 de backend. La prueba HTTP de salud requirió repetir la suite de backend con acceso a loopback.
+- Pasaron 159 pruebas con PostgreSQL 17.11 descartable. La cobertura del dashboard verifica dos talleres con datos distintos, permisos por consulta, vehículos únicos con varias OT, agrupación por estado, entregas, saldos con ajustes, presupuestos enviados con vigencia vencida, stock mínimo y respuestas vacías.
+
+### Frontend de Inicio
+
+- Pasaron `pnpm build`, `pnpm test` (150 pruebas de frontend y 34 de backend), ESLint, Prettier y `git diff --check`.
+- Las pruebas de pantalla cubren los seis indicadores, los enlaces a las fichas, la suma de saldos de más de una página, los permisos de Mecánico y el reintento independiente de una consulta fallida.
+- En Chromium, con respuestas de API simuladas, se verificó la grilla, la navegación a OT y presupuestos y la ausencia de desbordamiento a 1440, 390 y 320 px. Los cuatro SVG de la barra lateral coincidieron con los exportados del frame de Inicio de escritorio.

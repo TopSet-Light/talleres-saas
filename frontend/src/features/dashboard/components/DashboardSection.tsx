@@ -1,0 +1,125 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { QueryResult } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
+
+export function DashboardSection<T>({
+  id,
+  title,
+  subtitle,
+  link,
+  result,
+  retry,
+  children,
+}: Readonly<{
+  id: string;
+  title: string;
+  subtitle?: string;
+  link?: { to: string; label: string };
+  result: QueryResult<T>;
+  retry: () => void;
+  children: (data: T) => ReactNode;
+}>) {
+  return (
+    <section
+      id={id}
+      className="dashboard-section"
+      aria-labelledby={`${id}-heading`}
+      tabIndex={-1}
+    >
+      <header className="dashboard-section-heading">
+        <div>
+          <h2 id={`${id}-heading`}>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {link && (
+          <Link className="button-link secondary" to={link.to}>
+            {link.label}
+          </Link>
+        )}
+      </header>
+      {result.status === 'loading' && (
+        <output className="dashboard-message">Cargando…</output>
+      )}
+      {result.status === 'error' && (
+        <Alert tone="error">
+          <p>{result.message}</p>
+          <button className="secondary" type="button" onClick={retry}>
+            Reintentar
+          </button>
+        </Alert>
+      )}
+      {result.status === 'success' && children(result.data)}
+    </section>
+  );
+}
+
+export function DashboardList<T extends { id: string }>({
+  items,
+  empty,
+  children,
+}: Readonly<{
+  items: T[];
+  empty: string;
+  children: (item: T) => ReactNode;
+}>) {
+  if (items.length === 0) return <p className="dashboard-message">{empty}</p>;
+
+  function list(rows: T[]) {
+    return (
+      <ul className="dashboard-list">
+        {rows.map((item) => (
+          <li key={item.id}>{children(item)}</li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <>
+      {list(items.slice(0, 5))}
+      {items.length > 5 && (
+        <details className="dashboard-more">
+          <summary>Ver más</summary>
+          {list(items.slice(5))}
+        </details>
+      )}
+    </>
+  );
+}
+
+export function DashboardRow({
+  to,
+  reference,
+  title,
+  description,
+  detail,
+}: Readonly<{
+  to: string;
+  reference?: string;
+  title: string;
+  description?: string | null;
+  detail?: ReactNode;
+}>) {
+  return (
+    <Link className="dashboard-row" to={to}>
+      <div className="dashboard-row-heading">
+        <strong>
+          {reference && (
+            <span className="dashboard-row-reference">
+              {reference}
+              <span className="home-label-desktop"> · </span>
+            </span>
+          )}
+          {title}
+        </strong>
+        <span className="dashboard-row-chevron" aria-hidden="true">
+          ›
+        </span>
+        {description && (
+          <span className="dashboard-row-description">{description}</span>
+        )}
+      </div>
+      {detail && <div className="dashboard-row-detail">{detail}</div>}
+    </Link>
+  );
+}
