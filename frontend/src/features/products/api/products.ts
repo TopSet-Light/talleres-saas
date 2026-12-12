@@ -36,3 +36,6 @@ export const updateProduct = (id: string, input: ProductInput) =>
     method: 'PUT',
     body: input,
   });
+
+export const searchProducts = (query: string) =>
+  listProducts(`/products?q=${encodeURIComponent(query)}`);

@@ -480,3 +480,41 @@
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
+
+.product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.product-actions button {
+  font-size: 14px;
+}
+
+.product-movements {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.product-movements li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--product-line);
+}
+
+.product-movements strong {
+  font-size: 14px;
+}
+
+.product-movements p {
+  color: var(--product-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (min-width: 900px) {
+  .product-history {
+    grid-column: 1;
+  }
+}

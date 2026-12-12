@@ -6,8 +6,8 @@ import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { listProducts, type Product } from '../api/products';
 import { ProductDialog } from '../components/ProductForm';
+import { units } from '../lib/stock';
 
-const stock = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 });
 const searchLabel = 'Buscar por código, nombre o categoría';
 const filters = {
   todos: 'Todos',
@@ -19,11 +19,6 @@ type Filter = keyof typeof filters;
 export function stockIsLow(product: Product) {
   // La API acota ambas cantidades a nueve enteros y tres decimales.
   return Number(product.currentStock) <= Number(product.minimumStock);
-}
-
-export function units(value: string) {
-  const quantity = Number(value);
-  return `${stock.format(quantity)} ${quantity === 1 ? 'unidad' : 'unidades'}`;
 }
 
 export function StockBadge({ product }: Readonly<{ product: Product }>) {

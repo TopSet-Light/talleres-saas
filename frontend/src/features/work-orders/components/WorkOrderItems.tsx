@@ -1,13 +1,27 @@
-import { useRef, useState } from 'react';
+import { useState, type RefObject } from 'react';
+import { Link } from 'react-router';
+import { Alert } from '../../../shared/ui/Alert';
+import { Field } from '../../../shared/ui/Field';
+import { RecordLookup } from '../../../shared/ui/RecordLookup';
+import { searchProducts, type Product } from '../../products/api/products';
+import type { StockMovement } from '../../products/api/movements';
+import { StockMovementDialog } from '../../products/components/StockMovementDialog';
+import {
+  remainingQuantity,
+  stockOperation,
+  units,
+} from '../../products/lib/stock';
 import {
   addWorkOrderItem,
+  returnWorkOrderItem,
   type WorkOrderItem,
-  type WorkOrderItemInput,
 } from '../api/work-orders';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
 
 const labels = { SERVICE: 'Servicio', PART: 'Repuesto' };
+const productLabel = (product: Product) =>
+  `${product.code} · ${product.name} · ${units(product.currentStock)} en stock`;
 
 function readFormText(data: FormData, name: string) {
   const value = data.get(name);
@@ -18,50 +32,150 @@ export function WorkOrderItems({
   id,
   items,
   canAdd,
+  canUseCatalog,
+  canReturn,
+  canAllowNegative,
+  operations,
   onAdded,
+  onReturned,
   onPending,
 }: Readonly<{
   id: string;
   items: WorkOrderItem[];
   canAdd: boolean;
+  canUseCatalog: boolean;
+  canReturn: boolean;
+  canAllowNegative: boolean;
+  operations: RefObject<Map<string, string>>;
   onAdded: (item: WorkOrderItem) => Promise<void>;
+  onReturned: () => Promise<void>;
   onPending: (pending: boolean) => void;
 }>) {
-  const { run, pending, error } = useWorkOrderMutation(onPending);
+  const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
   const [showForm, setShowForm] = useState(false);
-  const operations = useRef(new Map<string, string>());
+  const [type, setType] = useState<'SERVICE' | 'PART'>('SERVICE');
+  const [source, setSource] = useState('catalog');
+  const [selected, setSelected] = useState<Product>();
+  const [catalogError, setCatalogError] = useState('');
+  const [allowNegative, setAllowNegative] = useState(false);
+  const [returning, setReturning] = useState<WorkOrderItem>();
+  const [confirmed, setConfirmed] = useState<StockMovement>();
+  const fromCatalog = type === 'PART' && canUseCatalog && source === 'catalog';
+
+  function openForm() {
+    setType('SERVICE');
+    setSource('catalog');
+    setSelected(undefined);
+    setCatalogError('');
+    setAllowNegative(false);
+    clearError();
+    setShowForm(true);
+  }
+
   return (
     <section className="work-order-panel work-order-edit-panel">
       <h2>Repuestos y servicios</h2>
+      {confirmed && (
+        <Alert tone="success">
+          Devolución registrada para{' '}
+          {items.find((item) => item.id === confirmed.workOrderItemId)
+            ?.description ?? 'el consumo seleccionado'}
+          . Se repusieron {units(confirmed.quantity)}. Existencia confirmada:{' '}
+          {units(confirmed.balanceAfter)}.
+        </Alert>
+      )}
       {items.length === 0 && (
         <p className="muted">
           Todavía no hay repuestos ni servicios registrados.
         </p>
       )}
       <ul className="work-order-records">
-        {items.map((item) => (
-          <li key={item.id}>
-            <strong>{item.description}</strong>
-            <p>
-              {[
-                labels[item.type],
-                item.code,
-                `Cantidad ${item.quantity.replace('.', ',')}`,
-                item.loadedBy?.name,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {item.voidedAt && <p>Anulado · {item.voidReason}</p>}
-          </li>
-        ))}
+        {items.map((item) => {
+          const remaining = item.productId
+            ? remainingQuantity(item.quantity, item.returnedQuantity)
+            : null;
+          return (
+            <li key={item.id}>
+              <strong>{item.description}</strong>
+              <p>
+                {[
+                  labels[item.type],
+                  item.code,
+                  `Cantidad ${item.quantity.replace('.', ',')}`,
+                  item.loadedBy?.name,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {item.voidedAt && <p>Anulado · {item.voidReason}</p>}
+              {item.productId && (
+                <>
+                  <p>
+                    Devuelto al stock: {units(item.returnedQuantity ?? '0')}.
+                  </p>
+                  <div className="work-order-actions">
+                    {canUseCatalog && (
+                      <Link
+                        to={`/productos/${encodeURIComponent(item.productId)}`}
+                      >
+                        Ver producto
+                      </Link>
+                    )}
+                    {canReturn && remaining !== '0.000' && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        aria-haspopup="dialog"
+                        disabled={pending}
+                        aria-label={`Registrar devolución de ${item.description}`}
+                        onClick={() => setReturning(item)}
+                      >
+                        Registrar devolución
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
+      {canReturn && returning && (
+        <StockMovementDialog
+          kind="return"
+          scope={`${id}:return:${returning.id}`}
+          operations={operations}
+          onPending={onPending}
+          onDismiss={() => setReturning(undefined)}
+          submit={(body) => returnWorkOrderItem(id, returning.id, body)}
+          onSaved={async (movement) => {
+            setConfirmed(movement);
+            setReturning(undefined);
+            await onReturned();
+          }}
+        >
+          <div>
+            <strong>{returning.description}</strong>
+            <p>Consumo original: {units(returning.quantity)}.</p>
+            <p>
+              Pendiente de devolución:{' '}
+              {units(
+                remainingQuantity(
+                  returning.quantity,
+                  returning.returnedQuantity,
+                ),
+              )}
+              .
+            </p>
+          </div>
+        </StockMovementDialog>
+      )}
       {canAdd && !showForm && (
         <button
           type="button"
           className="work-order-next"
           disabled={pending}
-          onClick={() => setShowForm(true)}
+          onClick={openForm}
         >
           Agregar servicio o repuesto
         </button>
@@ -72,22 +186,41 @@ export function WorkOrderItems({
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
-            const payload: WorkOrderItemInput = {
-              type: data.get('type') === 'PART' ? 'PART' : 'SERVICE',
-              description: readFormText(data, 'description'),
-              code: readFormText(data, 'code') || null,
-              quantity: readFormText(data, 'quantity').replace(',', '.'),
-            };
-            const signature = JSON.stringify(payload);
+            const quantity = readFormText(data, 'quantity').replace(',', '.');
+            if (fromCatalog && !selected) {
+              setCatalogError('Elegí un repuesto del catálogo.');
+              return;
+            }
+            const negativeStockReason = readFormText(
+              data,
+              'negativeStockReason',
+            );
+            if (fromCatalog && allowNegative && !negativeStockReason) {
+              setCatalogError('Ingresá el motivo del stock negativo.');
+              return;
+            }
+            const payload =
+              fromCatalog && selected
+                ? {
+                    type: 'PART' as const,
+                    productId: selected.id,
+                    quantity,
+                    negativeStockReason: negativeStockReason || undefined,
+                  }
+                : {
+                    type,
+                    description: readFormText(data, 'description'),
+                    code: readFormText(data, 'code') || null,
+                    quantity,
+                  };
+            setCatalogError('');
             void run(async () => {
-              const operationId =
-                operations.current.get(signature) ?? crypto.randomUUID();
-              operations.current.set(signature, operationId);
-              const item = await addWorkOrderItem(id, {
-                ...payload,
-                operationId,
-              });
-              operations.current.delete(signature);
+              const item = await stockOperation(
+                operations.current,
+                `${id}:item`,
+                payload,
+                (body) => addWorkOrderItem(id, body),
+              );
               setShowForm(false);
               await onAdded(item);
             });
@@ -96,30 +229,101 @@ export function WorkOrderItems({
           <fieldset className="work-order-main" disabled={pending}>
             <label className="field">
               <span>Tipo</span>
-              <select name="type">
+              <select
+                name="type"
+                value={type}
+                onChange={(event) => {
+                  setType(event.target.value === 'PART' ? 'PART' : 'SERVICE');
+                  setAllowNegative(false);
+                  setCatalogError('');
+                  clearError();
+                }}
+              >
                 <option value="SERVICE">Servicio</option>
                 <option value="PART">Repuesto</option>
               </select>
             </label>
-            <label className="field">
-              <span>Descripción</span>
-              <input name="description" required maxLength={300} />
-            </label>
-            <label className="field">
-              <span>Código (opcional)</span>
-              <input name="code" maxLength={60} />
-            </label>
-            <label className="field">
-              <span>Cantidad</span>
-              <input
-                name="quantity"
-                inputMode="decimal"
-                required
-                defaultValue="1"
-                maxLength={13}
+            {type === 'PART' && canUseCatalog && (
+              <label className="field">
+                <span>Origen del repuesto</span>
+                <select
+                  value={source}
+                  onChange={(event) => {
+                    setSource(event.target.value);
+                    setAllowNegative(false);
+                    setCatalogError('');
+                    clearError();
+                  }}
+                >
+                  <option value="catalog">Catálogo</option>
+                  <option value="manual">Carga libre</option>
+                </select>
+              </label>
+            )}
+            {fromCatalog ? (
+              <RecordLookup
+                label="Repuesto del catálogo"
+                placeholder="Buscá por código, nombre o categoría"
+                selected={selected}
+                onSelect={(product) => {
+                  setSelected(product);
+                  setCatalogError('');
+                  setAllowNegative(false);
+                  clearError();
+                }}
+                search={searchProducts}
+                display={productLabel}
+                error={catalogError}
               />
-            </label>
+            ) : (
+              <>
+                <Field
+                  name="description"
+                  label="Descripción"
+                  required
+                  maxLength={300}
+                />
+                <Field name="code" label="Código (opcional)" maxLength={60} />
+              </>
+            )}
+            <Field
+              name="quantity"
+              label="Cantidad"
+              inputMode="decimal"
+              required
+              defaultValue="1"
+              maxLength={13}
+            />
             <WorkOrderMutationError error={error} />
+            {fromCatalog &&
+              canAllowNegative &&
+              error?.code === 'INSUFFICIENT_STOCK' &&
+              !allowNegative && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setAllowNegative(true)}
+                >
+                  Autorizar stock negativo
+                </button>
+              )}
+            {fromCatalog && allowNegative && (
+              <>
+                <Field
+                  name="negativeStockReason"
+                  label="Motivo del stock negativo"
+                  required
+                  maxLength={500}
+                />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setAllowNegative(false)}
+                >
+                  Quitar autorización
+                </button>
+              </>
+            )}
             <div className="work-order-actions">
               <button type="submit">
                 {pending ? 'Agregando…' : 'Confirmar carga'}

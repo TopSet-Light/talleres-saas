@@ -103,6 +103,7 @@ function WorkOrderDetails({
   const [feedback, setFeedback] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const paymentOperations = useRef(new Map<string, string>());
+  const stockOperations = useRef(new Map<string, string>());
   const me = useMe();
   const has = (permission: string) =>
     me?.permissions.includes(permission) ?? false;
@@ -264,8 +265,16 @@ function WorkOrderDetails({
               id={order.id}
               items={order.items ?? []}
               canAdd={open && has('inventory.consume')}
+              canUseCatalog={has('products.read')}
+              canReturn={has('inventory.consume')}
+              canAllowNegative={has('inventory.allowNegative')}
+              operations={stockOperations}
               onPending={setBusy}
               onAdded={itemAdded}
+              onReturned={() => {
+                setFeedback('');
+                return refresh();
+              }}
             />
           )}
           {section === 'billing' && canReadBilling && (
