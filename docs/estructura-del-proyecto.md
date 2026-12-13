@@ -353,6 +353,8 @@ TS-62 adelanta al MVP la [API de Agenda y turnos](../README.md#api-de-agenda-y-t
 
 TS-64 integra [Agenda, Nuevo turno y Horarios y cupos](../README.md#agenda-y-turnos-en-el-frontend-ts-64) en `frontend/src/features/appointments/`. Las pantallas reutilizan el buscador de fichas, la consulta de vehículos del cliente y los permisos de sesión.
 
+TS-65 incorpora [el detalle del turno y el ingreso](../README.md#detalle-del-turno-e-ingreso-ts-65) en `appointments/pages/AppointmentPage.tsx`. Reserva y reprogramación comparten `appointments/components/SlotFields.tsx`. El ingreso usa `IntakeForm` de Órdenes con el identificador del turno de origen.
+
 ## Pruebas y documentación futura
 
 - Frontend: pruebas de componentes y hooks junto a su funcionalidad; conservar Vitest y Testing Library existentes.

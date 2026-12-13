@@ -1,3 +1,7 @@
+export function durationHours(minutes: number) {
+  return (minutes / 60).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+}
+
 export const weekdays = [
   'Lunes',
   'Martes',
@@ -41,3 +45,10 @@ export function clock(value: number) {
     .map((n) => String(n).padStart(2, '0'))
     .join(':');
 }
+
+export const labels = {
+  SCHEDULED: 'Agendado',
+  RECEIVED: 'Ingresado',
+  CANCELLED: 'Cancelado',
+  NO_SHOW: 'No asistió',
+};

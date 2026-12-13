@@ -9,40 +9,49 @@ import {
   type Appointment,
 } from '../api/appointments';
 import {
+  labels,
   addDays,
   clock,
   dayLabel,
   selectedDay,
   today,
   weekdays,
+  durationHours,
   minutes,
 } from '../lib/calendar';
 import { AgendaLayout } from '../components/AgendaLayout';
 
-const labels = {
-  SCHEDULED: 'Agendado',
-  RECEIVED: 'Ingresado',
-  CANCELLED: 'Cancelado',
-  NO_SHOW: 'No asistió',
-};
 function Entry({ item }: Readonly<{ item: Appointment }>) {
   return (
-    <article className={'agenda-entry ' + item.status}>
+    <Link
+      to={'/agenda/' + encodeURIComponent(item.id)}
+      className={'agenda-entry ' + item.status}
+    >
       <div>
         <b>{item.start}</b>
         <small className="agenda-mobile">
-          {minutes(item.end) - minutes(item.start)} min
+          {durationHours(minutes(item.end) - minutes(item.start))} h
         </small>
       </div>
       <div>
-        <strong>{item.customer.name || item.customer.phone}</strong>
+        <strong>
+          {item.customer?.name ||
+            item.customer?.phone ||
+            item.contactName ||
+            item.contactPhone ||
+            'Sin cliente'}
+        </strong>
         <span>
-          {vehicleName(item.vehicle)} · {vehiclePlate(item.vehicle.plate)}
+          {item.vehicle
+            ? vehicleName(item.vehicle) +
+              ' · ' +
+              vehiclePlate(item.vehicle.plate)
+            : item.vehicleDescription || 'Sin vehículo'}
         </span>
         <span className="agenda-mobile">{item.reason}</span>
       </div>
       <small>{labels[item.status]}</small>
-    </article>
+    </Link>
   );
 }
 export function AgendaPage() {

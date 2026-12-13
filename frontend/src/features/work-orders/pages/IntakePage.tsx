@@ -128,8 +128,19 @@ export function IntakeForm({
   customerLoadError,
   back = '/',
   modal,
+  appointment,
   conversion,
 }: Readonly<{
+  appointment?: {
+    id: string;
+    reason: string;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    vehicleDescription?: string | null;
+    vehicleBrand?: string | null;
+    vehicleModel?: string | null;
+    vehiclePlate?: string | null;
+  };
   initialVehicle?: IntakeVehicle;
   initialCustomer?: IntakeCustomer;
   conversion?: {
@@ -153,19 +164,42 @@ export function IntakeForm({
   const [customer, setCustomer] = useState(initialCustomer);
   const [vehicle, setVehicle] = useState(initialVehicle);
   const [newCustomer, setNewCustomer] = useState(
-    Boolean(conversion?.contact && !initialCustomer),
+    Boolean(
+      (conversion?.contact ||
+        appointment?.contactName ||
+        appointment?.contactPhone) &&
+      !initialCustomer,
+    ),
   );
-  const [newVehicle, setNewVehicle] = useState(false);
+  const legacyDescription =
+    appointment &&
+    !appointment.vehicleBrand &&
+    !appointment.vehicleModel &&
+    !appointment.vehiclePlate
+      ? appointment.vehicleDescription
+      : null;
+  const legacyPlate = legacyDescription?.match(
+    /\b(?:[a-z]{2}[ -]?\d{3}[ -]?[a-z]{2}|[a-z]{3}[ -]?\d{3})\b/i,
+  )?.[0];
+  const legacyModel = legacyPlate
+    ? legacyDescription?.replace(legacyPlate, '').trim()
+    : legacyDescription;
+  const [newVehicle, setNewVehicle] = useState(
+    Boolean(appointment?.vehicleDescription && !initialVehicle),
+  );
   const [customerDraft, setCustomerDraft] = useState({
-    name: conversion?.contact?.name ?? '',
-    phone: conversion?.contact?.phone ?? '',
+    name: conversion?.contact?.name ?? appointment?.contactName ?? '',
+    phone: conversion?.contact?.phone ?? appointment?.contactPhone ?? '',
     taxId: '',
     email: conversion?.contact?.email ?? '',
   });
   const [vehicleDraft, setVehicleDraft] = useState({
-    plate: '',
-    brand: '',
-    model: conversion?.vehicleDescription?.slice(0, 100) ?? '',
+    plate: appointment?.vehiclePlate ?? legacyPlate ?? '',
+    brand: appointment?.vehicleBrand ?? '',
+    model:
+      appointment?.vehicleModel ??
+      (conversion?.vehicleDescription ?? legacyModel)?.slice(0, 100) ??
+      '',
     year: '',
     vin: '',
   });
@@ -174,8 +208,9 @@ export function IntakeForm({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
-  const lockedCustomer = conversion ? initialCustomer : undefined;
-  const lockedVehicle = conversion ? initialVehicle : undefined;
+  const lockedCustomer =
+    conversion || appointment ? initialCustomer : undefined;
+  const lockedVehicle = conversion || appointment ? initialVehicle : undefined;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -227,6 +262,7 @@ export function IntakeForm({
     try {
       const create = conversion?.create ?? createWorkOrder;
       const order = await create({
+        ...(appointment && { appointmentId: appointment.id }),
         ...(newCustomer
           ? {
               customer: {
@@ -315,6 +351,9 @@ export function IntakeForm({
           <section className="work-order-panel">
             <div className="work-order-section-title">
               <h2>Cliente y vehículo</h2>
+              {appointment?.vehicleDescription && !initialVehicle && (
+                <p>Vehículo informado: {appointment.vehicleDescription}</p>
+              )}
               <p>Identificá el vehículo y registrá un teléfono de contacto.</p>
             </div>
             <div className="intake-identification">
@@ -580,6 +619,7 @@ export function IntakeForm({
               <textarea
                 id={issueId}
                 name="reportedIssue"
+                defaultValue={appointment?.reason}
                 required
                 rows={2}
                 maxLength={2000}

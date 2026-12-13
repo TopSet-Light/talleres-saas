@@ -241,6 +241,97 @@ test('TS-62 · Agenda del taller', async (t) => {
     assert.equal(regular.number, 'OT-0002');
     assert.equal((await detail()).workOrderId, first.id);
   });
+  await t.test(
+    'Reserva provisoria, reprogramación y vínculo por etapas',
+    async () => {
+      const data = {
+        ...slot,
+        date: '2099-02-02',
+        reason: 'Service',
+        contactName: 'Contacto de prueba',
+        contactPhone: '0000-1234',
+        vehicleBrand: 'Ford',
+        vehicleModel: 'Ka',
+        vehiclePlate: 'abc 123',
+      };
+      const provisional = await check(reception.post(path, data), 201);
+      assert.equal(provisional.customer, null);
+      assert.equal(provisional.vehicle, null);
+      assert.equal(provisional.contactPhone, data.contactPhone);
+      const resource = path + '/' + provisional.id;
+      const saved = await check(reception.get(resource));
+      assert.equal(saved.vehicleBrand, 'Ford');
+      assert.equal(saved.vehicleModel, 'Ka');
+      assert.equal(saved.vehiclePlate, 'ABC123');
+      assert.equal(saved.vehicleDescription, 'Ford Ka · ABC123');
+      await check(
+        owner.patch(resource + '/reschedule', {
+          ...slot,
+          date: data.date,
+          start: '10:00',
+        }),
+      );
+      const endpoint = resource + '/records';
+      await check(other.patch(endpoint, foreign), 404);
+      await check(mechanic.patch(endpoint, local), 403);
+      await check(
+        owner.patch(endpoint, { customerId: foreign.customerId }),
+        400,
+      );
+      await check(owner.patch(endpoint, { vehicleId: foreign.vehicleId }), 400);
+      const partial = await check(
+        reception.patch(endpoint, { customerId: local.customerId }),
+      );
+      assert.equal(partial.customer.id, local.customerId);
+      assert.equal(partial.vehicle, null);
+      const linked = await check(
+        reception.patch(endpoint, { vehicleId: local.vehicleId }),
+      );
+      assert.equal(linked.vehicle.id, local.vehicleId);
+      assert.equal(linked.start, '10:00');
+      await check(owner.patch(endpoint, local));
+      const detail = await check(owner.get(resource));
+      assert.deepEqual(
+        detail.history.map((e) => e.action),
+        ['CREATED', 'RESCHEDULED', 'LINKED', 'LINKED'],
+      );
+      const byPlate = await check(
+        owner.post(path, { ...data, vehicleId: local.vehicleId }),
+        201,
+      );
+      assert.equal(byPlate.customer.id, local.customerId);
+      await check(owner.post(path, { ...data, start: '10:00' }), 201);
+      await check(owner.post(path, { ...data, start: '10:00' }), 409);
+      await check(owner.patch(resource + '/cancel', { reason: 'Cambio' }));
+      await check(owner.patch(endpoint, local), 409);
+    },
+  );
+
+  await t.test(
+    'Vincula las fichas nuevas y la OT en un único ingreso',
+    async () => {
+      const reserved = await check(
+        owner.post(path, { ...slot, date: '2099-02-09', reason: 'Control' }),
+        201,
+      );
+      const input = {
+        appointmentId: reserved.id,
+        customer: { phone: '0000-0263' },
+        vehicle: { plate: 'AB987XX' },
+        mileage: 100,
+        reportedIssue: 'Control',
+      };
+      const order = await check(reception.post('/work-orders', input), 201);
+      const again = await check(reception.post('/work-orders', input), 201);
+      assert.equal(again.id, order.id);
+      const received = await check(owner.get(path + '/' + reserved.id));
+      assert.equal(received.customer.id, order.customerId);
+      assert.equal(received.vehicle.id, order.vehicleId);
+      assert.equal(received.workOrderId, order.id);
+      assert.equal(received.status, 'RECEIVED');
+    },
+  );
+
   await t.test('El ingreso revalida titular y fichas activas', async () => {
     const vehicle = await check(
       owner.post('/vehicles', { customerId: local.customerId }),

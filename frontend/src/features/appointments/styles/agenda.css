@@ -90,6 +90,8 @@ main.agenda {
   margin-top: 6px;
 }
 .agenda-entry {
+  text-decoration: none;
+  color: inherit;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: start;
@@ -113,6 +115,7 @@ main.agenda {
 .agenda-card b {
   color: var(--taller-primary);
 }
+.appointment-status,
 .agenda-entry > small {
   font-size: 11px;
   padding: 5px 8px;
@@ -121,18 +124,22 @@ main.agenda {
   color: var(--state-color);
   font-weight: 600;
 }
+.appointment-status.SCHEDULED,
 .agenda-entry.SCHEDULED {
   --state-bg: #dbeafe;
   --state-color: #1e40af;
 }
+.appointment-status.RECEIVED,
 .agenda-entry.RECEIVED {
   --state-bg: #dcfce7;
   --state-color: #166534;
 }
+.appointment-status.CANCELLED,
 .agenda-entry.CANCELLED {
   --state-bg: #fee2e2;
   --state-color: #991b1b;
 }
+.appointment-status.NO_SHOW,
 .agenda-entry.NO_SHOW {
   --state-bg: #fef3c7;
   --state-color: #92400e;
@@ -180,6 +187,7 @@ main.agenda {
   max-width: 218px;
 }
 .agenda-pair {
+  align-items: start;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 12px;
 }
@@ -342,5 +350,66 @@ main.agenda {
   }
   .agenda-slots {
     grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.agenda-entry:hover {
+  outline: 2px solid var(--taller-primary);
+  outline-offset: -2px;
+}
+.appointment-summary,
+.appointment-actions,
+.appointment-history {
+  display: grid;
+  gap: 12px;
+}
+.appointment-summary {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.appointment-summary h2 {
+  flex: 1;
+  min-width: 130px;
+}
+.appointment-history {
+  border-top: 1px solid var(--taller-line);
+  padding-top: 22px;
+  margin-top: 6px;
+  gap: 18px;
+}
+.appointment-history p {
+  margin-top: 5px;
+}
+.appointment-history strong {
+  font-weight: 500;
+}
+.appointment-actions .agenda-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.appointment-actions button {
+  padding-inline: 4px;
+}
+.agenda button.appointment-danger {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: transparent;
+}
+.appointment-order {
+  justify-content: center;
+}
+.agenda-card textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--taller-line);
+  padding: 12px;
+  border-radius: 8px;
+  color: inherit;
+  font:
+    400 14px/1.5 Inter,
+    sans-serif;
+}
+@media (max-width: 359px) {
+  .appointment-actions .agenda-pair {
+    grid-template-columns: 1fr;
   }
 }

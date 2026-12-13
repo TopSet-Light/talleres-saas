@@ -6,6 +6,7 @@ import { LoginPage } from '../features/auth/pages/local/LoginPage';
 import { RegisterPage } from '../features/auth/pages/local/RegisterPage';
 import { RecoveryPage } from '../features/auth/pages/local/RecoveryPage';
 import { WorkshopSettingsPage } from '../features/workshop-settings/pages/WorkshopSettingsPage';
+import { AppointmentPage } from '../features/appointments/pages/AppointmentPage';
 import { AgendaPage } from '../features/appointments/pages/AgendaPage';
 import { BookingPage } from '../features/appointments/pages/BookingPage';
 import { SchedulePage } from '../features/appointments/pages/SchedulePage';
@@ -271,6 +272,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSession permission="appointments.manage">
             <AgendaPage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'agenda/:id',
+        element: (
+          <RequireSession permission="appointments.manage">
+            <AppointmentPage />
           </RequireSession>
         ),
       },
