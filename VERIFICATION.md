@@ -583,3 +583,25 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Pasaron `pnpm --filter frontend build`, incluido el chequeo de tipos, `pnpm --filter frontend test` (155 pruebas) y `pnpm lint`. Vite advirtió que el paquete principal supera 500 kB minificado.
 - Las cinco pruebas nuevas cubren el día argentino, navegación semanal y diaria, reserva con actualización de disponibilidad y conflicto de cupo, validación y guardado de franjas y acceso restringido a Configuración.
 - En Chrome con zona Asia/Tokyo y API simulada se revisaron Agenda, Nuevo turno y Horarios y cupos a 320, 390, 900 y 1440 px. A 900 px la grilla semanal tiene desplazamiento horizontal interno.
+
+## TS-65 · Detalle, cambios e ingreso desde Agenda (EP-11)
+
+- Pasaron `pnpm --filter frontend test` (159 pruebas), `pnpm --filter frontend typecheck`, las compilaciones de frontend y backend y `pnpm lint`. Vite informó que el paquete principal supera los 500 kB minificado.
+- Cuatro pruebas de interfaz cubren el conflicto al reprogramar, el motivo obligatorio y el historial de cancelación, la habilitación de ausencia al finalizar la franja en hora argentina y el cierre y confirmación del ingreso con fichas precargadas.
+- En Chrome a 1440 y 390 px, con el frontend compilado, NestJS y PostgreSQL 17 descartable, se verificó el recorrido de Recepción con dos turnos por tamaño. Se editó y reprogramó el primero, se canceló el segundo y se comprobó en la API la disponibilidad de su franja. Se cerró Nuevo ingreso, se volvió a abrir, se confirmó y se accedió a la OT vinculada.
+
+### TS-65 · Turnos sin fichas previas
+
+- Pasaron 160 pruebas de frontend, 34 de backend y 170 de integración con PostgreSQL descartable. También pasaron el control de tipos del frontend y el lint.
+- En Chrome a 390 y 1440 px se reservó sin fichas, se vinculó primero el cliente y después su vehículo y se completó el recorrido de reprogramación, cancelación del segundo turno e ingreso con acceso a la OT.
+- Se aplicó `202612130001_provisional_appointments` sobre la base local con las migraciones anteriores. Tras reiniciar la API, `/api/health` informó que la aplicación y la base estaban disponibles.
+
+### TS-65 · Duración en horas y precarga del vehículo
+
+- Pasaron 161 pruebas de frontend y 170 de integración con PostgreSQL, la compilación, el control de tipos y el lint. Se verificó la conversión de media hora para disponibilidad y reserva, la precarga de marca, modelo y patente y el reconocimiento de una patente en una descripción anterior.
+- Se aplicó `202612130002_appointment_vehicle_fields` en el entorno local. La API y la base respondieron correctamente después del reinicio.
+
+### TS-65 · Campos únicos de Cliente y Vehículo
+
+- Pasaron las 161 pruebas del frontend, la compilación con control de tipos y el lint.
+- Chrome a 390 y 1440 px mostró Fecha y Duración con la misma coordenada vertical en cada ancho. Con PostgreSQL descartable se verificó la reserva con texto libre, la precarga de Toyota Etios y su patente, la selección de fichas existentes y la confirmación de la OT.

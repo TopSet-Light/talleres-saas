@@ -175,7 +175,9 @@ export type CreatedWorkOrder = WorkOrder & {
 export const orderPath = (id: string) => `/ordenes/${encodeURIComponent(id)}`;
 const resource = (id: string) => `/work-orders/${encodeURIComponent(id)}`;
 
-export function createWorkOrder(body: WorkOrderIntake) {
+export function createWorkOrder(
+  body: WorkOrderIntake & { appointmentId?: string },
+) {
   return request<CreatedWorkOrder>('/work-orders', { method: 'POST', body });
 }
 

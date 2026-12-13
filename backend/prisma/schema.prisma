@@ -821,15 +821,21 @@ model Appointment {
   workOrder   WorkOrder?         @relation(fields: [workshopId, workOrderId, customerId, vehicleId], references: [workshopId, id, customerId, vehicleId], onDelete: Restrict, onUpdate: Restrict)
   id          String             @id @default(uuid()) @db.Uuid
   workshopId  String             @map("taller_id") @db.Uuid
-  customerId  String             @map("cliente_id") @db.Uuid
-  vehicleId   String             @map("vehiculo_id") @db.Uuid
+  customerId  String?            @map("cliente_id") @db.Uuid
+  vehicleId   String?            @map("vehiculo_id") @db.Uuid
+  contactName String?            @map("contacto") @db.VarChar(160)
+  contactPhone String?           @map("telefono") @db.VarChar(40)
+  vehicleDescription String?     @map("descripcion_vehiculo") @db.VarChar(200)
+  vehicleBrand       String?     @map("marca_vehiculo") @db.VarChar(80)
+  vehicleModel       String?     @map("modelo_vehiculo") @db.VarChar(100)
+  vehiclePlate       String?     @map("patente_vehiculo") @db.VarChar(20)
   date        DateTime           @db.Date
   startMinute Int
   endMinute   Int
   reason      String             @db.VarChar(500)
   status      AppointmentStatus  @default(SCHEDULED)
-  customer    Customer           @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  vehicle     Vehicle            @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  customer    Customer?          @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle     Vehicle?           @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   history     AppointmentEvent[]
 
   @@unique([workshopId, workOrderId, customerId, vehicleId])

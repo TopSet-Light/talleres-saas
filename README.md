@@ -73,7 +73,7 @@ frontend/
     features/vehicles/    # Búsqueda, ficha, historial y formularios de vehículos
     features/search/      # Buscar en el taller
     features/users/       # Gestión de empleados e invitaciones
-    features/appointments/ # Agenda, reserva y configuración de horarios
+    features/appointments/ # Agenda, reservas, horarios e ingreso desde un turno
     features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
   Dockerfile              # Vite en desarrollo y Nginx en producción
@@ -122,7 +122,17 @@ Dueño y Recepción acceden a **Agenda** desde el menú lateral o desde **Menú*
 
 En **Configuración → Horarios y cupos** (`/configuracion/horarios`), el Dueño indica cuántos vehículos se pueden recibir en paralelo. Usá **+** para agregar una franja y **×** para quitarla. Un día sin franjas queda cerrado. Guardá los horarios antes de reservar por primera vez.
 
-En **Nuevo turno** (`/agenda/nuevo`), buscá un cliente activo y elegí uno de sus vehículos activos. Completá motivo, fecha y duración en minutos. Podés elegir una hora sugerida o ingresar otra dentro de la disponibilidad. Si se ocupa el último cupo, la pantalla actualiza los horarios y conserva el resto del formulario. Al confirmar vuelve a la fecha reservada.
+En **Nuevo turno** (`/agenda/nuevo`), alcanza con indicar motivo, fecha, duración en horas y hora de inicio. Para media hora usá `0,5` y para una hora y media, `1,5`. En **Cliente** y **Vehículo** podés seleccionar una ficha o escribir los datos sin registrarlos. Teléfono y patente son opcionales. En Nuevo ingreso, si escribiste «Toyota Etios», se precargan «Toyota» como marca y «Etios» como modelo. Revisá la separación para marcas compuestas. Estos datos quedan en el turno sin crear fichas. También podés elegir solo un cliente o buscar un vehículo registrado para incluir a su titular. Podés elegir una hora sugerida o ingresar otra dentro de la disponibilidad. Si se ocupa el último cupo, la pantalla actualiza los horarios y conserva el resto del formulario. Al confirmar vuelve a la fecha reservada.
+
+### Detalle del turno e ingreso (TS-65)
+
+Desde la semana o la lista diaria, seleccioná un turno para abrir `/agenda/:id`. El detalle muestra el estado, el cliente, el vehículo, la franja y el historial con fecha y responsable. Al volver a Agenda se consulta la semana de la fecha vigente del turno.
+
+En un turno agendado podés editar el motivo, reprogramar o confirmar la cancelación indicando el motivo. Al reprogramar, la disponibilidad excluye la reserva que estás moviendo. Si se ocupa el último cupo, se actualizan las opciones y se conserva la reserva anterior. **Marcar como no asistió** se habilita al terminar la franja en hora argentina y requiere confirmación.
+
+Usá **Vincular fichas** para asociar un cliente o un vehículo existente. Si ya elegiste un cliente, **Vincular vehículo** permite completar el turno con un vehículo de ese titular.
+
+**Nuevo ingreso** permite elegir o crear las fichas faltantes, precarga el cliente y el vehículo vinculados y permite ajustar el motivo del ingreso. Completá el kilometraje y confirmá para crear la OT. Cerrar el formulario antes de confirmar conserva el turno agendado. Una vez ingresado, el detalle ofrece **Ver orden de trabajo**.
 
 ## API de agenda y turnos (TS-62)
 
@@ -131,7 +141,8 @@ EP-11. Dueño y Recepción usan `/api/appointments` con el permiso `appointments
 - `GET /schedule` y `PUT /schedule` consultan y reemplazan la semana completa. Ejemplo de un lunes con dos cupos simultáneos en hora argentina (UTC−3) `{"capacity":2,"windows":[{"weekday":1,"start":"08:00","end":"12:00"}]}`. Lunes es 1 y domingo 7. Se admiten varias franjas sin superposición por día. La agenda inicia con un cupo y sin franjas abiertas. Cambiar los horarios conserva las reservas existentes.
 - `GET /availability?date=2026-12-16&duration=60` devuelve los intervalos libres de ese día donde cabe la duración solicitada en minutos. Al reprogramar se puede enviar `excludeId` con el turno propio que se mueve. El servidor verifica de nuevo el cupo al guardar.
 - `GET /api/appointments?from=2026-12-14&to=2026-12-20` devuelve hasta 31 días inclusive, con datos del cliente y vehículo. `GET /:id` incluye el historial cronológico con usuario, fecha, acción y datos del turno después de cada cambio.
-- `POST /api/appointments` recibe `customerId`, `vehicleId`, `reason`, `date` (AAAA-MM-DD), `start` (HH:mm) y `duration` en minutos. Devuelve el turno en estado `SCHEDULED`.
+- `POST /api/appointments` recibe `reason`, `date` (AAAA-MM-DD), `start` (HH:mm) y `duration` en minutos. Admite `customerId`, `vehicleId`, `contactName`, `contactPhone`, `vehicleBrand`, `vehicleModel` y `vehiclePlate` opcionales. Se mantiene `vehicleDescription` para turnos anteriores. Devuelve el turno en estado `SCHEDULED`.
+- `PATCH /:id/records` completa `customerId` o `vehicleId` sin reemplazar vínculos existentes y registra el evento `LINKED`. El vehículo determina su titular. Las fichas deben estar activas, corresponderse y pertenecer al taller.
 - `PATCH /:id/reason` y `PATCH /:id/cancel` requieren `reason`. Cancelar pasa a `CANCELLED` y libera el horario. `PATCH /:id/reschedule` recibe `date`, `start` y `duration`. `PATCH /:id/no-show` permite marcar `NO_SHOW` desde el final del turno.
 
 Los cambios requieren un turno agendado. La API devuelve 409 con `SLOT_UNAVAILABLE`, `TOO_EARLY` o `APPOINTMENT_CLOSED` según el conflicto. Las reservas y reprogramaciones se serializan por taller. El [ingreso desde un turno](#api-de-órdenes-de-trabajo) agrega el estado `RECEIVED` y devuelve el vínculo `workOrderId` en agenda, detalle e historial. El turno ingresado ocupa su franja hasta el final previsto.
@@ -531,7 +542,7 @@ TS-34 cubre OT-01 a OT-03. Dueño/Administrador y Recepción pueden abrir órden
 
 Para el alta sin turno, enviá `customerId` o un objeto `customer` con los mismos campos de `POST /api/customers`. Enviá también `vehicleId` o un objeto `vehicle` con los datos opcionales `plate`, `brand`, `model`, `year` y `vin`. Un vehículo nuevo queda a nombre del cliente indicado. Para un vehículo existente, la OT registra el cliente del ingreso y conserva la titularidad vigente.
 
-Para ingresar desde Agenda (EP-11), aplicá `202612120002_appointment_intake` y enviá `appointmentId`, `mileage` y `reportedIssue` a `POST /api/work-orders`. La API usa las fichas del turno y comprueba que sigan activas y que el cliente siga siendo el titular. Si enviás identificadores de ficha deben coincidir. El flujo rechaza altas de fichas nuevas, turnos ajenos (404), cancelados o ausentes (409).
+Para ingresar desde Agenda (EP-11), aplicá las migraciones hasta `202612130002_appointment_vehicle_fields` y enviá `appointmentId`, `mileage` y `reportedIssue` a `POST /api/work-orders`. La API usa las fichas del turno y comprueba que sigan activas y que el cliente siga siendo el titular. Si enviás identificadores de ficha deben coincidir. Las fichas faltantes se pueden seleccionar o crear dentro de la misma transacción. El flujo rechaza turnos ajenos (404), cancelados o ausentes (409).
 
 La confirmación bloquea el turno y guarda la OT, el vínculo, el estado Ingresado y ambos historiales en una transacción. Si falla, el turno queda agendado. Si ya se confirmó, el mismo pedido devuelve 201 con la orden existente y conserva el kilometraje y el correlativo originales.
 

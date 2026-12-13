@@ -63,11 +63,15 @@ export class WorkOrdersService {
         : null;
       if (appointment) {
         if (
-          dto.customer ||
-          dto.vehicle ||
-          (dto.customerId &&
+          (appointment.customerId &&
+            dto.customer &&
+            !appointment.workOrderId) ||
+          (appointment.vehicleId && dto.vehicle && !appointment.workOrderId) ||
+          (appointment.customerId &&
+            dto.customerId &&
             dto.customerId.toLowerCase() !== appointment.customerId) ||
-          (dto.vehicleId &&
+          (appointment.vehicleId &&
+            dto.vehicleId &&
             dto.vehicleId.toLowerCase() !== appointment.vehicleId)
         ) {
           throw new BadRequestException(
@@ -96,14 +100,6 @@ export class WorkOrdersService {
         workshopId,
         'WORK_ORDER',
       );
-      if (appointment) {
-        await this.appointments.validateRecords(
-          tx,
-          access,
-          appointment.customerId,
-          appointment.vehicleId,
-        );
-      }
       const customer =
         typeof customerInput === 'string'
           ? await this.customers.get(access, customerInput, tx)
@@ -119,6 +115,14 @@ export class WorkOrdersService {
               )
             ).id;
 
+      if (appointment) {
+        await this.appointments.validateRecords(
+          tx,
+          access,
+          customer.id,
+          vehicleId,
+        );
+      }
       const order = await this.vehicles.recordIntake(
         access,
         vehicleId,
@@ -155,7 +159,14 @@ export class WorkOrdersService {
         tx,
       );
       if (appointment) {
-        await this.appointments.receive(tx, access, appointment.id, order.id);
+        await this.appointments.receive(
+          tx,
+          access,
+          appointment.id,
+          order.id,
+          customer.id,
+          vehicleId,
+        );
       }
       const detail = toDetail(access, order);
       return 'warnings' in customer
