@@ -85,6 +85,17 @@ export function MorePage() {
             </div>
           )}
         </li>
+        {me?.permissions.includes('appointments.manage') && (
+          <li>
+            <Link className="more-module" to="/agenda">
+              <ModuleLabel
+                icon="▦"
+                title="Agenda"
+                description="Turnos y disponibilidad"
+              />
+            </Link>
+          </li>
+        )}
         {modules.map(([icon, title, description]) => {
           const path = modulePaths[icon];
           const label = (

@@ -6,6 +6,9 @@ import { LoginPage } from '../features/auth/pages/local/LoginPage';
 import { RegisterPage } from '../features/auth/pages/local/RegisterPage';
 import { RecoveryPage } from '../features/auth/pages/local/RecoveryPage';
 import { WorkshopSettingsPage } from '../features/workshop-settings/pages/WorkshopSettingsPage';
+import { AgendaPage } from '../features/appointments/pages/AgendaPage';
+import { BookingPage } from '../features/appointments/pages/BookingPage';
+import { SchedulePage } from '../features/appointments/pages/SchedulePage';
 import { CompleteRegistrationPage } from '../features/auth/pages/local/CompleteRegistrationPage';
 import { GoogleRegistrationPage } from '../features/auth/pages/google/GoogleRegistrationPage';
 import { ConfirmLogoutPage } from '../features/auth/pages/account/ConfirmLogoutPage';
@@ -260,6 +263,30 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSession permission="employees.read">
             <EmployeesPage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'agenda',
+        element: (
+          <RequireSession permission="appointments.manage">
+            <AgendaPage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'agenda/nuevo',
+        element: (
+          <RequireSession permission="appointments.manage">
+            <BookingPage />
+          </RequireSession>
+        ),
+      },
+      {
+        path: 'configuracion/horarios',
+        element: (
+          <RequireSession permission="settings.manage">
+            <SchedulePage />
           </RequireSession>
         ),
       },
