@@ -258,7 +258,7 @@ backend/
 │       ├── audit/                    Eventos y consulta de operaciones sensibles
 │       ├── files/                    Metadatos, permisos y almacenamiento privado
 │       ├── documents/                Renderizado PDF y plantillas compartidas
-│       ├── appointments/             Futuro
+│       ├── appointments/             Agenda, reservas y horarios del taller
 │       ├── suppliers/                Futuro
 │       ├── purchases/                Futuro
 │       ├── fiscal-invoicing/         Futuro, integración ARCA encapsulada
@@ -350,6 +350,8 @@ Las migraciones se aplican tanto sobre una base vacía como sobre la versión an
 AUTH-07 y CFG describen la misma configuración comercial desde distintos criterios: mantener una implementación en `workshop-settings/`. HIS-02 se desarrolla con VEH-04 y HIS-03 con OT-12. EP-11 a EP-14 aún no tienen IDs de historia asignados en el PDF. El árbol no convierte esas épicas en trabajo aprobado para la entrega actual.
 
 TS-62 adelanta al MVP la [API de Agenda y turnos](../README.md#api-de-agenda-y-turnos-ts-62) de EP-11. El módulo `backend/src/modules/appointments/` comparte el cálculo de disponibilidad entre la consulta, la reserva y la reprogramación.
+
+TS-64 integra [Agenda, Nuevo turno y Horarios y cupos](../README.md#agenda-y-turnos-en-el-frontend-ts-64) en `frontend/src/features/appointments/`. Las pantallas reutilizan el buscador de fichas, la consulta de vehículos del cliente y los permisos de sesión.
 
 ## Pruebas y documentación futura
 

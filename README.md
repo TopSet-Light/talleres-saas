@@ -73,6 +73,7 @@ frontend/
     features/vehicles/    # Búsqueda, ficha, historial y formularios de vehículos
     features/search/      # Buscar en el taller
     features/users/       # Gestión de empleados e invitaciones
+    features/appointments/ # Agenda, reserva y configuración de horarios
     features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
   Dockerfile              # Vite en desarrollo y Nginx en producción
@@ -114,6 +115,14 @@ README.md
 ```
 
 El código de las aplicaciones va en su `src/`; las migraciones están en `backend/prisma/migrations/`. El punto 07 impide relaciones cruzadas en la base; desde el 08, la API resuelve taller y rol desde la sesión y cada módulo de negocio debe filtrar por ese taller. No se ejecuta ninguna migración para comprobar `SELECT 1`. No se crea `infra/` sin archivos que lo justifiquen.
+
+## Agenda y turnos en el frontend (TS-64)
+
+Dueño y Recepción acceden a **Agenda** desde el menú lateral o desde **Menú** en móvil. `/agenda` muestra la semana en escritorio y los turnos del día seleccionado en móvil. Las flechas cambian de semana y **Hoy** vuelve a la fecha de Argentina. El parámetro `fecha` usa el formato AAAA-MM-DD.
+
+En **Configuración → Horarios y cupos** (`/configuracion/horarios`), el Dueño indica cuántos vehículos se pueden recibir en paralelo. Usá **+** para agregar una franja y **×** para quitarla. Un día sin franjas queda cerrado. Guardá los horarios antes de reservar por primera vez.
+
+En **Nuevo turno** (`/agenda/nuevo`), buscá un cliente activo y elegí uno de sus vehículos activos. Completá motivo, fecha y duración en minutos. Podés elegir una hora sugerida o ingresar otra dentro de la disponibilidad. Si se ocupa el último cupo, la pantalla actualiza los horarios y conserva el resto del formulario. Al confirmar vuelve a la fecha reservada.
 
 ## API de agenda y turnos (TS-62)
 

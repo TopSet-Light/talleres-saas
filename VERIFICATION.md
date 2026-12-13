@@ -577,3 +577,9 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - `pnpm --filter backend test:data` pasó 168 pruebas con PostgreSQL 17 descartable. Se comprobó la instalación vacía, la actualización con datos, la conservación de un turno existente al incorporar el vínculo con OT y el rechazo de una relación cruzada en la base.
 - Nuevo ingreso devolvió una sola OT ante dos confirmaciones simultáneas y un reintento. Un fallo inducido al registrar el evento final revirtió la orden, el kilometraje y la numeración. Se verificaron el ingreso habitual, los cambios de titular, las fichas archivadas y el rechazo de turnos ajenos, cancelados o ausentes.
 - Las pruebas HTTP de agenda cubrieron roles, aislamiento entre talleres, fichas archivadas, disponibilidad y franjas consecutivas, dos reservas simultáneas para el último cupo, reprogramación fallida, historial, cancelación y ausencia.
+
+## TS-64 · Calendario, reserva y horarios (EP-11)
+
+- Pasaron `pnpm --filter frontend build`, incluido el chequeo de tipos, `pnpm --filter frontend test` (155 pruebas) y `pnpm lint`. Vite advirtió que el paquete principal supera 500 kB minificado.
+- Las cinco pruebas nuevas cubren el día argentino, navegación semanal y diaria, reserva con actualización de disponibilidad y conflicto de cupo, validación y guardado de franjas y acceso restringido a Configuración.
+- En Chrome con zona Asia/Tokyo y API simulada se revisaron Agenda, Nuevo turno y Horarios y cupos a 320, 390, 900 y 1440 px. A 900 px la grilla semanal tiene desplazamiento horizontal interno.

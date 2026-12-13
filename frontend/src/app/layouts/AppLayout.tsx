@@ -9,6 +9,7 @@ import { ROLE_LABELS } from '../../shared/lib/format';
 import { MenuIcon } from './MenuIcon';
 
 const modules = [
+  ['▦', 'Agenda', 'appointments.manage'],
   ['▤', 'Órdenes de trabajo', 'workOrders.read'],
   ['person', 'Clientes', 'customers.read'],
   ['car', 'Vehículos', 'customers.read'],
@@ -18,6 +19,7 @@ const modules = [
 ];
 
 const modulePaths: Record<string, string> = {
+  '▦': '/agenda',
   '▤': '/ordenes',
   person: '/clientes',
   car: '/vehiculos',
@@ -240,7 +242,7 @@ function LayoutContent() {
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
   const customers =
-    /^\/(clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
+    /^\/(agenda|configuracion\/horarios|clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
       pathname,
     );
   const home =

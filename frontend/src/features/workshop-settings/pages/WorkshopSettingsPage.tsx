@@ -166,6 +166,11 @@ export function WorkshopSettingsPage() {
         <p className="muted">
           Datos comerciales, documentos y numeración del taller.
         </p>
+        {editable && (
+          <Link className="button-link" to="/configuracion/horarios">
+            Horarios y cupos
+          </Link>
+        )}
         {error && <Alert tone="error">{error.message}</Alert>}
         {message && <Alert tone="success">{message}</Alert>}
         {!settings ? (
