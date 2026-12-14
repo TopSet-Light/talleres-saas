@@ -1,0 +1,361 @@
+.work-order-board-page .work-order-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 17px 16px;
+}
+.work-order-board-page .work-order-heading h1 {
+  font-size: clamp(19px, 2.1vw, 30px);
+}
+.work-order-board-page .work-order-heading-action {
+  margin: 0;
+  position: static;
+  flex: none;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.work-order-board-page .work-order-main {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ot-indicators {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ot-indicators button {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-start;
+  border: 1px solid var(--taller-line);
+  background: white;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 12px;
+}
+.ot-indicators button:hover,
+.ot-indicators button:focus-visible {
+  border-color: #93b4f7;
+  background: #eff6ff;
+}
+.ot-indicators strong {
+  color: #1d4ed8;
+  font-size: 21px;
+}
+.ot-indicators [data-id='approval'] strong,
+.ot-unassigned {
+  color: #92400e;
+}
+.ot-indicators [data-id='ready'] strong {
+  color: #15803d;
+}
+.ot-indicators [data-id='overdue'] strong,
+.ot-late {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.work-order-board-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.work-order-board-tools .work-order-board-search {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.work-order-board-tools .ot-refresh {
+  font-size: 21px;
+  padding: 4px 10px;
+}
+.ot-more:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  flex-basis: 100%;
+  padding: 14px;
+  background: white;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  font-size: 13px;
+  min-width: 0;
+}
+.ot-more .work-order-filters {
+  display: contents;
+}
+.ot-more .field {
+  min-width: 0;
+  flex: 1 1 145px;
+}
+.ot-more input[type='checkbox'] {
+  width: auto;
+}
+.ot-tags button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ot-meta,
+.ot-actions,
+.work-order-column > h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #475569;
+  font-size: 12px;
+}
+@media (min-width: 900px) {
+  .work-order-board-page .work-order-columns-board {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(224px, 1fr);
+    align-items: start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    min-width: 0;
+    padding-bottom: 8px;
+  }
+}
+.work-order-columns-board .work-order-card {
+  padding: 13px;
+  gap: 11px;
+  box-shadow: 0 2px 4px #20345608;
+}
+.work-order-card a {
+  font-size: 13px;
+  gap: 6px;
+}
+.work-order-card h3 {
+  font-size: 19px;
+  letter-spacing: 0.035em;
+}
+.ot-person {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--taller-ink);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.work-order-card .ot-person {
+  font-size: 12px;
+}
+.ot-person-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: #475569;
+  font-weight: 400;
+}
+.ot-person-label svg {
+  align-self: center;
+}
+@media (min-width: 900px) {
+  .work-order-table .ot-person-label {
+    display: none;
+  }
+}
+.ot-person .ot-unassigned {
+  background: #fef3c7;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.work-order-card-issue {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+}
+.ot-time,
+.work-order-board-page small {
+  display: grid;
+  gap: 3px;
+  color: #475569;
+  font-size: 12px;
+}
+.work-order-board-page small.ot-late {
+  color: #b91c1c;
+}
+.ot-actions button {
+  min-height: 38px;
+  font-size: 12px;
+}
+.ot-actions .ot-quick {
+  min-width: 40px;
+  padding: 5px;
+}
+.work-order-table tbody tr {
+  cursor: pointer;
+}
+.work-order-table tbody tr:hover {
+  background: #f8fafc;
+}
+.work-order-table :is(th, td) {
+  overflow-wrap: normal;
+  padding: 10px;
+}
+.work-order-table .ot-actions {
+  flex-wrap: nowrap;
+}
+.work-order-table th button {
+  background: transparent;
+  color: #334155;
+  white-space: nowrap;
+  padding: 0;
+  font-size: 13px;
+  border: 0;
+}
+@media (min-width: 900px) {
+  .work-order-board-page .work-order-heading {
+    padding: 20px 32px;
+  }
+  .work-order-table td {
+    min-width: 104px;
+  }
+  .work-order-table td:nth-child(2) {
+    min-width: 137px;
+  }
+}
+@media (max-width: 899px) {
+  .work-order-board-page .work-order-columns-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ot-indicators button {
+    padding: 8px 10px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .ot-indicators strong {
+    font-size: 16px;
+  }
+  .work-order-board-tools .work-order-board-search {
+    flex-basis: calc(100% - 142px);
+  }
+  .ot-status {
+    flex: 1;
+    min-width: 0;
+  }
+  .ot-status select {
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .work-order-table :is(td, th) {
+    overflow-wrap: anywhere;
+  }
+  .work-order-table tbody th {
+    display: flex;
+    justify-content: space-between;
+  }
+  .work-order-table .ot-actions {
+    margin-top: 6px;
+  }
+  .work-order-board-page .work-order-heading-action {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .work-order-board-page .work-order-main {
+    gap: 9px;
+  }
+}
+
+.ot-history {
+  min-width: 0;
+}
+.ot-history summary {
+  font-size: 13px;
+  color: #475569;
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.ot-view-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ot-view-row .button-link {
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: white;
+  color: var(--taller-primary);
+  font-size: 13px;
+}
+.ot-view-row .button-link span {
+  font-size: 18px;
+  line-height: 1;
+}
+.ot-view-row .button-link:hover {
+  border-color: var(--taller-primary);
+}
+@media (max-width: 419px) {
+  .ot-view-row .button-link {
+    width: 100%;
+  }
+}
+.work-order-board-page .work-order-heading {
+  padding-bottom: 10px;
+}
+.work-order-board-tools select,
+.ot-checks select,
+.work-order-status-form select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23334155' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  background-position: right 12px center;
+  padding-right: 38px;
+  min-width: 0;
+  max-width: 100%;
+}
+.ot-more .field select {
+  width: 100%;
+}
+@media (max-width: 899px) {
+  .work-order-board-tools .ot-status {
+    flex: 1 1 100%;
+  }
+}
+@media (forced-colors: active) {
+  .work-order-board-tools select,
+  .ot-checks select,
+  .work-order-status-form select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
+.ot-more label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.ot-more input[type='checkbox'] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+.ot-checks select {
+  padding-right: 28px;
+  background-position: right 7px center;
+}

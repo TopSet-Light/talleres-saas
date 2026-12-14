@@ -111,8 +111,20 @@ export type WorkOrderPhoto = {
   createdAt: string;
 };
 
+import type { Inspection, InspectionSummary } from '../lib/inspection';
+export function saveInspection(
+  id: string,
+  body: Pick<Inspection, 'checks' | 'notes' | 'version'>,
+) {
+  return request<WorkOrderDetail>(resource(id) + '/inspection', {
+    method: 'PUT',
+    body,
+  });
+}
 export type WorkOrderDetail = WorkOrder &
   WorkOrderReception & {
+    inspectionPoints?: { key: string; label: string }[];
+    inspection?: Inspection | null;
     diagnosis: string | null;
     technicalNotes: string | null;
     diagnosisBy: Person | null;
@@ -141,6 +153,8 @@ export type WorkOrderCard = Pick<
   | 'mechanic'
   | 'allowedTransitions'
 > & {
+  estimatedDeliveryAt?: string | null;
+  inspectionSummary?: InspectionSummary;
   vehicle: Pick<Vehicle, 'id' | 'plate' | 'brand' | 'model'>;
   customer: Pick<Customer, 'id' | 'name' | 'phone'>;
 };
@@ -209,10 +223,33 @@ export function registerWorkOrderPayment(
   });
 }
 
-export function listWorkOrders(query: string) {
-  return request<{ items: WorkOrderCard[]; truncated: boolean }>(
-    `/work-orders?${query}`,
-  );
+export type OrderSettings = {
+  version: number;
+  disabled: WorkOrderStatus[];
+  points: { key: string; label: string }[];
+  counts: Partial<Record<WorkOrderStatus, number>>;
+};
+export const getOrderSettings = () =>
+  request<OrderSettings>('/work-orders/settings');
+export const saveOrderSettings = (body: {
+  version: number;
+  disabled: WorkOrderStatus[];
+  labels: string[];
+}) => request<OrderSettings>('/work-orders/settings', { method: 'PUT', body });
+export type BoardData = {
+  disabledStatuses?: WorkOrderStatus[];
+  items: WorkOrderCard[];
+  truncated: boolean;
+  counts: Partial<Record<WorkOrderStatus, number>>;
+  total: number;
+  indicators: Record<
+    'active' | 'approval' | 'unassigned' | 'ready' | 'overdue',
+    number
+  >;
+};
+export async function listWorkOrders(query: string) {
+  const data = await request<BoardData>(`/work-orders?${query}`);
+  return { ...data, updatedAt: new Date() };
 }
 
 export const listMechanics = () => request<Person[]>('/work-orders/mechanics');

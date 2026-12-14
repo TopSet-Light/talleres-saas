@@ -200,6 +200,15 @@ function RepairList({ items }: Readonly<{ items: VehicleRepair[] }>) {
               </time>
               {' · '}
               {vehicleMileage(repair.mileage)}
+              {repair.inspectionSummary && (
+                <span>
+                  {' '}
+                  · Control {repair.inspectionSummary.reviewed}/
+                  {repair.inspectionSummary.total ?? 8} ·{' '}
+                  {repair.inspectionSummary.observed} observados ·{' '}
+                  {repair.inspectionSummary.critical} críticos
+                </span>
+              )}
               {' · Cliente registrado: '}
               {names.get(repair.customerId) ?? 'Cliente no disponible'}
             </p>

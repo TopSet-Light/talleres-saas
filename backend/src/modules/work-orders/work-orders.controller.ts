@@ -31,6 +31,8 @@ import {
   CreateWorkOrderItemDto,
   ListWorkOrdersQuery,
   UpdateDiagnosisDto,
+  InspectionDto,
+  OrderSettingsDto,
   UpdateReceptionDto,
   VoidWorkOrderItemDto,
 } from './dto';
@@ -69,6 +71,21 @@ export class WorkOrdersController {
   @RequirePermission('workOrders.assign')
   listMechanics(@CurrentAccess() access: Access) {
     return this.management.listMechanics(access);
+  }
+
+  @Get('settings')
+  @RequirePermission('settings.manage')
+  settings(@CurrentAccess() access: Access) {
+    return this.management.settings(access);
+  }
+
+  @Put('settings')
+  @RequirePermission('settings.manage')
+  saveSettings(
+    @CurrentAccess() access: Access,
+    @Body() body: OrderSettingsDto,
+  ) {
+    return this.management.saveSettings(access, body);
   }
 
   @Get(':id')
@@ -158,6 +175,16 @@ export class WorkOrdersController {
     );
     res.status(created ? 201 : 200);
     return movement;
+  }
+
+  @Put(':id/inspection')
+  @RequirePermission('workOrders.diagnose')
+  inspect(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: InspectionDto,
+  ) {
+    return this.management.inspect(access, id, dto);
   }
 
   /** OT-09 y OT-11 · Entrega estimada y checklist (reemplazo completo). */

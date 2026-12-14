@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { Access } from '../auth/access';
+import { latestInspection, settingsFrom, pointsFor } from './inspection';
 import { allowedTransitions } from './status';
 
 const person = {
@@ -32,6 +33,8 @@ export const workOrderDetails = {
   deliveredAt: true,
   cancelledAt: true,
   estimatedDeliveryAt: true,
+  workshop: { select: { orderSettings: true } },
+  inspections: latestInspection,
   fuelLevel: true,
   damages: true,
   belongings: true,
@@ -99,16 +102,29 @@ export function toItem(item: WorkOrderRecord['items'][number]) {
 }
 
 export function toDetail(access: Access, order: WorkOrderRecord) {
-  const { mechanic, diagnosisBy, receptionUpdatedBy, items, ...rest } = order;
+  const {
+    workshop,
+    inspections,
+    mechanic,
+    diagnosisBy,
+    receptionUpdatedBy,
+    items,
+    ...rest
+  } = order;
+  const config = settingsFrom(workshop?.orderSettings);
   return {
     ...rest,
+    inspectionPoints: pointsFor(inspections?.[0], config.points),
+    inspection: inspections?.[0]
+      ? { ...inspections[0], author: toPerson(inspections[0].author) }
+      : null,
     receptionUpdatedBy: toPerson(receptionUpdatedBy),
     mechanic: toPerson(mechanic),
     diagnosisBy: toPerson(diagnosisBy),
     items: items.map(toItem),
     // Próximos estados que el usuario de la sesión puede elegir (vacío si no puede actuar).
     allowedTransitions: canAct(access, order.mechanic?.userId ?? null)
-      ? allowedTransitions(access.role, order.status)
+      ? allowedTransitions(access.role, order.status, config.disabled)
       : [],
   };
 }

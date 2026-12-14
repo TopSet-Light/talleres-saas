@@ -519,9 +519,23 @@ Al confirmar, la aplicación abre la ficha de la OT con el número que asignó l
 
 Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-126), [ingreso móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=9-152), [ficha en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-239) y [ficha móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-148).
 
-Desde **Órdenes**, podés alternar entre **Tablero** y **Lista** en escritorio y en móvil. En móvil, los grupos del tablero y las filas de la lista se apilan verticalmente. Abrí la ficha desde la tarjeta o el número de orden, o elegí **Gestionar estado** en cualquiera de las dos vistas. Podés buscar por patente, cliente, vehículo, número de orden o mecánico y filtrar por estado.
+### Tablero, lista y control general (TS-67)
 
-**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al confirmar, se actualiza el tablero y aparece un enlace a la ficha creada. **Gestionar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
+Antes de usar la nueva ficha, aplicá las migraciones `202612140001_vehicle_inspection` y `202612140002_order_settings` con el [procedimiento de migraciones](#migraciones-y-datos-de-prueba). Las órdenes existentes empiezan sin revisiones registradas.
+
+En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tablero apila los estados uno debajo del otro. En escritorio, los estados visibles se reparten el ancho de cada fila. Si queda uno solo ocupa todo el ancho. El desplazamiento horizontal aparece cuando las tarjetas ya no caben con su ancho mínimo. En ambas vistas podés plegar el historial de entregadas y canceladas. La lista muestra el cliente, la patente y la entrega prevista. En móvil cada fila se presenta como una tarjeta. Seleccioná una orden o abrí **Más acciones** para consultar el PDF, contactar por WhatsApp o gestionar la asignación y el estado según tus permisos.
+
+El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en Tablero como en Lista. Si se desactiva el estado de un filtro guardado, la vista vuelve a Todas. Los indicadores muestran todas las órdenes activas visibles para tu usuario. Al elegir uno se reemplazan los filtros actuales. Una orden activa está atrasada cuando venció su entrega estimada. Los contadores por columna incluyen todas las páginas del resultado filtrado. El tablero y la lista muestran 30 órdenes por página. La vista, la búsqueda, el orden y los filtros se conservan en la URL. **Quitar filtros** también limpia la búsqueda. Podés actualizar manualmente con el botón ↻.
+
+En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes y control general**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Las transiciones omiten las etapas desactivadas. Si se desactiva Listo para entregar, la entrega registra la finalización en ese momento y la liquidación queda disponible al entregar. Se mantienen los permisos de gestión.
+
+Podés agregar, quitar o restablecer controles. Una lista vacía oculta el control general. Cada orden sin revisión usa la plantilla vigente hasta el primer guardado. A partir de entonces conserva sus puntos, incluso si cambian los del taller.
+
+En **Resumen**, Dueño y el mecánico asignado pueden guardar avances del **Control general del vehículo** en órdenes abiertas. Los puntos admiten Sin revisar, Conforme, Observado, Crítico y No aplica. Se pueden anotar hallazgos individuales y observaciones generales. Las revisiones pendientes generan un aviso al finalizar. Recepción puede consultarlas. El checklist de **Recepción** conserva por separado combustible, daños y pertenencias.
+
+El historial del vehículo muestra el progreso por OT y la ficha muestra la última revisión con autor y fecha. El PDF de la orden y el comprobante distinguen ambas revisiones. Al crear un presupuesto desde la OT, podés agregar los puntos observados o críticos a las notas del borrador. Esto no registra conceptos, consumos ni cobros.
+
+**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al confirmar, se actualiza el tablero y aparece un enlace a la ficha creada. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
 
 Para mover una tarjeta, arrastrá su control de agarre hasta una columna resaltada, con el mouse o desde la pantalla táctil. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
 
@@ -589,9 +603,11 @@ Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuari
 - `status`: lista separada por comas. Si se omite, devuelve los seis estados activos.
 - `mechanicId`: UUID de un mecánico, o `unassigned` para las órdenes sin mecánico.
 - `receivedFrom` y `receivedTo`: fecha de ingreso, como fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`. Una fecha de calendario abarca el día completo en hora argentina (TS-59). Un rango invertido responde 400 con `fields.receivedTo`.
-- `limit`: entre 1 y 500. Por defecto, 200.
+- `limit` admite entre 1 y 500, con 200 por defecto. `page` empieza en 1 y habilita `total`, `counts` por estado e `indicators` sobre las activas visibles.
+- `q` busca hasta 100 caracteres en número, patente, marca y modelo, cliente, teléfono o mecánico antes de paginar. `delivery` filtra la entrega prevista por día argentino y `overdue=yes` selecciona atrasadas.
+- `sort` admite `recent`, `number`, `plate`, `customer`, `mechanic`, `status`, `received` y `delivery`. `direction` admite `asc` y `desc`.
 
-Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }`, `customer { id, name, phone }` y `allowedTransitions` para el rol de la sesión. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
+Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }`, `customer { id, name, phone }` y `allowedTransitions` para el rol de la sesión. También incluye `estimatedDeliveryAt` e `inspectionSummary` con los recuentos de revisados, observados y críticos. Por defecto vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
 
 **Cuerpos**:
 
@@ -621,6 +637,14 @@ Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`,
 | `ITEM_NOT_FOUND`      | 404    | La línea no existe en esa orden.                                                                   |
 
 Antes de usar estas rutas, aplicá las migraciones pendientes. `202612080004_work_order_management` crea la fila inicial del historial para las órdenes existentes y `202612090002_work_order_status_version` inicializa su versión de estado en cero.
+
+### Control general de la OT (TS-67)
+
+`GET /api/work-orders/settings` devuelve la versión, las etapas desactivadas, los controles y las cantidades por etapa. `PUT` en esa ruta recibe `version`, `disabled` y `labels` con hasta 60 nombres únicos de hasta 100 caracteres. Ambos requieren `settings.manage`. Una edición concurrente o una etapa en uso devuelve 409.
+
+`PUT /api/work-orders/:id/inspection` recibe `version` (0 para el primer guardado), `notes` (hasta 1000 caracteres) y `checks` en el orden de `inspectionPoints` de la ficha. Cada objeto lleva la `key` provista por la API, `result` (pending, ok, observed, critical o na) y `note` (hasta 300 caracteres). Usá texto vacío si no hay observación.
+
+Devuelve la ficha actualizada. `inspection` es nulo antes del primer guardado. Cada guardado agrega una versión con autor y fecha. El servidor bloquea la OT y responde 409 ante una versión desactualizada o una orden cerrada, 403 si falta autorización y 404 para órdenes fuera del alcance de la sesión.
 
 ### Recepción, fotos, cancelación y PDF (TS-38)
 

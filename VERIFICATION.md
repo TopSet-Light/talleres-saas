@@ -605,3 +605,11 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 
 - Pasaron las 161 pruebas del frontend, la compilación con control de tipos y el lint.
 - Chrome a 390 y 1440 px mostró Fecha y Duración con la misma coordenada vertical en cada ancho. Con PostgreSQL descartable se verificó la reserva con texto libre, la precarga de Toyota Etios y su patente, la selección de fichas existentes y la confirmación de la OT.
+
+## TS-67 · Órdenes de trabajo · 14 de diciembre de 2026
+
+- Node 22.23.4 y pnpm 10.26.2. Compilaciones de frontend y backend correctas. Vite advierte que el paquete principal minificado supera 500 kB.
+- Frontend con Vitest, 175 pruebas aprobadas al repetir la suite completa. En la primera ejecución final falló la prueba de Agenda que busca el horario de las 09:00 después de actualizar los cupos. Backend con node:test, 35 aprobadas. Se probaron las 32 combinaciones de etapas intermedias.
+- `pnpm --filter backend test:data` pasó 172 pruebas con PostgreSQL descartable en Docker. Incluye migraciones, aislamiento por taller y mecánico, edición concurrente, búsqueda, indicadores, historial y contenido del PDF.
+- Chromium con respuestas simuladas en 320, 390, 1024, 1280 y 1440 px. Tablero con filtros abiertos, lista, ficha y configuración sin desborde horizontal del documento. En la revisión posterior del tablero se verificaron los estados activos y cerrados a 320, 390 y 899 px en una columna sin desplazamiento lateral, y a 900 y 1280 px en fila.
+- La prueba visual y la integración con PostgreSQL se realizaron por separado. Las migraciones de esta verificación se aplicaron solo en la base descartable.
