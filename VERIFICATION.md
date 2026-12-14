@@ -577,3 +577,17 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - `pnpm --filter backend test:data` pasó 168 pruebas con PostgreSQL 17 descartable. Se comprobó la instalación vacía, la actualización con datos, la conservación de un turno existente al incorporar el vínculo con OT y el rechazo de una relación cruzada en la base.
 - Nuevo ingreso devolvió una sola OT ante dos confirmaciones simultáneas y un reintento. Un fallo inducido al registrar el evento final revirtió la orden, el kilometraje y la numeración. Se verificaron el ingreso habitual, los cambios de titular, las fichas archivadas y el rechazo de turnos ajenos, cancelados o ausentes.
 - Las pruebas HTTP de agenda cubrieron roles, aislamiento entre talleres, fichas archivadas, disponibilidad y franjas consecutivas, dos reservas simultáneas para el último cupo, reprogramación fallida, historial, cancelación y ausencia.
+
+## TS-57 · Configuración del taller en documentos y numeración · 13 de diciembre de 2026
+
+- Entorno: Windows y Node.js 26.13.0, sin pnpm en el anfitrión. Se usaron los binarios instalados del backend: `prisma generate` y `tsc -p tsconfig.json` compilaron sin errores. Para TS-57 no se ejecutaron `pnpm build` ni las pruebas de frontend, porque el cambio es solo de backend.
+- `node --test test/*.test.cjs` aprobó 38 pruebas, entre ellas 4 nuevas del comprobante interno: datos comerciales, logo, emisión sin logo o con logo ilegible y un texto para documentos de 1000 caracteres.
+- `node scripts/test-data.cjs`, con PostgreSQL 17.11 descartable, aprobó 168 de 169 pruebas. La que falló fue la nueva de TS-57, porque tenía un CUIT inválido. Después de corregirla, el archivo `workshop-documents.test.cjs` se ejecutó solo contra otra base descartable y aprobó sus 6 pruebas. Con dos talleres configurados de forma distinta verifica:
+  - Prefijos y correlativos de OT y presupuestos.
+  - Altas simultáneas sin números repetidos.
+  - Condiciones predeterminadas en presupuestos nuevos.
+  - Datos comerciales, texto para documentos y logo en el PDF de la OT, el presupuesto y el comprobante de cada taller, sin datos del otro taller.
+  - Al cambiar la configuración, lo ya emitido conserva su número y sus condiciones.
+- Prettier sobre los archivos modificados y `git diff --check` aprobados.
+- 14 de diciembre de 2026: con Docker Desktop disponible, se volvió a compilar con `tsc -p tsconfig.json` y se ejecutó `node scripts/test-data.cjs` (PostgreSQL 17.11 descartable) con la corrección del CUIT: 174 de 174 pruebas aprobadas, incluidas las de TS-57. El total es mayor que el de la corrida anterior porque el fallo inicial impedía crear los talleres y sus subpruebas no llegaban a ejecutarse. `node --test test/*.test.cjs` volvió a aprobar 38 pruebas.
+- Revisión visual (14 de diciembre de 2026), con Docker Compose local y Chrome, en el taller ficticio Taller Norte: se cargaron CUIT, email, texto para documentos y un logo rectangular de prueba desde Configuración, y se registró un anticipo de $ 25.000 en OT-0003. El comprobante A4 muestra el logo ajustado al cuadro sin deformarse, el nombre, el CUIT con formato, el domicilio, la localidad, el teléfono y el email debajo del nombre, la línea divisoria desplazada sin solaparse y el texto para documentos al final, antes del pie. Ocupa una sola página.

@@ -11,6 +11,7 @@ import { lineAmount, MAX_AMOUNT } from '../estimates/estimate-money';
 import { lockWorkOrder } from '../work-orders/work-order-lock';
 import { conflict, workOrderNotFound } from '../work-orders/work-order-view';
 import { NumberingService } from '../workshop-settings/numbering.service';
+import { WorkshopSettingsService } from '../workshop-settings/workshop-settings.service';
 import type {
   AdjustPaymentDto,
   CreateSettlementDto,
@@ -95,6 +96,7 @@ export class SettlementsService {
     private readonly prisma: PrismaService,
     private readonly numbering: NumberingService,
     private readonly audit: AuditService,
+    private readonly settings: WorkshopSettingsService,
   ) {}
 
   async listBilling({ workshopId }: Access, query: ListBillingDto) {
@@ -346,7 +348,21 @@ export class SettlementsService {
             belongings: true,
             customer: { select: { name: true } },
             vehicle: { select: { brand: true, model: true, plate: true } },
-            workshop: { select: { name: true } },
+            workshop: {
+              select: {
+                name: true,
+                settings: {
+                  select: {
+                    taxId: true,
+                    address: true,
+                    locality: true,
+                    contactPhone: true,
+                    contactEmail: true,
+                    documentFooter: true,
+                  },
+                },
+              },
+            },
             settlement: { select: settlementSelect },
           },
         },
@@ -379,7 +395,19 @@ export class SettlementsService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: adjustmentSelect,
     });
-    return createPaymentReceipt(payment, payments, adjustments);
+    // CFG-03: el comprobante se arma con los datos comerciales vigentes del taller de la sesión.
+    const { name, settings } = payment.workOrder.workshop;
+    const workshop = {
+      name,
+      taxId: settings?.taxId ?? null,
+      address: settings?.address ?? null,
+      locality: settings?.locality ?? null,
+      phone: settings?.contactPhone ?? null,
+      email: settings?.contactEmail ?? null,
+      footer: settings?.documentFooter ?? null,
+      logo: await this.settings.readLogoForPdf(access),
+    };
+    return createPaymentReceipt(workshop, payment, payments, adjustments);
   }
 
   adjustPayment(
