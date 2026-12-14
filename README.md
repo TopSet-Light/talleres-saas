@@ -73,6 +73,7 @@ frontend/
     features/vehicles/    # Búsqueda, ficha, historial y formularios de vehículos
     features/search/      # Buscar en el taller
     features/users/       # Gestión de empleados e invitaciones
+    features/appointments/ # Agenda, reservas, horarios e ingreso desde un turno
     features/workshop-settings/ # Configuración comercial, logo y numeración
     shared/               # Cliente HTTP, formato y componentes sin reglas de negocio
   Dockerfile              # Vite en desarrollo y Nginx en producción
@@ -115,6 +116,24 @@ README.md
 
 El código de las aplicaciones va en su `src/`; las migraciones están en `backend/prisma/migrations/`. El punto 07 impide relaciones cruzadas en la base; desde el 08, la API resuelve taller y rol desde la sesión y cada módulo de negocio debe filtrar por ese taller. No se ejecuta ninguna migración para comprobar `SELECT 1`. No se crea `infra/` sin archivos que lo justifiquen.
 
+## Agenda y turnos en el frontend (TS-64)
+
+Dueño y Recepción acceden a **Agenda** desde el menú lateral o desde **Menú** en móvil. `/agenda` muestra la semana en escritorio y los turnos del día seleccionado en móvil. Las flechas cambian de semana y **Hoy** vuelve a la fecha de Argentina. El parámetro `fecha` usa el formato AAAA-MM-DD.
+
+En **Configuración → Horarios y cupos** (`/configuracion/horarios`), el Dueño indica cuántos vehículos se pueden recibir en paralelo. Usá **+** para agregar una franja y **×** para quitarla. Un día sin franjas queda cerrado. Guardá los horarios antes de reservar por primera vez.
+
+En **Nuevo turno** (`/agenda/nuevo`), alcanza con indicar motivo, fecha, duración en horas y hora de inicio. Para media hora usá `0,5` y para una hora y media, `1,5`. En **Cliente** y **Vehículo** podés seleccionar una ficha o escribir los datos sin registrarlos. Teléfono y patente son opcionales. En Nuevo ingreso, si escribiste «Toyota Etios», se precargan «Toyota» como marca y «Etios» como modelo. Revisá la separación para marcas compuestas. Estos datos quedan en el turno sin crear fichas. También podés elegir solo un cliente o buscar un vehículo registrado para incluir a su titular. Podés elegir una hora sugerida o ingresar otra dentro de la disponibilidad. Si se ocupa el último cupo, la pantalla actualiza los horarios y conserva el resto del formulario. Al confirmar vuelve a la fecha reservada.
+
+### Detalle del turno e ingreso (TS-65)
+
+Desde la semana o la lista diaria, seleccioná un turno para abrir `/agenda/:id`. El detalle muestra el estado, el cliente, el vehículo, la franja y el historial con fecha y responsable. Al volver a Agenda se consulta la semana de la fecha vigente del turno.
+
+En un turno agendado podés editar el motivo, reprogramar o confirmar la cancelación indicando el motivo. Al reprogramar, la disponibilidad excluye la reserva que estás moviendo. Si se ocupa el último cupo, se actualizan las opciones y se conserva la reserva anterior. **Marcar como no asistió** se habilita al terminar la franja en hora argentina y requiere confirmación.
+
+Usá **Vincular fichas** para asociar un cliente o un vehículo existente. Si ya elegiste un cliente, **Vincular vehículo** permite completar el turno con un vehículo de ese titular.
+
+**Nuevo ingreso** permite elegir o crear las fichas faltantes, precarga el cliente y el vehículo vinculados y permite ajustar el motivo del ingreso. Completá el kilometraje y confirmá para crear la OT. Cerrar el formulario antes de confirmar conserva el turno agendado. Una vez ingresado, el detalle ofrece **Ver orden de trabajo**.
+
 ## API de agenda y turnos (TS-62)
 
 EP-11. Dueño y Recepción usan `/api/appointments` con el permiso `appointments.manage`. El taller surge de la sesión. Solo el Dueño puede modificar la configuración mediante `settings.manage`. La migración `202612120001_appointments` agrega la agenda, los turnos y su historial.
@@ -122,7 +141,8 @@ EP-11. Dueño y Recepción usan `/api/appointments` con el permiso `appointments
 - `GET /schedule` y `PUT /schedule` consultan y reemplazan la semana completa. Ejemplo de un lunes con dos cupos simultáneos en hora argentina (UTC−3) `{"capacity":2,"windows":[{"weekday":1,"start":"08:00","end":"12:00"}]}`. Lunes es 1 y domingo 7. Se admiten varias franjas sin superposición por día. La agenda inicia con un cupo y sin franjas abiertas. Cambiar los horarios conserva las reservas existentes.
 - `GET /availability?date=2026-12-16&duration=60` devuelve los intervalos libres de ese día donde cabe la duración solicitada en minutos. Al reprogramar se puede enviar `excludeId` con el turno propio que se mueve. El servidor verifica de nuevo el cupo al guardar.
 - `GET /api/appointments?from=2026-12-14&to=2026-12-20` devuelve hasta 31 días inclusive, con datos del cliente y vehículo. `GET /:id` incluye el historial cronológico con usuario, fecha, acción y datos del turno después de cada cambio.
-- `POST /api/appointments` recibe `customerId`, `vehicleId`, `reason`, `date` (AAAA-MM-DD), `start` (HH:mm) y `duration` en minutos. Devuelve el turno en estado `SCHEDULED`.
+- `POST /api/appointments` recibe `reason`, `date` (AAAA-MM-DD), `start` (HH:mm) y `duration` en minutos. Admite `customerId`, `vehicleId`, `contactName`, `contactPhone`, `vehicleBrand`, `vehicleModel` y `vehiclePlate` opcionales. Se mantiene `vehicleDescription` para turnos anteriores. Devuelve el turno en estado `SCHEDULED`.
+- `PATCH /:id/records` completa `customerId` o `vehicleId` sin reemplazar vínculos existentes y registra el evento `LINKED`. El vehículo determina su titular. Las fichas deben estar activas, corresponderse y pertenecer al taller.
 - `PATCH /:id/reason` y `PATCH /:id/cancel` requieren `reason`. Cancelar pasa a `CANCELLED` y libera el horario. `PATCH /:id/reschedule` recibe `date`, `start` y `duration`. `PATCH /:id/no-show` permite marcar `NO_SHOW` desde el final del turno.
 
 Los cambios requieren un turno agendado. La API devuelve 409 con `SLOT_UNAVAILABLE`, `TOO_EARLY` o `APPOINTMENT_CLOSED` según el conflicto. Las reservas y reprogramaciones se serializan por taller. El [ingreso desde un turno](#api-de-órdenes-de-trabajo) agrega el estado `RECEIVED` y devuelve el vínculo `workOrderId` en agenda, detalle e historial. El turno ingresado ocupa su franja hasta el final previsto.
@@ -500,9 +520,23 @@ Al confirmar, la aplicación abre la ficha de la OT con el número que asignó l
 
 Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-126), [ingreso móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=9-152), [ficha en escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-239) y [ficha móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-148).
 
-Desde **Órdenes**, podés alternar entre **Tablero** y **Lista** en escritorio y en móvil. En móvil, los grupos del tablero y las filas de la lista se apilan verticalmente. Abrí la ficha desde la tarjeta o el número de orden, o elegí **Gestionar estado** en cualquiera de las dos vistas. Podés buscar por patente, cliente, vehículo, número de orden o mecánico y filtrar por estado.
+### Tablero, lista y control general (TS-67)
 
-**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al confirmar, se actualiza el tablero y aparece un enlace a la ficha creada. **Gestionar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
+Antes de usar la nueva ficha, aplicá las migraciones `202612140001_vehicle_inspection` y `202612140002_order_settings` con el [procedimiento de migraciones](#migraciones-y-datos-de-prueba). Las órdenes existentes empiezan sin revisiones registradas.
+
+En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tablero apila los estados uno debajo del otro. En escritorio, los estados visibles se reparten el ancho de cada fila. Si queda uno solo ocupa todo el ancho. El desplazamiento horizontal aparece cuando las tarjetas ya no caben con su ancho mínimo. En ambas vistas podés plegar el historial de entregadas y canceladas. La lista muestra el cliente, la patente y la entrega prevista. En móvil cada fila se presenta como una tarjeta. Seleccioná una orden o abrí **Más acciones** para consultar el PDF, contactar por WhatsApp o gestionar la asignación y el estado según tus permisos.
+
+El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en Tablero como en Lista. Si se desactiva el estado de un filtro guardado, la vista vuelve a Todas. Los indicadores muestran todas las órdenes activas visibles para tu usuario. Al elegir uno se reemplazan los filtros actuales. Una orden activa está atrasada cuando venció su entrega estimada. Los contadores por columna incluyen todas las páginas del resultado filtrado. El tablero y la lista muestran 30 órdenes por página. La vista, la búsqueda, el orden y los filtros se conservan en la URL. **Quitar filtros** también limpia la búsqueda. Podés actualizar manualmente con el botón ↻.
+
+En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes y control general**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Las transiciones omiten las etapas desactivadas. Si se desactiva Listo para entregar, la entrega registra la finalización en ese momento y la liquidación queda disponible al entregar. Se mantienen los permisos de gestión.
+
+Podés agregar, quitar o restablecer controles. Una lista vacía oculta el control general. Cada orden sin revisión usa la plantilla vigente hasta el primer guardado. A partir de entonces conserva sus puntos, incluso si cambian los del taller.
+
+En **Resumen**, Dueño y el mecánico asignado pueden guardar avances del **Control general del vehículo** en órdenes abiertas. Los puntos admiten Sin revisar, Conforme, Observado, Crítico y No aplica. Se pueden anotar hallazgos individuales y observaciones generales. Las revisiones pendientes generan un aviso al finalizar. Recepción puede consultarlas. El checklist de **Recepción** conserva por separado combustible, daños y pertenencias.
+
+El historial del vehículo muestra el progreso por OT y la ficha muestra la última revisión con autor y fecha. El PDF de la orden y el comprobante distinguen ambas revisiones. Al crear un presupuesto desde la OT, podés agregar los puntos observados o críticos a las notas del borrador. Esto no registra conceptos, consumos ni cobros.
+
+**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al confirmar, se actualiza el tablero y aparece un enlace a la ficha creada. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
 
 Para mover una tarjeta, arrastrá su control de agarre hasta una columna resaltada, con el mouse o desde la pantalla táctil. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
 
@@ -523,7 +557,7 @@ TS-34 cubre OT-01 a OT-03. Dueño/Administrador y Recepción pueden abrir órden
 
 Para el alta sin turno, enviá `customerId` o un objeto `customer` con los mismos campos de `POST /api/customers`. Enviá también `vehicleId` o un objeto `vehicle` con los datos opcionales `plate`, `brand`, `model`, `year` y `vin`. Un vehículo nuevo queda a nombre del cliente indicado. Para un vehículo existente, la OT registra el cliente del ingreso y conserva la titularidad vigente.
 
-Para ingresar desde Agenda (EP-11), aplicá `202612120002_appointment_intake` y enviá `appointmentId`, `mileage` y `reportedIssue` a `POST /api/work-orders`. La API usa las fichas del turno y comprueba que sigan activas y que el cliente siga siendo el titular. Si enviás identificadores de ficha deben coincidir. El flujo rechaza altas de fichas nuevas, turnos ajenos (404), cancelados o ausentes (409).
+Para ingresar desde Agenda (EP-11), aplicá las migraciones hasta `202612130002_appointment_vehicle_fields` y enviá `appointmentId`, `mileage` y `reportedIssue` a `POST /api/work-orders`. La API usa las fichas del turno y comprueba que sigan activas y que el cliente siga siendo el titular. Si enviás identificadores de ficha deben coincidir. Las fichas faltantes se pueden seleccionar o crear dentro de la misma transacción. El flujo rechaza turnos ajenos (404), cancelados o ausentes (409).
 
 La confirmación bloquea el turno y guarda la OT, el vínculo, el estado Ingresado y ambos historiales en una transacción. Si falla, el turno queda agendado. Si ya se confirmó, el mismo pedido devuelve 201 con la orden existente y conserva el kilometraje y el correlativo originales.
 
@@ -570,9 +604,11 @@ Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuari
 - `status`: lista separada por comas. Si se omite, devuelve los seis estados activos.
 - `mechanicId`: UUID de un mecánico, o `unassigned` para las órdenes sin mecánico.
 - `receivedFrom` y `receivedTo`: fecha de ingreso, como fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`. Una fecha de calendario abarca el día completo en hora argentina (TS-59). Un rango invertido responde 400 con `fields.receivedTo`.
-- `limit`: entre 1 y 500. Por defecto, 200.
+- `limit` admite entre 1 y 500, con 200 por defecto. `page` empieza en 1 y habilita `total`, `counts` por estado e `indicators` sobre las activas visibles.
+- `q` busca hasta 100 caracteres en número, patente, marca y modelo, cliente, teléfono o mecánico antes de paginar. `delivery` filtra la entrega prevista por día argentino y `overdue=yes` selecciona atrasadas.
+- `sort` admite `recent`, `number`, `plate`, `customer`, `mechanic`, `status`, `received` y `delivery`. `direction` admite `asc` y `desc`.
 
-Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }`, `customer { id, name, phone }` y `allowedTransitions` para el rol de la sesión. Vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
+Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`, `receivedAt`, `reportedIssue`, `mechanic`, `vehicle { id, plate, brand, model }`, `customer { id, name, phone }` y `allowedTransitions` para el rol de la sesión. También incluye `estimatedDeliveryAt` e `inspectionSummary` con los recuentos de revisados, observados y críticos. Por defecto vienen ordenados por último cambio de estado, del más reciente al más antiguo. Si `truncated` es `true`, hay más órdenes que el límite.
 
 **Cuerpos**:
 
@@ -602,6 +638,14 @@ Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`,
 | `ITEM_NOT_FOUND`      | 404    | La línea no existe en esa orden.                                                                   |
 
 Antes de usar estas rutas, aplicá las migraciones pendientes. `202612080004_work_order_management` crea la fila inicial del historial para las órdenes existentes y `202612090002_work_order_status_version` inicializa su versión de estado en cero.
+
+### Control general de la OT (TS-67)
+
+`GET /api/work-orders/settings` devuelve la versión, las etapas desactivadas, los controles y las cantidades por etapa. `PUT` en esa ruta recibe `version`, `disabled` y `labels` con hasta 60 nombres únicos de hasta 100 caracteres. Ambos requieren `settings.manage`. Una edición concurrente o una etapa en uso devuelve 409.
+
+`PUT /api/work-orders/:id/inspection` recibe `version` (0 para el primer guardado), `notes` (hasta 1000 caracteres) y `checks` en el orden de `inspectionPoints` de la ficha. Cada objeto lleva la `key` provista por la API, `result` (pending, ok, observed, critical o na) y `note` (hasta 300 caracteres). Usá texto vacío si no hay observación.
+
+Devuelve la ficha actualizada. `inspection` es nulo antes del primer guardado. Cada guardado agrega una versión con autor y fecha. El servidor bloquea la OT y responde 409 ante una versión desactualizada o una orden cerrada, 403 si falta autorización y 404 para órdenes fuera del alcance de la sesión.
 
 ### Recepción, fotos, cancelación y PDF (TS-38)
 

@@ -1,83 +1,166 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, Navigate, useSearchParams, useLocation } from 'react-router';
 import { useMe } from '../../auth/providers/session';
-import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import { useQuery } from '../../../shared/api/useQuery';
-import { formatDateTime } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
 import {
-  changeWorkOrderStatus,
   listWorkOrders,
   orderPath,
+  type BoardData,
   type CreatedWorkOrder,
-  type WorkOrderCard,
-  type WorkOrderDetail,
   type WorkOrderStatus,
 } from '../api/work-orders';
-import {
-  WorkOrderHeader,
-  WorkOrderStatusBadge,
-} from '../components/WorkOrderHeader';
-import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
+import { WorkOrderHeader } from '../components/WorkOrderHeader';
 import {
   filterParams,
-  noFilters,
+  invalidRange,
   WorkOrderFilters,
   type WorkOrderFilterValues,
 } from '../components/WorkOrderFilters';
 import { Modal } from '../../../shared/ui/Modal';
 import { IntakeForm } from './IntakePage';
-import { WorkOrderMutationError } from '../components/WorkOrderMutationError';
-import { useBoardDrag } from '../hooks/useBoardDrag';
-import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
-import {
-  isClosed,
-  statuses,
-  statusConfirmation,
-  statusLabels,
-} from '../lib/status';
+import { isClosed, statuses, statusLabels } from '../lib/status';
 import '../styles/work-orders.css';
 
-const filters = [
-  { label: 'Todas', statuses },
-  {
-    label: 'En taller',
-    statuses: statuses.filter(
-      (status) => !isClosed(status) && status !== 'READY_FOR_DELIVERY',
-    ),
-  },
-  { label: 'Listas', statuses: ['READY_FOR_DELIVERY'] },
-  { label: 'Entregadas', statuses: ['DELIVERED'] },
-] satisfies { label: string; statuses: WorkOrderStatus[] }[];
+import '../styles/board.css';
+
+import { BoardOrders, sorts } from '../components/BoardOrders';
+// Conserva los enlaces anteriores sin repetir los estados en el selector.
+const noneDisabled: WorkOrderStatus[] = [];
+const aliases = new Map<string, WorkOrderStatus>([
+  ['Listas', 'READY_FOR_DELIVERY'],
+  ['Entregadas', 'DELIVERED'],
+  ['Canceladas', 'CANCELLED'],
+]);
 
 export function WorkOrdersBoardPage() {
   const me = useMe();
-  const [filter, setFilter] = useState('Todas');
-  const [mode, setMode] = useState<'board' | 'list'>('board');
-  const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const read = (name: string) => params.get(name) ?? '';
+  const requested = read('status');
+  const selected =
+    aliases.get(requested) ?? statuses.find((status) => status === requested);
+  const group =
+    requested === 'Activas' || requested === 'En taller' ? requested : '';
+  const mode = read('view') === 'list' ? 'list' : 'board';
+  const search = read('q');
+  const page = Math.max(1, Number.parseInt(read('page'), 10) || 1);
+  const [expanded, setExpanded] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  function change(fields: Record<string, string>, reset = false) {
+    const next = reset ? new URLSearchParams() : new URLSearchParams(params);
+    next.delete('page');
+    if (mode === 'list') next.set('view', 'list');
+    for (const [key, value] of Object.entries(fields))
+      if (value) next.set(key, value);
+      else next.delete(key);
+    setParams(next, { replace: true });
+    setFeedback('');
+    setCreated(undefined);
+  }
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedWorkOrder>();
-  const [extra, setExtra] = useState<WorkOrderFilterValues>(noFilters);
-  const filtered = filter !== 'Todas' || Object.values(extra).some(Boolean);
-  const visible =
-    filters.find((item) => item.label === filter)?.statuses ??
-    statuses.filter((status) => status === filter);
+  const extra: WorkOrderFilterValues = {
+    receivedFrom: read('receivedFrom'),
+    receivedTo: read('receivedTo'),
+    mechanicId: read('mechanicId'),
+  };
+  const visible = selected
+    ? [selected]
+    : group
+      ? statuses.filter(
+          (status) =>
+            !isClosed(status) &&
+            (group !== 'En taller' || status !== 'READY_FOR_DELIVERY'),
+        )
+      : statuses;
   const query = new URLSearchParams({
     status: visible.join(','),
     ...filterParams(extra),
-    limit: '500',
-  }).toString();
-  const { result, retry } = useQuery(listWorkOrders, query);
-
+    limit: '30',
+    page: String(page),
+  });
+  for (const key of ['q', 'delivery', 'overdue', 'sort', 'direction'])
+    if (read(key).trim()) query.set(key, read(key).trim());
+  const invalid = invalidRange(extra);
+  const { result, retry } = useQuery(
+    listWorkOrders,
+    invalid ? null : query.toString(),
+    search ? 250 : 0,
+  );
+  const data = result.status === 'success' ? result.data : undefined;
+  // No volver a mostrar etapas desactivadas mientras se actualiza el listado.
+  const [lastConfig, setLastConfig] = useState<{
+    workshop: string;
+    disabled: WorkOrderStatus[];
+  }>();
+  const workshop = me?.workshop.id ?? '';
+  const disabled = data
+    ? (data.disabledStatuses ?? noneDisabled)
+    : lastConfig?.workshop === workshop
+      ? lastConfig.disabled
+      : undefined;
+  if (
+    data &&
+    disabled &&
+    (lastConfig?.workshop !== workshop || lastConfig.disabled !== disabled)
+  ) {
+    setLastConfig({ workshop, disabled });
+  }
+  if (selected && data?.disabledStatuses?.includes(selected)) {
+    const next = new URLSearchParams(params);
+    next.delete('status');
+    next.delete('page');
+    return (
+      <Navigate
+        to={{ pathname: location.pathname, search: next.toString() }}
+        replace
+      />
+    );
+  }
+  const enabled = (status: WorkOrderStatus) =>
+    Boolean(disabled && !disabled.includes(status));
+  const tags: Record<string, string> = {
+    q: search,
+    status: selected ? statusLabels[selected] : group,
+    receivedFrom: extra.receivedFrom && 'Desde ' + extra.receivedFrom,
+    receivedTo: extra.receivedTo && 'Hasta ' + extra.receivedTo,
+    mechanicId:
+      extra.mechanicId === 'unassigned'
+        ? 'Sin asignar'
+        : extra.mechanicId && 'Mecánico',
+    delivery: read('delivery') && 'Entrega ' + read('delivery'),
+    overdue: read('overdue') && 'Atrasadas',
+  };
+  const applied = Object.entries(tags).filter(([, value]) => value);
+  const filtered = applied.length > 0;
+  const indicators = [
+    ['active', 'Activas', { status: 'Activas' }],
+    [
+      'unassigned',
+      'Sin asignar',
+      { status: 'Activas', mechanicId: 'unassigned' },
+    ],
+    ['approval', 'En aprobación', { status: 'AWAITING_APPROVAL' }],
+    ['ready', 'Listas', { status: 'READY_FOR_DELIVERY' }],
+    ['overdue', 'Atrasadas', { status: 'Activas', overdue: 'yes' }],
+  ] satisfies [keyof BoardData['indicators'], string, Record<string, string>][];
+  const sort = read('sort') || 'recent';
+  const direction = read('direction') || (sort === 'recent' ? 'desc' : 'asc');
+  function orderBy(key: string) {
+    change({
+      sort: key,
+      direction: key === sort && direction === 'asc' ? 'desc' : 'asc',
+    });
+  }
   return (
     <main className="work-order-page work-order-board-page">
       <WorkOrderHeader
         title={me?.role === 'MECHANIC' ? 'Mis órdenes' : 'Órdenes de trabajo'}
-        section="Tablero"
       >
-        <p>Seguí cada vehículo desde el ingreso hasta la entrega.</p>
         {me?.permissions.includes('workOrders.open') && (
           <button
             type="button"
@@ -91,119 +174,268 @@ export function WorkOrdersBoardPage() {
         )}
       </WorkOrderHeader>
       <div className="work-order-content work-order-main">
-        {created && (
-          <Alert tone="success">
-            {created.number} quedó en Ingresado.{' '}
-            <Link to={orderPath(created.id)} state={{ createdOrder: created }}>
-              Ver orden
-            </Link>
-          </Alert>
-        )}
-        <div className="work-order-board-tools">
+        <div className="ot-view-row">
           <div
             className="work-order-switch"
             role="group"
             aria-label="Vista de órdenes"
           >
-            <button
-              type="button"
-              aria-pressed={mode === 'board'}
-              onClick={() => setMode('board')}
-            >
-              Tablero
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'list'}
-              onClick={() => setMode('list')}
-            >
-              Lista
-            </button>
+            {(['board', 'list'] as const).map((view) => (
+              <button
+                type="button"
+                key={view}
+                aria-pressed={mode === view}
+                disabled={busy}
+                onClick={() =>
+                  change({
+                    view: view === 'board' ? '' : view,
+                    page: read('page'),
+                  })
+                }
+              >
+                {view === 'board' ? 'Tablero' : 'Lista'}
+              </button>
+            ))}
           </div>
+          {me?.permissions.includes('settings.manage') && (
+            <Link
+              className="button-link"
+              to="/configuracion/ordenes"
+              state={{ board: location.search }}
+            >
+              Ir a configuración de órdenes <span aria-hidden="true">→</span>
+            </Link>
+          )}
+        </div>
+        {created && (
+          <Alert tone="success">
+            {created.number} quedó en Ingresado.{' '}
+            <Link
+              to={orderPath(created.id)}
+              state={{ createdOrder: created, board: location.search }}
+            >
+              Ver orden
+            </Link>
+          </Alert>
+        )}
+        {feedback && <Alert tone="success">{feedback}</Alert>}
+        <div
+          className="ot-indicators"
+          role="group"
+          aria-label="Indicadores de órdenes activas"
+        >
+          {indicators
+            .filter(
+              ([key]) =>
+                !(
+                  (key === 'approval' && !enabled('AWAITING_APPROVAL')) ||
+                  (key === 'ready' && !enabled('READY_FOR_DELIVERY'))
+                ),
+            )
+            .map(([key, label, fields]) => (
+              <button
+                key={key}
+                type="button"
+                disabled={busy}
+                data-id={key}
+                onClick={() => change(fields, true)}
+              >
+                <strong>{data?.indicators?.[key] ?? '–'}</strong>
+                {label}
+              </button>
+            ))}
+        </div>
+        <div className="work-order-board-tools">
           <label className="field work-order-board-search">
             <span className="visually-hidden">Buscar órdenes</span>
             <input
               type="search"
               autoComplete="off"
-              placeholder="Buscar patente, cliente u OT"
+              maxLength={100}
+              disabled={busy}
+              placeholder="Buscar OT"
+              title="Patente, vehículo, cliente, teléfono, OT o mecánico"
               value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
+              onChange={(e) => change({ q: e.target.value })}
             />
           </label>
-          <label className="field work-order-board-status work-order-desktop">
+          <button
+            type="button"
+            className="secondary"
+            aria-expanded={expanded || invalid}
+            onClick={() => setExpanded(!expanded)}
+          >
+            Filtros
+          </button>
+          <button
+            type="button"
+            className="secondary ot-refresh"
+            aria-label="Actualizar órdenes"
+            disabled={busy || invalid}
+            onClick={() => {
+              setFeedback('');
+              retry();
+            }}
+          >
+            ↻
+          </button>
+          <label className="field ot-status">
             <span className="visually-hidden">Filtrar por estado</span>
             <select
-              value={filter}
-              disabled={busy}
-              onChange={(event) => setFilter(event.currentTarget.value)}
+              disabled={busy || !disabled}
+              value={selected ?? 'Todas'}
+              onChange={(e) =>
+                change({
+                  status: e.target.value === 'Todas' ? '' : e.target.value,
+                })
+              }
             >
-              {filters.map(({ label }) => (
-                <option key={label}>{label}</option>
-              ))}
-              {statuses.map((status) => (
+              <option value="Todas">Todas</option>
+              {statuses.filter(enabled).map((status) => (
                 <option key={status} value={status}>
                   {statusLabels[status]}
                 </option>
               ))}
             </select>
           </label>
-          <div
-            className="work-order-switch work-order-mobile"
-            aria-label="Filtrar órdenes"
-          >
-            {filters.map(({ label }) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={filter === label}
+          <div className="ot-more" hidden={!expanded && !invalid}>
+            <WorkOrderFilters
+              values={extra}
+              onChange={(values) => change(values)}
+              canFilterMechanic={
+                me?.permissions.includes('workOrders.assign') ?? false
+              }
+              disabled={busy}
+            />
+            <label className="field">
+              Entrega estimada
+              <input
+                type="date"
                 disabled={busy}
-                onClick={() => setFilter(label)}
+                value={read('delivery')}
+                onChange={(e) => change({ delivery: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              Ordenar por
+              <select
+                value={sort}
+                disabled={busy}
+                onChange={(e) =>
+                  change({ sort: e.target.value, direction: '' })
+                }
               >
-                {label}
-              </button>
-            ))}
-          </div>
-          <WorkOrderFilters
-            values={extra}
-            onChange={setExtra}
-            canFilterMechanic={
-              me?.permissions.includes('workOrders.assign') ?? false
-            }
-            disabled={busy}
-          />
-          {filtered && (
+                {Object.entries(sorts).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               type="button"
-              className="secondary work-order-clear-filters"
+              className="secondary"
               disabled={busy}
-              onClick={() => {
-                setFilter('Todas');
-                setExtra(noFilters);
-              }}
+              onClick={() => orderBy(sort)}
             >
+              {direction === 'asc' ? '↑ Ascendente' : '↓ Descendente'}
+            </button>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!read('overdue')}
+                disabled={busy}
+                onChange={(e) =>
+                  change({ overdue: e.target.checked ? 'yes' : '' })
+                }
+              />{' '}
+              Solo atrasadas
+            </label>
+          </div>
+        </div>
+        {(filtered || read('sort')) && (
+          <div className="work-order-switch ot-tags">
+            {applied.map(([key, label]) => (
+              <button
+                key={key}
+                disabled={busy}
+                onClick={() => change({ [key]: '' })}
+              >
+                {label} ×
+              </button>
+            ))}
+            <button disabled={busy} onClick={() => change({}, true)}>
               Quitar filtros
             </button>
-          )}
-        </div>
-        {result.status === 'loading' && <output>Cargando órdenes…</output>}
+          </div>
+        )}
+        {!invalid && result.status === 'loading' && (
+          <output>Cargando órdenes…</output>
+        )}
         {result.status === 'error' && (
           <VehicleQueryError
-            title="No pudimos cargar el tablero."
+            title="No pudimos cargar las órdenes."
             message={result.message}
             retry={retry}
           />
         )}
-        {result.status === 'success' && (
-          <BoardOrders
-            initial={result.data.items}
-            truncated={result.data.truncated}
-            visible={visible}
-            mode={mode}
-            search={search}
-            retry={retry}
-            busy={busy}
-            onPending={setBusy}
-          />
+        {data && (
+          <>
+            <div className="ot-meta">
+              <span>
+                {data.total ?? data.items.length} órdenes · Actualizado{' '}
+                {data.updatedAt.toLocaleTimeString('es-AR', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+              {(page > 1 || data.truncated) && (
+                <div className="work-order-switch">
+                  <button
+                    disabled={busy || page <= 1}
+                    onClick={() => change({ page: String(page - 1) })}
+                  >
+                    Anterior
+                  </button>{' '}
+                  Página {page} de {Math.max(1, Math.ceil(data.total / 30))}
+                  <button
+                    disabled={busy || !data.truncated}
+                    onClick={() => change({ page: String(page + 1) })}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              )}
+            </div>
+            {!data.items.length ? (
+              <div className="work-order-panel">
+                <strong>Sin órdenes</strong>
+                <p>
+                  {page > 1
+                    ? 'Volvé a la página anterior.'
+                    : search
+                      ? 'No hay coincidencias para esta búsqueda.'
+                      : filtered
+                        ? 'No hay órdenes con estos filtros.'
+                        : 'Todavía no hay órdenes registradas.'}
+                </p>
+              </div>
+            ) : (
+              <BoardOrders
+                initial={data.items}
+                counts={data.counts}
+                visible={visible.filter(enabled)}
+                mode={mode}
+                retry={retry}
+                busy={busy}
+                onPending={setBusy}
+                setFeedback={setFeedback}
+                sort={sort}
+                direction={direction}
+                orderBy={orderBy}
+              />
+            )}
+          </>
         )}
       </div>
       {creating && (
@@ -226,300 +458,5 @@ export function WorkOrdersBoardPage() {
         </Modal>
       )}
     </main>
-  );
-}
-
-function normalize(text: string) {
-  return text
-    .toLocaleLowerCase('es-AR')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '');
-}
-
-function BoardOrders({
-  initial,
-  truncated,
-  visible,
-  mode,
-  search,
-  retry,
-  busy,
-  onPending,
-}: Readonly<{
-  initial: WorkOrderCard[];
-  truncated: boolean;
-  visible: WorkOrderStatus[];
-  mode: 'board' | 'list';
-  search: string;
-  retry: () => void;
-  busy: boolean;
-  onPending: (pending: boolean) => void;
-}>) {
-  const [orders, setOrders] = useState(initial);
-  const [feedback, setFeedback] = useState('');
-  const [selection, setSelection] = useState<{
-    id: string;
-    target?: WorkOrderStatus;
-  }>();
-  const moveError = useRef<HTMLDivElement>(null);
-  const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
-  const { drag, preview, start, move, end, cancel, ignoreClick } =
-    useBoardDrag(drop);
-  useEffect(() => {
-    if (error) moveError.current?.focus();
-  }, [error]);
-  const selected = orders.find((order) => order.id === selection?.id);
-  const needle = normalize(search.trim());
-  const matches = orders.filter(({ number, vehicle, customer, mechanic }) => {
-    const label = [
-      number,
-      vehicle.plate,
-      vehiclePlate(vehicle.plate),
-      vehicleName(vehicle),
-      customer.name,
-      mechanic?.name,
-    ].join(' ');
-    return normalize(label).includes(needle);
-  });
-
-  function update(updated: WorkOrderDetail) {
-    setOrders((current) =>
-      current
-        .map((order) =>
-          order.id === updated.id ? { ...order, ...updated } : order,
-        )
-        .sort(
-          (a, b) =>
-            Date.parse(b.statusChangedAt) - Date.parse(a.statusChangedAt),
-        ),
-    );
-    setFeedback(`${updated.number} pasó a ${statusLabels[updated.status]}.`);
-    setSelection(undefined);
-  }
-
-  function openStatus(order: WorkOrderCard, target?: WorkOrderStatus) {
-    clearError();
-    setFeedback('');
-    setSelection({ id: order.id, target });
-  }
-
-  function drop(order: WorkOrderCard, status: WorkOrderStatus) {
-    if (busy) return;
-    if (statusConfirmation(status)) {
-      openStatus(order, status);
-    } else {
-      setFeedback('');
-      setSelection(undefined);
-      void run(async () =>
-        update(await changeWorkOrderStatus(order, status, null)),
-      );
-    }
-  }
-
-  function manageStatus(order: WorkOrderCard) {
-    return (
-      order.allowedTransitions.length > 0 && (
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          aria-haspopup="dialog"
-          aria-label={`Gestionar estado de ${order.number}`}
-          onClick={() => openStatus(order)}
-        >
-          Gestionar estado
-        </button>
-      )
-    );
-  }
-
-  function columns(group: WorkOrderStatus[]) {
-    return group.map((status) => (
-      <section
-        className="work-order-column"
-        key={status}
-        aria-labelledby={`column-${status}`}
-        data-board-status={status}
-        data-drop-allowed={
-          drag?.order.allowedTransitions.includes(status) || undefined
-        }
-        data-drop-over={drag?.over === status || undefined}
-      >
-        <h2 id={`column-${status}`}>
-          <WorkOrderStatusBadge status={status} />
-        </h2>
-        {matches
-          .filter((order) => order.status === status)
-          .map((order) => (
-            <article
-              className="work-order-card"
-              key={order.id}
-              data-dragging={drag?.order.id === order.id || undefined}
-            >
-              {order.allowedTransitions.some((target) =>
-                visible.includes(target),
-              ) && (
-                <button
-                  type="button"
-                  className="secondary work-order-drag-handle"
-                  aria-label={`Mover ${order.number}`}
-                  title="Arrastrá a otra columna"
-                  aria-haspopup="dialog"
-                  disabled={busy}
-                  onPointerDown={(event) => start(event, order)}
-                  onPointerMove={move}
-                  onPointerUp={end}
-                  onPointerCancel={cancel}
-                  onLostPointerCapture={cancel}
-                  onClick={(event) => {
-                    if (!ignoreClick(event.detail)) openStatus(order);
-                  }}
-                >
-                  <span aria-hidden="true">⠿</span>
-                </button>
-              )}
-              <Link to={orderPath(order.id)}>
-                <strong>{order.number}</strong>
-                <h3>{vehicleName(order.vehicle)}</h3>
-                <p>
-                  {[
-                    vehiclePlate(order.vehicle.plate),
-                    order.customer.name,
-                    order.mechanic?.name,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                <p className="work-order-card-issue">{order.reportedIssue}</p>
-              </Link>
-              {manageStatus(order)}
-            </article>
-          ))}
-        {!matches.some((order) => order.status === status) && (
-          <p className="work-order-column-empty">Sin órdenes</p>
-        )}
-      </section>
-    ));
-  }
-
-  const active = visible.filter((status) => !isClosed(status));
-  const closed = visible.filter(isClosed);
-  const listed = matches.filter(({ status }) => visible.includes(status));
-  return (
-    <>
-      {truncated && (
-        <Alert tone="info">
-          Se muestran las 500 órdenes con cambios más recientes. Filtrá por
-          estado para acotar la consulta.
-        </Alert>
-      )}
-      {feedback && <Alert tone="success">{feedback}</Alert>}
-      {pending && <output>Actualizando el estado de la orden…</output>}
-      {error && (
-        <div ref={moveError} tabIndex={-1} className="work-order-actions">
-          <WorkOrderMutationError error={error} />
-          {error.code === 'STATUS_CHANGED' && (
-            <button type="button" className="secondary" onClick={retry}>
-              Recargar tablero
-            </button>
-          )}
-        </div>
-      )}
-      {drag && (
-        <div
-          ref={preview}
-          className="work-order-drag-preview"
-          aria-hidden="true"
-        >
-          <strong>{drag.order.number}</strong>
-          <span>
-            {drag.over
-              ? statusLabels[drag.over]
-              : vehicleName(drag.order.vehicle)}
-          </span>
-        </div>
-      )}
-      {selected && (
-        <Modal
-          key={`${selected.id}:${selection?.target ?? ''}`}
-          title={`Estado de ${selected.number}`}
-          busy={busy}
-          onDismiss={() => setSelection(undefined)}
-        >
-          <WorkOrderStatusActions
-            order={selected}
-            initialTarget={selection?.target}
-            onChanged={update}
-            onReload={retry}
-            onPending={onPending}
-          />
-        </Modal>
-      )}
-      {mode === 'board' ? (
-        <div className="work-order-main">
-          {active.length > 0 && (
-            <div className="work-order-columns work-order-columns-board">
-              {columns(active)}
-            </div>
-          )}
-          {closed.length > 0 && (
-            <div className="work-order-columns work-order-columns-board work-order-columns-closed">
-              {columns(closed)}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="work-order-table">
-          <table role="table" aria-label="Lista de órdenes de trabajo">
-            <thead>
-              <tr>
-                <th scope="col">OT</th>
-                <th scope="col">Vehículo</th>
-                <th scope="col">Mecánico</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Ingreso</th>
-                <th scope="col">Acciones</th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {listed.map((order) => (
-                <tr key={order.id} role="row">
-                  <th scope="row" role="rowheader">
-                    <Link to={orderPath(order.id)}>{order.number}</Link>
-                  </th>
-                  <td role="cell">
-                    {vehicleName(order.vehicle)} ·{' '}
-                    {vehiclePlate(order.vehicle.plate)}
-                  </td>
-                  <td role="cell">
-                    <span className="work-order-mobile" aria-hidden="true">
-                      Mecánico:{' '}
-                    </span>
-                    {order.mechanic?.name ?? 'Sin asignar'}
-                  </td>
-                  <td role="cell">
-                    <WorkOrderStatusBadge status={order.status} />
-                  </td>
-                  <td role="cell">
-                    <span className="work-order-mobile" aria-hidden="true">
-                      Ingreso:{' '}
-                    </span>
-                    {formatDateTime(order.receivedAt)}
-                  </td>
-                  <td role="cell">{manageStatus(order)}</td>
-                </tr>
-              ))}
-              {listed.length === 0 && (
-                <tr role="row">
-                  <td role="cell" colSpan={6}>
-                    Sin órdenes
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
   );
 }

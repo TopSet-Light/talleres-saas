@@ -25,6 +25,7 @@ export type VehicleRepair = {
   status: WorkOrderStatus;
   customerId: string;
   receivedAt: string;
+  inspectionSummary?: import('../../work-orders/lib/inspection').InspectionSummary;
   mileage: number;
 };
 

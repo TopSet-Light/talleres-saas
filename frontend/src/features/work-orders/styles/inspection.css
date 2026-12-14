@@ -1,0 +1,90 @@
+.ot-inspection,
+.ot-checks,
+.ot-checks > div {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.ot-inspection {
+  padding: 14px;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  background-color: #f8fafc;
+}
+.ot-inspection progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--taller-primary);
+}
+.ot-inspection p {
+  color: #475569;
+  font-size: 12px;
+}
+.ot-progress,
+.ot-checks label:not(.field) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ot-progress strong {
+  font-size: 12px;
+  color: #1d4ed8;
+}
+.ot-checks {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr));
+  align-items: start;
+}
+.ot-checks > div {
+  border: 1px solid var(--taller-line);
+  border-radius: 9px;
+  background-color: white;
+  padding: 8px;
+}
+.ot-checks label span {
+  flex: 1 1 95px;
+}
+.ot-checks select {
+  width: 116px;
+  flex: 0 0 auto;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 20px;
+  background-color: #dbeafe;
+  color: #1e40af;
+  opacity: 1;
+}
+.ot-checks select[data-result='ok'] {
+  background-color: #dcfce7;
+  color: #166534;
+}
+.ot-checks select[data-result='observed'] {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+.ot-checks select[data-result='critical'] {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+.ot-checks select[data-result='na'] {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+.ot-inspection button {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .ot-inspection {
+    padding: 9px;
+  }
+  .ot-checks select {
+    min-height: 42px;
+  }
+}

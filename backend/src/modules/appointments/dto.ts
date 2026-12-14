@@ -83,9 +83,38 @@ export class ReasonDto {
   reason!: string;
 }
 
+function OptionalText(max: number) {
+  return applyDecorators(
+    Transform(({ value }: { value: unknown }) => trimText(value)),
+    ValidateIf((_, value) => value !== undefined),
+    IsString(),
+    Length(1, max, { message: `Ingresá entre 1 y ${max} caracteres.` }),
+    NotContains('\u0000'),
+  );
+}
+
+export class LinkRecordsDto {
+  @ValidateIf((_, value) => value !== undefined) @IsUUID() customerId?: string;
+  @ValidateIf((_, value) => value !== undefined) @IsUUID() vehicleId?: string;
+}
+
 export class CreateAppointmentDto extends SlotDto {
-  @IsUUID() customerId!: string;
-  @IsUUID() vehicleId!: string;
+  @ValidateIf((_, value) => value !== undefined) @IsUUID() customerId?: string;
+  @ValidateIf((_, value) => value !== undefined) @IsUUID() vehicleId?: string;
+  @OptionalText(160) contactName?: string;
+  @OptionalText(40)
+  @Matches(/^\+?(?=[\d ().-]*\d)[\d ().-]+$/, {
+    message: 'Ingresá un teléfono válido.',
+  })
+  contactPhone?: string;
+  @OptionalText(200) vehicleDescription?: string;
+  @OptionalText(80) vehicleBrand?: string;
+  @OptionalText(100) vehicleModel?: string;
+  @OptionalText(20)
+  @Matches(/^[A-Za-z0-9 -]*[A-Za-z0-9][A-Za-z0-9 -]*$/, {
+    message: 'Ingresá una patente válida.',
+  })
+  vehiclePlate?: string;
   @Reason()
   reason!: string;
 }

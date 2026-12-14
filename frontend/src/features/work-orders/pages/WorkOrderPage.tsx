@@ -27,6 +27,7 @@ import {
 import {
   WorkOrderStatusBadge,
   WorkOrderHeader,
+  useOrdersBack,
 } from '../components/WorkOrderHeader';
 import { WorkOrderDiagnosis } from '../components/WorkOrderDiagnosis';
 import { WorkOrderMechanic } from '../components/WorkOrderMechanic';
@@ -43,6 +44,7 @@ const WorkOrderBillingPanel = lazy(async () => ({
     .WorkOrderBillingPanel,
 }));
 
+import { VehicleInspection } from '../components/VehicleInspection';
 const tabs = {
   summary: 'Resumen',
   reception: 'Recepción',
@@ -54,7 +56,9 @@ const tabs = {
 } as const;
 type Section = keyof typeof tabs | 'mechanic';
 
+const ordersBack = { to: '/ordenes', label: 'Volver a órdenes' };
 export function WorkOrderPage() {
+  const back = useOrdersBack();
   const { id = '' } = useParams();
   const { state } = useLocation();
   const { result, retry } = useQuery(getWorkOrder, id);
@@ -71,7 +75,7 @@ export function WorkOrderPage() {
   }
   return (
     <main className="work-order-page">
-      <WorkOrderHeader title="Orden de trabajo" section="Detalle" />
+      <WorkOrderHeader title="Orden de trabajo" back={back ?? ordersBack} />
       <div className="work-order-content">
         {result.status === 'loading' ? (
           <output>Cargando orden…</output>
@@ -82,7 +86,6 @@ export function WorkOrderPage() {
             retry={retry}
           />
         )}
-        <Link to="/ordenes">Volver a órdenes</Link>
       </div>
     </main>
   );
@@ -97,9 +100,12 @@ function WorkOrderDetails({
   created?: CreatedWorkOrder;
   reload: () => void;
 }>) {
+  const { state } = useLocation();
+  const back = useOrdersBack();
   const [order, setOrder] = useState(initial);
   const [section, setSection] = useState<Section>('summary');
   const [busy, setBusy] = useState(false);
+  const [inspectionDirty, setInspectionDirty] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const paymentOperations = useRef(new Map<string, string>());
@@ -163,6 +169,13 @@ function WorkOrderDetails({
   }
 
   function showSection(next: Section) {
+    if (next === section) return;
+    if (
+      inspectionDirty &&
+      !window.confirm('¿Salir sin guardar los cambios del control general?')
+    )
+      return;
+    setInspectionDirty(false);
     setFeedback('');
     setSection(next);
   }
@@ -173,7 +186,12 @@ function WorkOrderDetails({
     <main className="work-order-page">
       <WorkOrderHeader
         title={section === 'summary' ? title : sectionTitle}
-        section={section === 'summary' ? 'Detalle' : order.number}
+        back={
+          back ??
+          (originalEstimateUrl
+            ? { to: originalEstimateUrl, label: 'Volver al presupuesto' }
+            : ordersBack)
+        }
       >
         <p>
           {[
@@ -186,9 +204,6 @@ function WorkOrderDetails({
         </p>
       </WorkOrderHeader>
       <div className="work-order-content work-order-detail-tools">
-        <Link to={originalEstimateUrl ?? '/ordenes'}>
-          ‹ {originalEstimateUrl ? 'Presupuesto' : 'Órdenes'}
-        </Link>
         <nav className="work-order-switch" aria-label="Secciones de la orden">
           {(Object.keys(tabs) as (keyof typeof tabs)[])
             .filter((tab) => tab !== 'billing' || canReadBilling)
@@ -338,6 +353,24 @@ function WorkOrderDetails({
                 <h3>Descripción del problema</h3>
                 <p>{order.reportedIssue}</p>
               </div>
+              <VehicleInspection
+                key={'inspection-' + (order.inspection?.version ?? 0)}
+                order={order}
+                editable={
+                  open &&
+                  (me?.role === 'OWNER' ||
+                    (me?.role === 'MECHANIC' &&
+                      me.user.id === order.mechanic?.id))
+                }
+                busy={busy}
+                onPending={setBusy}
+                onDirty={setInspectionDirty}
+                onSaved={(updated) => {
+                  setInspectionDirty(false);
+                  saved(updated, 'Control general guardado.');
+                }}
+                reload={reload}
+              />
               <dl className="work-order-reception">
                 <div>
                   <dt>Fecha de ingreso</dt>
@@ -398,7 +431,7 @@ function WorkOrderDetails({
                   Asignar mecánico
                 </button>
               )}
-              {open && has('workOrders.diagnose') && (
+              {open && has('workOrders.diagnose') && !inspectionDirty && (
                 <WorkOrderStatusActions
                   key={order.statusVersion}
                   order={order}
@@ -433,7 +466,11 @@ function WorkOrderDetails({
               </p>
             </section>
             {me?.permissions.includes('workOrders.open') && (
-              <Link className="button-link work-order-next" to="/ordenes/nueva">
+              <Link
+                className="button-link work-order-next"
+                to="/ordenes/nueva"
+                state={{ fromOrder: order.id, board: state?.board }}
+              >
                 + Nuevo ingreso
               </Link>
             )}

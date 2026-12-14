@@ -1,3 +1,4 @@
+import { inspectionLines, type Inspection } from './inspection';
 import PDFDocument from 'pdfkit';
 import { formatTaxId, printable } from '../../common/pdf-text';
 import type {
@@ -30,6 +31,8 @@ export interface WorkOrderPdfData {
     cancelReason: string | null;
     mileage: number;
     reportedIssue: string;
+    showInspection?: boolean;
+    inspections?: Inspection[];
     fuelLevel: FuelLevel | null;
     damages: string | null;
     belongings: string | null;
@@ -214,7 +217,14 @@ export function renderWorkOrderPdf(
   field('Combustible', order.fuelLevel && FUEL_LABELS[order.fuelLevel]);
   field('Daños y accesorios', order.damages);
   field('Pertenencias', order.belongings);
-
+  const inspection = order.inspections?.[0];
+  if (inspection || order.showInspection !== false) {
+    section('Control general del vehículo');
+    if (!inspection) field('Control', 'Sin revisar');
+    for (const [label, value] of inspectionLines(inspection))
+      field(label, value);
+    if (inspection?.notes) field('Observaciones del control', inspection.notes);
+  }
   section('Diagnóstico');
   field('Mecánico', order.mechanic);
   field('Diagnóstico', order.diagnosis);

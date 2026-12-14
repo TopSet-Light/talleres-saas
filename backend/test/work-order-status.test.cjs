@@ -81,3 +81,28 @@ test('TS-36 · el mecánico hace las transiciones técnicas; Dueño y Recepción
         assert.equal(canPerform(role, transitionKind(from, to)), true);
   }
 });
+
+test('TS-67 · cada combinación de etapas permite llegar a entrega sin habilitar destinos omitidos ni permisos de gestión al mecánico', () => {
+  const optional = ACTIVE_STATUSES.filter((s) => s !== 'RECEIVED');
+  for (let mask = 0; mask < 2 ** optional.length; mask++) {
+    const disabled = optional.filter((_, i) => mask & (1 << i));
+    const reached = new Set(['RECEIVED']);
+    for (const from of reached) {
+      const next = allowedTransitions('OWNER', from, disabled);
+      for (const to of next) {
+        assert.ok(!disabled.includes(to));
+        assert.notEqual(from, to);
+        assert.ok(transitionKind(from, to, disabled));
+        reached.add(to);
+      }
+      for (const to of allowedTransitions('MECHANIC', from, disabled)) {
+        assert.ok(
+          !['AWAITING_APPROVAL', 'CANCELLED', 'DELIVERED'].includes(to),
+        );
+        assert.ok(next.includes(to));
+      }
+    }
+    for (const status of ALL.filter((s) => !disabled.includes(s)))
+      assert.ok(reached.has(status), status + ' con ' + disabled.join(','));
+  }
+});

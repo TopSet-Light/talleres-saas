@@ -42,6 +42,8 @@ const payment = (overrides = {}) => ({
     belongings: null,
     customer: { name: 'Valentina Acosta' },
     vehicle: { brand: 'Toyota', model: 'Etios', plate: 'AB123CD' },
+    // TS-67: los controles del vehículo se leen de la configuración de órdenes.
+    workshop: { name: 'Taller Horizonte', orderSettings: null },
     settlement: null,
   },
   ...overrides,

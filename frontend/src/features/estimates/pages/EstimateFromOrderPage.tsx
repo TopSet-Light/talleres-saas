@@ -1,3 +1,4 @@
+import { recommendations } from '../../work-orders/lib/inspection';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
@@ -78,7 +79,12 @@ function EstimateFromOrderForm({
       : '';
   const ready =
     customer.result.status === 'success' && vehicle.result.status === 'success';
-  const notes = (order.diagnosis?.trim() || order.reportedIssue).slice(0, 2000);
+  const baseNotes = (order.diagnosis?.trim() || order.reportedIssue).slice(
+    0,
+    2000,
+  );
+  const suggestions = recommendations(order.inspection);
+  const [notes, setNotes] = useState(baseNotes);
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -87,7 +93,10 @@ function EstimateFromOrderForm({
     setBusy(true);
     setMessage('');
     try {
-      const draft = await createEstimateFromOrder(order.id);
+      const draft = await createEstimateFromOrder(
+        order.id,
+        notes === baseNotes ? undefined : notes,
+      );
       await navigate(estimateUrl(draft.id), {
         replace: true,
         state: { savedEstimateId: draft.id },
@@ -155,7 +164,37 @@ function EstimateFromOrderForm({
               />
               <div className="estimate-origin-notes">
                 <h3>Observaciones del borrador</h3>
-                <p className="estimate-multiline">{notes}</p>
+                {suggestions.length ? (
+                  <>
+                    <textarea
+                      aria-label="Observaciones del borrador"
+                      rows={5}
+                      maxLength={2000}
+                      disabled={busy}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                    {suggestions.map((line) => (
+                      <button
+                        key={line}
+                        type="button"
+                        className="secondary"
+                        disabled={
+                          busy ||
+                          notes.includes(line) ||
+                          notes.length + line.length + 1 > 2000
+                        }
+                        onClick={() =>
+                          setNotes([notes, line].filter(Boolean).join('\n'))
+                        }
+                      >
+                        Agregar recomendación · {line}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <p className="estimate-multiline">{notes}</p>
+                )}
               </div>
             </>
           )}

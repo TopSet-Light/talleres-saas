@@ -10,6 +10,7 @@ import type { Access } from '../auth/access';
 import type {
   AvailabilityDto,
   CreateAppointmentDto,
+  LinkRecordsDto,
   RangeDto,
   ScheduleDto,
   SlotDto,
@@ -34,6 +35,20 @@ function snapshot(row: Appointment) {
     reason: row.reason,
     status: row.status,
     workOrderId: row.workOrderId,
+    customerId: row.customerId,
+    vehicleId: row.vehicleId,
+    contactName: row.contactName,
+    contactPhone: row.contactPhone,
+    vehicleDescription:
+      [
+        [row.vehicleBrand, row.vehicleModel].filter(Boolean).join(' '),
+        row.vehiclePlate,
+      ]
+        .filter(Boolean)
+        .join(' · ') || row.vehicleDescription,
+    vehicleBrand: row.vehicleBrand,
+    vehicleModel: row.vehicleModel,
+    vehiclePlate: row.vehiclePlate,
   };
 }
 
@@ -186,28 +201,85 @@ export class AppointmentsService {
   async validateRecords(
     tx: Tx,
     access: Access,
-    customerId: string,
-    vehicleId: string,
+    customerId?: string | null,
+    vehicleId?: string | null,
   ) {
-    const links = await tx.$queryRaw<{ id: string }[]>`
-SELECT v.id FROM vehiculo v JOIN cliente c ON c.taller_id=v.taller_id AND c.id=v.cliente_id
-WHERE v.taller_id=${access.workshopId}::uuid AND v.id=${vehicleId}::uuid AND c.id=${customerId}::uuid
-AND v.active AND c.active FOR SHARE OF c,v`;
-    if (!links.length)
-      throw new BadRequestException(
-        'Elegí un cliente activo y uno de sus vehículos activos.',
+    if (vehicleId) {
+      const [vehicle] = await tx.$queryRaw<{ customerId: string }[]>`
+        SELECT v.cliente_id AS "customerId" FROM vehiculo v
+        JOIN cliente c ON c.taller_id=v.taller_id AND c.id=v.cliente_id
+        WHERE v.taller_id=${access.workshopId}::uuid AND v.id=${vehicleId}::uuid
+        AND v.active AND c.active FOR SHARE OF c,v`;
+      if (
+        !vehicle ||
+        (customerId && vehicle.customerId !== customerId.toLowerCase())
+      )
+        throw new BadRequestException(
+          'Elegí un cliente activo y uno de sus vehículos activos.',
+        );
+      return { customerId: vehicle.customerId, vehicleId };
+    }
+    if (customerId) {
+      const customers = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM cliente WHERE taller_id=${access.workshopId}::uuid
+        AND id=${customerId}::uuid AND active FOR SHARE`;
+      if (!customers.length)
+        throw new BadRequestException('Elegí un cliente activo del taller.');
+    }
+    return { customerId: customerId ?? null, vehicleId: null };
+  }
+
+  link(access: Access, id: string, dto: LinkRecordsDto) {
+    const { workshopId } = access;
+    return this.write(workshopId, async (tx) => {
+      const current = await this.lockAppointment(tx, workshopId, id, 'change');
+      if (!dto.customerId && !dto.vehicleId)
+        throw new BadRequestException('Elegí un cliente o vehículo.');
+      if (
+        (current.customerId &&
+          dto.customerId &&
+          current.customerId !== dto.customerId.toLowerCase()) ||
+        (current.vehicleId &&
+          dto.vehicleId &&
+          current.vehicleId !== dto.vehicleId.toLowerCase())
+      ) {
+        throw conflict(
+          'RECORDS_CHANGED',
+          'El turno ya tiene otra ficha vinculada. Volvé a consultar el detalle.',
+        );
+      }
+      const records = await this.validateRecords(
+        tx,
+        access,
+        current.customerId ?? dto.customerId,
+        current.vehicleId ?? dto.vehicleId,
       );
+      if (
+        current.customerId === records.customerId?.toLowerCase() &&
+        current.vehicleId === (records.vehicleId?.toLowerCase() ?? null)
+      ) {
+        return view(
+          await tx.appointment.findUniqueOrThrow({
+            where: { workshopId_id: { workshopId, id } },
+            include,
+          }),
+        );
+      }
+      const row = await tx.appointment.update({
+        where: { workshopId_id: { workshopId, id } },
+        data: records,
+        include,
+      });
+      return this.record(tx, access, row, 'LINKED');
+    });
   }
 
   private async reserve(
     tx: Tx,
     access: Access,
     slot: SlotDto,
-    customerId: string,
-    vehicleId: string,
     excludeId?: string,
   ) {
-    await this.validateRecords(tx, access, customerId, vehicleId);
     const startMinute = minutes(slot.start),
       endMinute = startMinute + slot.duration;
     const ranges = await this.availability(
@@ -228,7 +300,7 @@ AND v.active AND c.active FOR SHARE OF c,v`;
     tx: Tx,
     access: Access,
     row: Parameters<typeof view>[0],
-    action: Change['action'] | 'CREATED' | 'RECEIVED',
+    action: Change['action'] | 'CREATED' | 'RECEIVED' | 'LINKED',
     cancellationReason?: string,
   ) {
     await tx.appointmentEvent.create({
@@ -243,13 +315,20 @@ AND v.active AND c.active FOR SHARE OF c,v`;
     });
     return view(row);
   }
-  async receive(tx: Tx, access: Access, id: string, workOrderId: string) {
+  async receive(
+    tx: Tx,
+    access: Access,
+    id: string,
+    workOrderId: string,
+    customerId: string,
+    vehicleId: string,
+  ) {
     const row = await tx.appointment.update({
       where: {
         workshopId_id: { workshopId: access.workshopId, id },
         status: 'SCHEDULED',
       },
-      data: { status: 'RECEIVED', workOrderId },
+      data: { status: 'RECEIVED', workOrderId, customerId, vehicleId },
       include,
     });
     await this.record(tx, access, row, 'RECEIVED');
@@ -257,13 +336,24 @@ AND v.active AND c.active FOR SHARE OF c,v`;
 
   create(access: Access, dto: CreateAppointmentDto) {
     return this.write(access.workshopId, async (tx) => {
-      const { customerId, vehicleId, reason } = dto;
-      const slot = await this.reserve(tx, access, dto, customerId, vehicleId);
+      const { contactName, contactPhone, vehicleDescription, reason } = dto;
+      const records = await this.validateRecords(
+        tx,
+        access,
+        dto.customerId,
+        dto.vehicleId,
+      );
+      const slot = await this.reserve(tx, access, dto);
       const row = await tx.appointment.create({
         data: {
           workshopId: access.workshopId,
-          customerId,
-          vehicleId,
+          ...records,
+          contactName,
+          contactPhone,
+          vehicleDescription,
+          vehicleBrand: dto.vehicleBrand,
+          vehicleModel: dto.vehicleModel,
+          vehiclePlate: dto.vehiclePlate?.replace(/[ -]/g, '').toUpperCase(),
           reason,
           ...slot,
         },
@@ -279,14 +369,13 @@ AND v.active AND c.active FOR SHARE OF c,v`;
       let data: Prisma.AppointmentUpdateInput;
       switch (change.action) {
         case 'RESCHEDULED':
-          data = await this.reserve(
+          await this.validateRecords(
             tx,
             access,
-            change.slot,
             current.customerId,
             current.vehicleId,
-            id,
           );
+          data = await this.reserve(tx, access, change.slot, id);
           break;
         case 'EDITED':
           data = { reason: change.reason };

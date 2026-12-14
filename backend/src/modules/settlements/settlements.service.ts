@@ -343,6 +343,11 @@ export class SettlementsService {
             mileage: true,
             reportedIssue: true,
             diagnosis: true,
+            inspections: {
+              orderBy: { version: 'desc' },
+              take: 1,
+              select: { checks: true, notes: true },
+            },
             fuelLevel: true,
             damages: true,
             belongings: true,
@@ -351,6 +356,7 @@ export class SettlementsService {
             workshop: {
               select: {
                 name: true,
+                orderSettings: true,
                 settings: {
                   select: {
                     taxId: true,

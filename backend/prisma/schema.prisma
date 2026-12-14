@@ -81,6 +81,7 @@ enum StockMovementType {
 
 // `name` es el nombre comercial; los demás datos comerciales están en WorkshopSettings.
 model Workshop {
+  orderSettings Json? @map("config_ordenes")
   schedule AppointmentSchedule?
   id          String              @id @default(uuid()) @db.Uuid
   name        String              @db.VarChar(160)
@@ -159,6 +160,7 @@ model Membership {
   loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
   voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
   stockMovements       StockMovement[]
+  inspections          WorkOrderInspection[]
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
   createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
   sentEstimates        Estimate[]              @relation("EstimateSentBy")
@@ -231,7 +233,23 @@ model Vehicle {
   @@map("vehiculo")
 }
 
+model WorkOrderInspection {
+  workshopId  String     @map("taller_id") @db.Uuid
+  workOrderId String     @map("orden_id") @db.Uuid
+  version     Int
+  authorId    String     @map("autor_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  checks      Json
+  notes       String     @db.VarChar(1000)
+  order       WorkOrder  @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  author      Membership @relation(fields: [workshopId, authorId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([workshopId, workOrderId, version])
+  @@map("control_vehiculo")
+}
+
 model WorkOrder {
+  inspections          WorkOrderInspection[]
   appointment          Appointment?
   id                   String                  @id @default(uuid()) @db.Uuid
   workshopId           String                  @map("taller_id") @db.Uuid
@@ -821,15 +839,21 @@ model Appointment {
   workOrder   WorkOrder?         @relation(fields: [workshopId, workOrderId, customerId, vehicleId], references: [workshopId, id, customerId, vehicleId], onDelete: Restrict, onUpdate: Restrict)
   id          String             @id @default(uuid()) @db.Uuid
   workshopId  String             @map("taller_id") @db.Uuid
-  customerId  String             @map("cliente_id") @db.Uuid
-  vehicleId   String             @map("vehiculo_id") @db.Uuid
+  customerId  String?            @map("cliente_id") @db.Uuid
+  vehicleId   String?            @map("vehiculo_id") @db.Uuid
+  contactName String?            @map("contacto") @db.VarChar(160)
+  contactPhone String?           @map("telefono") @db.VarChar(40)
+  vehicleDescription String?     @map("descripcion_vehiculo") @db.VarChar(200)
+  vehicleBrand       String?     @map("marca_vehiculo") @db.VarChar(80)
+  vehicleModel       String?     @map("modelo_vehiculo") @db.VarChar(100)
+  vehiclePlate       String?     @map("patente_vehiculo") @db.VarChar(20)
   date        DateTime           @db.Date
   startMinute Int
   endMinute   Int
   reason      String             @db.VarChar(500)
   status      AppointmentStatus  @default(SCHEDULED)
-  customer    Customer           @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
-  vehicle     Vehicle            @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  customer    Customer?          @relation(fields: [workshopId, customerId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  vehicle     Vehicle?           @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   history     AppointmentEvent[]
 
   @@unique([workshopId, workOrderId, customerId, vehicleId])

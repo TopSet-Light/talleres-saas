@@ -12,16 +12,24 @@ export function RecordLookup<T extends { id: string }>({
   search,
   display,
   error,
+  draft,
 }: Readonly<{
   label: string;
   placeholder: string;
   selected?: T;
   onSelect: (item: T | undefined) => void;
-  search: (query: string) => Promise<T[]>;
+  search: ((query: string) => Promise<T[]>) | undefined;
   display: (item: T) => string;
   error?: string;
+  draft?: {
+    value: string;
+    onChange: (value: string) => void;
+    maxLength: number;
+  };
 }>) {
-  const [query, setQuery] = useState('');
+  const [localQuery, setLocalQuery] = useState('');
+  const query = draft?.value ?? localQuery;
+  const setQuery = draft?.onChange ?? setLocalQuery;
   const [open, setOpen] = useState(false);
 
   if (selected) {
@@ -51,13 +59,20 @@ export function RecordLookup<T extends { id: string }>({
   }
 
   return (
-    <div className="record-lookup">
+    <div
+      className="record-lookup"
+      onBlur={(event) => {
+        if (draft && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
+      }}
+    >
       <Field
         label={label}
         name={label}
         type="search"
         placeholder={placeholder}
         value={query}
+        maxLength={draft?.maxLength}
         error={error}
         autoComplete="off"
         onFocus={() => setOpen(true)}
@@ -73,10 +88,11 @@ export function RecordLookup<T extends { id: string }>({
           setOpen(true);
         }}
       />
-      {open && query.trim() && (
+      {search && open && query.trim() && (
         <LookupResults
           search={search}
           query={query.trim()}
+          freeText={Boolean(draft)}
           label={label}
           display={display}
           onSelect={(item) => {
@@ -90,6 +106,7 @@ export function RecordLookup<T extends { id: string }>({
 }
 
 function LookupResults<T extends { id: string }>({
+  freeText,
   search,
   query,
   label,
@@ -97,6 +114,7 @@ function LookupResults<T extends { id: string }>({
   onSelect,
 }: Readonly<{
   search: (query: string) => Promise<T[]>;
+  freeText: boolean;
   query: string;
   label: string;
   display: (item: T) => string;
@@ -113,6 +131,7 @@ function LookupResults<T extends { id: string }>({
         </button>
       </Alert>
     );
+  if (freeText && !result.data.length) return null;
   if (!result.data.length)
     return <output>No encontramos coincidencias.</output>;
   return (

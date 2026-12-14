@@ -4,11 +4,11 @@ El [PDF de requerimientos](<requeriments/Requerimientos-SaaS-Talleres (1).pdf>),
 
 ## Primera entrega
 
-Agenda interna de una sucursal por taller. Dueño y Recepción pueden consultar la agenda, reservar para un cliente y un vehículo registrados, editar el motivo, reprogramar, cancelar, registrar una ausencia y abrir **Nuevo ingreso** cuando llega el vehículo. Si faltan fichas, se usan los flujos de alta existentes. Cada turno representa una franja de recepción y queda vinculado a la OT cuando se confirma el ingreso.
+Agenda interna de una sucursal por taller. Dueño y Recepción pueden consultar la agenda, reservar con o sin fichas de cliente y vehículo, editar el motivo, reprogramar, cancelar, registrar una ausencia y abrir **Nuevo ingreso** cuando llega el vehículo. Si faltan fichas, se usan los flujos de alta existentes. Cada turno representa una franja de recepción y queda vinculado a la OT cuando se confirma el ingreso.
 
 La disponibilidad surge del horario semanal del taller y de su capacidad simultánea de recepción. Se propone capacidad inicial de un turno por franja, ajustable por el dueño. Los turnos se muestran en hora argentina, siguiendo la zona usada por el proyecto. Los estados visibles son **Agendado**, **Cancelado**, **No asistió** e **Ingresado**. Reprogramar conserva el estado Agendado y registra el horario anterior.
 
-Antes de diseñar la migración, validar con el cliente cuántos vehículos recibe en paralelo, qué duraciones usa y con qué frecuencia necesita reservar para personas o vehículos sin ficha. El backlog toma como punto de partida una duración editable y el alta previa de las fichas.
+La duración es editable. El nombre de contacto, teléfono y descripción del vehículo son opcionales. Recepción puede vincular fichas existentes desde el detalle o completar las faltantes al confirmar el ingreso.
 
 ## Backend
 
@@ -20,7 +20,7 @@ Antes de diseñar la migración, validar con el cliente cuántos vehículos reci
 
    **Aceptación.** Se rechazan rangos inválidos, horarios fuera de las franjas configuradas y reservas que superarían el cupo, incluso con solicitudes simultáneas. Una reprogramación rechazada conserva la reserva original.
 
-3. **Exponer la API y aplicar permisos.** Definir DTO y operaciones bajo `/api/appointments` para listar por rango, consultar detalle e historial, crear, editar el motivo, reprogramar, cancelar y marcar ausencia. Resolver el taller desde la sesión. Permitir gestionar turnos a Dueño y Recepción y configurar horarios y capacidad al Dueño. Validar que cliente y vehículo pertenezcan al taller, estén activos y correspondan entre sí al reservar.
+3. **Exponer la API y aplicar permisos.** Definir DTO y operaciones bajo `/api/appointments` para listar por rango, consultar detalle e historial, crear, editar el motivo, reprogramar, cancelar y marcar ausencia. Resolver el taller desde la sesión. Permitir gestionar turnos a Dueño y Recepción y configurar horarios y capacidad al Dueño. Al reservar o vincular fichas, validar que pertenezcan al taller, estén activas y correspondan entre sí.
 
    **Aceptación.** La API exige motivo de cancelación, habilita marcar ausencia una vez terminada la franja y aplica las transiciones en el servidor. Los conflictos de cupo o estado devuelven un error que la interfaz puede distinguir.
 
@@ -58,6 +58,6 @@ Antes de diseñar la migración, validar con el cliente cuántos vehículos reci
 
 - **Backend.** Definir canal y anticipación de los recordatorios. Cuando se automatice el envío, cancelar o recalcular los avisos al reprogramar o cancelar, y registrar el resultado para evitar duplicados.
 - **Frontend.** Agregar desde el detalle una acción manual de WhatsApp con fecha, hora y datos del taller. Si se activa el envío automático, mostrar su estado en el detalle.
-- **Después de validar el uso.** Evaluar reservas públicas, contactos sin ficha, feriados y bloqueos excepcionales, y agendas por mecánico o puesto de trabajo.
+- **Después de validar el uso.** Evaluar reservas públicas, feriados y bloqueos excepcionales, y agendas por mecánico o puesto de trabajo.
 
 **Orden sugerido de entrega.** Modelo, permisos y disponibilidad → calendario y reserva → reprogramación, cancelación y ausencias → conexión con Nuevo ingreso y prueba del recorrido completo.

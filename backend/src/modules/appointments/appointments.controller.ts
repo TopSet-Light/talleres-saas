@@ -16,6 +16,7 @@ import { AppointmentsService } from './appointments.service';
 import {
   AvailabilityDto,
   CreateAppointmentDto,
+  LinkRecordsDto,
   RangeDto,
   ReasonDto,
   ScheduleDto,
@@ -61,6 +62,15 @@ export class AppointmentsController {
     @Body() dto: CreateAppointmentDto,
   ) {
     return this.appointments.create(access, dto);
+  }
+
+  @Patch(':id/records')
+  link(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: LinkRecordsDto,
+  ) {
+    return this.appointments.link(access, id, dto);
   }
 
   @Patch(':id/reason') edit(

@@ -101,6 +101,9 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         fuelLevel: null,
         damages: null,
         belongings: null,
+        inspectionPoints: require('../../dist/modules/work-orders/inspection')
+          .defaultPoints,
+        inspection: null,
         receptionUpdatedAt: null,
         receptionUpdatedBy: null,
         estimate: null,

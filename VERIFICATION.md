@@ -578,6 +578,42 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Nuevo ingreso devolvió una sola OT ante dos confirmaciones simultáneas y un reintento. Un fallo inducido al registrar el evento final revirtió la orden, el kilometraje y la numeración. Se verificaron el ingreso habitual, los cambios de titular, las fichas archivadas y el rechazo de turnos ajenos, cancelados o ausentes.
 - Las pruebas HTTP de agenda cubrieron roles, aislamiento entre talleres, fichas archivadas, disponibilidad y franjas consecutivas, dos reservas simultáneas para el último cupo, reprogramación fallida, historial, cancelación y ausencia.
 
+## TS-64 · Calendario, reserva y horarios (EP-11)
+
+- Pasaron `pnpm --filter frontend build`, incluido el chequeo de tipos, `pnpm --filter frontend test` (155 pruebas) y `pnpm lint`. Vite advirtió que el paquete principal supera 500 kB minificado.
+- Las cinco pruebas nuevas cubren el día argentino, navegación semanal y diaria, reserva con actualización de disponibilidad y conflicto de cupo, validación y guardado de franjas y acceso restringido a Configuración.
+- En Chrome con zona Asia/Tokyo y API simulada se revisaron Agenda, Nuevo turno y Horarios y cupos a 320, 390, 900 y 1440 px. A 900 px la grilla semanal tiene desplazamiento horizontal interno.
+
+## TS-65 · Detalle, cambios e ingreso desde Agenda (EP-11)
+
+- Pasaron `pnpm --filter frontend test` (159 pruebas), `pnpm --filter frontend typecheck`, las compilaciones de frontend y backend y `pnpm lint`. Vite informó que el paquete principal supera los 500 kB minificado.
+- Cuatro pruebas de interfaz cubren el conflicto al reprogramar, el motivo obligatorio y el historial de cancelación, la habilitación de ausencia al finalizar la franja en hora argentina y el cierre y confirmación del ingreso con fichas precargadas.
+- En Chrome a 1440 y 390 px, con el frontend compilado, NestJS y PostgreSQL 17 descartable, se verificó el recorrido de Recepción con dos turnos por tamaño. Se editó y reprogramó el primero, se canceló el segundo y se comprobó en la API la disponibilidad de su franja. Se cerró Nuevo ingreso, se volvió a abrir, se confirmó y se accedió a la OT vinculada.
+
+### TS-65 · Turnos sin fichas previas
+
+- Pasaron 160 pruebas de frontend, 34 de backend y 170 de integración con PostgreSQL descartable. También pasaron el control de tipos del frontend y el lint.
+- En Chrome a 390 y 1440 px se reservó sin fichas, se vinculó primero el cliente y después su vehículo y se completó el recorrido de reprogramación, cancelación del segundo turno e ingreso con acceso a la OT.
+- Se aplicó `202612130001_provisional_appointments` sobre la base local con las migraciones anteriores. Tras reiniciar la API, `/api/health` informó que la aplicación y la base estaban disponibles.
+
+### TS-65 · Duración en horas y precarga del vehículo
+
+- Pasaron 161 pruebas de frontend y 170 de integración con PostgreSQL, la compilación, el control de tipos y el lint. Se verificó la conversión de media hora para disponibilidad y reserva, la precarga de marca, modelo y patente y el reconocimiento de una patente en una descripción anterior.
+- Se aplicó `202612130002_appointment_vehicle_fields` en el entorno local. La API y la base respondieron correctamente después del reinicio.
+
+### TS-65 · Campos únicos de Cliente y Vehículo
+
+- Pasaron las 161 pruebas del frontend, la compilación con control de tipos y el lint.
+- Chrome a 390 y 1440 px mostró Fecha y Duración con la misma coordenada vertical en cada ancho. Con PostgreSQL descartable se verificó la reserva con texto libre, la precarga de Toyota Etios y su patente, la selección de fichas existentes y la confirmación de la OT.
+
+## TS-67 · Órdenes de trabajo · 14 de diciembre de 2026
+
+- Node 22.23.4 y pnpm 10.26.2. Compilaciones de frontend y backend correctas. Vite advierte que el paquete principal minificado supera 500 kB.
+- Frontend con Vitest, 175 pruebas aprobadas al repetir la suite completa. En la primera ejecución final falló la prueba de Agenda que busca el horario de las 09:00 después de actualizar los cupos. Backend con node:test, 35 aprobadas. Se probaron las 32 combinaciones de etapas intermedias.
+- `pnpm --filter backend test:data` pasó 172 pruebas con PostgreSQL descartable en Docker. Incluye migraciones, aislamiento por taller y mecánico, edición concurrente, búsqueda, indicadores, historial y contenido del PDF.
+- Chromium con respuestas simuladas en 320, 390, 1024, 1280 y 1440 px. Tablero con filtros abiertos, lista, ficha y configuración sin desborde horizontal del documento. En la revisión posterior del tablero se verificaron los estados activos y cerrados a 320, 390 y 899 px en una columna sin desplazamiento lateral, y a 900 y 1280 px en fila.
+- La prueba visual y la integración con PostgreSQL se realizaron por separado. Las migraciones de esta verificación se aplicaron solo en la base descartable.
+
 ## TS-57 · Configuración del taller en documentos y numeración · 13 de diciembre de 2026
 
 - Entorno: Windows y Node.js 26.13.0, sin pnpm en el anfitrión. Se usaron los binarios instalados del backend: `prisma generate` y `tsc -p tsconfig.json` compilaron sin errores. Para TS-57 no se ejecutaron `pnpm build` ni las pruebas de frontend, porque el cambio es solo de backend.
@@ -591,3 +627,4 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Prettier sobre los archivos modificados y `git diff --check` aprobados.
 - 14 de diciembre de 2026: con Docker Desktop disponible, se volvió a compilar con `tsc -p tsconfig.json` y se ejecutó `node scripts/test-data.cjs` (PostgreSQL 17.11 descartable) con la corrección del CUIT: 174 de 174 pruebas aprobadas, incluidas las de TS-57. El total es mayor que el de la corrida anterior porque el fallo inicial impedía crear los talleres y sus subpruebas no llegaban a ejecutarse. `node --test test/*.test.cjs` volvió a aprobar 38 pruebas.
 - Revisión visual (14 de diciembre de 2026), con Docker Compose local y Chrome, en el taller ficticio Taller Norte: se cargaron CUIT, email, texto para documentos y un logo rectangular de prueba desde Configuración, y se registró un anticipo de $ 25.000 en OT-0003. El comprobante A4 muestra el logo ajustado al cuadro sin deformarse, el nombre, el CUIT con formato, el domicilio, la localidad, el teléfono y el email debajo del nombre, la línea divisoria desplazada sin solaparse y el texto para documentos al final, antes del pie. Ocupa una sola página.
+- Integración con `main` (TS-64, TS-65 y TS-67), 14 de diciembre de 2026: se combinaron los datos comerciales del taller con la configuración de órdenes de TS-67 en la consulta y el tipo del comprobante. La fixture de `payment-receipt.test.cjs` incorpora `workshop.orderSettings`. `tsc -p tsconfig.json` compiló, `node --test test/*.test.cjs` aprobó 39 pruebas y `node scripts/test-data.cjs`, con PostgreSQL 17.11 descartable, aprobó 178. Se aplicaron las cuatro migraciones nuevas de `main` a la base local de Compose y, en Chrome, el mismo comprobante de OT-0003 mostró el checklist de recepción y el control general de TS-67 junto con el encabezado y el texto para documentos de TS-57, en una sola página.

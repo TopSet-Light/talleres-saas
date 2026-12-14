@@ -1,3 +1,4 @@
+const { pdfText } = require('../pdf-text.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -99,6 +100,91 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
   const historyOf = (browser, order) =>
     ok(browser.get(`${route}/${order.id}/history`));
 
+  await t.test(
+    'TS-67 · control versionado por OT, permisos, búsqueda y métricas',
+    async () => {
+      const order = await open();
+      const url = route + '/' + order.id;
+      const path = url + '/inspection';
+      const checks = [
+        'oil',
+        'tires',
+        'coolant',
+        'lights',
+        'brakeFluid',
+        'wipers',
+        'leaks',
+        'brakes',
+      ].map((key) => ({
+        key,
+        result: key === 'oil' ? 'critical' : 'pending',
+        note: '',
+      }));
+      const payload = { version: 0, checks, notes: 'Revisar' };
+      assert.equal((await other.put(path, payload)).status, 404);
+      assert.equal((await mechanic.put(path, payload)).status, 403);
+      assert.equal((await reception.put(path, payload)).status, 403);
+      assert.equal(
+        (
+          await owner.put(path, {
+            ...payload,
+            checks: checks.map(() => checks[0]),
+          })
+        ).status,
+        400,
+      );
+      await ok(owner.put(url + '/mechanic', { mechanicId: ids.mechanic }));
+      assert.equal((await mechanic2.put(path, payload)).status, 404);
+      const saved = await ok(mechanic.put(path, payload));
+      assert.equal(saved.inspection.author.id, ids.mechanic);
+      assert.equal(saved.inspection.version, 1);
+      assert.equal((await owner.put(path, payload)).status, 409);
+      const edits = await Promise.all(
+        [owner, mechanic].map((user) =>
+          user.put(path, { ...payload, version: 1 }),
+        ),
+      );
+      assert.deepEqual(edits.map((r) => r.status).sort(), [200, 409]);
+      const board = await ok(
+        owner.get(
+          route + '?page=1&limit=1&q=mecanico%20uno&sort=number&direction=desc',
+        ),
+      );
+      assert.equal(board.items[0].id, order.id);
+      assert.equal(board.items[0].inspectionSummary.critical, 1);
+      const history = await ok(
+        owner.get('/vehicles/' + vehicle.id + '/history'),
+      );
+      assert.equal(
+        history.workOrders.items.find((row) => row.id === order.id)
+          .inspectionSummary.critical,
+        1,
+      );
+      const rendered = await owner.raw('GET', url + '/pdf');
+      assert.equal(rendered.status, 200);
+      const pdf = pdfText(Buffer.from(await rendered.arrayBuffer()));
+      assert.ok(pdf.includes('Nivel de aceite del motor'));
+      assert.ok(pdf.includes('Crítico'));
+      assert.ok(board.indicators.active >= board.total);
+      assert.ok(board.counts.RECEIVED >= 1);
+      const byPlate = await ok(owner.get(route + '?page=1&q=AB%20036%20CD'));
+      assert.ok(byPlate.items.some((item) => item.id === order.id));
+      assert.equal((await ok(other.get(route + '?page=1&q=AB036CD'))).total, 0);
+      await ok(
+        owner.post(url + '/status', {
+          status: 'CANCELLED',
+          expectedStatus: 'RECEIVED',
+          expectedStatusVersion: 0,
+          note: 'Cancelada',
+        }),
+      );
+      assert.equal(
+        (await owner.put(path, { ...payload, version: 2 })).status,
+        409,
+      );
+      assert.equal((await ok(owner.get(url))).inspection.version, 2);
+    },
+  );
   await t.test(
     'TS-37: el selector expone solo mecánicos del taller a quienes pueden asignar',
     async () => {
@@ -499,6 +585,8 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         id: mine.id,
         number: mine.number,
         status: 'RECEIVED',
+        estimatedDeliveryAt: null,
+        inspectionSummary: { total: 8, reviewed: 0, observed: 0, critical: 0 },
         statusVersion: mine.statusVersion,
         statusChangedAt: mine.statusChangedAt,
         receivedAt: mine.receivedAt,
@@ -729,6 +817,93 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         }),
         2,
       );
+    },
+  );
+
+  await t.test(
+    'TS-67 · configuración aislada, etapas omitidas y plantillas históricas',
+    async () => {
+      const path = route + '/settings';
+      const config = await ok(other.get(path));
+      assert.equal(config.points.length, 8);
+      const body = {
+        version: 0,
+        disabled: [
+          'IN_DIAGNOSIS',
+          'IN_REPAIR',
+          'AWAITING_APPROVAL',
+          'IN_TESTING',
+          'READY_FOR_DELIVERY',
+        ],
+        labels: ['Batería', 'Correas'],
+      };
+      assert.equal((await reception.put(path, body)).status, 403);
+      assert.equal(
+        (await other.put(path, { ...body, disabled: ['RECEIVED'] })).status,
+        400,
+      );
+      assert.equal(
+        (await other.put(path, { ...body, labels: ['Luz', ' luz '] })).status,
+        400,
+      );
+      const occupied = await open();
+      await ok(
+        owner.post(route + '/' + occupied.id + '/status', {
+          status: 'IN_DIAGNOSIS',
+          expectedStatus: 'RECEIVED',
+          expectedStatusVersion: 0,
+        }),
+      );
+      assert.equal((await owner.put(path, body)).body.code, 'STATUS_IN_USE');
+      const saved = await ok(other.put(path, body));
+      assert.equal((await other.put(path, body)).status, 409);
+      assert.equal((await ok(owner.get(path))).points.length, 8);
+      const board = await ok(other.get(route + '?page=1'));
+      assert.deepEqual(board.disabledStatuses, body.disabled);
+      const card = board.items.find((o) => o.status === 'RECEIVED');
+      assert.deepEqual(card.allowedTransitions.sort(), [
+        'CANCELLED',
+        'DELIVERED',
+      ]);
+      assert.equal(card.inspectionSummary.total, 2);
+      const url = route + '/' + card.id;
+      assert.equal(
+        (
+          await other.post(url + '/status', {
+            expectedStatus: 'RECEIVED',
+            expectedStatusVersion: 0,
+            status: 'IN_DIAGNOSIS',
+          })
+        ).status,
+        409,
+      );
+      const answers = {
+        version: 0,
+        notes: '',
+        checks: saved.points.map(({ key }) => ({
+          key,
+          result: 'ok',
+          note: '',
+        })),
+      };
+      const reviewed = await ok(other.put(url + '/inspection', answers));
+      assert.equal(reviewed.inspection.checks[0].label, 'Batería');
+      await ok(other.put(path, { ...body, version: 1, labels: [] }));
+      assert.equal((await ok(other.get(url))).inspectionPoints.length, 2);
+      const document = await other.raw('GET', url + '/pdf');
+      assert.ok(
+        pdfText(Buffer.from(await document.arrayBuffer())).includes('Batería'),
+      );
+      await ok(other.put(url + '/inspection', { ...answers, version: 1 }));
+      const delivered = await ok(
+        other.post(url + '/status', {
+          expectedStatus: 'RECEIVED',
+          expectedStatusVersion: 0,
+          status: 'DELIVERED',
+        }),
+      );
+      assert.ok(delivered.finishedAt);
+      assert.equal(delivered.status, 'DELIVERED');
     },
   );
 });

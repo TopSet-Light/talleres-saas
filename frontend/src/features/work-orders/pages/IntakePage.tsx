@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type SubmitEvent } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
@@ -64,7 +64,14 @@ function localDateTime() {
 
 export function IntakePage() {
   const { id } = useParams();
-  return id ? <VehicleIntake key={id} id={id} /> : <IntakeForm />;
+  const { state } = useLocation();
+  const fromOrder =
+    typeof state?.fromOrder === 'string' ? state.fromOrder : undefined;
+  return id ? (
+    <VehicleIntake key={id} id={id} />
+  ) : (
+    <IntakeForm back={fromOrder ? orderPath(fromOrder) : '/'} />
+  );
 }
 
 function VehicleIntake({ id }: Readonly<{ id: string }>) {
@@ -76,7 +83,10 @@ function VehicleIntake({ id }: Readonly<{ id: string }>) {
   }
   return (
     <main className="work-order-page work-order-intake">
-      <WorkOrderHeader title="Nuevo ingreso" section="Alta" />
+      <WorkOrderHeader
+        title="Nuevo ingreso"
+        back={{ to: back, label: 'Volver al vehículo' }}
+      />
       <div className="work-order-content">
         {result.status === 'loading' ? (
           <output>Cargando vehículo…</output>
@@ -92,7 +102,6 @@ function VehicleIntake({ id }: Readonly<{ id: string }>) {
             retry={retry}
           />
         )}
-        <Link to={back}>Volver al vehículo</Link>
       </div>
     </main>
   );
@@ -106,7 +115,10 @@ function PrefilledIntake({
   if (result.status === 'loading')
     return (
       <main className="work-order-page work-order-intake">
-        <WorkOrderHeader title="Nuevo ingreso" section="Alta" />
+        <WorkOrderHeader
+          title="Nuevo ingreso"
+          back={{ to: back, label: 'Volver al vehículo' }}
+        />
         <div className="work-order-content">
           <output>Cargando cliente…</output>
         </div>
@@ -128,8 +140,19 @@ export function IntakeForm({
   customerLoadError,
   back = '/',
   modal,
+  appointment,
   conversion,
 }: Readonly<{
+  appointment?: {
+    id: string;
+    reason: string;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    vehicleDescription?: string | null;
+    vehicleBrand?: string | null;
+    vehicleModel?: string | null;
+    vehiclePlate?: string | null;
+  };
   initialVehicle?: IntakeVehicle;
   initialCustomer?: IntakeCustomer;
   conversion?: {
@@ -153,19 +176,42 @@ export function IntakeForm({
   const [customer, setCustomer] = useState(initialCustomer);
   const [vehicle, setVehicle] = useState(initialVehicle);
   const [newCustomer, setNewCustomer] = useState(
-    Boolean(conversion?.contact && !initialCustomer),
+    Boolean(
+      (conversion?.contact ||
+        appointment?.contactName ||
+        appointment?.contactPhone) &&
+      !initialCustomer,
+    ),
   );
-  const [newVehicle, setNewVehicle] = useState(false);
+  const legacyDescription =
+    appointment &&
+    !appointment.vehicleBrand &&
+    !appointment.vehicleModel &&
+    !appointment.vehiclePlate
+      ? appointment.vehicleDescription
+      : null;
+  const legacyPlate = legacyDescription?.match(
+    /\b(?:[a-z]{2}[ -]?\d{3}[ -]?[a-z]{2}|[a-z]{3}[ -]?\d{3})\b/i,
+  )?.[0];
+  const legacyModel = legacyPlate
+    ? legacyDescription?.replace(legacyPlate, '').trim()
+    : legacyDescription;
+  const [newVehicle, setNewVehicle] = useState(
+    Boolean(appointment?.vehicleDescription && !initialVehicle),
+  );
   const [customerDraft, setCustomerDraft] = useState({
-    name: conversion?.contact?.name ?? '',
-    phone: conversion?.contact?.phone ?? '',
+    name: conversion?.contact?.name ?? appointment?.contactName ?? '',
+    phone: conversion?.contact?.phone ?? appointment?.contactPhone ?? '',
     taxId: '',
     email: conversion?.contact?.email ?? '',
   });
   const [vehicleDraft, setVehicleDraft] = useState({
-    plate: '',
-    brand: '',
-    model: conversion?.vehicleDescription?.slice(0, 100) ?? '',
+    plate: appointment?.vehiclePlate ?? legacyPlate ?? '',
+    brand: appointment?.vehicleBrand ?? '',
+    model:
+      appointment?.vehicleModel ??
+      (conversion?.vehicleDescription ?? legacyModel)?.slice(0, 100) ??
+      '',
     year: '',
     vin: '',
   });
@@ -174,8 +220,9 @@ export function IntakeForm({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
-  const lockedCustomer = conversion ? initialCustomer : undefined;
-  const lockedVehicle = conversion ? initialVehicle : undefined;
+  const lockedCustomer =
+    conversion || appointment ? initialCustomer : undefined;
+  const lockedVehicle = conversion || appointment ? initialVehicle : undefined;
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -227,6 +274,7 @@ export function IntakeForm({
     try {
       const create = conversion?.create ?? createWorkOrder;
       const order = await create({
+        ...(appointment && { appointmentId: appointment.id }),
         ...(newCustomer
           ? {
               customer: {
@@ -288,6 +336,7 @@ export function IntakeForm({
     ? customerDraft.name.trim() || customerDraft.phone.trim()
     : customer && customerName(customer);
 
+  const { state } = useLocation();
   const Container = modal ? 'div' : 'main';
   return (
     <Container
@@ -296,14 +345,19 @@ export function IntakeForm({
       }
     >
       {!modal && (
-        <WorkOrderHeader title="Nuevo ingreso" section="Alta">
-          <p className="work-order-desktop">
-            Buscá o registrá al cliente y su vehículo. Al confirmar se genera la
-            orden.
-          </p>
-          <p className="work-order-mobile">
-            Registrá una orden desde recepción.
-          </p>
+        <WorkOrderHeader
+          title="Nuevo ingreso"
+          back={{
+            to: back,
+            label: initialVehicle
+              ? 'Volver al vehículo'
+              : back === '/'
+                ? 'Volver al inicio'
+                : 'Volver a la orden',
+            state: { board: state?.board },
+          }}
+        >
+          <p>Buscá o registrá al cliente y su vehículo.</p>
         </WorkOrderHeader>
       )}
       <form
@@ -315,6 +369,9 @@ export function IntakeForm({
           <section className="work-order-panel">
             <div className="work-order-section-title">
               <h2>Cliente y vehículo</h2>
+              {appointment?.vehicleDescription && !initialVehicle && (
+                <p>Vehículo informado: {appointment.vehicleDescription}</p>
+              )}
               <p>Identificá el vehículo y registrá un teléfono de contacto.</p>
             </div>
             <div className="intake-identification">
@@ -580,6 +637,7 @@ export function IntakeForm({
               <textarea
                 id={issueId}
                 name="reportedIssue"
+                defaultValue={appointment?.reason}
                 required
                 rows={2}
                 maxLength={2000}
@@ -624,11 +682,6 @@ export function IntakeForm({
                   ? 'Generar orden de trabajo'
                   : 'Confirmar ingreso'}
             </button>
-            {!modal && (
-              <Link className="button-link" to={back}>
-                {initialVehicle ? 'Volver al vehículo' : 'Volver al inicio'}
-              </Link>
-            )}
           </div>
         </aside>
       </form>

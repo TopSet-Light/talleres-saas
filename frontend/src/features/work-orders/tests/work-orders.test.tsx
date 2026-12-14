@@ -100,7 +100,7 @@ const detail: WorkOrderDetail = {
   allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
 };
 const boardRoute =
-  'GET /api/work-orders?status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY%2CDELIVERED%2CCANCELLED&limit=500';
+  'GET /api/work-orders?status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY%2CDELIVERED%2CCANCELLED&limit=30&page=1';
 
 const emptyBilling: WorkOrderBilling = {
   workOrderId: available.id,
@@ -960,7 +960,7 @@ it('guarda los cuatro datos de recepción y los muestra al volver a abrir la fic
     damages: 'Raspón en el lateral',
     belongings: 'Balizas',
   });
-  fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
   const entered = await screen.findByRole('region', { name: 'Ingresado' });
   fireEvent.click(within(entered).getByRole('link', { name: /OT-0042/ }));
   expect(await screen.findByText('Entrega estimada')).toBeVisible();
@@ -1113,7 +1113,7 @@ it('cancela con confirmación y motivo, y actualiza la ficha, el historial y el 
     'datetime',
     detail.createdAt,
   );
-  fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
   const cancelled = await screen.findByRole('region', { name: 'Cancelado' });
   expect(
     within(cancelled).getByRole('link', { name: /OT-0042/ }),
@@ -1273,7 +1273,7 @@ it('abre la orden desde Ingresado y el tablero muestra la finalización y entreg
     screen.getByRole('button', { name: 'Confirmar finalización' }),
   );
   await screen.findByText('Estado actualizado a Listo para entregar.');
-  fireEvent.click(screen.getByRole('link', { name: '‹ Órdenes' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
   const ready = await screen.findByRole('region', {
     name: 'Listo para entregar',
   });
@@ -1667,9 +1667,9 @@ it('permite consultar la ficha por enlace directo al mecánico y restringe el al
 it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista sin filtros', async () => {
   const mechanic = { id: 'm1', name: 'Mecánico Uno' };
   const filtered =
-    'GET /api/work-orders?status=IN_REPAIR&receivedFrom=2026-12-01&receivedTo=2026-12-09&mechanicId=m1&limit=500';
+    'GET /api/work-orders?status=IN_REPAIR&receivedFrom=2026-12-01&receivedTo=2026-12-09&mechanicId=m1&limit=30&page=1';
   const inverted =
-    'GET /api/work-orders?status=IN_REPAIR&mechanicId=m1&limit=500';
+    'GET /api/work-orders?status=IN_REPAIR&mechanicId=m1&limit=30&page=1';
   const fetchMock = mockApi({
     ...endpoints,
     'GET /api/auth/me': () => json(200, managedSession),
@@ -1686,6 +1686,7 @@ it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista 
   await screen.findByRole('link', { name: /OT-0042/ });
   expect(screen.queryByRole('button', { name: 'Quitar filtros' })).toBeNull();
 
+  fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
   fireEvent.change(screen.getByLabelText('Filtrar por estado'), {
     target: { value: 'IN_REPAIR' },
   });
@@ -1709,7 +1710,7 @@ it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista 
   expect(screen.getByRole('alert')).toHaveTextContent(
     'La fecha final no puede ser anterior a la inicial.',
   );
-  await waitFor(() => expect(calls(fetchMock, inverted)).toHaveLength(1));
+  expect(calls(fetchMock, inverted)).toHaveLength(0);
 
   fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
   expect(await screen.findByRole('link', { name: /OT-0042/ })).toBeVisible();
@@ -1730,6 +1731,7 @@ it('HIS-05 · el Mecánico filtra por fecha sin el selector de mecánicos', asyn
     [boardRoute]: () => json(200, { items: [], truncated: false }),
   });
   renderAt('/ordenes');
+  fireEvent.click(await screen.findByRole('button', { name: 'Filtros' }));
   expect(await screen.findByLabelText('Ingreso desde')).toBeVisible();
   expect(screen.queryByLabelText('Mecánico')).toBeNull();
 });
@@ -1918,3 +1920,315 @@ it('repone el saldo de un consumo anulado en una OT cerrada y muestra la devoluc
     { quantity: '2', operationId: expect.any(String) },
   ]);
 });
+
+it('TS-67 · permite guardar una revisión parcial con nota y conserva el borrador ante error', async () => {
+  let attempts = 0;
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, { ...managedSession, role: 'OWNER' }),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'PUT /api/work-orders/order/inspection': (body) => {
+      if (!attempts++)
+        return json(409, { message: 'No se guardó el control.' });
+      return json(200, {
+        ...detail,
+        inspection: {
+          ...(body as object),
+          version: 1,
+          author: owner.user,
+          createdAt: detail.createdAt,
+        },
+      });
+    },
+  });
+  renderAt('/ordenes/order');
+  const form = within(
+    await screen.findByRole('form', { name: 'Control general del vehículo' }),
+  );
+  expect(form.getAllByRole('combobox')).toHaveLength(8);
+  fireEvent.change(form.getByLabelText('Presión y estado de neumáticos'), {
+    target: { value: 'observed' },
+  });
+  const note = form.getByLabelText('Nota de Presión y estado de neumáticos');
+  fireEvent.change(note, { target: { value: 'Presión baja' } });
+  fireEvent.change(form.getByLabelText('Observaciones generales'), {
+    target: { value: 'Verificar' },
+  });
+  expect(form.getByText('1/8 revisados')).toBeVisible();
+  fireEvent.click(form.getByRole('button', { name: 'Guardar control' }));
+  expect(await form.findByRole('alert')).toHaveTextContent('No se guardó');
+  expect(note).toHaveValue('Presión baja');
+  fireEvent.click(form.getByRole('button', { name: 'Guardar control' }));
+  expect(await screen.findByText(/Último control · Dueña Norte/)).toBeVisible();
+  expect(
+    calls(fetchMock, 'PUT /api/work-orders/order/inspection')[1],
+  ).toMatchObject({
+    version: 0,
+    notes: 'Verificar',
+    checks: expect.arrayContaining([
+      { key: 'tires', result: 'observed', note: 'Presión baja' },
+    ]),
+  });
+});
+
+it.each([
+  ['OWNER', 'DELIVERED'],
+  ['RECEPTION', 'RECEIVED'],
+  ['MECHANIC', 'RECEIVED'],
+])(
+  'TS-67 · control de solo lectura para %s en %s sin mecánico',
+  async (role, status) => {
+    mockApi({
+      ...endpoints,
+      'GET /api/auth/me': () => json(200, { ...managedSession, role }),
+      'GET /api/work-orders/order': () => json(200, { ...detail, status }),
+    });
+    renderAt('/ordenes/order');
+    expect(await screen.findByLabelText('Luces exteriores')).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Guardar control' }),
+    ).toBeNull();
+  },
+);
+
+it('TS-67 · busca en el servidor, vuelve desde la ficha a la lista filtrada y limpia la búsqueda', async () => {
+  const page = {
+    items: [{ ...detail, vehicle, customer }],
+    total: 1,
+    counts: { RECEIVED: 1 },
+    truncated: false,
+  };
+  const search = boardRoute + '&q=AB+123';
+  const fetchMock = mockApi({
+    ...endpoints,
+    [boardRoute]: () => json(200, page),
+    [search]: () => json(200, page),
+    'GET /api/work-orders/order': () => json(200, detail),
+  });
+  const router = renderAt('/ordenes?view=list');
+  fireEvent.change(
+    await screen.findByRole('searchbox', { name: 'Buscar órdenes' }),
+    { target: { value: 'AB 123' } },
+  );
+  fireEvent.click(await screen.findByRole('link', { name: 'OT-0042' }));
+  expect(calls(fetchMock, search)).toHaveLength(1);
+  await screen.findByRole('heading', { name: /OT-0042 · Fiat Cronos/ });
+  const back = screen.getByRole('link', { name: 'Volver a órdenes' });
+  expect(back).toHaveAttribute('href', '/ordenes?view=list&q=AB+123');
+  fireEvent.click(back);
+  expect(await screen.findByRole('table')).toHaveTextContent('Sofía Ríos');
+  expect(screen.getByRole('searchbox')).toHaveValue('AB 123');
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+  expect(router.state.location.search).toBe('?view=list');
+  expect(screen.getByRole('searchbox')).toHaveValue('');
+});
+
+it('TS-67 · pagina, ordena y ofrece acciones según los permisos en lista', async () => {
+  const first = {
+    items: [{ ...detail, vehicle, customer }],
+    counts: { RECEIVED: 31 },
+    total: 31,
+    truncated: true,
+  };
+  const second = boardRoute.replace('page=1', 'page=2');
+  const fetchMock = mockApi({
+    ...endpoints,
+    [boardRoute]: () => json(200, first),
+    [second]: () => json(200, { ...first, truncated: false }),
+    [boardRoute + '&sort=plate&direction=asc']: () => json(200, first),
+  });
+  renderAt('/ordenes?view=list');
+  fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
+  expect(await screen.findByText(/Página 2 de 2/)).toBeVisible();
+  expect(calls(fetchMock, second)).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Patente' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Más acciones de OT-0042' }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByText('Asignar mecánico')).toBeNull();
+  expect(
+    dialog.getByRole('link', { name: 'Contactar por WhatsApp' }),
+  ).toHaveAttribute(
+    'href',
+    expect.stringContaining('https://wa.me/5493515551234'),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar orden' }));
+  expect(screen.getByLabelText('Motivo de la cancelación')).toBeVisible();
+});
+
+it('configura estados y controles por taller, protege etapas ocupadas y evita duplicados', async () => {
+  const settings = {
+    version: 1,
+    disabled: [],
+    points: [{ key: 'oil', label: 'Aceite' }],
+    counts: { IN_DIAGNOSIS: 1 },
+  };
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => json(200, owner),
+    'GET /api/work-orders/settings': () => json(200, settings),
+    'PUT /api/work-orders/settings': () =>
+      json(200, {
+        ...settings,
+        version: 2,
+        disabled: ['IN_TESTING'],
+        points: [{ key: 'new', label: 'Batería' }],
+      }),
+  });
+  renderAt('/configuracion/ordenes');
+  expect(
+    await screen.findByRole('checkbox', { name: /En diagnóstico/ }),
+  ).toBeDisabled();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'En pruebas' }));
+  const input = screen.getByLabelText('Nuevo control');
+  fireEvent.change(input, { target: { value: ' aceite ' } });
+  expect(screen.getByRole('button', { name: 'Agregar' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar Aceite' }));
+  fireEvent.change(input, { target: { value: 'Batería' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Guardar configuración' }),
+  );
+  expect(await screen.findByText('Configuración guardada.')).toBeVisible();
+  expect(calls(fetchMock, 'PUT /api/work-orders/settings')).toEqual([
+    { version: 1, disabled: ['IN_TESTING'], labels: ['Batería'] },
+  ]);
+});
+
+it('oculta las etapas desactivadas y usa la plantilla de la orden', async () => {
+  const order = {
+    ...detail,
+    vehicle,
+    customer,
+    inspectionPoints: [{ key: 'battery', label: 'Batería' }],
+    inspectionSummary: { reviewed: 0, total: 1, critical: 0, observed: 0 },
+  };
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, { ...managedSession, role: 'OWNER' }),
+    [boardRoute]: () =>
+      json(200, {
+        items: [order],
+        disabledStatuses: ['IN_TESTING', 'AWAITING_APPROVAL'],
+        truncated: false,
+      }),
+    'GET /api/work-orders/order': () => json(200, order),
+  });
+  renderAt('/ordenes');
+  const card = await screen.findByRole('link', { name: /OT-0042/ });
+  expect(card).toHaveTextContent('Control 0/1');
+  expect(screen.queryByRole('region', { name: 'En pruebas' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'En pruebas' })).toBeNull();
+  expect(screen.queryByText('En aprobación')).toBeNull();
+  fireEvent.click(card);
+  expect(await screen.findByLabelText('Batería')).toBeEnabled();
+  expect(screen.getByText('0/1 revisados')).toBeVisible();
+  expect(screen.queryByLabelText('Luces exteriores')).toBeNull();
+});
+
+it('vuelve de configurar órdenes a la lista con sus filtros', async () => {
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...owner,
+        permissions: [...owner.permissions, 'workOrders.read'],
+      }),
+    'GET /api/work-orders/settings': () =>
+      json(200, { version: 0, disabled: [], points: [], counts: {} }),
+    'GET /api/work-orders?status=IN_REPAIR&limit=30&page=1': () =>
+      json(200, { items: [], truncated: false }),
+  });
+  const router = renderAt('/ordenes?view=list&status=IN_REPAIR');
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Ir a configuración de órdenes' }),
+  );
+  await screen.findByRole('heading', { name: 'Configurar órdenes' });
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
+  await screen.findByRole('button', { name: 'Lista' });
+  expect(router.state.location.search).toBe('?view=list&status=IN_REPAIR');
+});
+
+it.each(['board', 'list'])(
+  'Todas solo ofrece los estados del taller sin duplicados en %s, incluso al actualizar',
+  async (view) => {
+    const response = {
+      items: [],
+      truncated: false,
+      disabledStatuses: [
+        'IN_DIAGNOSIS',
+        'IN_TESTING',
+        'AWAITING_APPROVAL',
+        'READY_FOR_DELIVERY',
+      ],
+    };
+    mockApi({ ...endpoints, [boardRoute]: () => json(200, response) });
+    renderAt('/ordenes?view=' + view);
+    await screen.findByText('Sin órdenes');
+    const filter = within(screen.getByLabelText('Filtrar por estado'));
+    const options = () =>
+      filter.getAllByRole('option').map((o) => o.textContent);
+    const expected = [
+      'Todas',
+      'Ingresado',
+      'En reparación',
+      'Entregado',
+      'Cancelado',
+    ];
+    expect(options()).toEqual(expected);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar órdenes' }));
+    expect(options()).toEqual(expected);
+    await screen.findByText('Sin órdenes');
+    expect(options()).toEqual(expected);
+  },
+);
+
+it('al volver a un estado desactivado usa Todas y conserva la vista', async () => {
+  const response = {
+    items: [],
+    truncated: false,
+    disabledStatuses: ['IN_TESTING'],
+  };
+  mockApi({
+    ...endpoints,
+    [boardRoute]: () => json(200, response),
+    'GET /api/work-orders?status=IN_TESTING&limit=30&page=1': () =>
+      json(200, response),
+  });
+  const router = renderAt('/ordenes?view=list&status=IN_TESTING');
+  await screen.findByText('Sin órdenes');
+  expect(router.state.location.search).toBe('?view=list');
+  expect(screen.getByLabelText('Filtrar por estado')).toHaveValue('Todas');
+  expect(screen.queryByRole('option', { name: 'En pruebas' })).toBeNull();
+});
+
+it.each(['board', 'list'])(
+  'identifica al cliente y al mecánico en %s con y sin asignación',
+  async (view) => {
+    const card = { ...detail, vehicle, customer };
+    mockApi({
+      ...endpoints,
+      [boardRoute]: () =>
+        json(200, {
+          items: [
+            card,
+            {
+              ...card,
+              id: 'other',
+              number: 'OT-0043',
+              mechanic: { id: 'm1', name: 'Nicolás Sosa' },
+            },
+          ],
+          truncated: false,
+        }),
+    });
+    renderAt('/ordenes?view=' + view);
+    const rows = await screen.findAllByRole(
+      view === 'board' ? 'article' : 'row',
+    );
+    const [first, second] = rows.slice(-2);
+    expect(first).toHaveTextContent(/Cliente\s*·\s*Sofía Ríos/);
+    expect(first).toHaveTextContent(/Mecánico\s*·\s*Sin asignar/);
+    expect(second).toHaveTextContent(/Mecánico\s*·\s*Nicolás Sosa/);
+  },
+);

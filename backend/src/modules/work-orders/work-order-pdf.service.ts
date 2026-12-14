@@ -1,3 +1,4 @@
+import { settingsFrom } from './inspection';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
@@ -28,6 +29,11 @@ export class WorkOrderPdfService {
         cancelledAt: true,
         mileage: true,
         reportedIssue: true,
+        inspections: {
+          orderBy: { version: 'desc' },
+          take: 1,
+          select: { checks: true, notes: true },
+        },
         fuelLevel: true,
         damages: true,
         belongings: true,
@@ -59,6 +65,7 @@ export class WorkOrderPdfService {
         workshop: {
           select: {
             name: true,
+            orderSettings: true,
             settings: {
               select: {
                 taxId: true,
@@ -91,6 +98,7 @@ export class WorkOrderPdfService {
       },
       order: {
         ...order,
+        showInspection: settingsFrom(workshop.orderSettings).points.length > 0,
         cancelReason: statusChanges[0]?.note ?? null,
         mechanic: mechanic?.user.name ?? null,
         items: items.map((item) => ({

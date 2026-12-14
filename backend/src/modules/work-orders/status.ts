@@ -63,9 +63,46 @@ export function isClosed(status: WorkOrderStatus) {
   return CLOSED_STATUSES.includes(status);
 }
 
+export const optionalStatuses: WorkOrderStatus[] = ACTIVE_STATUSES.filter(
+  (s) => s !== 'RECEIVED',
+);
+
+// Solo se saltan etapas desactivadas. Aprobación sigue siendo una decisión de gestión.
+function destinations(
+  from: WorkOrderStatus,
+  disabled: readonly WorkOrderStatus[],
+) {
+  const targets = { ...TRANSITIONS[from] };
+  if (!disabled.length || isClosed(from)) return targets;
+  for (const status of disabled) delete targets[status];
+  const next = (...steps: WorkOrderStatus[]) =>
+    steps.find((s) => !disabled.includes(s))!;
+  const finish = next('READY_FOR_DELIVERY', 'DELIVERED');
+  const repair = next('IN_REPAIR', 'IN_TESTING', finish);
+  if (from === 'RECEIVED' && disabled.includes('IN_DIAGNOSIS')) {
+    targets[repair] = 'technical';
+    if (!disabled.includes('AWAITING_APPROVAL'))
+      targets.AWAITING_APPROVAL = 'management';
+  }
+  if (from === 'IN_DIAGNOSIS' || from === 'AWAITING_APPROVAL') {
+    targets[repair] = from === 'AWAITING_APPROVAL' ? 'management' : 'technical';
+  }
+  if (from === 'IN_REPAIR' || from === 'IN_TESTING')
+    targets[finish] = 'technical';
+  if (from === 'READY_FOR_DELIVERY' && disabled.includes('IN_REPAIR')) {
+    targets[next('IN_TESTING', 'IN_DIAGNOSIS', 'RECEIVED')] = 'management';
+  }
+  if (targets.DELIVERED) targets.DELIVERED = 'management';
+  return targets;
+}
+
 /** Tipo de la transición, o `null` si desde ese estado no se puede pasar al otro. */
-export function transitionKind(from: WorkOrderStatus, to: WorkOrderStatus) {
-  return TRANSITIONS[from][to] ?? null;
+export function transitionKind(
+  from: WorkOrderStatus,
+  to: WorkOrderStatus,
+  disabled: readonly WorkOrderStatus[] = [],
+) {
+  return destinations(from, disabled)[to] ?? null;
 }
 
 export function canPerform(role: Role, kind: TransitionKind) {
@@ -73,9 +110,16 @@ export function canPerform(role: Role, kind: TransitionKind) {
 }
 
 /** Próximos estados que este rol puede elegir desde el estado actual (para el frontend). */
-export function allowedTransitions(role: Role, from: WorkOrderStatus) {
+export function allowedTransitions(
+  role: Role,
+  from: WorkOrderStatus,
+  disabled: readonly WorkOrderStatus[] = [],
+) {
   return (
-    Object.entries(TRANSITIONS[from]) as [WorkOrderStatus, TransitionKind][]
+    Object.entries(destinations(from, disabled)) as [
+      WorkOrderStatus,
+      TransitionKind,
+    ][]
   )
     .filter(([, kind]) => canPerform(role, kind))
     .map(([status]) => status);
