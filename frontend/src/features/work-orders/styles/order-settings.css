@@ -1,0 +1,77 @@
+.ot-settings {
+  max-width: 1180px;
+}
+.ot-options {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+}
+.ot-options .work-order-panel {
+  gap: 8px;
+}
+.ot-options p,
+.ot-option small {
+  color: #475569;
+}
+.ot-option,
+.ot-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.ot-option {
+  min-height: 44px;
+  border-bottom: 1px solid var(--taller-line);
+}
+.ot-option span,
+.ot-add .field {
+  flex: 1;
+  min-width: 0;
+}
+.ot-option input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--taller-primary);
+}
+.ot-option .link-button {
+  color: #b91c1c;
+  min-height: 38px;
+  font-size: 13px;
+}
+.ot-add {
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.ot-add .field {
+  flex-basis: 150px;
+}
+.ot-save {
+  background: white;
+  padding: 14px;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  position: sticky;
+  bottom: 8px;
+  box-shadow: 0 3px 12px #0f172a0a;
+}
+.ot-save p {
+  font-size: 13px;
+}
+.ot-save .work-order-actions {
+  justify-content: space-between;
+}
+@media (max-width: 899px) {
+  .ot-save {
+    position: static;
+  }
+  .ot-save button {
+    font-size: 13px;
+  }
+}

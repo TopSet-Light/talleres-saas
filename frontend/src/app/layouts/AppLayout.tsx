@@ -242,7 +242,7 @@ function LayoutContent() {
   const authenticated = state.status === 'authenticated';
   const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
   const customers =
-    /^\/(agenda|configuracion\/horarios|clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
+    /^\/(agenda|configuracion\/(?:horarios|ordenes)|clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
       pathname,
     );
   const home =

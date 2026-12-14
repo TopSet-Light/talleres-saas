@@ -81,6 +81,7 @@ enum StockMovementType {
 
 // `name` es el nombre comercial; los demás datos comerciales están en WorkshopSettings.
 model Workshop {
+  orderSettings Json? @map("config_ordenes")
   schedule AppointmentSchedule?
   id          String              @id @default(uuid()) @db.Uuid
   name        String              @db.VarChar(160)
@@ -159,6 +160,7 @@ model Membership {
   loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
   voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
   stockMovements       StockMovement[]
+  inspections          WorkOrderInspection[]
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
   createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
   sentEstimates        Estimate[]              @relation("EstimateSentBy")
@@ -231,7 +233,23 @@ model Vehicle {
   @@map("vehiculo")
 }
 
+model WorkOrderInspection {
+  workshopId  String     @map("taller_id") @db.Uuid
+  workOrderId String     @map("orden_id") @db.Uuid
+  version     Int
+  authorId    String     @map("autor_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  checks      Json
+  notes       String     @db.VarChar(1000)
+  order       WorkOrder  @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  author      Membership @relation(fields: [workshopId, authorId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([workshopId, workOrderId, version])
+  @@map("control_vehiculo")
+}
+
 model WorkOrder {
+  inspections          WorkOrderInspection[]
   appointment          Appointment?
   id                   String                  @id @default(uuid()) @db.Uuid
   workshopId           String                  @map("taller_id") @db.Uuid

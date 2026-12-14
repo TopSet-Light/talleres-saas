@@ -13,7 +13,7 @@ export function WorkOrderMechanic({
   onSaved,
   onPending,
 }: Readonly<{
-  order: WorkOrderDetail;
+  order: Pick<WorkOrderDetail, 'id' | 'mechanic'>;
   onSaved: (order: WorkOrderDetail) => void;
   onPending: (pending: boolean) => void;
 }>) {

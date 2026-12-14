@@ -65,6 +65,15 @@ export function useBoardDrag(
     const current = gesture.current;
     if (!current) return;
     const edge = 80;
+    const board = current.handle.closest('.work-order-columns-board');
+    if (board && board.scrollWidth > board.clientWidth) {
+      const rect = board.getBoundingClientRect();
+      const delta =
+        current.x < rect.left + edge
+          ? current.x - rect.left - edge
+          : Math.max(0, current.x - rect.right + edge);
+      if (delta) board.scrollLeft += Math.round(delta / 5);
+    }
     const distance =
       current.y < edge
         ? current.y - edge

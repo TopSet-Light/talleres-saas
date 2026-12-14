@@ -1,3 +1,8 @@
+import {
+  settingsFrom,
+  inspectionLines,
+  type Inspection,
+} from '../work-orders/inspection';
 import { join } from 'node:path';
 import {
   Prisma,
@@ -52,6 +57,7 @@ type ReceiptPayment = Payment & {
     mileage: number;
     reportedIssue: string;
     diagnosis: string | null;
+    inspections?: Inspection[];
     fuelLevel: FuelLevel | null;
     damages: string | null;
     belongings: string | null;
@@ -61,7 +67,7 @@ type ReceiptPayment = Payment & {
       model: string | null;
       plate: string | null;
     };
-    workshop: { name: string };
+    workshop: { name: string; orderSettings?: Prisma.JsonValue };
     settlement: {
       number: string;
       total: Prisma.Decimal;
@@ -278,7 +284,7 @@ export function createPaymentReceipt(
   y += Math.max(...heights) + 16;
 
   ensureSpace(58);
-  text('Control general del vehículo', margin, y, 13, { width, font: 'Bold' });
+  text('Checklist de recepción', margin, y, 13, { width, font: 'Bold' });
   y += 20;
   const checks = [
     ['Nivel de combustible', order.fuelLevel && fuel[order.fuelLevel]],
@@ -299,7 +305,34 @@ export function createPaymentReceipt(
     });
   }
   y += 37;
-
+  if (
+    order.inspections?.length ||
+    settingsFrom(order.workshop.orderSettings).points.length
+  ) {
+    ensureSpace(48);
+    text('Control general del vehículo', margin, y, 13, {
+      width,
+      font: 'Bold',
+    });
+    y += 21;
+    const inspection = order.inspections?.[0];
+    const lines = inspectionLines(inspection).map(
+      ([name, value]) => name + ' · ' + value,
+    );
+    if (!inspection) lines.push('Sin revisar');
+    if (inspection?.notes) lines.push(inspection.notes);
+    for (const line of lines) {
+      const height =
+        doc
+          .font('Regular')
+          .fontSize(9)
+          .heightOfString(printable(line), { width }) + 5;
+      ensureSpace(height);
+      text(line, margin, y, 9, { width });
+      y += height;
+    }
+    y += 10;
+  }
   function repairHeading() {
     text('Detalle de la reparación', margin, y, 13, { width, font: 'Bold' });
     y += 23;

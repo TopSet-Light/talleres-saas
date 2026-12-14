@@ -11,8 +11,14 @@ import { WorkOrderMutationError } from './WorkOrderMutationError';
 
 type StatusOrder = Pick<
   WorkOrderCard,
-  'id' | 'number' | 'status' | 'statusVersion' | 'allowedTransitions'
->;
+  | 'inspectionSummary'
+  | 'id'
+  | 'number'
+  | 'status'
+  | 'statusVersion'
+  | 'allowedTransitions'
+> &
+  Pick<WorkOrderDetail, 'inspection' | 'inspectionPoints'>;
 
 const confirmationLabels = {
   change: 'Confirmar estado',
@@ -121,6 +127,21 @@ export function WorkOrderStatusActions({
       }}
     >
       <fieldset disabled={pending} className="work-order-main">
+        {(target === 'READY_FOR_DELIVERY' ||
+          (target === 'DELIVERED' && order.status !== 'READY_FOR_DELIVERY')) &&
+          (order.inspectionSummary?.reviewed ??
+            order.inspection?.checks.filter((c) => c.result !== 'pending')
+              .length ??
+            0) <
+            (order.inspectionSummary?.total ??
+              order.inspection?.checks.length ??
+              order.inspectionPoints?.length ??
+              8) && (
+            <p role="status">
+              Quedan puntos sin revisar en el control general. Podés finalizar
+              igualmente.
+            </p>
+          )}
         {cancelling && (
           <>
             <h3>Cancelar orden de trabajo</h3>

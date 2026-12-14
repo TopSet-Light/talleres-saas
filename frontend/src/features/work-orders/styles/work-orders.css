@@ -21,18 +21,64 @@
   overflow-wrap: anywhere;
 }
 
-.work-order-heading > p:not(.work-order-eyebrow) {
+.work-order-heading > p {
   margin: 6px 0 0;
   color: #475569;
   font-size: 13px;
   line-height: 1.5;
 }
 
-.work-order-heading .work-order-eyebrow {
-  margin: 0;
+.ot-heading-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ot-heading-title .ot-back {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  color: var(--taller-ink);
+  background: white;
+  gap: 8px;
+}
+.ot-heading-title .ot-back:hover {
+  color: var(--taller-primary);
+  border-color: currentColor;
+}
+.ot-heading-title .ot-back:focus-visible {
+  outline: 3px solid var(--taller-primary);
+  outline-offset: 2px;
+}
+@media (max-width: 899px) {
+  .ot-back span {
+    display: none;
+  }
+  .ot-heading-title h1 {
+    font-size: 22px;
+    min-width: 0;
+  }
+  .ot-heading-title + p {
+    margin-left: 56px;
+  }
+}
+@media (min-width: 900px) {
+  .ot-heading-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .ot-heading-title .ot-back {
+    width: auto;
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+  .ot-heading-title h1 {
+    margin-top: 0;
+  }
 }
 
-.work-order-heading .work-order-eyebrow,
 .work-order-desktop {
   display: none;
 }
@@ -230,7 +276,6 @@ fieldset.work-order-main {
   margin-bottom: 20px;
 }
 
-.work-order-detail-tools > a,
 .work-order-heading-action {
   justify-self: start;
   width: fit-content;
@@ -574,9 +619,7 @@ fieldset.work-order-main {
   }
   .work-order-heading h1 {
     font-size: 34px;
-    margin-top: 5px;
   }
-  .work-order-heading .work-order-eyebrow,
   .work-order-desktop {
     display: block;
   }
@@ -613,13 +656,6 @@ fieldset.work-order-main {
     background: var(--taller-primary);
     border-color: var(--taller-primary);
     color: white;
-  }
-  .work-order-columns-board {
-    grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
-    align-items: start;
-  }
-  .work-order-columns-board.work-order-columns-closed {
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   }
   .work-order-columns-board .work-order-column {
     min-height: 80px;

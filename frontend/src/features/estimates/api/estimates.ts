@@ -150,10 +150,10 @@ export function convertEstimate(id: string, body: WorkOrderIntake) {
   });
 }
 
-export function createEstimateFromOrder(workOrderId: string) {
+export function createEstimateFromOrder(workOrderId: string, notes?: string) {
   return request<Estimate>(base + '/from-work-order', {
     method: 'POST',
-    body: { workOrderId },
+    body: { workOrderId, notes },
   });
 }
 

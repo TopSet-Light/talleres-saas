@@ -1,6 +1,11 @@
+import { optionalStatuses } from './status';
+import { outcomes } from './inspection';
 import { Type, Transform } from 'class-transformer';
 import {
   IsArray,
+  ArrayMinSize,
+  ArrayMaxSize,
+  ArrayUnique,
   IsDefined,
   IsIn,
   IsInt,
@@ -99,6 +104,37 @@ const optionalText = ({ value }: { value: unknown }) => {
 
 /** Tablero (OT-07). Sin `status` devuelve las órdenes activas (sin Entregado ni Cancelado). */
 export class ListWorkOrdersQuery {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsString()
+  @MaxLength(100)
+  @NotContains('\u0000')
+  q?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000000)
+  page?: number;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  delivery?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsIn(['yes']) overdue?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsIn([
+    'recent',
+    'number',
+    'plate',
+    'customer',
+    'mechanic',
+    'status',
+    'received',
+    'delivery',
+  ])
+  sort?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsIn(['asc', 'desc']) direction?:
+    'asc' | 'desc';
+
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string'
       ? value
@@ -304,4 +340,36 @@ export class UpdateReceptionDto {
   @NotContains('\u0000', { message: 'El texto contiene un carácter inválido.' })
   @MaxLength(1000, { message: 'Admite hasta 1000 caracteres.' })
   belongings!: string | null;
+}
+
+class InspectionItemDto {
+  @IsString() @MaxLength(80) key!: string;
+  @IsIn(Object.keys(outcomes)) result!: keyof typeof outcomes;
+  @IsString() @NotContains('\u0000') @MaxLength(300) note!: string;
+}
+export class InspectionDto {
+  @IsInt() @Min(0) version!: number;
+  @IsString() @NotContains('\u0000') @MaxLength(1000) notes!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(60)
+  @ArrayUnique((item: InspectionItemDto) => item?.key)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => InspectionItemDto)
+  checks!: InspectionItemDto[];
+}
+
+export class OrderSettingsDto {
+  @IsInt() @Min(0) version!: number;
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(optionalStatuses, { each: true })
+  disabled!: Status[];
+  @IsArray()
+  @ArrayMaxSize(60)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  @Matches(/^[^\p{Cc}]+$/u, { each: true })
+  labels!: string[];
 }
