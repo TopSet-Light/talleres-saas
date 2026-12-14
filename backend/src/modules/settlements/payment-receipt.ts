@@ -11,7 +11,7 @@ import {
   type PaymentType,
 } from '@prisma/client';
 import PDFDocument from 'pdfkit';
-import { printable } from '../../common/pdf-text';
+import { formatTaxId, printable } from '../../common/pdf-text';
 import { formatArs, formatQuantity } from '../estimates/estimate-money';
 
 const zone = 'America/Argentina/Buenos_Aires';
@@ -81,6 +81,19 @@ type ReceiptPayment = Payment & {
   };
 };
 
+/** Datos comerciales del taller (CFG-01 a CFG-03), los mismos que usan OT y presupuestos. */
+export type ReceiptWorkshop = {
+  name: string;
+  taxId: string | null;
+  address: string | null;
+  locality: string | null;
+  phone: string | null;
+  email: string | null;
+  footer: string | null;
+  /** PNG listo para PDFKit; null si el taller no tiene logo o no se pudo leer. */
+  logo: Buffer | null;
+};
+
 type ReceiptAdjustment = {
   type: 'REFUND' | 'CORRECTION';
   amount: Prisma.Decimal;
@@ -88,6 +101,7 @@ type ReceiptAdjustment = {
 };
 
 export function createPaymentReceipt(
+  workshop: ReceiptWorkshop,
   payment: ReceiptPayment,
   payments: readonly Payment[],
   adjustments: readonly ReceiptAdjustment[],
@@ -164,16 +178,40 @@ export function createPaymentReceipt(
     doc.rect(margin, top, width, thickness).fill(color);
   }
 
+  const contact = [
+    workshop.taxId && `CUIT ${formatTaxId(workshop.taxId)}`,
+    [workshop.address, workshop.locality].filter(Boolean).join(', '),
+    [workshop.phone, workshop.email].filter(Boolean).join(' · '),
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   function header(continued = false) {
-    box(margin, 36, 28, 28, ink, 5);
-    text(
-      Array.from(order.workshop.name.trim())[0]?.toUpperCase() ?? 'T',
-      margin,
-      42,
-      14,
-      { width: 28, align: 'center', font: 'Bold', color: '#ffffff' },
-    );
-    text(order.workshop.name, 72, 36, 13, {
+    // El monograma con la inicial reemplaza al logo cuando el taller no tiene uno legible.
+    let hasLogo = false;
+    if (workshop.logo) {
+      try {
+        doc.image(workshop.logo, margin, 36, {
+          fit: [28, 28],
+          align: 'center',
+          valign: 'center',
+        });
+        hasLogo = true;
+      } catch {
+        // Un logo ilegible no impide emitir el comprobante.
+      }
+    }
+    if (!hasLogo) {
+      box(margin, 36, 28, 28, ink, 5);
+      text(
+        Array.from(workshop.name.trim())[0]?.toUpperCase() ?? 'T',
+        margin,
+        42,
+        14,
+        { width: 28, align: 'center', font: 'Bold', color: '#ffffff' },
+      );
+    }
+    text(workshop.name, 72, 36, 13, {
       width: 285,
       height: 17,
       ellipsis: true,
@@ -185,6 +223,11 @@ export function createPaymentReceipt(
       font: 'Bold',
       characterSpacing: 0.45,
     });
+    let identityBottom = 64;
+    if (contact) {
+      text(contact, 72, 67, 8, { width: 285, color: muted });
+      identityBottom = doc.y;
+    }
     text(`COMPROBANTE · ${designation}`, margin, 35, 9, {
       width,
       align: 'right',
@@ -193,19 +236,21 @@ export function createPaymentReceipt(
       characterSpacing: 0.45,
     });
     text(folio, margin, 50, 13, { width, align: 'right', font: 'Bold' });
-    divider(78, brand, 2);
-    text('Liquidación y cobro', margin, 92, continued ? 19 : 28, {
+    // Sin datos de contacto la línea queda en 78, como antes de CFG-03.
+    const rule = Math.max(78, identityBottom + 12);
+    divider(rule, brand, 2);
+    text('Liquidación y cobro', margin, rule + 14, continued ? 19 : 28, {
       width,
       font: 'Bold',
     });
     text(
       `Orden ${order.number}   ·   Emitido el ${day.format(payment.createdAt)}   ·   Moneda ARS`,
       margin,
-      continued ? 119 : 130,
+      rule + (continued ? 41 : 52),
       10,
       { width, color: muted },
     );
-    y = continued ? 144 : 158;
+    y = rule + (continued ? 66 : 80);
   }
 
   function ensureSpace(height: number) {
@@ -498,6 +543,18 @@ export function createPaymentReceipt(
     8,
     { width, color: muted },
   );
+  y += 24;
+  // CFG-03: el texto para documentos del taller, igual que en OT y presupuestos.
+  if (workshop.footer) {
+    const height = doc
+      .font('Regular')
+      .fontSize(9)
+      .heightOfString(printable(workshop.footer), { width });
+    ensureSpace(height + 12);
+    y += 12;
+    text(workshop.footer, margin, y, 9, { width, color: muted });
+    y += height;
+  }
 
   const pages = doc.bufferedPageRange();
   for (let page = pages.start; page < pages.start + pages.count; page += 1) {
