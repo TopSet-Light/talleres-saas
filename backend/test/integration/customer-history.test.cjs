@@ -38,7 +38,7 @@ test('TS-28 · Historial, archivo y duplicados con dos talleres', async (t) => {
   });
 
   await t.test(
-    'CLI-05 y CLI-06: archivo idempotente, relaciones intactas y módulos indisponibles',
+    'CLI-05 and CLI-06: archiving preserves relations and empty history',
     async () => {
       const created = await a.post('/customers', {
         phone: '0000-0028',
@@ -62,7 +62,7 @@ test('TS-28 · Historial, archivo y duplicados con dos talleres', async (t) => {
         customerId: created.body.id,
         workOrders: { status: 'available', items: [] },
         estimates: { status: 'available', items: [] },
-        payments: { status: 'unavailable' },
+        payments: { status: 'available', items: [] },
       };
       const before = await a.get(`${route}/history`);
       assert.equal(before.status, 200);
@@ -86,10 +86,10 @@ test('TS-28 · Historial, archivo y duplicados con dos talleres', async (t) => {
         assert.deepEqual(response.body, archived);
       }
       assert.deepEqual((await a.get(route)).body, archived);
-      // El Mecánico no consulta presupuestos: la categoría figura como restringida.
       assert.deepEqual((await mechanic.get(`${route}/history`)).body, {
         ...history,
         estimates: { status: 'restricted' },
+        payments: { status: 'restricted' },
       });
       assert.deepEqual(
         (await mechanic.get(`${route}/vehicles`)).body,
@@ -117,6 +117,83 @@ test('TS-28 · Historial, archivo y duplicados con dos talleres', async (t) => {
       }
       assert.equal((await b.get(`${route}/history`)).status, 404);
       assert.equal((await b.get(routeB)).body.active, true);
+    },
+  );
+
+  await t.test(
+    'CLI-05: payment history follows the work order customer and billing permissions',
+    async () => {
+      const customer = await a.post('/customers', { phone: '0000-4950' });
+      const nextOwner = await a.post('/customers', { phone: '0000-4951' });
+      const vehicle = await a.post('/vehicles', {
+        customerId: customer.body.id,
+      });
+      assert.equal(vehicle.status, 201);
+      const order = await a.post('/work-orders', {
+        customerId: customer.body.id,
+        vehicleId: vehicle.body.id,
+        mileage: 1000,
+        reportedIssue: 'Ingreso ficticio',
+      });
+      assert.equal(order.status, 201);
+      const paymentsPath = `/work-orders/${order.body.id}/payments`;
+      const historyPath = `/customers/${customer.body.id}/history`;
+      const billing = await reception.post(paymentsPath, {
+        operationId: randomUUID(),
+        amount: '100.50',
+        method: 'CASH',
+      });
+      assert.equal(billing.status, 201);
+      const [payment] = billing.body.payments;
+      const refund = await a.post(`${paymentsPath}/${payment.id}/adjustments`, {
+        operationId: randomUUID(),
+        amount: '20.25',
+        type: 'REFUND',
+        reason: 'Devolución parcial',
+      });
+      assert.equal(refund.status, 201);
+      const [adjustment] = refund.body.adjustments;
+      const ownership = await a.put(`/vehicles/${vehicle.body.id}/ownership`, {
+        customerId: nextOwner.body.id,
+      });
+      assert.equal(ownership.status, 200);
+
+      const common = { workOrderId: order.body.id, number: order.body.number };
+      for (const browser of [a, reception]) {
+        const history = await browser.get(historyPath);
+        assert.equal(history.status, 200);
+        assert.deepEqual(history.body.payments, {
+          status: 'available',
+          items: [
+            {
+              ...common,
+              id: adjustment.id,
+              status: 'REFUND',
+              date: adjustment.createdAt,
+              amount: '-20.25',
+              description: 'Devolución parcial',
+            },
+            {
+              ...common,
+              id: payment.id,
+              status: 'ADVANCE',
+              date: payment.createdAt,
+              amount: '100.50',
+            },
+          ],
+        });
+      }
+      assert.deepEqual((await mechanic.get(historyPath)).body.payments, {
+        status: 'restricted',
+      });
+      assert.equal((await b.get(historyPath)).status, 404);
+      assert.deepEqual(
+        (await a.get(`/customers/${nextOwner.body.id}/history`)).body.payments,
+        {
+          status: 'available',
+          items: [],
+        },
+      );
     },
   );
 

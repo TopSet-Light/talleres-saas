@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
 import { estimateStatuses } from '../../estimates/lib/format';
 import { statusLabels } from '../../work-orders/lib/status';
+import { orderPath } from '../../work-orders/api/work-orders';
 import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
 import { getCustomerHistory, type HistoryOperation } from '../api/customers';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -11,7 +12,7 @@ type Category = {
   label: string;
   itemLabel: string;
   /** Ruta de la ficha de cada operación, cuando el módulo la tiene. */
-  path?: (id: string) => string;
+  path?: (operation: HistoryOperation) => string | undefined;
   statuses?: Readonly<Record<string, string>>;
 };
 
@@ -20,17 +21,30 @@ const categories: readonly Category[] = [
     key: 'workOrders',
     label: 'Órdenes de trabajo',
     itemLabel: 'Orden de trabajo',
-    path: (id) => `/ordenes/${encodeURIComponent(id)}`,
+    path: ({ id }) => (id ? orderPath(id) : undefined),
     statuses: statusLabels,
   },
   {
     key: 'estimates',
     label: 'Presupuestos',
     itemLabel: 'Presupuesto',
-    path: (id) => `/presupuestos/${encodeURIComponent(id)}`,
+    path: ({ id }) =>
+      id ? `/presupuestos/${encodeURIComponent(id)}` : undefined,
     statuses: estimateStatuses,
   },
-  { key: 'payments', label: 'Pagos', itemLabel: 'Pago' },
+  {
+    key: 'payments',
+    label: 'Pagos',
+    itemLabel: 'Pago',
+    path: ({ workOrderId }) =>
+      workOrderId ? orderPath(workOrderId) : undefined,
+    statuses: {
+      ADVANCE: 'Anticipo',
+      PAYMENT: 'Cobro',
+      REFUND: 'Devolución',
+      CORRECTION: 'Corrección',
+    },
+  },
 ];
 
 const dateFormat = new Intl.DateTimeFormat('es-AR', {
@@ -67,9 +81,10 @@ function HistoryRow({
     [number, title].filter(Boolean).join(' · ') ||
     [itemLabel, id].filter(Boolean).join(' · ');
   const statusLabel = (status && statuses?.[status]) ?? status;
+  const href = path?.(operation);
   return (
     <li>
-      <strong>{id && path ? <Link to={path(id)}>{name}</Link> : name}</strong>
+      <strong>{href ? <Link to={href}>{name}</Link> : name}</strong>
       {description && <p>{description}</p>}
       {(validDate || status || Number.isFinite(amountValue)) && (
         <p>
