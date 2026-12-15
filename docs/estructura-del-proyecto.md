@@ -105,6 +105,7 @@ TS-36 suma al mismo módulo del backend:
 
 - `status.ts`: mapa de estados y transiciones por rol.
 - `work-order-view.ts`: ficha de la OT y alcance del Mecánico.
+- `work-order-edit.ts` aplica las restricciones de edición de TS-70, sincroniza kilometrajes y registra las correcciones en `edicion_orden`. El editor compartido `components/OrderEditor.tsx` se abre desde tablero, lista y ficha.
 - `work-order-management.service.ts`: tablero, diagnóstico, mecánico, estados e ítems.
 
 También agrega las tablas `historial_estado_ot` e `item_ot`. Las decisiones están en `docs/decisiones/0003-gestion-operativa-ot.md`.

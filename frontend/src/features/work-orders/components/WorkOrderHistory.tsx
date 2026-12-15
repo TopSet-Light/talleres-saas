@@ -1,9 +1,34 @@
 import { useQuery } from '../../../shared/api/useQuery';
-import { formatDateTime } from '../../../shared/lib/format';
+import {
+  formatDateTime,
+  formatArgentinaDateTime,
+} from '../../../shared/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
-import { getWorkOrderHistory } from '../api/work-orders';
+import { getWorkOrderHistory, type OrderEdit } from '../api/work-orders';
 import { statusLabels } from '../lib/status';
 
+const labels: Record<keyof OrderEdit, string> = {
+  customerId: 'Cliente',
+  vehicleId: 'Vehículo',
+  mileage: 'Kilometraje',
+  receivedAt: 'Ingreso',
+  estimatedDeliveryAt: 'Entrega estimada',
+  reportedIssue: 'Problema informado',
+  mechanicId: 'Mecánico',
+};
+function display(
+  field: keyof OrderEdit,
+  value: string | number | null,
+  label: string | null,
+) {
+  if (label) return label;
+  if (value === null) return 'Sin informar';
+  if (field === 'receivedAt' || field === 'estimatedDeliveryAt')
+    return formatArgentinaDateTime(String(value));
+  return typeof value === 'number'
+    ? value.toLocaleString('es-AR') + ' km'
+    : value;
+}
 export function WorkOrderHistory({ id }: Readonly<{ id: string }>) {
   const { result, retry } = useQuery(getWorkOrderHistory, id);
   return (
@@ -24,10 +49,14 @@ export function WorkOrderHistory({ id }: Readonly<{ id: string }>) {
           <ol className="work-order-records">
             {result.data.map((event) => (
               <li key={event.id}>
-                <strong>
-                  {event.fromStatus && `${statusLabels[event.fromStatus]} → `}
-                  {statusLabels[event.toStatus]}
-                </strong>
+                {'changes' in event ? (
+                  <strong>Orden editada</strong>
+                ) : (
+                  <strong>
+                    {event.fromStatus && `${statusLabels[event.fromStatus]} → `}
+                    {statusLabels[event.toStatus]}
+                  </strong>
+                )}
                 <p>
                   <time dateTime={event.createdAt}>
                     {formatDateTime(event.createdAt)}
@@ -35,7 +64,22 @@ export function WorkOrderHistory({ id }: Readonly<{ id: string }>) {
                   {' · '}
                   {event.user?.name ?? 'Usuario no disponible'}
                 </p>
-                {event.note && <p>{event.note}</p>}
+                {'changes' in event ? (
+                  <>
+                    <p>{event.reason}</p>
+                    <ul>
+                      {event.changes.map((c) => (
+                        <li key={c.field}>
+                          <strong>{labels[c.field]}</strong> ·{' '}
+                          {display(c.field, c.before, c.beforeLabel)} →{' '}
+                          {display(c.field, c.after, c.afterLabel)}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  event.note && <p>{event.note}</p>
+                )}
               </li>
             ))}
           </ol>

@@ -4,21 +4,13 @@ import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
-import {
-  getCustomer,
-  listCustomers,
-  type CustomerSummary,
-} from '../../customers/api/customers';
+import { getCustomer, listCustomers } from '../../customers/api/customers';
 import {
   CustomerNameField,
   CustomerPhoneField,
 } from '../../customers/components/CustomerContactFields';
 import { customerName } from '../../customers/lib/format';
-import {
-  getVehicle,
-  listVehicles,
-  type Vehicle,
-} from '../../vehicles/api/vehicles';
+import { getVehicle, type Vehicle } from '../../vehicles/api/vehicles';
 import {
   VehiclePlateField,
   VehicleVinField,
@@ -42,20 +34,13 @@ import {
 } from '../components/WorkOrderHeader';
 import '../styles/work-orders.css';
 
-type IntakeCustomer = Pick<CustomerSummary, 'id' | 'name' | 'phone'> &
-  Partial<Pick<CustomerSummary, 'active'>>;
-type IntakeVehicle = Pick<Vehicle, 'id' | 'plate' | 'brand' | 'model'> &
-  Partial<Pick<Vehicle, 'vin' | 'mileage'>>;
-
-const customerLabel = (customer: IntakeCustomer) =>
-  `${customerName(customer)} · ${customer.phone}${customer.active === false ? ' · Archivado' : ''}`;
-const vehicleLabel = (vehicle: IntakeVehicle) =>
-  `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`;
-
-async function listActiveVehicles(query: string) {
-  return (await listVehicles(query)).filter(({ active }) => active);
-}
-
+import {
+  customerLabel,
+  vehicleLabel,
+  listActiveVehicles,
+  type IntakeCustomer,
+  type IntakeVehicle,
+} from '../lib/intake';
 function localDateTime() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);

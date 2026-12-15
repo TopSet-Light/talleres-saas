@@ -27,6 +27,9 @@ import { CreateCustomerDto } from '../customers/dto';
 import { StockReason } from '../inventory/dto';
 import { MAX_MILEAGE, VehicleIntakeDetailsDto } from '../vehicles/dto';
 
+const DATE_TIME =
+  /^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+
 export class CreateWorkOrderDto {
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsUUID(undefined, { message: 'Elegí un cliente válido.' })
@@ -53,10 +56,9 @@ export class CreateWorkOrderDto {
     { strict: true, strictSeparator: true },
     { message: 'Ingresá una fecha de ingreso válida.' },
   )
-  @Matches(
-    /^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/,
-    { message: 'Ingresá fecha y hora de ingreso con zona horaria.' },
-  )
+  @Matches(DATE_TIME, {
+    message: 'Ingresá fecha y hora de ingreso con zona horaria.',
+  })
   receivedAt?: string;
 
   @IsInt({ message: 'Ingresá el kilometraje como un número entero.' })
@@ -195,7 +197,13 @@ export class UpdateDiagnosisDto {
 }
 
 /** Asignación de mecánico; null la quita. */
-export class AssignMechanicDto {
+class VersionedOrderAction {
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt()
+  @Min(0)
+  editVersion?: number;
+}
+export class AssignMechanicDto extends VersionedOrderAction {
   @IsDefined({ message: 'Elegí un mecánico o null para quitarlo.' })
   @ValidateIf((_, value: unknown) => value !== null)
   @IsUUID(undefined, { message: 'Elegí un mecánico válido.' })
@@ -294,8 +302,6 @@ export class VoidWorkOrderItemDto {
   reason!: string;
 }
 
-const DATE_TIME =
-  /^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 export const FUEL_LEVELS = [
   'EMPTY',
   'QUARTER',
@@ -308,7 +314,7 @@ export const FUEL_LEVELS = [
  * OT-09 y OT-11 · Datos de recepción. Reemplazo completo: los cuatro campos son obligatorios
  * en el cuerpo y `null` deja el dato vacío.
  */
-export class UpdateReceptionDto {
+export class UpdateReceptionDto extends VersionedOrderAction {
   @IsDefined({ message: 'Ingresá la entrega estimada o null.' })
   @ValidateIf((_, value: unknown) => value !== null)
   @IsISO8601(
@@ -372,4 +378,58 @@ export class OrderSettingsDto {
   @MaxLength(100, { each: true })
   @Matches(/^[^\p{Cc}]+$/u, { each: true })
   labels!: string[];
+}
+
+export class EditWorkOrderDto {
+  @IsInt()
+  @Min(0)
+  version!: number;
+
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString()
+  @IsNotEmpty({ message: 'Indicá el motivo de la modificación.' })
+  @NotContains('\u0000')
+  @MaxLength(500)
+  reason!: string;
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsUUID(undefined, { message: 'Elegí un cliente válido.' })
+  customerId?: string;
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsUUID(undefined, { message: 'Elegí un vehículo válido.' })
+  vehicleId?: string;
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsISO8601(
+    { strict: true, strictSeparator: true },
+    { message: 'Ingresá una fecha de ingreso válida.' },
+  )
+  @Matches(DATE_TIME, {
+    message: 'Ingresá fecha y hora de ingreso con zona horaria.',
+  })
+  receivedAt?: string;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @IsInt({ message: 'Ingresá el kilometraje como un número entero.' })
+  @Min(0, { message: 'El kilometraje debe ser mayor o igual a cero.' })
+  @Max(MAX_MILEAGE, { message: 'El kilometraje supera el máximo permitido.' })
+  mileage?: number;
+
+  @ValidateIf((_, v) => v !== undefined)
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString({ message: 'Ingresá el problema informado por el cliente.' })
+  @IsNotEmpty({ message: 'Ingresá el problema informado por el cliente.' })
+  @NotContains('\u0000', {
+    message: 'El problema contiene un carácter inválido.',
+  })
+  @MaxLength(2000, { message: 'El problema admite hasta 2000 caracteres.' })
+  reportedIssue?: string;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsUUID()
+  mechanicId?: string | null;
+
+  @ValidateIf((_, v) => v !== undefined && v !== null)
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(DATE_TIME)
+  estimatedDeliveryAt?: string | null;
 }

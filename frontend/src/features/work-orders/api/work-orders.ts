@@ -123,6 +123,8 @@ export function saveInspection(
 }
 export type WorkOrderDetail = WorkOrder &
   WorkOrderReception & {
+    editVersion?: number;
+    identityLock?: string | null;
     inspectionPoints?: { key: string; label: string }[];
     inspection?: Inspection | null;
     diagnosis: string | null;
@@ -147,6 +149,7 @@ export type WorkOrderCard = Pick<
   | 'number'
   | 'status'
   | 'statusVersion'
+  | 'editVersion'
   | 'statusChangedAt'
   | 'receivedAt'
   | 'reportedIssue'
@@ -159,6 +162,32 @@ export type WorkOrderCard = Pick<
   customer: Pick<Customer, 'id' | 'name' | 'phone'>;
 };
 
+export type OrderEdit = Pick<
+  WorkOrder,
+  'customerId' | 'vehicleId' | 'mileage' | 'reportedIssue' | 'receivedAt'
+> & {
+  estimatedDeliveryAt: string | null;
+  mechanicId: string | null;
+};
+export function editWorkOrder(
+  id: string,
+  body: Partial<OrderEdit> & { version: number; reason: string },
+) {
+  return request<WorkOrderDetail>(resource(id), { method: 'PATCH', body });
+}
+type EditEvent = {
+  id: string;
+  createdAt: string;
+  user: Person | null;
+  reason: string;
+  changes: {
+    field: keyof OrderEdit;
+    before: string | number | null;
+    after: string | number | null;
+    beforeLabel: string | null;
+    afterLabel: string | null;
+  }[];
+};
 type StateChange = {
   id: string;
   fromStatus: WorkOrderStatus | null;
@@ -252,12 +281,23 @@ export async function listWorkOrders(query: string) {
   return { ...data, updatedAt: new Date() };
 }
 
-export const listMechanics = () => request<Person[]>('/work-orders/mechanics');
+export async function listMechanics() {
+  const people = await request<(Person & { role: 'MECHANIC' | 'OWNER' })[]>(
+    '/work-orders/mechanics',
+  );
+  return people.map(({ id, name, role }) => ({
+    id,
+    name: role === 'OWNER' ? name + ' · Dueño/Administrador' : name,
+  }));
+}
 
 export const getWorkOrderHistory = (id: string) =>
-  request<StateChange[]>(`${resource(id)}/history`);
+  request<(StateChange | EditEvent)[]>(`${resource(id)}/history`);
 
-export function saveWorkOrderReception(id: string, body: WorkOrderReception) {
+export function saveWorkOrderReception(
+  id: string,
+  body: WorkOrderReception & { editVersion?: number },
+) {
   return request<WorkOrderDetail>(`${resource(id)}/reception`, {
     method: 'PUT',
     body,
@@ -275,9 +315,6 @@ export function addWorkOrderPhoto(id: string, photo: File) {
 
 export const workOrderPhotoUrl = (id: string, photoId: string) =>
   `/api${resource(id)}/photos/${encodeURIComponent(photoId)}`;
-
-export const getWorkOrderPdf = (id: string) =>
-  requestPdf(`${resource(id)}/pdf`);
 
 export const getWorkOrderPaymentReceipt = (id: string, paymentId: string) =>
   requestPdf(
@@ -305,10 +342,14 @@ export function saveDiagnosis(
   });
 }
 
-export function assignMechanic(id: string, mechanicId: string | null) {
+export function assignMechanic(
+  id: string,
+  mechanicId: string | null,
+  editVersion?: number,
+) {
   return request<WorkOrderDetail>(`${resource(id)}/mechanic`, {
     method: 'PUT',
-    body: { mechanicId },
+    body: { mechanicId, editVersion },
   });
 }
 

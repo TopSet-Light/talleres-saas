@@ -160,6 +160,7 @@ model Membership {
   loadedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemLoadedBy")
   voidedWorkOrderItems WorkOrderItem[]         @relation("WorkOrderItemVoidedBy")
   stockMovements       StockMovement[]
+  orderEdits WorkOrderEdit[]
   inspections          WorkOrderInspection[]
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
   createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
@@ -206,6 +207,8 @@ model Customer {
 }
 
 model Vehicle {
+  manualMileage Int? @map("kilometraje_manual")
+  manualMileageAt DateTime? @map("kilometraje_manual_at") @db.Timestamptz(3)
   appointments Appointment[]
   id               String             @id @default(uuid()) @db.Uuid
   workshopId       String             @map("taller_id") @db.Uuid
@@ -248,7 +251,24 @@ model WorkOrderInspection {
   @@map("control_vehiculo")
 }
 
+model WorkOrderEdit {
+  workshopId String @map("taller_id") @db.Uuid
+  workOrderId String @map("orden_id") @db.Uuid
+  version Int
+  authorId String @map("autor_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  reason String @map("motivo") @db.VarChar(500)
+  changes Json @map("cambios")
+  order WorkOrder @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  author Membership @relation(fields: [workshopId, authorId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([workshopId, workOrderId, version])
+  @@map("edicion_orden")
+}
+
 model WorkOrder {
+  edits WorkOrderEdit[]
+  editVersion Int @default(0) @map("version_edicion")
   inspections          WorkOrderInspection[]
   appointment          Appointment?
   id                   String                  @id @default(uuid()) @db.Uuid

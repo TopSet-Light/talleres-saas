@@ -534,7 +534,7 @@ Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCW
 
 Antes de usar la nueva ficha, aplicá las migraciones `202612140001_vehicle_inspection` y `202612140002_order_settings` con el [procedimiento de migraciones](#migraciones-y-datos-de-prueba). Las órdenes existentes empiezan sin revisiones registradas.
 
-En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tablero apila los estados uno debajo del otro. En escritorio, los estados visibles se reparten el ancho de cada fila. Si queda uno solo ocupa todo el ancho. El desplazamiento horizontal aparece cuando las tarjetas ya no caben con su ancho mínimo. En ambas vistas podés plegar el historial de entregadas y canceladas. La lista muestra el cliente, la patente y la entrega prevista. En móvil cada fila se presenta como una tarjeta. Seleccioná una orden o abrí **Más acciones** para consultar el PDF, contactar por WhatsApp o gestionar la asignación y el estado según tus permisos.
+En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tablero apila los estados uno debajo del otro. En escritorio, los estados visibles se reparten el ancho de cada fila. Si queda uno solo ocupa todo el ancho. El desplazamiento horizontal aparece cuando las tarjetas ya no caben con su ancho mínimo. En ambas vistas podés plegar el historial de entregadas y canceladas. La lista muestra el cliente, la patente y la entrega prevista. En móvil cada fila se presenta como una tarjeta. Seleccioná una orden o abrí **Más acciones** para consultar los documentos PDF, contactar por WhatsApp o gestionar la asignación y el estado según tus permisos.
 
 El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en Tablero como en Lista. Si se desactiva el estado de un filtro guardado, la vista vuelve a Todas. Los indicadores muestran todas las órdenes activas visibles para tu usuario. Al elegir uno se reemplazan los filtros actuales. Una orden activa está atrasada cuando venció su entrega estimada. Los contadores por columna incluyen todas las páginas del resultado filtrado. El tablero y la lista muestran 30 órdenes por página. La vista, la búsqueda, el orden y los filtros se conservan en la URL. **Quitar filtros** también limpia la búsqueda. Podés actualizar manualmente con el botón ↻.
 
@@ -552,9 +552,21 @@ Para mover una tarjeta, arrastrá su control de agarre hasta una columna resalta
 
 Referencias de Figma para el [tablero de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-2) y las [órdenes en móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-92).
 
-Desde la ficha podés guardar el diagnóstico y las observaciones, consultar el historial de estados y agregar servicios o repuestos con descripción, código opcional y cantidad. Dueño/Administrador y Recepción pueden asignar mecánicos activos. La API de la OT admite también el consumo con un producto del catálogo.
+Desde la ficha podés guardar el diagnóstico y las observaciones, consultar el historial de estados y agregar servicios o repuestos con descripción, código opcional y cantidad. Dueño/Administrador y Recepción pueden asignar como responsable a un Mecánico o Dueño/Administrador activo del taller. El dueño también puede asignarse a sí mismo. La API de la OT admite también el consumo con un producto del catálogo.
 
 **Finalizar orden** mueve la orden a **Listo para entregar**. Dueño/Administrador y Recepción pueden usar **Registrar entrega** para moverla a **Entregado**. Si se rechaza una transición, la pantalla conserva el estado que estaba mostrando e informa el motivo. Cuando otra persona cambió el estado, usá **Recargar estado** para consultar la versión actual.
+
+### Editar una orden (TS-70)
+
+Dueño/Administrador y Recepción pueden abrir **Editar orden** desde **Más acciones** en Tablero o Lista y desde el lápiz de la ficha. En móvil ocupa toda la pantalla. Para guardar, cambiá algún dato e indicá el motivo. Si falla, el formulario conserva lo escrito. Si otra persona actualizó la OT, copiá los cambios que quieras conservar y volvé a abrir el editor.
+
+- En **Ingresado** podés cambiar el cliente y el vehículo por fichas activas del mismo taller que coincidan en titularidad. El vínculo queda bloqueado si hay turno, presupuesto, liquidación, cobros, servicios o repuestos, fotos, controles o diagnóstico.
+- Desde **Ingresado** hasta **En pruebas** podés corregir kilometraje, fecha y hora de ingreso, entrega estimada, mecánico y problema informado.
+- En **Listo para entregar** solo se pueden corregir la entrega estimada y el mecánico. En **Entregado** y **Cancelado** se bloquea la edición.
+
+**Historial** muestra a Dueño y Recepción las correcciones con autor, fecha, motivo y valores anteriores y nuevos. Se conservan el número, creador y fecha de creación. Cada PDF nuevo de la OT usa los datos vigentes. Los comprobantes y operaciones comerciales conservan sus datos.
+
+Aplicá la migración `202612140003_work_order_edits` antes de iniciar la API actualizada. Al corregir una lectura, la fecha de ingreso o el vehículo, se toma la última visita por fecha y correlativo de cada vehículo afectado y se protegen las lecturas manuales posteriores. La migración conserva la lectura de ficha si difiere del último ingreso registrado. Cuando el sistema anterior no guardó una lectura previa a la primera OT, reasignar esa única OT deja el vehículo anterior sin kilometraje informado.
 
 ## API de órdenes de trabajo
 
@@ -577,6 +589,12 @@ La respuesta incluye `id`, `number`, `status`, `customerId`, `vehicleId`, `creat
 
 Aplicá la migración `202612080001_work_orders` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba) antes de usar las rutas.
 
+### Corrección de ingreso (TS-70)
+
+`PATCH /api/work-orders/:id` requiere `workOrders.open`, `version` (el `editVersion` de la ficha), `reason` de 1 a 500 caracteres y al menos un cambio efectivo. Admite `customerId`, `vehicleId`, `receivedAt`, `mileage`, `reportedIssue`, `estimatedDeliveryAt` y `mechanicId`. Usá fechas ISO con zona horaria y `null` para quitar la entrega o el mecánico. Devuelve la ficha actualizada. El campo `identityLock` explica el bloqueo del cliente y vehículo, o vale `null` si están habilitados. Las acciones individuales de recepción y asignación también aceptan `editVersion`.
+
+El servidor responde 400 por datos inválidos, 403 por falta de permiso, 404 por OT ajena o inexistente y 409 por versión desactualizada, estado o vínculos incompatibles. En `GET /api/work-orders/:id/history`, los eventos de edición incluyen `reason` y `changes` con `field`, `before`, `after` y las etiquetas de las fichas vinculadas.
+
 ### Gestión operativa (TS-36)
 
 TS-36 cubre OT-04 a OT-08, OT-12, OT-13 y HIS-03, solo en el backend. Las reglas y su justificación están en [0003 · Gestión operativa de la OT](docs/decisiones/0003-gestion-operativa-ot.md).
@@ -591,11 +609,11 @@ Resumen de reglas:
 | Método y ruta                                  | Permiso               | Resultado                                                             |
 | ---------------------------------------------- | --------------------- | --------------------------------------------------------------------- |
 | `GET /api/work-orders`                         | `workOrders.read`     | 200 con `{ items, truncated }` para el tablero.                       |
-| `GET /api/work-orders/mechanics`               | `workOrders.assign`   | 200 con los mecánicos activos del taller como `{ id, name }`.         |
+| `GET /api/work-orders/mechanics`               | `workOrders.assign`   | 200 con los responsables activos del taller como `{ id, name, role }`.         |
 | `PUT /api/work-orders/:id/diagnosis`           | `workOrders.diagnose` | 200 con la ficha. Guarda el diagnóstico y las observaciones técnicas. |
 | `PUT /api/work-orders/:id/mechanic`            | `workOrders.assign`   | 200 con la ficha. Asigna o quita el mecánico. Solo Dueño y Recepción. |
 | `POST /api/work-orders/:id/status`             | `workOrders.diagnose` | 200 con la ficha. Cambia el estado y registra el historial.           |
-| `GET /api/work-orders/:id/history`             | `workOrders.read`     | 200 con los cambios de estado, del más antiguo al más reciente.       |
+| `GET /api/work-orders/:id/history`             | `workOrders.read`     | 200 con estados y ediciones visibles en orden cronológico.       |
 | `POST /api/work-orders/:id/items`              | `inventory.consume`   | 201 con la línea nueva, o 200 con la existente si es un reintento.    |
 | `POST /api/work-orders/:id/items/:itemId/void` | `inventory.consume`   | 200 con la línea anulada.                                             |
 
@@ -623,7 +641,7 @@ Cada elemento trae `id`, `number`, `status`, `statusVersion`, `statusChangedAt`,
 **Cuerpos**:
 
 - Diagnóstico: `{ "diagnosis": "…", "technicalNotes": "…" | null }`. `diagnosis` es obligatorio. Cada campo admite hasta 4000 caracteres.
-- Mecánico: `{ "mechanicId": "<uuid de usuario>" | null }`. Si el usuario no es un Mecánico activo del taller, la respuesta es 400 en `fields.mechanicId`.
+- Mecánico: `{ "mechanicId": "<uuid de usuario>" | null }`. Si el usuario no es Mecánico o Dueño/Administrador activo del taller, la respuesta es 400 en `fields.mechanicId`.
 - Estado: `{ "expectedStatus": "IN_REPAIR", "expectedStatusVersion": 3, "status": "IN_TESTING", "note": "…" }`.
   - `expectedStatus` y `expectedStatusVersion` son obligatorios. Enviá `status` y `statusVersion` de la ficha o tarjeta que muestra la pantalla.
   - `note` admite hasta 1000 caracteres y es obligatoria para `CANCELLED`.
@@ -663,7 +681,7 @@ TS-38 cubre OT-09 a OT-11 y OT-14 a OT-15, solo en el backend. Las reglas están
 
 En la ficha, **Recepción** permite guardar la fecha y hora estimadas de entrega en hora argentina y completar el checklist. Después del alta también podés llegar desde **Completar checklist y fotos**. Las fotos se adjuntan por separado y, si falla la carga, podés reintentar con el archivo seleccionado sin perder lo escrito en el checklist. Las órdenes cerradas permiten consultar los datos y las fotos.
 
-**Cancelar orden** pide un motivo y una confirmación. El motivo queda en **Historial** y el tablero refleja el cambio confirmado por la API. Desde la sección **PDF** podés descargar el documento o abrirlo en otra pestaña para imprimirlo desde el visor del navegador.
+**Cancelar orden** pide un motivo y una confirmación. El motivo queda en **Historial** y el tablero refleja el cambio confirmado por la API. En **PDF** y en **Más acciones → Ver y descargar PDF**, Dueño y Recepción pueden abrir, imprimir o descargar los mismos presupuestos y comprobantes de anticipo o cobro vinculados a la orden que están disponibles en sus respectivos módulos. Una liquidación sin cobros todavía no tiene comprobante. Si no hay documentos, se muestra un aviso. El PDF operativo de la OT sigue disponible por API.
 
 | Método y ruta                              | Permiso               | Resultado                                                                            |
 | ------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------ |

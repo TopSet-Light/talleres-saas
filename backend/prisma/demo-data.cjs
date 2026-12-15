@@ -69,6 +69,7 @@ async function seedDemo(prisma) {
       [ids.vehicleB, ids.workshopB, ids.customerB],
     ]) {
       await tx.vehicle.upsert({
+        select: { id: true },
         where: { id },
         update: {},
         create: { id, workshopId, customerId, plate: 'DEMO070' },

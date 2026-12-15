@@ -30,6 +30,7 @@ import {
   useOrdersBack,
 } from '../components/WorkOrderHeader';
 import { WorkOrderDiagnosis } from '../components/WorkOrderDiagnosis';
+import { OrderEditor } from '../components/OrderEditor';
 import { WorkOrderMechanic } from '../components/WorkOrderMechanic';
 import { WorkOrderItems } from '../components/WorkOrderItems';
 import { WorkOrderHistory } from '../components/WorkOrderHistory';
@@ -104,7 +105,9 @@ function WorkOrderDetails({
   const back = useOrdersBack();
   const [order, setOrder] = useState(initial);
   const [section, setSection] = useState<Section>('summary');
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [inspectionReset, setInspectionReset] = useState(0);
   const [inspectionDirty, setInspectionDirty] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [refreshError, setRefreshError] = useState('');
@@ -202,11 +205,63 @@ function WorkOrderDetails({
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {open && has('workOrders.open') && (
+          <button
+            className="secondary ot-edit-button"
+            disabled={busy}
+            onClick={() => {
+              if (
+                inspectionDirty &&
+                !window.confirm(
+                  '¿Descartar los cambios del control general antes de editar la orden?',
+                )
+              )
+                return;
+              if (inspectionDirty) {
+                setInspectionDirty(false);
+                setInspectionReset((n) => n + 1);
+              }
+              setEditing(true);
+            }}
+            aria-label="Editar orden"
+            title="Editar orden"
+          >
+            <svg
+              width="18"
+              height="18"
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            >
+              <path d="m15 5 4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15Z" />
+            </svg>
+            <span>Editar orden</span>
+          </button>
+        )}
       </WorkOrderHeader>
+      {editing && (
+        <OrderEditor
+          id={order.id}
+          number={order.number}
+          onClose={() => setEditing(false)}
+          onSaved={(updated) => {
+            setEditing(false);
+            saved(updated, 'Orden actualizada.');
+            if (updated.vehicleId === order.vehicleId) vehicle.retry();
+          }}
+        />
+      )}
       <div className="work-order-content work-order-detail-tools">
         <nav className="work-order-switch" aria-label="Secciones de la orden">
           {(Object.keys(tabs) as (keyof typeof tabs)[])
-            .filter((tab) => tab !== 'billing' || canReadBilling)
+            .filter((tab) =>
+              tab === 'pdf'
+                ? canEstimate || canReadBilling
+                : tab !== 'billing' || canReadBilling,
+            )
             .map((tab) => (
               <button
                 type="button"
@@ -243,17 +298,7 @@ function WorkOrderDetails({
               onPhotoAdded={photoAdded}
             />
           )}
-          {section === 'pdf' && (
-            <WorkOrderPdf
-              id={order.id}
-              number={order.number}
-              workshop={me?.workshop.name}
-              subtitle={[title, car && vehiclePlate(car.plate), client]
-                .filter(Boolean)
-                .join(' · ')}
-              reportedIssue={order.reportedIssue}
-            />
-          )}
+          {section === 'pdf' && <WorkOrderPdf id={order.id} />}
           {section === 'diagnosis' && (
             <WorkOrderDiagnosis
               order={order}
@@ -305,7 +350,9 @@ function WorkOrderDetails({
               />
             </Suspense>
           )}
-          {section === 'history' && <WorkOrderHistory id={order.id} />}
+          {section === 'history' && (
+            <WorkOrderHistory key={order.editVersion} id={order.id} />
+          )}
         </div>
       )}
       {section === 'summary' && (
@@ -354,7 +401,13 @@ function WorkOrderDetails({
                 <p>{order.reportedIssue}</p>
               </div>
               <VehicleInspection
-                key={'inspection-' + (order.inspection?.version ?? 0)}
+                key={
+                  order.vehicleId +
+                  '-' +
+                  inspectionReset +
+                  '-' +
+                  (order.inspection?.version ?? 0)
+                }
                 order={order}
                 editable={
                   open &&

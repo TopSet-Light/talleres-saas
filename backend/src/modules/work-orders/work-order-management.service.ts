@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
@@ -12,6 +8,7 @@ import type { ReturnStockDto } from '../inventory/dto';
 import { InventoryService } from '../inventory/inventory.service';
 import type {
   AssignMechanicDto,
+  EditWorkOrderDto,
   ChangeStatusDto,
   CreateWorkOrderItemDto,
   ListWorkOrdersQuery,
@@ -49,6 +46,13 @@ import {
 } from './inspection';
 import { lockWorkOrder, type LockedOrder } from './work-order-lock';
 
+import {
+  checkEditVersion,
+  applyEdit,
+  validateMechanic,
+  validation,
+} from './work-order-edit';
+
 type Tx = Prisma.TransactionClient;
 
 const BOARD_LIMIT = 200;
@@ -57,15 +61,6 @@ const person = {
   select: { userId: true, user: { select: { name: true } } },
 } as const;
 const itemSelect = workOrderDetails.items.select;
-
-function validation(fields: Record<string, string>) {
-  return new BadRequestException({
-    statusCode: 400,
-    code: 'VALIDATION_ERROR',
-    message: 'Revisá los datos ingresados.',
-    fields,
-  });
-}
 
 // Argentina usa UTC−3 todo el año, sin horario de verano.
 const WORKSHOP_UTC_OFFSET = '-03:00';
@@ -254,6 +249,7 @@ export class WorkOrderManagementService {
         number: true,
         status: true,
         statusVersion: true,
+        editVersion: true,
         statusChangedAt: true,
         receivedAt: true,
         reportedIssue: true,
@@ -397,13 +393,17 @@ export class WorkOrderManagementService {
     const members = await this.prisma.membership.findMany({
       where: {
         workshopId: access.workshopId,
-        role: 'MECHANIC',
+        role: { in: ['MECHANIC', 'OWNER'] },
         status: 'ACTIVE',
       },
-      select: person.select,
+      select: { ...person.select, role: true },
       orderBy: [{ user: { name: 'asc' } }, { userId: 'asc' }],
     });
-    return members.map(({ userId, user }) => ({ id: userId, name: user.name }));
+    return members.map(({ userId, user, role }) => ({
+      id: userId,
+      name: user.name,
+      role,
+    }));
   }
 
   /** OT-04 y OT-05. El problema informado al ingreso se conserva aparte. */
@@ -473,6 +473,7 @@ export class WorkOrderManagementService {
   async updateReception(access: Access, id: string, dto: UpdateReceptionDto) {
     return this.mutate(access, id, async (tx, order, now) => {
       if (isClosed(order.status)) throw workOrderClosed();
+      checkEditVersion(order.editVersion, dto.editVersion);
       const estimated = dto.estimatedDeliveryAt
         ? new Date(dto.estimatedDeliveryAt)
         : null;
@@ -496,21 +497,18 @@ export class WorkOrderManagementService {
     });
   }
 
-  /** Asigna un mecánico activo del mismo taller, o lo quita con null. */
+  edit(access: Access, id: string, dto: EditWorkOrderDto) {
+    return this.mutate(access, id, (tx, order, now) =>
+      applyEdit(tx, access, order.id, dto, now),
+    );
+  }
+
+  /** Asigna un mecánico o dueño activo del mismo taller, o lo quita con null. */
   async assignMechanic(access: Access, id: string, dto: AssignMechanicDto) {
     return this.mutate(access, id, async (tx, order) => {
       if (isClosed(order.status)) throw workOrderClosed();
-      if (dto.mechanicId !== null) {
-        // FOR SHARE: una baja simultánea espera a esta transacción. Otro taller, un rol que no
-        // es Mecánico o una cuenta desactivada responden igual, sin revelar cuál fue la causa.
-        const [member] = await tx.$queryRaw<{ ok: boolean }[]>`
-          SELECT (role = 'MECHANIC' AND status = 'ACTIVE') AS ok FROM pertenencia
-          WHERE taller_id = ${access.workshopId}::uuid AND usuario_id = ${dto.mechanicId}::uuid FOR SHARE`;
-        if (!member?.ok)
-          throw validation({
-            mechanicId: 'Elegí un mecánico activo de tu taller.',
-          });
-      }
+      checkEditVersion(order.editVersion, dto.editVersion);
+      await validateMechanic(tx, access, dto.mechanicId);
       await tx.workOrder.update({
         where: { id: order.id },
         data: { mechanicId: dto.mechanicId },
@@ -600,10 +598,30 @@ export class WorkOrderManagementService {
         user: person,
       },
     });
-    return changes.map(({ user, ...change }) => ({
+    const statuses = changes.map(({ user, ...change }) => ({
       ...change,
       user: toPerson(user),
     }));
+    if (!hasPermission(access.role, 'workOrders.open')) return statuses;
+    const edits = await this.prisma.workOrderEdit.findMany({
+      where: { workshopId: access.workshopId, workOrderId: id },
+      orderBy: { version: 'asc' },
+      select: {
+        version: true,
+        changes: true,
+        reason: true,
+        createdAt: true,
+        author: person,
+      },
+    });
+    return [
+      ...statuses,
+      ...edits.map(({ author, version, ...edit }) => ({
+        ...edit,
+        id: 'edit-' + version,
+        user: toPerson(author),
+      })),
+    ].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }
 
   /**

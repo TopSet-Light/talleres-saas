@@ -134,6 +134,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612130002_appointment_vehicle_fields',
             '202612140001_vehicle_inspection',
             '202612140002_order_settings',
+            '202612140003_work_order_edits',
           ],
         );
       },
@@ -179,6 +180,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
           'P2003',
         );
         await upgrade.vehicle.update({
+          select: { id: true },
           where: { id: ids.vehicleA },
           data: { plate: ' ab-123 cd ' },
         });

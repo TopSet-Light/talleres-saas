@@ -25,31 +25,7 @@ const fuelLabels = {
   FULL: 'Lleno',
 } satisfies Record<NonNullable<WorkOrderReception['fuelLevel']>, string>;
 
-const timeZone = 'America/Argentina/Buenos_Aires';
-const receptionTime = new Intl.DateTimeFormat('sv-SE', {
-  timeZone,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-const receptionOffset = new Intl.DateTimeFormat('en', {
-  timeZone,
-  timeZoneName: 'longOffset',
-});
-
-const toLocalInput = (instant: string) =>
-  receptionTime.format(new Date(instant)).replace(' ', 'T');
-
-function estimatedDelivery(value: string, savedValue: string | null) {
-  if (!value) return null;
-  if (savedValue && value === toLocalInput(savedValue)) return savedValue;
-  const local = `${value}:00`;
-  const offset = receptionOffset
-    .formatToParts(new Date(`${local}Z`))
-    .find(({ type }) => type === 'timeZoneName')
-    ?.value.slice(3);
-  return `${local}${offset || 'Z'}`;
-}
-
+import { orderInstant, toLocalInput } from '../lib/orderTime';
 export function WorkOrderReceptionPanel({
   order,
   canEdit,
@@ -172,7 +148,8 @@ function ReceptionForm({
     const belongings = String(data.get('belongings')).trim();
     void run(async () => {
       const updated = await saveWorkOrderReception(order.id, {
-        estimatedDeliveryAt: estimatedDelivery(delivery, savedEstimate),
+        editVersion: order.editVersion,
+        estimatedDeliveryAt: orderInstant(delivery, savedEstimate),
         fuelLevel: fuel || null,
         damages: damages || null,
         belongings: belongings || null,
@@ -189,6 +166,7 @@ function ReceptionForm({
         key={order.receptionUpdatedAt}
       >
         <Field
+          key={savedEstimate}
           name="estimatedDeliveryAt"
           label="Fecha estimada de entrega"
           type="datetime-local"

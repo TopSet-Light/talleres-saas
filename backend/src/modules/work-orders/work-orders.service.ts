@@ -168,7 +168,11 @@ export class WorkOrdersService {
           vehicleId,
         );
       }
-      const detail = toDetail(access, order);
+      // El turno se vincula después de crear la orden.
+      const detail = toDetail(
+        access,
+        appointment ? { ...order, appointment: { id: appointment.id } } : order,
+      );
       return 'warnings' in customer
         ? { ...detail, warnings: customer.warnings }
         : detail;

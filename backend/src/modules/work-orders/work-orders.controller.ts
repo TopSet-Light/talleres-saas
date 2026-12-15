@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -28,6 +29,7 @@ import {
   AssignMechanicDto,
   ChangeStatusDto,
   IntakeDto,
+  EditWorkOrderDto,
   CreateWorkOrderItemDto,
   ListWorkOrdersQuery,
   UpdateDiagnosisDto,
@@ -92,6 +94,16 @@ export class WorkOrdersController {
   @RequirePermission('workOrders.read')
   get(@CurrentAccess() access: Access, @Param('id', uuid()) id: string) {
     return this.workOrders.get(access, id);
+  }
+
+  @Patch(':id')
+  @RequirePermission('workOrders.open')
+  edit(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid()) id: string,
+    @Body() dto: EditWorkOrderDto,
+  ) {
+    return this.management.edit(access, id, dto);
   }
 
   @Put(':id/diagnosis')
