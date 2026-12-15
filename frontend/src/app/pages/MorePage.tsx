@@ -1,12 +1,15 @@
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import LogoutRounded from '@mui/icons-material/LogoutRounded';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import { Link } from 'react-router';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { Link, Navigate } from 'react-router';
 import { useMe } from '../../features/auth/providers/session';
 import { modules } from '../layouts/navigation';
 
 export function MorePage() {
   const me = useMe();
+  const desktop = useMediaQuery('(min-width: 900px)');
+  if (desktop) return <Navigate to="/" replace />;
   const rows = [
     {
       path: '/perfil',

@@ -1,3 +1,4 @@
+import { estimateVehicleFields, freeVehicleName } from './estimate-view';
 import type { PrismaService } from '../../database/prisma.service';
 import { hasPermission } from '../auth/permissions';
 import type { CustomerHistoryReader } from '../customers/customers.service';
@@ -21,7 +22,7 @@ export function createCustomerEstimatesReader(
         status: true,
         createdAt: true,
         total: true,
-        vehicleDescription: true,
+        ...estimateVehicleFields,
         vehicle: { select: { plate: true, brand: true, model: true } },
       },
     });
@@ -35,7 +36,9 @@ export function createCustomerEstimatesReader(
       vehicle: estimate.vehicle,
       title: estimate.vehicle
         ? undefined
-        : (estimate.vehicleDescription ?? undefined),
+        : [freeVehicleName(estimate), estimate.vehiclePlate]
+            .filter(Boolean)
+            .join(' · ') || undefined,
     }));
   };
 }

@@ -146,7 +146,7 @@
   }
 }
 @media (max-width: 899px) {
-  .work-order-heading:has(.ot-edit-button) .ot-heading-title {
+  .work-order-heading:has(.ot-edit-button) .heading-with-back {
     align-items: flex-start;
   }
 }

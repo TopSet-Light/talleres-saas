@@ -641,3 +641,36 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - Pasaron 188 pruebas de frontend, 39 de backend y 182 de integración con PostgreSQL descartable. También pasaron las compilaciones, el chequeo de tipos del frontend y lint.
 - Se verificó que el dueño activo pueda asignarse como responsable, que Recepción pueda elegirlo y que el filtro lo encuentre. La API rechaza responsables de otros talleres.
 - En Chromium con API simulada se comprobaron los enlaces de descarga de presupuesto y comprobante en 320, 390 y 1280 px. La pestaña PDF y el acceso rápido usan los documentos comerciales vinculados a la OT.
+
+### TS-69 · Presupuestos en móvil y escritorio · 15 de diciembre de 2026
+
+- Pasaron el chequeo de tipos y la compilación del frontend, las 196 pruebas de Vitest, ESLint en los archivos TypeScript modificados y `git diff --check`. Vite advirtió sobre paquetes de más de 500 kB minificados.
+- En Chromium con API simulada se revisaron listado, ficha, alta, edición, WhatsApp y vista de PDF en 320, 390, 900, 1024 y 1440 px sin desbordamiento horizontal. En 390 y 1440 px se comprobó que cancelar la salida conserva los cambios, que al volver desde la ficha se recuperan la búsqueda y la vigencia y que se pueden limpiar los filtros.
+- No se probó con una API real ni se enviaron mensajes.
+- Tras corregir la precarga del teléfono, pasaron las 198 pruebas de frontend, la compilación y ESLint de Presupuestos. Se cubrieron contactos con y sin teléfono, formatos inválidos y cambios temporales del número de un cliente registrado.
+- Precio unitario en ARS. Pasaron las 199 pruebas de frontend, el build y ESLint de Presupuestos. En Chromium con API simulada se probó el ingreso con coma y punto decimal, el completado de centavos al salir y el borrado de dígitos a 390 y 1440 px.
+- Respuesta del cliente. Con un presupuesto aceptado simulado en Chromium, la confirmación y PDF y envío quedaron alineados a 900 y 1440 px. A 320 y 390 px el envío quedó entre la confirmación y la cotización comercial, sin desbordamiento horizontal.
+- WhatsApp y navegación. Pasaron 200 pruebas del frontend, la compilación y ESLint de los archivos afectados. En Chromium con datos simulados se verificó el aviso con teléfono incompleto y el regreso desde la ficha a 390, 900 y 1440 px. El listado solo mostró el regreso al menú a 390 px. En escritorio, /mas redirigió a Inicio.
+
+### TS-69 · Vehículo, conversión y presupuesto comercial
+
+- Pasaron las compilaciones, el chequeo de tipos, ESLint sobre los archivos de código modificados, 203 pruebas del frontend, 40 del backend y 182 de integración con PostgreSQL descartable. La prueba de documentos de dos talleres comprueba por separado teléfono y email para cubrir las etiquetas nuevas.
+- Se verificaron la normalización, la exclusión de una patente manual junto con una ficha registrada, la copia emitida y la protección de la patente. Se renderizó un PDF con datos ficticios y se revisaron las etiquetas, el día argentino de emisión y la vigencia.
+- En Chromium con API simulada se comprobó la carga de la patente y la precarga del vehículo al convertir en OT en 320, 390, 900 y 1440 px.
+- En Compose local se aplicó la única migración pendiente, `202612150001_estimate_vehicle_plate`, y se recreó el servicio api. Tras el arranque, Prisma informó el esquema actualizado y el frontend obtuvo 200 con base disponible desde /api/health.
+
+### TS-69 · Marca, modelo, patente y año opcionales
+
+- Pasaron 204 pruebas del frontend, 40 del backend y 183 de integración con PostgreSQL descartable. Se verificaron el alta sin vehículo, la carga independiente de cada campo, la selección de una ficha, la conservación de las versiones emitidas, el PDF y la conversión a OT. También pasaron las compilaciones, TypeScript, ESLint de los cambios y `git diff --check`.
+- En Chromium con API simulada se comprobaron cuatro filas a 320 y 390 px y dos filas a 900 y 1440 px. Marca, modelo, patente y año se precargaron en los campos correspondientes de la OT.
+- Se aplicó en Compose local la migración `202612150002_estimate_vehicle_fields`. Tras actualizar la API, Prisma confirmó las 35 migraciones al día y el frontend obtuvo 200 de salud con la base disponible.
+
+### TS-69 · Visor móvil de presupuestos
+
+- Pasaron la compilación del frontend con TypeScript, las 206 pruebas de Vitest, ESLint de Presupuestos y `git diff --check`. Se reconstruyó y actualizó el contenedor local del frontend.
+- Chromium con emulación táctil y API simulada mostró PDFs reales de una y cinco páginas generados con datos ficticios. Se verificaron el gesto de dos dedos al 200 %, los controles de zoom, el desplazamiento hasta la página 5, la descarga idéntica sin otra consulta, la navegación a WhatsApp y el regreso a la ficha. Un PDF inválido mostró la opción de abrirlo en otra pestaña. En escritorio se comprobó el visor nativo.
+- Se probaron el frontend local y los archivos de la compilación de producción. No se usaron teléfonos físicos ni se enviaron mensajes.
+
+### TS-69 · Aviso de conversión a OT
+
+- Pasaron la compilación, ESLint de los archivos modificados y las 206 pruebas del frontend. La prueba de conversión con API simulada verifica el aviso al completar la operación y dos regresos desde la OT sin repetirlo, con el vínculo visible en ambas visitas.

@@ -38,6 +38,10 @@ const sent: Estimate = {
   customer,
   contact: null,
   vehicle,
+  vehicleBrand: null,
+  vehicleModel: null,
+  vehicleYear: null,
+  vehiclePlate: null,
   vehicleDescription: null,
   validUntil: '2099-12-20',
   sentAt: issuedAt,
@@ -199,6 +203,16 @@ test('acepta la versión que se confirmó y exige actualizar antes de aceptar un
     await screen.findByRole('heading', { name: 'Presupuesto aceptado' }),
   ).toBeVisible();
   expect(screen.getByText('Fecha de aceptación')).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Seguimiento' })).toBeNull();
+  const sharing = screen.getByRole('heading', { name: 'PDF y envío' });
+  expect(
+    sharing.compareDocumentPosition(screen.getByText('Cotización comercial')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Ver PDF' })).toHaveAttribute(
+    'href',
+    quotePath + '/pdf',
+  );
   expect(calls(fetchMock, 'POST ' + quoteApi + '/accept')).toEqual([
     { version: 2 },
     { version: 3 },
@@ -306,7 +320,10 @@ test('convierte con los datos vinculados, conserva el ingreso tras un error y pe
   fireEvent.click(
     dialog.getByRole('button', { name: 'Generar orden de trabajo' }),
   );
-  const link = await screen.findByRole('link', { name: 'Ver OT-0001' });
+  let orderLink = await screen.findByRole('link', { name: 'Ver OT-0001' });
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Orden de trabajo OT-0001 vinculada.',
+  );
   expect(calls(fetchMock, 'POST ' + quoteApi + '/work-order')[1]).toEqual(
     expect.objectContaining({
       customerId: customer.id,
@@ -316,15 +333,50 @@ test('convierte con los datos vinculados, conserva el ingreso tras un error y pe
     }),
   );
   expect(screen.queryByRole('button', { name: 'Convertir en OT' })).toBeNull();
-  fireEvent.click(link);
-  fireEvent.click(
-    await screen.findByRole('link', { name: 'Ver cotización original' }),
-  );
-  expect(
-    await screen.findByRole('link', { name: 'Ver OT-0001' }),
-  ).toBeVisible();
-  expect(router.state.location.pathname).toBe(quotePath);
+  for (let visit = 0; visit < 2; visit++) {
+    fireEvent.click(orderLink);
+    fireEvent.click(
+      await screen.findByRole('link', { name: 'Ver cotización original' }),
+    );
+    orderLink = await screen.findByRole('link', { name: 'Ver OT-0001' });
+    expect(orderLink).toBeVisible();
+    expect(router.state.location.pathname).toBe(quotePath);
+    expect(screen.queryByRole('button', { name: 'Cerrar aviso' })).toBeNull();
+    expect(
+      screen.queryByText('Orden de trabajo OT-0001 vinculada.'),
+    ).toBeNull();
+  }
 });
+
+test.each([
+  ['Fiat Cronos', '', ''],
+  ['Fiat Cronos · AB123CD', '', 'AB123CD'],
+  [null, '', 'AC123DE'],
+])(
+  'precarga el vehículo de una cotización con descripción %s',
+  async (description, model, plate) => {
+    const data = {
+      ...accepted,
+      vehicle: null,
+      vehicleDescription: description,
+      vehiclePlate: description ? null : plate,
+    };
+    mockApi({
+      'GET /api/auth/me': () => me(),
+      ['GET ' + quoteApi]: () => json(200, data),
+    });
+    renderAt(quotePath);
+    const dialog = await openAction(
+      'Convertir en OT',
+      'Convertir en orden de trabajo',
+    );
+    expect(dialog.getByLabelText('Patente')).toHaveValue(plate);
+    expect(dialog.getByLabelText('Modelo')).toHaveValue(model);
+    expect(
+      dialog.getByRole('button', { name: 'Elegir vehículo existente' }),
+    ).toBeEnabled();
+  },
+);
 
 test('permite registrar cliente y vehículo al convertir una cotización de contacto', async () => {
   const quote = {
@@ -332,7 +384,11 @@ test('permite registrar cliente y vehículo al convertir una cotización de cont
     customer: null,
     contact: { name: 'Ana Pérez', phone: '3515550123', email: null },
     vehicle: null,
-    vehicleDescription: 'Fiat Cronos',
+    vehicleDescription: null,
+    vehicleBrand: 'Fiat',
+    vehicleModel: 'Cronos',
+    vehicleYear: 2023,
+    vehiclePlate: 'AC123DE',
   };
   const fetchMock = mockApi({
     'GET /api/auth/me': () => me(),
@@ -347,8 +403,10 @@ test('permite registrar cliente y vehículo al convertir una cotización de cont
   expect(dialog.getByLabelText('Nombre', { exact: false })).toHaveValue(
     'Ana Pérez',
   );
-  fireEvent.click(dialog.getByRole('button', { name: '+ Crear vehículo' }));
-  expect(dialog.getByLabelText('Modelo')).toHaveValue('Fiat Cronos');
+  expect(dialog.getByLabelText('Patente')).toHaveValue('AC123DE');
+  expect(dialog.getByLabelText('Marca')).toHaveValue('Fiat');
+  expect(dialog.getByLabelText('Modelo')).toHaveValue('Cronos');
+  expect(dialog.getByLabelText('Año')).toHaveValue('2023');
   fireEvent.change(dialog.getByLabelText('Kilometraje de la visita'), {
     target: { value: '30' },
   });
@@ -370,10 +428,10 @@ test('permite registrar cliente y vehículo al convertir una cotización de cont
         taxId: null,
       },
       vehicle: {
-        model: 'Fiat Cronos',
-        brand: null,
-        plate: null,
-        year: null,
+        model: 'Cronos',
+        brand: 'Fiat',
+        plate: 'AC123DE',
+        year: 2023,
         vin: null,
       },
     }),

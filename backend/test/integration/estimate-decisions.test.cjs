@@ -338,9 +338,33 @@ test('TS-42 · Estados del presupuesto y vínculo con órdenes de trabajo en dos
     async () => {
       const sent = await sentEstimate({
         contact: { name: 'Pablo Díaz', phone: '0000-0043' },
-        vehicleDescription: 'VW Gol gris',
+        vehicleBrand: 'VW',
+        vehicleModel: 'Gol',
+        vehicleYear: 2023,
+        vehiclePlate: 'ad 043 ef',
       });
       const url = `${route}/${sent.id}`;
+      const version = await ok(owner.get(`${url}/versions/1`));
+      assert.equal(version.content.vehiclePlate, 'AD043EF');
+      assert.equal(version.content.vehicle, 'VW Gol 2023');
+      const pdf = await owner.raw('GET', `${url}/pdf`);
+      assert.ok(
+        pdfText(Buffer.from(await pdf.arrayBuffer())).includes('VW Gol 2023'),
+      );
+      await assert.rejects(
+        prisma.estimate.update({
+          where: { id: sent.id },
+          data: { vehicleYear: 2024 },
+        }),
+        /Un presupuesto enviado no se modifica/,
+      );
+      await assert.rejects(
+        prisma.estimate.update({
+          where: { id: sent.id },
+          data: { vehiclePlate: 'ABC123' },
+        }),
+        /Un presupuesto enviado no se modifica/,
+      );
       const notAccepted = await convert(owner, sent.id, intake);
       assert.equal(notAccepted.status, 409);
       assert.equal(notAccepted.body.code, 'ESTIMATE_NOT_ACCEPTED');

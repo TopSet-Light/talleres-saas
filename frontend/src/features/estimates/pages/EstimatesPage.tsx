@@ -1,14 +1,16 @@
-import { Link, useSearchParams } from 'react-router';
+import SearchRounded from '@mui/icons-material/SearchRounded';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { listEstimates, type EstimateSummary } from '../api/estimates';
 import {
   EstimateError,
   EstimateLayout,
+  EstimateLink,
   EstimateStatusBadge,
   estimateUrl,
 } from '../components/EstimateLayout';
-import { dateOnly, localDate, pesos, vehicleLabel } from '../lib/format';
+import { dateOnly, localDate, pesos, estimateVehicle } from '../lib/format';
 
 const filters = [
   ['', 'Todos'],
@@ -25,12 +27,6 @@ function nameOf(estimate: EstimateSummary) {
     estimate.customer?.phone ??
     'Contacto sin nombre'
   );
-}
-
-function vehicleOf(estimate: EstimateSummary) {
-  return estimate.vehicle
-    ? vehicleLabel(estimate.vehicle)
-    : estimate.vehicleDescription;
 }
 
 function normalizeSearch(value: string) {
@@ -63,11 +59,11 @@ export function EstimatesPage() {
           if (validity && (validity === 'vencidos') !== isExpired) return false;
           if (!term) return true;
           const searchable = normalizeSearch(
-            [estimate.number, nameOf(estimate), vehicleOf(estimate)]
+            [estimate.number, nameOf(estimate), estimateVehicle(estimate)]
               .filter(Boolean)
               .join(' '),
           );
-          const plate = estimate.vehicle?.plate
+          const plate = (estimate.vehicle?.plate ?? estimate.vehiclePlate)
             ?.toLowerCase()
             .replace(/[\s-]/g, '');
           return (
@@ -91,26 +87,26 @@ export function EstimatesPage() {
       title="Presupuestos"
       section="Cotizaciones / Listado"
       subtitle="Consultá presupuestos, vigencias y respuestas."
-      back={{ to: '/mas', label: 'Más' }}
+      back={{ to: '/mas', label: 'Volver al menú' }}
       actions={
-        <Link className="button-link primary" to="nuevo">
+        <EstimateLink className="button-link primary" to="nuevo">
           + Nuevo presupuesto
-        </Link>
+        </EstimateLink>
       }
     >
-      <div className="estimate-filters estimate-desktop">
+      <div className="estimate-filters">
         <div className="estimate-search">
-          <span aria-hidden="true">⌕</span>
+          <SearchRounded aria-hidden="true" />
           <input
             type="search"
             aria-label="Buscar presupuestos"
-            placeholder="Buscar número, contacto o patente"
+            placeholder="Número, contacto o patente"
             value={searchText.value}
             autoComplete="off"
             onChange={(event) => searchText.onChange(event.target.value)}
           />
         </div>
-        <div className="estimate-actions">
+        <div className="estimate-selects">
           <select
             aria-label="Estado"
             value={status}
@@ -134,22 +130,22 @@ export function EstimatesPage() {
           </select>
         </div>
       </div>
-      <div
-        className="estimate-status-filters estimate-mobile"
-        role="group"
-        aria-label="Filtrar por estado"
-      >
-        {filters.map(([value, label]) => (
+      <div className="estimate-results">
+        <span role="status">
+          {result.status === 'success' &&
+            (rows.length === 1
+              ? '1 presupuesto'
+              : rows.length + ' presupuestos')}
+        </span>
+        {(search || status || validity) && (
           <button
-            key={value}
+            className="secondary"
             type="button"
-            hidden={value === 'REJECTED' && status !== value}
-            aria-pressed={status === value}
-            onClick={() => filter('estado', value)}
+            onClick={() => setParams({}, { replace: true })}
           >
-            {label}
+            Limpiar filtros
           </button>
-        ))}
+        )}
       </div>
       {result.status === 'loading' && <output>Cargando presupuestos…</output>}
       {result.status === 'error' && (
@@ -175,7 +171,8 @@ export function EstimatesPage() {
               <tr>
                 <th>Presupuesto</th>
                 <th>Contacto</th>
-                <th>Total</th>
+                <th>Vehículo</th>
+                <th className="estimate-price">Total</th>
                 <th>Estado</th>
                 <th>Vencimiento</th>
               </tr>
@@ -184,14 +181,19 @@ export function EstimatesPage() {
               {rows.map((estimate) => (
                 <tr key={estimate.id}>
                   <td>
-                    <Link to={estimateUrl(estimate.id)}>{estimate.number}</Link>
+                    <EstimateLink to={estimateUrl(estimate.id)}>
+                      {estimate.number}
+                    </EstimateLink>
                   </td>
                   <td>{nameOf(estimate)}</td>
-                  <td>{pesos(estimate.total)}</td>
+                  <td>{estimateVehicle(estimate) || 'Sin vehículo'}</td>
+                  <td className="estimate-price">{pesos(estimate.total)}</td>
                   <td>
                     <EstimateStatusBadge status={estimate.status} />
                   </td>
-                  <td>{dateOnly(estimate.validUntil)}</td>
+                  <td>
+                    <Validity date={estimate.validUntil} today={today} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -199,26 +201,24 @@ export function EstimatesPage() {
           <ul className="estimate-cards estimate-mobile">
             {rows.map((estimate) => (
               <li key={estimate.id}>
-                <Link
+                <EstimateLink
                   className="estimate-panel estimate-card"
                   to={estimateUrl(estimate.id)}
                 >
                   <small>{estimate.number}</small>
                   <strong>{nameOf(estimate)}</strong>
-                  <span className="estimate-card-meta">
-                    {[
-                      vehicleOf(estimate),
-                      pesos(estimate.total),
-                      'Vence el ' + dateOnly(estimate.validUntil),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                  <span className="estimate-muted">
+                    {estimateVehicle(estimate) || 'Sin vehículo'}
                   </span>
+                  <strong className="estimate-price">
+                    {pesos(estimate.total)}
+                  </strong>
+                  <Validity date={estimate.validUntil} today={today} />
                   <EstimateStatusBadge status={estimate.status} />
                   <span className="estimate-card-chevron" aria-hidden="true">
                     ›
                   </span>
-                </Link>
+                </EstimateLink>
               </li>
             ))}
           </ul>
@@ -230,5 +230,22 @@ export function EstimatesPage() {
         </p>
       )}
     </EstimateLayout>
+  );
+}
+
+function Validity({ date, today }: Readonly<{ date: string; today: string }>) {
+  const expired = date < today;
+  return (
+    <time
+      dateTime={date}
+      className={expired ? 'estimate-expired' : 'estimate-muted'}
+    >
+      {expired ? (
+        'Vencido · '
+      ) : (
+        <span className="estimate-mobile">Vence el </span>
+      )}
+      {dateOnly(date)}
+    </time>
   );
 }

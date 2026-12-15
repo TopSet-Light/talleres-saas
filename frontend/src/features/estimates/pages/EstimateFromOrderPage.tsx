@@ -1,3 +1,4 @@
+import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { recommendations } from '../../work-orders/lib/inspection';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -24,7 +25,7 @@ import { vehicleLabel } from '../lib/format';
 export function EstimateFromOrderPage() {
   const { orderId = '' } = useParams();
   const { result, retry } = useQuery(getWorkOrder, orderId);
-  const back = { to: orderPath(orderId), label: 'Orden de origen' };
+  const back = { to: orderPath(orderId), label: 'Volver a la OT' };
   if (result.status === 'success' && !isClosed(result.data.status)) {
     return <EstimateFromOrderForm key={orderId} order={result.data} />;
   }
@@ -50,11 +51,6 @@ export function EstimateFromOrderPage() {
           abierta.
         </Alert>
       )}
-      <div>
-        <Link className="button-link" to={back.to}>
-          Volver a la OT
-        </Link>
-      </div>
     </EstimateLayout>
   );
 }
@@ -68,7 +64,7 @@ function EstimateFromOrderForm({
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const back = { to: orderPath(order.id), label: 'Orden de origen' };
+  const back = { to: orderPath(order.id), label: 'Volver a la OT' };
   const client =
     customer.result.status === 'success'
       ? (customer.result.data.name ?? customer.result.data.phone)
@@ -86,6 +82,8 @@ function EstimateFromOrderForm({
   const suggestions = recommendations(order.inspection);
   const [notes, setNotes] = useState(baseNotes);
 
+  const markSaved = useUnsavedEstimate(notes !== baseNotes, busy);
+
   async function create(event: FormEvent) {
     event.preventDefault();
     if (inFlight.current || !ready) return;
@@ -97,6 +95,7 @@ function EstimateFromOrderForm({
         order.id,
         notes === baseNotes ? undefined : notes,
       );
+      markSaved();
       await navigate(estimateUrl(draft.id), {
         replace: true,
         state: { savedEstimateId: draft.id },
@@ -216,7 +215,7 @@ function EstimateFromOrderForm({
                 if (busy) event.preventDefault();
               }}
             >
-              Volver a la OT
+              Cancelar
             </Link>
           </div>
         </form>

@@ -133,6 +133,12 @@ TS-43 agrega emisión y consulta de versiones en `estimates.service.ts`, y redis
 
 TS-44 incorpora `frontend/src/features/estimates/` con el listado, la edición de borradores, la ficha, la vista previa de PDF y el mensaje de WhatsApp. Presupuestos y el ingreso de órdenes comparten el buscador `shared/ui/RecordLookup.tsx`. El flujo usa el [contrato de la API de presupuestos](../README.md#api-de-presupuestos-ts-41).
 
+La migración `202612150001_estimate_vehicle_plate` de TS-69 incorpora la patente opcional para presupuestos sin vehículo registrado. La migración `202612150002_estimate_vehicle_fields` añade marca, modelo y año opcionales sin transformar las descripciones históricas. Las versiones conservan los datos comerciales al emitir.
+
+En `frontend/src/features/estimates/components/EstimatePdfViewer.tsx`, la vista móvil carga PDF.js bajo demanda y dibuja la página actual y sus vecinas. El visor y su worker se sirven desde la aplicación. La vista previa, la apertura externa y la descarga reutilizan el PDF obtenido por la API autenticada.
+
+TS-69 comparte el botón de regreso de Órdenes y Presupuestos en `frontend/src/shared/ui/BackButton.tsx`. El listado conserva sus filtros durante la navegación interna mediante el estado de React Router.
+
 TS-45 conecta las decisiones de presupuestos con la ficha de OT. La conversión reutiliza `IntakeForm` para cargar los datos de ingreso y el alta desde una orden usa `estimates/pages/EstimateFromOrderPage.tsx`.
 
 TS-46 agrega `estimates/pages/EstimateVersionsPage.tsx` para consultar las copias emitidas. Las revisiones reutilizan el editor de presupuestos y guardan cabecera e ítems con el endpoint de emisión de versiones.

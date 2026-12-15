@@ -729,6 +729,10 @@ model Estimate {
   // Vehículo opcional: registrado o descripción libre.
   vehicleId          String?           @map("vehiculo_id") @db.Uuid
   vehicleDescription String?           @map("vehiculo_descripcion") @db.VarChar(160)
+  vehicleBrand       String?           @map("vehiculo_marca") @db.VarChar(80)
+  vehicleModel       String?           @map("vehiculo_modelo") @db.VarChar(100)
+  vehicleYear        Int?              @map("vehiculo_anio")
+  vehiclePlate       String?           @map("vehiculo_patente") @db.VarChar(20)
   validUntil         DateTime          @map("valido_hasta") @db.Date
   terms              String?           @map("condiciones") @db.VarChar(2000)
   notes              String?           @map("observaciones") @db.VarChar(2000)

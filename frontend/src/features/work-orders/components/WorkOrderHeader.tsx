@@ -1,14 +1,12 @@
 import type { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
+import {
+  BackButton,
+  type BackDestination,
+} from '../../../shared/ui/BackButton';
 import type { WorkOrderStatus } from '../api/work-orders';
 import { statusLabels } from '../lib/status';
 import '../styles/status-badge.css';
-
-type BackDestination = {
-  to: string;
-  label: string;
-  state?: { board?: string };
-};
 
 export function useOrdersBack(): BackDestination | undefined {
   const { state } = useLocation();
@@ -16,33 +14,6 @@ export function useOrdersBack(): BackDestination | undefined {
   if (typeof search !== 'string' || (search !== '' && !search.startsWith('?')))
     return;
   return { to: '/ordenes' + search, label: 'Volver a órdenes' };
-}
-
-function BackButton({ to, label, state }: BackDestination) {
-  return (
-    <Link
-      className="button-link ot-back"
-      to={to}
-      state={state}
-      aria-label={label}
-      title={label}
-    >
-      <svg
-        aria-hidden="true"
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M20 12H4m7-7-7 7 7 7" />
-      </svg>
-      <span>{label}</span>
-    </Link>
-  );
 }
 
 export function WorkOrderHeader({
@@ -57,7 +28,7 @@ export function WorkOrderHeader({
   return (
     <header className="work-order-heading">
       {back ? (
-        <div className="ot-heading-title">
+        <div className="heading-with-back">
           <BackButton {...back} />
           <h1>{title}</h1>
         </div>

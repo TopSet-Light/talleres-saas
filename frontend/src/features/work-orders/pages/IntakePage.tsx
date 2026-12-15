@@ -147,6 +147,10 @@ export function IntakeForm({
       email: string | null;
     } | null;
     vehicleDescription?: string | null;
+    vehicleBrand?: string | null;
+    vehicleModel?: string | null;
+    vehicleYear?: number | null;
+    vehiclePlate?: string | null;
     create: (body: WorkOrderIntake) => Promise<CreatedWorkOrder>;
   };
   customerLoadError?: string;
@@ -168,21 +172,25 @@ export function IntakeForm({
       !initialCustomer,
     ),
   );
-  const legacyDescription =
-    appointment &&
-    !appointment.vehicleBrand &&
-    !appointment.vehicleModel &&
-    !appointment.vehiclePlate
-      ? appointment.vehicleDescription
-      : null;
+  const description =
+    conversion?.vehicleDescription ?? appointment?.vehicleDescription;
+  const brand = conversion?.vehicleBrand ?? appointment?.vehicleBrand;
+  const model = conversion?.vehicleModel ?? appointment?.vehicleModel;
+  const year = conversion?.vehicleYear;
+  const plate = conversion?.vehiclePlate ?? appointment?.vehiclePlate;
+  const legacyDescription = !plate && !brand && !model ? description : null;
   const legacyPlate = legacyDescription?.match(
     /\b(?:[a-z]{2}[ -]?\d{3}[ -]?[a-z]{2}|[a-z]{3}[ -]?\d{3})\b/i,
   )?.[0];
   const legacyModel = legacyPlate
-    ? legacyDescription?.replace(legacyPlate, '').trim()
+    ? legacyDescription
+        ?.replace(legacyPlate, '')
+        .replace(/^[\s·-]+|[\s·-]+$/g, '')
     : legacyDescription;
   const [newVehicle, setNewVehicle] = useState(
-    Boolean(appointment?.vehicleDescription && !initialVehicle),
+    Boolean(
+      !initialVehicle && (description || plate || brand || model || year),
+    ),
   );
   const [customerDraft, setCustomerDraft] = useState({
     name: conversion?.contact?.name ?? appointment?.contactName ?? '',
@@ -191,13 +199,10 @@ export function IntakeForm({
     email: conversion?.contact?.email ?? '',
   });
   const [vehicleDraft, setVehicleDraft] = useState({
-    plate: appointment?.vehiclePlate ?? legacyPlate ?? '',
-    brand: appointment?.vehicleBrand ?? '',
-    model:
-      appointment?.vehicleModel ??
-      (conversion?.vehicleDescription ?? legacyModel)?.slice(0, 100) ??
-      '',
-    year: '',
+    plate: plate ?? legacyPlate ?? '',
+    brand: brand ?? '',
+    model: model ?? (appointment ? legacyModel?.slice(0, 100) : '') ?? '',
+    year: year?.toString() ?? '',
     vin: '',
   });
   const [receivedAt, setReceivedAt] = useState(localDateTime);

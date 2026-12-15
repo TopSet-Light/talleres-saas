@@ -23,6 +23,7 @@ export type EstimateVehicle = {
   plate: string | null;
   brand: string | null;
   model: string | null;
+  year?: number | null;
 };
 export type EstimateItemInput = {
   type: EstimateItemType;
@@ -37,6 +38,10 @@ type EstimateHeader = {
   contact?: EstimateContact;
   vehicleId?: string;
   vehicleDescription?: string;
+  vehicleBrand?: string;
+  vehicleModel?: string;
+  vehicleYear?: number;
+  vehiclePlate?: string;
   validUntil?: string;
   terms?: string | null;
   notes?: string | null;
@@ -50,6 +55,10 @@ export type EstimateSummary = {
   contactName: string | null;
   vehicle: EstimateVehicle | null;
   vehicleDescription: string | null;
+  vehicleBrand: string | null;
+  vehicleModel: string | null;
+  vehicleYear: number | null;
+  vehiclePlate: string | null;
   total: string;
   validUntil: string;
   sentAt: string | null;
@@ -174,6 +183,7 @@ export type EstimateVersionDetail = {
     validUntil: string;
     recipient: EstimateContact;
     vehicle: string | null;
+    vehiclePlate?: string | null;
     items: (EstimateItemInput & { amount: string })[];
     subtotal: string;
     discount: (EstimateDiscount & { amount: string }) | null;

@@ -1,5 +1,7 @@
+import useMediaQuery from '@mui/material/useMediaQuery';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { BackButton } from '../../../shared/ui/BackButton';
+import { Link, useLocation, useMatch, type LinkProps } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
 import { useMe } from '../../auth/providers/session';
 import type { EstimateStatus } from '../api/estimates';
@@ -10,13 +12,26 @@ export const estimatesUrl = '/presupuestos';
 export const estimateUrl = (id: string) =>
   estimatesUrl + '/' + encodeURIComponent(id);
 
+export function useEstimateList() {
+  const { state, pathname, search } = useLocation();
+  const filters = pathname === estimatesUrl ? search : state?.estimateFilters;
+  const estimateFilters =
+    typeof filters === 'string' && filters.startsWith('?') ? filters : '';
+  return { to: estimatesUrl + estimateFilters, state: { estimateFilters } };
+}
+
+export function EstimateLink(props: Omit<LinkProps, 'state'>) {
+  const list = useEstimateList();
+  return <Link {...props} state={list.state} />;
+}
+
 export function EstimateLayout({
   title,
   desktopTitle,
   section,
   subtitle,
   desktopSubtitle,
-  back = { to: estimatesUrl, label: 'Presupuestos' },
+  back,
   actions,
   children,
 }: Readonly<{
@@ -30,31 +45,51 @@ export function EstimateLayout({
   children: ReactNode;
 }>) {
   const me = useMe();
+  const list = useEstimateList();
+  const desktop = useMediaQuery('(min-width: 900px)');
+  const isList = Boolean(useMatch(estimatesUrl));
+  const showBack = !isList || !desktop;
+  const destination = back ?? {
+    to: list.to,
+    label: 'Volver a presupuestos',
+  };
   return (
     <main className="estimate-page">
       <div className="home-toolbar estimate-toolbar">
         <p>
           {me?.workshop.name} <span aria-hidden="true">/</span>{' '}
-          <Link to={estimatesUrl}>Presupuestos</Link>
+          {isList ? 'Presupuestos' : <Link to={list.to}>Presupuestos</Link>}
         </p>
       </div>
       <div className="estimate-content">
         <header className="estimate-heading">
           <div>
-            <Link className="estimate-back" to={back.to}>
-              <span aria-hidden="true">‹</span> {back.label}
-            </Link>
-            <p className="estimate-eyebrow">{section}</p>
-            <h1>
-              {desktopTitle ? (
-                <>
-                  <span className="estimate-desktop">{desktopTitle}</span>
-                  <span className="estimate-mobile">{title}</span>
-                </>
-              ) : (
-                title
+            <div className={showBack ? 'heading-with-back' : undefined}>
+              {showBack && (
+                <BackButton
+                  label={destination.label}
+                  to={destination.to}
+                  state={
+                    destination.to.startsWith(estimatesUrl + '/')
+                      ? list.state
+                      : undefined
+                  }
+                />
               )}
-            </h1>
+              <div>
+                <p className="estimate-eyebrow">{section}</p>
+                <h1>
+                  {desktopTitle ? (
+                    <>
+                      <span className="estimate-desktop">{desktopTitle}</span>
+                      <span className="estimate-mobile">{title}</span>
+                    </>
+                  ) : (
+                    title
+                  )}
+                </h1>
+              </div>
+            </div>
             {subtitle && (
               <p className="estimate-subtitle">
                 {desktopSubtitle ? (

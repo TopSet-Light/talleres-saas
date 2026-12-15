@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
-import { toDateOnly } from '../estimates/estimate-view';
+import {
+  toDateOnly,
+  estimateVehicleFields,
+  freeVehicleName,
+} from '../estimates/estimate-view';
 import { ProductsService } from '../products/products.service';
 import { SettlementsService } from '../settlements/settlements.service';
 import { ACTIVE_STATUSES } from '../work-orders/status';
@@ -92,13 +96,23 @@ export class DashboardService {
         customer: { select: { id: true, name: true } },
         contactName: true,
         vehicle: { select: vehicleSummary },
-        vehicleDescription: true,
+        ...estimateVehicleFields,
       },
     });
     return {
-      items: estimates.map(({ validUntil, ...estimate }) => ({
-        ...estimate,
-        validUntil: toDateOnly(validUntil),
+      items: estimates.map((estimate) => ({
+        id: estimate.id,
+        number: estimate.number,
+        status: estimate.status,
+        sentAt: estimate.sentAt,
+        customer: estimate.customer,
+        contactName: estimate.contactName,
+        vehicle: estimate.vehicle,
+        vehicleDescription:
+          [freeVehicleName(estimate), estimate.vehiclePlate]
+            .filter(Boolean)
+            .join(' · ') || null,
+        validUntil: toDateOnly(estimate.validUntil),
       })),
     };
   }

@@ -20,6 +20,10 @@ export type DraftHeader = {
   vehicleMode: 'text' | 'registered';
   vehicle?: EstimateVehicle;
   vehicleDescription: string;
+  vehicleBrand: string;
+  vehicleModel: string;
+  vehicleYear: string;
+  vehiclePlate: string;
   validUntil: string;
   terms?: string;
   notes: string;
@@ -42,6 +46,10 @@ export function initialHeader(estimate?: Estimate): DraftHeader {
     vehicleMode: estimate?.vehicle ? 'registered' : 'text',
     vehicle: estimate?.vehicle ?? undefined,
     vehicleDescription: estimate?.vehicleDescription ?? '',
+    vehicleBrand: estimate?.vehicleBrand ?? '',
+    vehicleModel: estimate?.vehicleModel ?? '',
+    vehicleYear: estimate?.vehicleYear?.toString() ?? '',
+    vehiclePlate: estimate?.vehiclePlate ?? '',
     validUntil: estimate?.validUntil ?? '',
     terms: estimate ? (estimate.terms ?? '') : undefined,
     notes: estimate?.notes ?? '',
@@ -77,7 +85,13 @@ export function estimateHeaderBody(form: DraftHeader) {
         }),
     ...(form.vehicleMode === 'registered'
       ? { vehicleId: form.vehicle?.id }
-      : { vehicleDescription: form.vehicleDescription.trim() || undefined }),
+      : {
+          vehicleDescription: form.vehicleDescription.trim() || undefined,
+          vehicleBrand: form.vehicleBrand.trim() || undefined,
+          vehicleModel: form.vehicleModel.trim() || undefined,
+          vehicleYear: form.vehicleYear ? Number(form.vehicleYear) : undefined,
+          vehiclePlate: form.vehiclePlate.trim() || undefined,
+        }),
     validUntil: form.validUntil || undefined,
     terms: form.terms === undefined ? undefined : form.terms.trim() || null,
     notes: form.notes.trim() || null,
@@ -113,7 +127,7 @@ export function cleanItem(input: EstimateItemInput): EstimateItemInput {
     description: input.description.trim(),
     code: input.code?.trim() || null,
     quantity: decimalInput(input.quantity),
-    unitPrice: decimalInput(input.unitPrice),
+    unitPrice: decimalInput(input.unitPrice).replace(/\.$/, ''),
   };
 }
 

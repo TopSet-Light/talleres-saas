@@ -31,6 +31,8 @@ import type {
 import { computeTotals, lineAmount, MAX_AMOUNT } from './estimate-money';
 import {
   estimateDetails,
+  estimateVehicleFields,
+  freeVehicleName,
   estimateNotFound,
   estimateVersionNotFound,
   type EstimateContent,
@@ -178,6 +180,10 @@ export class EstimatesService {
           contactEmail: null,
           vehicleId: order.vehicleId,
           vehicleDescription: null,
+          vehiclePlate: null,
+          vehicleBrand: null,
+          vehicleModel: null,
+          vehicleYear: null,
           notes,
           sourceWorkOrderId: order.id,
         },
@@ -266,9 +272,15 @@ export class EstimatesService {
         customer: { select: { id: true, name: true, phone: true } },
         contactName: true,
         vehicle: {
-          select: { id: true, plate: true, brand: true, model: true },
+          select: {
+            id: true,
+            plate: true,
+            brand: true,
+            model: true,
+            year: true,
+          },
         },
-        vehicleDescription: true,
+        ...estimateVehicleFields,
         total: true,
         validUntil: true,
         createdAt: true,
@@ -769,15 +781,8 @@ export class EstimatesService {
     const settings = workshop.settings;
     const detail = toDetail({ ...estimate, customer: null });
     const vehicleLabel = vehicle
-      ? [
-          [vehicle.brand, vehicle.model, vehicle.year]
-            .filter(Boolean)
-            .join(' '),
-          vehicle.plate,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : estimate.vehicleDescription;
+      ? [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(' ')
+      : freeVehicleName(estimate);
     return {
       number: estimate.number,
       status: estimate.status,
@@ -809,6 +814,7 @@ export class EstimatesService {
       customerId: estimate.customerId,
       vehicleId: estimate.vehicleId,
       vehicle: vehicleLabel || null,
+      vehiclePlate: vehicle?.plate ?? estimate.vehiclePlate,
       items: detail.items.map(
         ({ type, description, code, quantity, unitPrice, amount }) => ({
           type,
@@ -841,7 +847,18 @@ export class EstimatesService {
     }
     const vehicleId = dto.vehicleId?.toLowerCase() ?? null;
     const vehicleDescription = dto.vehicleDescription ?? null;
-    if (vehicleId && vehicleDescription) {
+    const vehiclePlate = dto.vehiclePlate ?? null;
+    const vehicleBrand = dto.vehicleBrand ?? null;
+    const vehicleModel = dto.vehicleModel ?? null;
+    const vehicleYear = dto.vehicleYear ?? null;
+    if (
+      vehicleId &&
+      (vehicleDescription ||
+        vehiclePlate ||
+        vehicleBrand ||
+        vehicleModel ||
+        vehicleYear)
+    ) {
       throw validation({
         vehicleId: 'Elegí un vehículo registrado o describilo, no ambos.',
       });
@@ -853,6 +870,10 @@ export class EstimatesService {
       contactEmail: contact?.email ?? null,
       vehicleId,
       vehicleDescription,
+      vehicleBrand,
+      vehicleModel,
+      vehicleYear,
+      vehiclePlate,
       notes: dto.notes ?? null,
     };
   }
