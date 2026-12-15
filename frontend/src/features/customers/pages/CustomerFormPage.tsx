@@ -39,6 +39,8 @@ const textFields = ['name', 'taxId', 'email', 'address', 'notes'] as const;
 type CustomerFormModal = {
   onSaved: (customer: Customer, reviewing: boolean) => void;
   onPending: (pending: boolean) => void;
+  onDraftChange: (hasDraft: boolean) => void;
+  onCancel: () => void;
 };
 
 export function CustomerForm({
@@ -84,7 +86,13 @@ export function CustomerForm({
     field: K,
     value: FormValues[K],
   ) {
-    setValues((current) => ({ ...current, [field]: value }));
+    const next = { ...values, [field]: value };
+    setValues(next);
+    modal?.onDraftChange(
+      next.type !== initial.type ||
+        next.phone.trim() !== initial.phone.trim() ||
+        textFields.some((key) => next[key].trim() !== initial[key].trim()),
+    );
     setErrors((current) => ({ ...current, [field]: '' }));
   }
 
@@ -325,10 +333,21 @@ export function CustomerForm({
                 ? 'Guardar cambios'
                 : 'Guardar cliente'}
           </button>
-          {!modal && !matches.length && (
-            <Link className="button-link" to={cancelTo}>
+          {modal ? (
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving}
+              onClick={modal.onCancel}
+            >
               Cancelar
-            </Link>
+            </button>
+          ) : (
+            !matches.length && (
+              <Link className="button-link" to={cancelTo}>
+                Cancelar
+              </Link>
+            )
           )}
           <button
             className="customer-form-more"

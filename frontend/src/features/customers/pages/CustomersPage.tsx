@@ -35,6 +35,7 @@ export function CustomersPage() {
     { kind: 'create' } | { kind: RecordAction; customer: CustomerSummary }
   >();
   const [saving, setSaving] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
   const { result, retry } = useQuery(listCustomers, query.trim(), 250);
   const input = useRef<HTMLInputElement>(null);
@@ -63,7 +64,9 @@ export function CustomersPage() {
   const cancelTo = `/clientes${search}`;
   const formModal = {
     onPending: setSaving,
+    onDraftChange: setHasDraft,
     onSaved: (saved: Customer, reviewing: boolean) => {
+      setHasDraft(false);
       setNotice({
         message:
           dialog?.kind === 'edit'
@@ -151,28 +154,67 @@ export function CustomersPage() {
             }
           />
         ) : (
-          <output className="customer-empty">
-            {query.trim() || status !== 'activos' || result.data.length
-              ? 'No encontramos clientes que coincidan con la búsqueda.'
-              : 'Todavía no hay clientes registrados.'}
-          </output>
+          <div className="customer-empty">
+            <output>
+              {query.trim()
+                ? 'No encontramos clientes que coincidan con la búsqueda.'
+                : status === 'archivados'
+                  ? 'No hay clientes archivados.'
+                  : result.data.length
+                    ? 'No hay clientes activos.'
+                    : 'Todavía no hay clientes registrados.'}
+            </output>
+            {query.trim() && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setFilter('q', '')}
+                >
+                  Limpiar búsqueda
+                </button>
+              </>
+            )}
+            {!query.trim() && status === 'archivados' && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setFilter('estado', 'activos')}
+                >
+                  Ver activos
+                </button>
+              </>
+            )}
+          </div>
         ))}
       {dialog && dialog.kind !== 'archive' && canWrite && (
         <Modal
           title={dialog.kind === 'edit' ? 'Editar cliente' : 'Nuevo cliente'}
           size="form"
           busy={saving}
-          onDismiss={() => setDialog(undefined)}
+          hasDraft={hasDraft}
+          onDismiss={() => {
+            setHasDraft(false);
+            setDialog(undefined);
+          }}
         >
-          {dialog.kind === 'edit' ? (
-            <CustomerEditor
-              id={dialog.customer.id}
-              cancelTo={cancelTo}
-              modal={formModal}
-            />
-          ) : (
-            <CustomerForm cancelTo={cancelTo} modal={formModal} />
-          )}
+          {(onCancel) =>
+            dialog.kind === 'edit' ? (
+              <CustomerEditor
+                id={dialog.customer.id}
+                cancelTo={cancelTo}
+                modal={{ ...formModal, onCancel }}
+              />
+            ) : (
+              <CustomerForm
+                cancelTo={cancelTo}
+                modal={{ ...formModal, onCancel }}
+              />
+            )
+          }
         </Modal>
       )}
       {dialog?.kind === 'archive' && canWrite && (

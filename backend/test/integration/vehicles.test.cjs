@@ -70,6 +70,41 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
   const route = `/vehicles/${vehicleId}`;
 
   await t.test(
+    'rejects new associations with archived owners and preserves existing vehicles',
+    async () => {
+      const customer = await a.post('/customers', { phone: '0000-0398' });
+      assert.equal(customer.status, 201);
+      const archivedId = customer.body.id;
+      const existing = await reception.post('/vehicles', {
+        customerId: archivedId,
+      });
+      assert.equal(existing.status, 201);
+      assert.equal(
+        (await a.patch(`/customers/${archivedId}/archive`)).status,
+        200,
+      );
+      for (const rejected of [
+        await reception.post('/vehicles', { customerId: archivedId }),
+        await reception.put(`${route}/ownership`, { customerId: archivedId }),
+      ]) {
+        assert.equal(rejected.status, 400);
+        assert.match(rejected.body.fields.customerId, /cliente activo/);
+      }
+      assert.equal((await a.get(route)).body.customerId, customerId);
+      assert.equal(
+        (await a.get(`/vehicles/${existing.body.id}`)).body.customerId,
+        archivedId,
+      );
+      assert.deepEqual(
+        (await a.get(`/customers/${archivedId}/vehicles`)).body.map(
+          ({ id }) => id,
+        ),
+        [existing.body.id],
+      );
+    },
+  );
+
+  await t.test(
     'VEH-01 y VEH-02 · ficha incompleta, edición parcial y titularidad inicial',
     async () => {
       assert.deepEqual(initial.body, {

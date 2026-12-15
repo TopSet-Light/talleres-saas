@@ -95,10 +95,11 @@ export class VehiclesService {
   async create(
     { workshopId }: Access,
     { customerId, ...dto }: CreateVehicleDto,
-    db: Prisma.TransactionClient = this.prisma,
+    db?: Prisma.TransactionClient,
   ) {
-    try {
-      return await db.vehicle.create({
+    const create = async (tx: Prisma.TransactionClient) => {
+      await this.ensureActiveOwner(tx, workshopId, customerId);
+      return tx.vehicle.create({
         data: {
           ...dto,
           workshop: { connect: { id: workshopId } },
@@ -108,6 +109,9 @@ export class VehiclesService {
         },
         select: vehicleProfile,
       });
+    };
+    try {
+      return await (db ? create(db) : this.prisma.$transaction(create));
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -284,12 +288,20 @@ export class VehiclesService {
 
   async changeOwner({ workshopId }: Access, id: string, customerId: string) {
     try {
-      // La FK compuesta valida el taller y el trigger actualiza los períodos
-      // en la misma escritura, incluso si hay solicitudes concurrentes.
-      return await this.prisma.vehicle.update({
-        where: { workshopId_id: { workshopId, id } },
-        data: { customerId },
-        select: { customerId: true },
+      return await this.prisma.$transaction(async (tx) => {
+        const where = { workshopId_id: { workshopId, id } };
+        const vehicle = await tx.vehicle.findUnique({
+          where,
+          select: { id: true },
+        });
+        if (!vehicle) throw vehicleNotFound();
+        await this.ensureActiveOwner(tx, workshopId, customerId);
+        // El trigger conserva los períodos de titularidad en la misma escritura.
+        return tx.vehicle.update({
+          where,
+          data: { customerId },
+          select: { customerId: true },
+        });
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -301,6 +313,27 @@ export class VehiclesService {
         }
       }
       throw error;
+    }
+  }
+
+  private async ensureActiveOwner(
+    tx: Prisma.TransactionClient,
+    workshopId: string,
+    customerId: string,
+  ) {
+    // El bloqueo comparte la transacción con la asociación y se serializa con el archivado.
+    const [customer] = await tx.$queryRaw<{ active: boolean }[]>`
+      SELECT active FROM cliente
+      WHERE taller_id = ${workshopId}::uuid AND id = ${customerId}::uuid FOR SHARE
+    `;
+    if (!customer) {
+      throw validationError({ customerId: 'Elegí un cliente de tu taller.' });
+    }
+    if (!customer.active) {
+      throw validationError({
+        customerId:
+          'Elegí un cliente activo. El titular seleccionado está archivado.',
+      });
     }
   }
 

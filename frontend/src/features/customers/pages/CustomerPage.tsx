@@ -168,7 +168,7 @@ function CustomerDetail({
             )}
           </section>
           <div className="customer-detail-operations">
-            <CustomerVehicles id={customer.id} />
+            <CustomerVehicles id={customer.id} active={customer.active} />
             <CustomerHistory id={customer.id} />
           </div>
         </div>
@@ -177,7 +177,10 @@ function CustomerDetail({
   );
 }
 
-function CustomerVehicles({ id }: Readonly<{ id: string }>) {
+function CustomerVehicles({
+  id,
+  active,
+}: Readonly<{ id: string; active: boolean }>) {
   const me = useMe();
   const { result, retry } = useQuery(listCustomerVehicles, id);
   const { hash, search } = useLocation();
@@ -228,7 +231,7 @@ function CustomerVehicles({ id }: Readonly<{ id: string }>) {
                   </Link>
                   <p>
                     <span className="customer-mobile">{plate} · </span>
-                    {[mileage, vehicle.active ? 'Activo' : 'Inactivo']
+                    {[mileage, vehicle.active ? 'Activo' : 'Archivado']
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
@@ -239,14 +242,14 @@ function CustomerVehicles({ id }: Readonly<{ id: string }>) {
         ) : (
           <output>Este cliente todavía no tiene vehículos asociados.</output>
         ))}
-      {me?.permissions.includes('customers.write') && (
+      {active && me?.permissions.includes('customers.write') && (
         <div>
           <Link
             className="button-link"
             to={`/vehiculos/nuevo?cliente=${encodeURIComponent(id)}`}
             state={source}
           >
-            + Asociar vehículo
+            + Registrar vehículo
           </Link>
         </div>
       )}

@@ -12,7 +12,10 @@ export function VehiclesLayout() {
           {me?.workshop.name} <span aria-hidden="true">/</span>{' '}
           <Link to={`/vehiculos${search}`}>Vehículos</Link>
         </p>
-        <Link className="home-search" to="/vehiculos#buscar-vehiculos">
+        <Link
+          className="home-search"
+          to={`/vehiculos${search}#buscar-vehiculos`}
+        >
           <span aria-hidden="true">⌕</span> Buscar patente o VIN
         </Link>
       </div>

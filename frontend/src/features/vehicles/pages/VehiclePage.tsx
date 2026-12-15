@@ -66,7 +66,7 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
     vehicle.year,
     vehicleMileage(vehicle.mileage),
     vehicle.vin ? `VIN ${vehicle.vin}` : 'VIN pendiente',
-    !vehicle.active && 'Inactivo',
+    !vehicle.active && 'Archivado',
   ];
   const canOpen = me?.permissions.includes('workOrders.open');
   const edit = canWrite && (
