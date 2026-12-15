@@ -10,7 +10,11 @@ import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
 import type { CreateWorkOrderDto } from '../work-orders/dto';
 import { lockWorkOrder } from '../work-orders/work-order-lock';
-import { forbidden, workOrderClosed } from '../work-orders/work-order-view';
+import {
+  forbidden,
+  workOrderClosed,
+  estimateIdentityLock,
+} from '../work-orders/work-order-view';
 import { WorkOrdersService } from '../work-orders/work-orders.service';
 import { NumberingService } from '../workshop-settings/numbering.service';
 import { ESTIMATE_ITEM_LIMIT } from './dto';
@@ -627,7 +631,10 @@ export class EstimatesService {
         select: { id: true, number: true },
       });
       // La ficha se leyó antes de guardar el vínculo: se completa con el presupuesto de origen.
-      return { created: true as const, order: { ...order, estimate: link } };
+      return {
+        created: true as const,
+        order: { ...order, estimate: link, identityLock: estimateIdentityLock },
+      };
     });
     return result.created
       ? { created: true, workOrder: result.order }

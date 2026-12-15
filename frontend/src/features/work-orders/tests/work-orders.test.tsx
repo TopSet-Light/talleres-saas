@@ -1150,9 +1150,124 @@ it('exhibe el checklist y las fotos sin edición ni cancelación en una orden ce
   ).not.toBeInTheDocument();
 });
 
-it('reintenta el PDF y ofrece descarga y apertura para imprimir a quien puede leer la orden', async () => {
+const quoteList = 'GET /api/estimates?workOrderId=order&limit=500';
+const quote = {
+  id: 'quote',
+  number: 'PRE-0042',
+  status: 'ACCEPTED',
+  total: '100.00',
+};
+const documentEndpoints = {
+  ...endpoints,
+  'GET /api/auth/me': () =>
+    json(200, {
+      ...billingSession,
+      permissions: [...billingSession.permissions, 'estimates.manage'],
+    }),
+  'GET /api/work-orders/order': () => json(200, detail),
+  [quoteList]: () => json(200, { items: [], truncated: false }),
+  'GET /api/work-orders/order/billing': () => json(200, emptyBilling),
+};
+it('muestra el presupuesto y cada comprobante de la OT sin pedir el PDF operativo', async () => {
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => 'blob:document',
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  const pdf = () =>
+    new Response('%PDF-1.7', {
+      headers: { 'Content-Type': 'application/pdf' },
+    });
+  const mock = mockApi({
+    ...documentEndpoints,
+    [quoteList]: () => json(200, { items: [quote], truncated: false }),
+    'GET /api/work-orders/order/billing': () =>
+      json(200, {
+        ...settledBilling,
+        payments: [
+          originalPayment,
+          { ...originalPayment, id: 'advance', type: 'ADVANCE' },
+        ],
+      }),
+    'GET /api/work-orders/order/payments/payment/receipt': pdf,
+    'GET /api/work-orders/order/payments/advance/receipt': pdf,
+    'GET /api/estimates/quote/pdf': pdf,
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'PDF' }));
+  for (const [name, filename] of [
+    [/Presupuesto · PRE-0042/, 'presupuesto-PRE-0042.pdf'],
+    [/Cobro ·/, 'comprobante-payment.pdf'],
+    [/Anticipo ·/, 'comprobante-advance.pdf'],
+  ] as const) {
+    const row = within(await screen.findByRole('region', { name }));
+    fireEvent.click(row.getByRole('button', { name: 'Ver PDF' }));
+    expect(
+      await row.findByRole('link', { name: 'Descargar PDF' }),
+    ).toHaveAttribute('download', filename);
+  }
+  expect(calls(mock, 'GET /api/work-orders/order/pdf')).toHaveLength(0);
+});
+it('avisa cuando la orden no tiene documentos vinculados', async () => {
+  mockApi(documentEndpoints);
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'PDF' }));
+  expect(
+    await screen.findByText(/Todavía no hay documentos PDF/),
+  ).toBeVisible();
+});
+it('no ofrece documentos comerciales al mecánico', async () => {
+  mockApi({
+    ...documentEndpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        role: 'MECHANIC',
+        permissions: ['workOrders.read', 'customers.read'],
+      }),
+  });
+  renderAt('/ordenes/order');
+  await screen.findByRole('navigation', { name: 'Secciones de la orden' });
+  expect(screen.queryByRole('button', { name: 'PDF' })).toBeNull();
+});
+it('abre el comprobante desde el tablero aunque falle la consulta de presupuestos', async () => {
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => 'blob:receipt',
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  mockApi({
+    ...documentEndpoints,
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...detail, customer, vehicle }],
+        truncated: false,
+      }),
+    [quoteList]: () =>
+      json(503, { message: 'Servicio temporalmente no disponible.' }),
+    'GET /api/work-orders/order/billing': () => json(200, settledBilling),
+    'GET /api/work-orders/order/payments/payment/receipt': () =>
+      new Response('%PDF-1.7', {
+        headers: { 'Content-Type': 'application/pdf' },
+      }),
+  });
+  renderAt('/ordenes');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Más acciones de OT-0042' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ver y descargar PDF' }));
+  expect(await screen.findByText(/LIQ-0042/)).toBeVisible();
+  expect(
+    await screen.findByRole('link', { name: 'Descargar PDF' }),
+  ).toHaveAttribute('download', 'comprobante-payment.pdf');
+});
+it('reintenta y descarga el mismo PDF de Presupuestos desde la OT', async () => {
   let attempts = 0;
-  const createObjectURL = vi.fn(() => 'blob:ot-0042');
+  const createObjectURL = vi.fn(() => 'blob:quote');
   const revokeObjectURL = vi.fn();
   vi.stubGlobal(
     'URL',
@@ -1163,11 +1278,12 @@ it('reintenta el PDF y ofrece descarga y apertura para imprimir a quien puede le
     'GET /api/auth/me': () =>
       json(200, {
         ...session,
-        role: 'MECHANIC',
-        permissions: ['workOrders.read', 'customers.read'],
+        role: 'RECEPTION',
+        permissions: ['workOrders.read', 'customers.read', 'estimates.manage'],
       }),
     'GET /api/work-orders/order': () => json(200, detail),
-    'GET /api/work-orders/order/pdf': () => {
+    [quoteList]: () => json(200, { items: [quote] }),
+    'GET /api/estimates/quote/pdf': () => {
       attempts++;
       if (attempts === 1)
         return json(503, { message: 'El PDF no está disponible.' });
@@ -1179,7 +1295,7 @@ it('reintenta el PDF y ofrece descarga y apertura para imprimir a quien puede le
   });
   renderAt('/ordenes/order');
   fireEvent.click(await screen.findByRole('button', { name: 'PDF' }));
-  expect(screen.getByText('Preparando PDF…')).toBeVisible();
+  expect(await screen.findByText('Presupuesto · PRE-0042')).toBeVisible();
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'El PDF no está disponible.',
   );
@@ -1189,8 +1305,8 @@ it('reintenta el PDF y ofrece descarga y apertura para imprimir a quien puede le
   );
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   const download = await screen.findByRole('link', { name: 'Descargar PDF' });
-  expect(download).toHaveAttribute('href', 'blob:ot-0042');
-  expect(download).toHaveAttribute('download', 'OT-0042.pdf');
+  expect(download).toHaveAttribute('href', 'blob:quote');
+  expect(download).toHaveAttribute('download', 'presupuesto-PRE-0042.pdf');
   expect(
     screen.getByRole('link', { name: 'Abrir para imprimir' }),
   ).toHaveAttribute('target', '_blank');
@@ -1198,7 +1314,7 @@ it('reintenta el PDF y ofrece descarga y apertura para imprimir a quien puede le
     expect.objectContaining({ type: 'application/pdf' }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
-  expect(revokeObjectURL).toHaveBeenCalledWith('blob:ot-0042');
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:quote');
 });
 
 it('abre la orden desde Ingresado y el tablero muestra la finalización y entrega confirmadas', async () => {
@@ -1361,7 +1477,11 @@ it('muestra el diagnóstico y la asignación confirmados por la API', async () =
     ...endpoints,
     'GET /api/auth/me': () => json(200, managedSession),
     'GET /api/work-orders/order': () => json(200, current),
-    'GET /api/work-orders/mechanics': () => json(200, [mechanic]),
+    'GET /api/work-orders/mechanics': () =>
+      json(200, [
+        { ...mechanic, role: 'MECHANIC' },
+        { id: owner.user.id, name: owner.user.name, role: 'OWNER' },
+      ]),
     'PUT /api/work-orders/order/diagnosis': () => {
       current = {
         ...current,
@@ -1395,6 +1515,11 @@ it('muestra el diagnóstico y la asignación confirmados por la API', async () =
   ]);
   fireEvent.click(screen.getByRole('button', { name: 'Resumen' }));
   fireEvent.click(screen.getByRole('button', { name: 'Asignar mecánico' }));
+  expect(
+    await screen.findByRole('option', {
+      name: owner.user.name + ' · Dueño/Administrador',
+    }),
+  ).toHaveValue(owner.user.id);
   fireEvent.change(await screen.findByLabelText('Mecánico responsable'), {
     target: { value: mechanic.id },
   });
@@ -2230,5 +2355,193 @@ it.each(['board', 'list'])(
     expect(first).toHaveTextContent(/Cliente\s*·\s*Sofía Ríos/);
     expect(first).toHaveTextContent(/Mecánico\s*·\s*Sin asignar/);
     expect(second).toHaveTextContent(/Mecánico\s*·\s*Nicolás Sosa/);
+  },
+);
+
+const editorApi = {
+  ...endpoints,
+  'GET /api/auth/me': () => json(200, managedSession),
+  'GET /api/work-orders/order': () =>
+    json(200, { ...detail, editVersion: 4, identityLock: null }),
+  'GET /api/work-orders/mechanics': () =>
+    json(200, [{ id: 'm1', name: 'Ana' }]),
+};
+it.each(['Tablero', 'Lista'])(
+  'TS-70 · edita desde %s sin cambiar la vista y conserva el borrador ante errores',
+  async (view) => {
+    let attempts = 0;
+    const patch = 'PATCH /api/work-orders/order';
+    const mock = mockApi({
+      ...editorApi,
+      [boardRoute]: () =>
+        json(200, {
+          items: [{ ...detail, customer, vehicle }],
+          truncated: false,
+        }),
+      [patch]: () =>
+        ++attempts === 1
+          ? json(409, { message: 'La orden cambió.' })
+          : json(200, { ...detail, mileage: 70100, editVersion: 5 }),
+    });
+    const router = renderAt('/ordenes');
+    fireEvent.click(await screen.findByRole('button', { name: view }));
+    const search = router.state.location.search;
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Más acciones de OT-0042' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Editar orden' }));
+    const mileage = await screen.findByLabelText('Kilometraje de la visita');
+    expect(mileage).toHaveValue(69000);
+    const dialog = within(screen.getByRole('dialog'));
+    const save = dialog.getByRole('button', { name: 'Guardar cambios' });
+    fireEvent.change(mileage, { target: { value: '70100' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText('Motivo de la modificación'), {
+      target: { value: 'Corregir lectura' },
+    });
+    fireEvent.click(save);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'La orden cambió.',
+    );
+    expect(mileage).toHaveValue(70100);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    expect(confirm).toHaveBeenCalled();
+    confirm.mockRestore();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(calls(mock, patch)[1]).toEqual({
+      version: 4,
+      reason: 'Corregir lectura',
+      mileage: 70100,
+    });
+    expect(router.state.location.search).toBe(search);
+    await waitFor(() =>
+      expect(calls(mock, boardRoute).length).toBeGreaterThan(1),
+    );
+  },
+);
+it('TS-70 · limita la edición en Listo para entregar y muestra el historial', async () => {
+  const ready = { ...detail, status: 'READY_FOR_DELIVERY', editVersion: 6 };
+  mockApi({
+    ...editorApi,
+    'GET /api/work-orders/order': () => json(200, ready),
+    'PATCH /api/work-orders/order': () =>
+      json(200, {
+        ...ready,
+        editVersion: 7,
+        mechanic: { id: 'm1', name: 'Ana' },
+      }),
+    'GET /api/work-orders/order/history': () =>
+      json(200, [
+        {
+          id: 'edit-7',
+          createdAt: detail.createdAt,
+          user: owner.user,
+          reason: 'Cambio de turno',
+          changes: [
+            {
+              field: 'mechanicId',
+              before: null,
+              after: 'm1',
+              beforeLabel: 'Sin asignar',
+              afterLabel: 'Ana',
+            },
+          ],
+        },
+      ]),
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar orden' }));
+  expect(
+    await screen.findByLabelText('Kilometraje de la visita'),
+  ).toHaveAttribute('readonly');
+  expect(screen.queryByRole('button', { name: 'Cambiar cliente' })).toBeNull();
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByLabelText('Mecánico responsable'), {
+    target: { value: 'm1' },
+  });
+  fireEvent.change(dialog.getByLabelText('Motivo de la modificación'), {
+    target: { value: 'Cambio de turno' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+  expect(await screen.findByText('Orden actualizada.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Historial' }));
+  expect(await screen.findByText(/Sin asignar → Ana/)).toBeVisible();
+  expect(screen.getByText('Cambio de turno')).toBeVisible();
+});
+
+it('TS-70 · filtra vehículos por titular y valida las fechas antes de guardar', async () => {
+  const patch = 'PATCH /api/work-orders/order';
+  const mock = mockApi({
+    ...editorApi,
+    'GET /api/vehicles?q=AB': () =>
+      json(200, [
+        { ...vehicle, id: 'other', customerId: 'different', model: 'Otro' },
+        { ...vehicle, id: 'next', model: 'Palio' },
+      ]),
+    [patch]: () => json(200, { ...detail, vehicleId: 'next', editVersion: 5 }),
+    'GET /api/vehicles/next': () =>
+      json(200, { ...vehicle, id: 'next', model: 'Palio' }),
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar orden' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Cambiar vehículo' }),
+  );
+  const form = within(screen.getByRole('dialog'));
+  fireEvent.change(form.getByRole('searchbox', { name: 'Vehículo' }), {
+    target: { value: 'AB' },
+  });
+  const next = await form.findByRole('button', { name: /Palio/ });
+  expect(form.queryByText(/Otro/)).toBeNull();
+  fireEvent.click(next);
+  fireEvent.change(form.getByLabelText('Motivo de la modificación'), {
+    target: { value: 'Corregir patente' },
+  });
+  const delivery = form.getByLabelText('Entrega estimada');
+  fireEvent.change(delivery, { target: { value: '2026-12-07T16:00' } });
+  const save = form.getByRole('button', { name: 'Guardar cambios' });
+  expect(save).toBeDisabled();
+  fireEvent.change(delivery, { target: { value: '2026-12-09T16:00' } });
+  fireEvent.click(save);
+  expect(
+    await screen.findByRole('heading', { name: /OT-0042 · Fiat Palio/ }),
+  ).toBeVisible();
+  expect(calls(mock, patch)[0]).toEqual({
+    version: 4,
+    reason: 'Corregir patente',
+    vehicleId: 'next',
+    estimatedDeliveryAt: '2026-12-09T16:00:00-03:00',
+  });
+});
+
+it.each(['MECHANIC', 'CANCELLED', 'DELIVERED'])(
+  'TS-70 · no ofrece editar en %s',
+  async (scenario) => {
+    mockApi({
+      ...editorApi,
+      'GET /api/auth/me': () =>
+        json(
+          200,
+          scenario === 'MECHANIC'
+            ? {
+                ...session,
+                role: 'MECHANIC',
+                permissions: ['workOrders.read', 'workOrders.diagnose'],
+              }
+            : managedSession,
+        ),
+      'GET /api/work-orders/order': () =>
+        json(200, {
+          ...detail,
+          status: scenario === 'MECHANIC' ? 'RECEIVED' : scenario,
+        }),
+    });
+    renderAt('/ordenes/order');
+    await screen.findByRole('navigation', { name: 'Secciones de la orden' });
+    expect(screen.queryByRole('button', { name: 'Editar orden' })).toBeNull();
   },
 );

@@ -32,6 +32,11 @@ export class WorkOrderPhotosService {
     const lockOpenOrder = async (tx: Prisma.TransactionClient) => {
       const order = await lockWorkOrder(tx, access, id);
       if (isClosed(order.status)) throw workOrderClosed();
+      if (order.vehicleId !== vehicleId)
+        throw conflict(
+          'EDIT_CONFLICT',
+          'Cambió el vehículo de la orden. Recargá la ficha antes de subir la foto.',
+        );
     };
     return this.photos.add(access, vehicleId, content, {
       workOrderId: id,

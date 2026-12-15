@@ -13,7 +13,7 @@ export function WorkOrderMechanic({
   onSaved,
   onPending,
 }: Readonly<{
-  order: Pick<WorkOrderDetail, 'id' | 'mechanic'>;
+  order: Pick<WorkOrderDetail, 'id' | 'mechanic' | 'editVersion'>;
   onSaved: (order: WorkOrderDetail) => void;
   onPending: (pending: boolean) => void;
 }>) {
@@ -42,7 +42,13 @@ export function WorkOrderMechanic({
           typeof mechanicValue === 'string' ? mechanicValue : '';
         if (mechanicId === assigned) return;
         void run(async () =>
-          onSaved(await assignMechanic(order.id, mechanicId || null)),
+          onSaved(
+            await assignMechanic(
+              order.id,
+              mechanicId || null,
+              order.editVersion,
+            ),
+          ),
         );
       }}
     >

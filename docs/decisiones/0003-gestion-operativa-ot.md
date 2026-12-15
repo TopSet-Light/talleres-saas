@@ -58,12 +58,12 @@ El mapa vive en `backend/src/modules/work-orders/status.ts`. Cada transición es
 
 - Dueño y Recepción ven todas las órdenes del taller.
 - **El Mecánico ve sus órdenes asignadas y las que no tienen mecánico.** Las asignadas a otro mecánico responden 404, igual que una orden de otro taller, tanto en el tablero como en la ficha, el historial y las acciones.
-- Solo Dueño y Recepción asignan o quitan mecánico (`workOrders.assign`). Se acepta únicamente un usuario con rol Mecánico y estado activo en el mismo taller. Cualquier otro caso responde el mismo 400, sin revelar la causa.
+- Solo Dueño y Recepción asignan o quitan mecánico (`workOrders.assign`). Se acepta únicamente un usuario con rol Mecánico o Dueño/Administrador y estado activo en el mismo taller. Cualquier otro caso responde el mismo 400, sin revelar la causa.
 - Cuando un Mecánico diagnostica, cambia el estado o carga un ítem de una orden sin asignar, **la toma**: queda como mecánico responsable.
 
 ## 6. Diagnóstico (OT-04)
 
-`diagnosis` y `technicalNotes` son columnas propias. El problema informado al ingreso (`reportedIssue`) no se modifica. Cada guardado registra quién y cuándo (`diagnosisBy`, `diagnosisAt`). Editar el diagnóstico no agrega filas al historial de estados.
+`diagnosis` y `technicalNotes` son columnas propias. El diagnóstico conserva el problema informado al ingreso (`reportedIssue`). Desde TS-70 solo se corrige mediante la edición auditada de la OT, que guarda el texto anterior, el nuevo, el motivo, el autor y la fecha en la misma transacción. Cada guardado registra quién y cuándo (`diagnosisBy`, `diagnosisAt`). Editar el diagnóstico no agrega filas al historial de estados.
 
 ## 7. Servicios y repuestos (OT-08)
 

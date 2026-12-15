@@ -94,6 +94,8 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         diagnosisAt: null,
         statusChangedAt: order.createdAt,
         statusVersion: 0,
+        editVersion: 0,
+        identityLock: null,
         finishedAt: null,
         deliveredAt: null,
         cancelledAt: null,
@@ -121,8 +123,10 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
       const url = `${route}/${order.id}`;
       const read = await mechanic.get(url);
       assert.equal(read.status, 200);
+      const expected = { ...order };
+      delete expected.identityLock;
       assert.deepEqual(read.body, {
-        ...order,
+        ...expected,
         allowedTransitions: ['IN_DIAGNOSIS'],
       });
       assert.equal((await anonymous.get(url)).status, 401);

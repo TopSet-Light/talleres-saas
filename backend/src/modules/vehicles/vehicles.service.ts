@@ -102,6 +102,7 @@ export class VehiclesService {
       return tx.vehicle.create({
         data: {
           ...dto,
+          manualMileage: dto.mileage,
           workshop: { connect: { id: workshopId } },
           customer: {
             connect: { workshopId_id: { workshopId, id: customerId } },
@@ -187,7 +188,12 @@ export class VehiclesService {
     if (!Object.values(dto).some((value) => value !== undefined)) {
       throw validationError({ body: 'Enviá al menos un campo para editar.' });
     }
-    return this.updateProfile(workshopId, id, dto);
+    return this.updateProfile(workshopId, id, {
+      ...dto,
+      ...(dto.mileage !== undefined
+        ? { manualMileage: dto.mileage, manualMileageAt: new Date() }
+        : {}),
+    });
   }
 
   archive({ workshopId }: Access, id: string) {

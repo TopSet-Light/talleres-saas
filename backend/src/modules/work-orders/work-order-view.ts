@@ -12,11 +12,57 @@ const person = {
   select: { userId: true, user: { select: { name: true } } },
 } as const;
 
-/** Ficha de la OT: mismos campos al crear, consultar y modificar. */
+/** Vínculos que impiden corregir el cliente o vehículo del ingreso. */
+export const editLinks = {
+  appointment: { select: { id: true } },
+  settlement: { select: { id: true } },
+  _count: {
+    select: {
+      sourceEstimates: true,
+      payments: true,
+      photos: true,
+      inspections: true,
+      items: true,
+    },
+  },
+  estimate: { select: { id: true, number: true } },
+  diagnosisAt: true,
+  fuelLevel: true,
+  damages: true,
+  belongings: true,
+  status: true,
+} satisfies Prisma.WorkOrderSelect;
+
+export const estimateIdentityLock = 'La orden tiene un presupuesto vinculado.';
+
+export function identityLock(
+  order: Prisma.WorkOrderGetPayload<{ select: typeof editLinks }>,
+) {
+  if (order.status !== 'RECEIVED')
+    return 'Solo se pueden cambiar el cliente y el vehículo en estado Ingresado.';
+  const counts = order._count;
+  if (order.appointment) return 'La orden proviene de un turno.';
+  if (order.estimate || counts.sourceEstimates) return estimateIdentityLock;
+  if (order.settlement || counts.payments)
+    return 'La orden tiene una liquidación o cobros registrados.';
+  if (counts.items) return 'La orden tiene servicios o repuestos registrados.';
+  if (counts.photos) return 'La orden tiene fotos vinculadas.';
+  if (order.diagnosisAt) return 'La orden tiene un diagnóstico registrado.';
+  if (
+    counts.inspections ||
+    order.fuelLevel ||
+    order.damages ||
+    order.belongings
+  )
+    return 'La orden tiene controles registrados.';
+  return null;
+}
+
 export const workOrderDetails = {
+  ...editLinks,
+  editVersion: true,
   id: true,
   number: true,
-  status: true,
   statusVersion: true,
   customerId: true,
   vehicleId: true,
@@ -27,7 +73,6 @@ export const workOrderDetails = {
   createdAt: true,
   diagnosis: true,
   technicalNotes: true,
-  diagnosisAt: true,
   statusChangedAt: true,
   finishedAt: true,
   deliveredAt: true,
@@ -35,13 +80,8 @@ export const workOrderDetails = {
   estimatedDeliveryAt: true,
   workshop: { select: { orderSettings: true } },
   inspections: latestInspection,
-  fuelLevel: true,
-  damages: true,
-  belongings: true,
   receptionUpdatedAt: true,
   receptionUpdatedBy: person,
-  // TS-42 · Presupuesto aceptado que originó la orden. Sin importes: el Mecánico también la ve.
-  estimate: { select: { id: true, number: true } },
   mechanic: person,
   diagnosisBy: person,
   items: {
@@ -103,6 +143,9 @@ export function toItem(item: WorkOrderRecord['items'][number]) {
 
 export function toDetail(access: Access, order: WorkOrderRecord) {
   const {
+    appointment,
+    settlement,
+    _count,
     workshop,
     inspections,
     mechanic,
@@ -114,6 +157,16 @@ export function toDetail(access: Access, order: WorkOrderRecord) {
   const config = settingsFrom(workshop?.orderSettings);
   return {
     ...rest,
+    ...(access.role !== 'MECHANIC'
+      ? {
+          identityLock: identityLock({
+            ...rest,
+            appointment,
+            settlement,
+            _count,
+          }),
+        }
+      : {}),
     inspectionPoints: pointsFor(inspections?.[0], config.points),
     inspection: inspections?.[0]
       ? { ...inspections[0], author: toPerson(inspections[0].author) }

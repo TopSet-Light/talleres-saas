@@ -57,6 +57,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
   const userId = async (browser) => (await ok(browser.get('/auth/me'))).user.id;
   const ids = {
     owner: me.user.id,
+    foreignOwner: await userId(other),
     reception: await userId(reception),
     mechanic: await userId(mechanic),
     mechanic2: await userId(mechanic2),
@@ -186,15 +187,17 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
     },
   );
   await t.test(
-    'TS-37: el selector expone solo mecánicos del taller a quienes pueden asignar',
+    'TS-37: el selector expone mecánicos y dueños activos del taller a quienes pueden asignar',
     async () => {
       const mechanics = `${route}/mechanics`;
       assert.deepEqual(await ok(reception.get(mechanics)), [
-        { id: ids.mechanic2, name: 'Mecánico Dos' },
-        { id: ids.mechanic, name: 'Mecánico Uno' },
+        { id: ids.owner, name: 'Dueño A', role: 'OWNER' },
+        { id: ids.mechanic2, role: 'MECHANIC', name: 'Mecánico Dos' },
+        { id: ids.mechanic, role: 'MECHANIC', name: 'Mecánico Uno' },
       ]);
       assert.deepEqual(await ok(other.get(mechanics)), [
-        { id: ids.foreignMechanic, name: 'Mecánico B' },
+        { id: ids.foreignOwner, name: 'Dueño B', role: 'OWNER' },
+        { id: ids.foreignMechanic, role: 'MECHANIC', name: 'Mecánico B' },
       ]);
       assert.equal((await mechanic.get(mechanics)).status, 403);
       assert.equal((await new Browser(api).get(mechanics)).status, 401);
@@ -277,7 +280,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
   );
 
   await t.test(
-    'asigna solo mecánicos activos del mismo taller y solo Dueño o Recepción',
+    'asigna mecánicos o dueños activos del mismo taller y solo Dueño o Recepción',
     async () => {
       const order = await open();
       const url = `${route}/${order.id}/mechanic`;
@@ -296,7 +299,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       for (const mechanicId of [
         ids.foreignMechanic,
         ids.reception,
-        ids.owner,
+        ids.foreignOwner,
         randomUUID(),
       ]) {
         const rejected = await owner.put(url, { mechanicId });
@@ -319,7 +322,8 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         owner.patch(`/employees/${membership.id}`, { status: 'INACTIVE' }),
       );
       assert.deepEqual(await ok(reception.get(`${route}/mechanics`)), [
-        { id: ids.mechanic, name: 'Mecánico Uno' },
+        { id: ids.owner, name: 'Dueño A', role: 'OWNER' },
+        { id: ids.mechanic, role: 'MECHANIC', name: 'Mecánico Uno' },
       ]);
       assert.equal(
         (await owner.put(url, { mechanicId: ids.mechanic2 })).status,
@@ -329,8 +333,22 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         owner.patch(`/employees/${membership.id}`, { status: 'ACTIVE' }),
       );
 
+      const self = await ok(owner.put(url, { mechanicId: ids.owner }));
+      assert.deepEqual(self.mechanic, { id: ids.owner, name: 'Dueño A' });
+      const filtered = await ok(
+        reception.get(route + '?mechanicId=' + ids.owner),
+      );
+      assert.ok(filtered.items.some((item) => item.id === order.id));
       const unassigned = await ok(owner.put(url, { mechanicId: null }));
       assert.equal(unassigned.mechanic, null);
+      const edited = await ok(
+        reception.patch(route + '/' + order.id, {
+          version: unassigned.editVersion,
+          reason: 'Trabaja el dueño',
+          mechanicId: ids.owner,
+        }),
+      );
+      assert.deepEqual(edited.mechanic, self.mechanic);
     },
   );
 
@@ -588,6 +606,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         estimatedDeliveryAt: null,
         inspectionSummary: { total: 8, reviewed: 0, observed: 0, critical: 0 },
         statusVersion: mine.statusVersion,
+        editVersion: 1,
         statusChangedAt: mine.statusChangedAt,
         receivedAt: mine.receivedAt,
         reportedIssue: 'Asignada al mecánico uno',
@@ -904,6 +923,216 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       );
       assert.ok(delivered.finishedAt);
       assert.equal(delivered.status, 'DELIVERED');
+    },
+  );
+
+  await t.test(
+    'TS-70 · edición auditada, aislamiento, vínculos y concurrencia',
+    async () => {
+      const original = await ok(
+        owner.post('/vehicles', { customerId: customer.id, mileage: 600 }),
+        201,
+      );
+      const newCustomer = await ok(
+        owner.post('/customers', { phone: '0000-0070' }),
+        201,
+      );
+      const target = await ok(
+        owner.post('/vehicles', { customerId: newCustomer.id }),
+        201,
+      );
+      const order = await ok(
+        owner.post(route, {
+          vehicleId: original.id,
+          customerId: customer.id,
+          mileage: 700,
+          reportedIssue: 'Inicial',
+        }),
+        201,
+      );
+      const path = route + '/' + order.id;
+      const edit = {
+        version: 0,
+        reason: ' Corregir recepción ',
+        reportedIssue: 'Falla intermitente',
+      };
+      await ok(mechanic.patch(path, edit), 403);
+      await ok(other.patch(path, edit), 404);
+      for (const invalid of [
+        { reason: ' ' },
+        { mileage: -1 },
+        { number: 'XYZ' },
+        { mechanicId: ids.foreignMechanic },
+        { vehicleId: foreignVehicle.id },
+        { customerId: foreignCustomer.id },
+        { vehicleId: target.id },
+        { reportedIssue: 'Inicial' },
+        { estimatedDeliveryAt: '2020-01-01T00:00:00Z' },
+      ]) {
+        await ok(owner.patch(path, { ...edit, ...invalid }), 400);
+      }
+      const saved = await ok(
+        reception.patch(path, {
+          ...edit,
+          vehicleId: target.id,
+          customerId: newCustomer.id,
+          mileage: 800,
+          mechanicId: ids.mechanic,
+          estimatedDeliveryAt: '2035-01-01T12:00:00Z',
+        }),
+      );
+      assert.equal(saved.number, order.number);
+      assert.equal(saved.editVersion, 1);
+      await ok(
+        owner.put(path + '/mechanic', { editVersion: 0, mechanicId: null }),
+        409,
+      );
+      await ok(
+        owner.put(path + '/reception', {
+          editVersion: 0,
+          estimatedDeliveryAt: null,
+          fuelLevel: null,
+          damages: null,
+          belongings: null,
+        }),
+        409,
+      );
+      assert.equal(saved.mechanic.id, ids.mechanic);
+      assert.equal(
+        (await ok(owner.get('/vehicles/' + original.id))).mileage,
+        600,
+      );
+      assert.equal(
+        (await ok(owner.get('/vehicles/' + target.id))).mileage,
+        800,
+      );
+      const event = (await historyOf(owner, order)).at(-1);
+      assert.equal(event.user.id, ids.reception);
+      assert.equal(event.reason, edit.reason.trim());
+      const issue = event.changes.find((c) => c.field === 'reportedIssue');
+      assert.equal(issue.before, 'Inicial');
+      assert.equal(issue.after, edit.reportedIssue);
+      assert.equal((await historyOf(mechanic, order)).length, 1);
+      const doc = await owner.raw('GET', path + '/pdf');
+      assert.ok(
+        pdfText(Buffer.from(await doc.arrayBuffer())).includes(
+          edit.reportedIssue,
+        ),
+      );
+      await ok(
+        owner.post(route, {
+          vehicleId: target.id,
+          customerId: newCustomer.id,
+          mileage: 900,
+          reportedIssue: 'Otra visita',
+          receivedAt: '2034-01-01T12:00:00Z',
+        }),
+        201,
+      );
+      const responses = await Promise.all(
+        [owner, reception].map((user, i) =>
+          user.patch(path, { ...edit, version: 1, mileage: 801 + i }),
+        ),
+      );
+      assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+      assert.equal(
+        (await ok(owner.get('/vehicles/' + target.id))).mileage,
+        900,
+      );
+      assert.equal((await historyOf(owner, order)).length, 3);
+      await ok(
+        owner.post('/estimates/from-work-order', { workOrderId: order.id }),
+        201,
+      );
+      await ok(
+        owner.patch(path, {
+          ...edit,
+          version: 2,
+          vehicleId: original.id,
+          customerId: customer.id,
+        }),
+        409,
+      );
+      await ok(move(owner, order, 'RECEIVED', 'IN_DIAGNOSIS'));
+      await ok(owner.patch(path, { ...edit, version: 2, mileage: 500 }), 409);
+      await ok(owner.patch(path, { ...edit, version: 3, mileage: 500 }));
+      await ok(move(owner, order, 'IN_DIAGNOSIS', 'CANCELLED', 'Duplicada'));
+      await ok(owner.patch(path, { ...edit, version: 5, mileage: 450 }), 409);
+    },
+  );
+
+  await t.test(
+    'TS-70 · respeta controles, anticipos, kilometraje manual y entrega',
+    async () => {
+      const order = await open();
+      const path = route + '/' + order.id;
+      const base = { reason: 'Corrección de ingreso', version: 0 };
+      const relink = { ...base, vehicleId: randomUUID() };
+      await ok(
+        owner.post(path + '/payments', {
+          amount: '100.00',
+          method: 'CASH',
+          operationId: randomUUID(),
+        }),
+        201,
+      );
+      const blocked = await owner.patch(path, relink);
+      assert.equal(blocked.body.code, 'IDENTITY_LOCKED');
+      await ok(owner.patch('/vehicles/' + order.vehicleId, { mileage: 22222 }));
+      await ok(owner.patch(path, { ...base, mileage: 11111 }));
+      assert.equal(
+        (await ok(owner.get('/vehicles/' + order.vehicleId))).mileage,
+        22222,
+      );
+      assert.equal(
+        (await ok(owner.get(path + '/billing'))).totalPaid,
+        '100.00',
+      );
+      let current = order;
+      for (const status of [
+        'IN_DIAGNOSIS',
+        'IN_REPAIR',
+        'READY_FOR_DELIVERY',
+      ]) {
+        current = await ok(move(owner, order, current.status, status));
+      }
+      const update = { ...base, version: current.editVersion };
+      await ok(owner.patch(path, { ...update, reportedIssue: 'Otro' }), 409);
+      await ok(
+        owner.patch(path, {
+          ...update,
+          mechanicId: ids.mechanic,
+          estimatedDeliveryAt: '2036-01-01T12:00:00Z',
+        }),
+      );
+      const delivered = await ok(
+        move(owner, order, current.status, 'DELIVERED'),
+      );
+      await ok(
+        owner.patch(path, {
+          ...base,
+          version: delivered.editVersion,
+          mechanicId: null,
+        }),
+        409,
+      );
+      const inspected = await open();
+      const url = route + '/' + inspected.id;
+      await ok(
+        owner.put(url + '/inspection', {
+          version: 0,
+          notes: '',
+          checks: inspected.inspectionPoints.map(({ key }) => ({
+            key,
+            result: 'ok',
+            note: '',
+          })),
+        }),
+      );
+      assert.equal(
+        (await owner.patch(url, relink)).body.code,
+        'IDENTITY_LOCKED',
+      );
     },
   );
 });

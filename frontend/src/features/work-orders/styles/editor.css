@@ -1,0 +1,175 @@
+.work-order-heading:has(.ot-edit-button) {
+  position: relative;
+  padding-right: 78px;
+}
+.ot-edit-button {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
+}
+.ot-edit-button span {
+  display: none;
+}
+.ot-editor {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ot-edit-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--taller-line);
+  border-radius: 10px;
+  align-self: stretch;
+}
+.ot-edit-selection > div {
+  min-width: 0;
+}
+.ot-edit-selection span {
+  display: block;
+  color: #475569;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ot-edit-selection button {
+  flex: none;
+  white-space: nowrap;
+  padding-inline: 10px;
+  font-size: 14px;
+}
+.ot-editor label.field {
+  font-weight: 600;
+}
+.ot-editor select,
+.ot-editor textarea {
+  font-weight: 400;
+}
+.ot-editor textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+  line-height: 1.4;
+  width: 100%;
+  min-width: 0;
+}
+.ot-editor textarea:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+.ot-editor select {
+  appearance: none;
+  padding-right: 36px;
+  background: white
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 7l5 5 5-5' fill='none' stroke='%23475569' stroke-width='2'/%3E%3C/svg%3E")
+    no-repeat right 12px center / 18px;
+}
+.ot-editor fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  gap: 16px;
+  min-width: 0;
+}
+.ot-editor fieldset > *,
+.ot-editor .field,
+.ot-editor input {
+  min-width: 0;
+  max-width: 100%;
+}
+.ot-editor-wide {
+  grid-column: 1/-1;
+}
+.ot-edit-meta,
+.ot-editor fieldset > p {
+  color: #475569;
+  font-size: 13px;
+  margin: 0;
+}
+.ot-edit-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ot-editor input[readonly],
+.ot-editor textarea[readonly] {
+  background: #f1f5f9;
+  color: #475569;
+}
+.ot-editor footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--taller-line);
+  padding: 14px 0 max(12px, env(safe-area-inset-bottom));
+  margin-top: 0;
+  position: sticky;
+  bottom: -1px;
+  background: white;
+}
+@media (min-width: 700px) {
+  .ot-editor fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .work-order-heading:has(.ot-edit-button) {
+    padding-right: 210px;
+  }
+  .ot-edit-button {
+    width: auto;
+    padding: 8px 16px;
+    right: 32px;
+    top: 24px;
+  }
+  .ot-edit-button span {
+    display: inline;
+  }
+}
+@media (max-width: 899px) {
+  .work-order-heading:has(.ot-edit-button) .ot-heading-title {
+    align-items: flex-start;
+  }
+}
+@media (max-width: 699px) {
+  .workspace-modal:has(.ot-editor) {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .workspace-modal:has(.ot-editor) .workspace-modal-body {
+    padding-bottom: 0;
+  }
+  .workspace-modal:has(.ot-editor) h2 {
+    font-size: 17px;
+  }
+  .ot-editor footer button {
+    padding-inline: 10px;
+  }
+  .ot-editor input,
+  .ot-editor textarea,
+  .ot-editor select {
+    font-size: 16px;
+  }
+}
