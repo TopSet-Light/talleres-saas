@@ -31,6 +31,8 @@ const maxMileage = 2_147_483_647;
 type VehicleFormModal = {
   onSaved: (vehicle: Vehicle) => void;
   onPending: (pending: boolean) => void;
+  onDraftChange: (hasDraft: boolean) => void;
+  onCancel: () => void;
 };
 
 export function NewVehiclePage() {
@@ -98,14 +100,17 @@ export function VehicleForm({
   const [customerId, setCustomerId] = useState(initialCustomerId);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [duplicatePlate, setDuplicatePlate] = useState('');
+  const fixedOwnerId = !vehicle ? initialCustomerId : '';
+  const sourceCustomerId = state?.sourceCustomerId ?? fixedOwnerId;
   const query = new URLSearchParams(search);
   query.delete('cliente');
   const searchSuffix = query.size ? `?${query}` : '';
   let cancel: string;
   if (vehicle) {
     cancel = `/vehiculos/${vehicle.id}${searchSuffix}`;
-  } else if (state?.sourceCustomerId) {
-    cancel = `/clientes/${encodeURIComponent(state.sourceCustomerId)}${state.customerSearch ?? ''}#vehiculos`;
+  } else if (sourceCustomerId) {
+    cancel = `/clientes/${encodeURIComponent(sourceCustomerId)}${state?.customerSearch ?? ''}#vehiculos`;
   } else {
     cancel = `/vehiculos${searchSuffix}`;
   }
@@ -138,6 +143,7 @@ export function VehicleForm({
       invalid.mileage = 'Ingresá un kilometraje entero entre 0 y 2147483647.';
     setFields(invalid);
     setError('');
+    setDuplicatePlate('');
     if (Object.keys(invalid).length) return;
 
     const body = {
@@ -159,13 +165,19 @@ export function VehicleForm({
       } else {
         await navigate(`/vehiculos/${saved.id}${searchSuffix}`, {
           replace: true,
-          state: { ...state, vehicleSaved: vehicle ? 'updated' : 'created' },
+          state: {
+            ...state,
+            sourceCustomerId,
+            vehicleSaved: vehicle ? 'updated' : 'created',
+          },
         });
       }
     } catch (error_) {
       const api = toApiError(error_);
       setFields(api.fields);
       setError(api.fields.body ?? api.message);
+      if (api.code === 'VEHICLE_PLATE_IN_USE' && plate)
+        setDuplicatePlate(plate);
     } finally {
       setSaving(false);
       modal?.onPending(false);
@@ -181,7 +193,7 @@ export function VehicleForm({
             <CustomerBack to={cancel} state={state}>
               {(() => {
                 if (vehicle) return 'Vehículo';
-                if (state?.sourceCustomerId) return 'Cliente';
+                if (sourceCustomerId) return 'Cliente';
                 return 'Vehículos';
               })()}
             </CustomerBack>
@@ -211,19 +223,48 @@ export function VehicleForm({
       <form
         className={`vehicle-panel vehicle-form${vehicle ? ' vehicle-form-edit' : ''}`}
         onSubmit={submit}
+        onChange={(event) => {
+          const target = event.target;
+          if (
+            (target instanceof HTMLInputElement ||
+              target instanceof HTMLSelectElement) &&
+            target.name
+          ) {
+            if (target.name === 'plate') setDuplicatePlate('');
+            const data = new FormData(event.currentTarget);
+            const initial = {
+              plate: vehicle?.plate ? vehiclePlate(vehicle.plate) : '',
+              brand: vehicle?.brand ?? '',
+              model: vehicle?.model ?? '',
+              year: String(vehicle?.year ?? ''),
+              vin: vehicle?.vin ?? '',
+              mileage: String(vehicle?.mileage ?? ''),
+            };
+            modal?.onDraftChange(
+              (data.get('customerId') ?? initialCustomerId) !==
+                initialCustomerId ||
+                Object.entries(initial).some(
+                  ([key, value]) => data.get(key) !== value,
+                ),
+            );
+          }
+        }}
         noValidate
       >
         <h2>Datos del vehículo</h2>
         <fieldset disabled={saving}>
           <div className="vehicle-form-owner">
-            {vehicle ? (
-              <CurrentVehicleOwner id={vehicle.customerId} />
+            {vehicle || fixedOwnerId ? (
+              <CurrentVehicleOwner id={vehicle?.customerId ?? fixedOwnerId} />
             ) : (
               <VehicleOwnerSelect
                 value={customerId}
                 onChange={setCustomerId}
                 error={fields.customerId}
               />
+            )}
+            {fixedOwnerId && fields.customerId && (
+              <p className="field-error">{fields.customerId}</p>
             )}
           </div>
           <div className="vehicle-form-plate">
@@ -281,6 +322,15 @@ export function VehicleForm({
           </div>
         </fieldset>
         {error && <Alert tone="error">{error}</Alert>}
+        {duplicatePlate && (
+          <Link
+            to={`/vehiculos?${new URLSearchParams({ q: duplicatePlate, estado: 'activos' })}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Buscar vehículo existente (abre otra pestaña)
+          </Link>
+        )}
         {Object.keys(fields).length > 0 && !error && (
           <Alert tone="error">Revisá los campos indicados.</Alert>
         )}
@@ -296,7 +346,16 @@ export function VehicleForm({
               return submitLabel;
             })()}
           </button>
-          {!modal && (
+          {modal ? (
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving}
+              onClick={modal.onCancel}
+            >
+              Cancelar
+            </button>
+          ) : (
             <Link
               className="button-link vehicle-desktop"
               to={cancel}

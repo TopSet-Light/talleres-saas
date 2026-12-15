@@ -80,6 +80,14 @@ describe('Clientes · TS-27', () => {
     fireEvent.change(dialog.getByLabelText('Teléfono / WhatsApp'), {
       target: { value: saved.phone },
     });
+    fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+    expect(
+      dialog.getByRole('button', { name: 'Seguir editando' }),
+    ).toHaveFocus();
+    fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+    expect(dialog.getByLabelText('Teléfono / WhatsApp')).toHaveValue(
+      saved.phone,
+    );
     fireEvent.click(dialog.getByRole('button', { name: 'Guardar cliente' }));
 
     expect(

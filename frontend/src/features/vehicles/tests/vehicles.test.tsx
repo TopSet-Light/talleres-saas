@@ -327,6 +327,15 @@ describe('TS-31 · Vehículos', () => {
     const dialog = within(
       screen.getByRole('dialog', { name: 'Nuevo vehículo' }),
     );
+    fireEvent.change(dialog.getByLabelText('Modelo'), {
+      target: { value: 'Borrador' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    expect(
+      dialog.getByRole('button', { name: 'Seguir editando' }),
+    ).toHaveFocus();
+    fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+    expect(dialog.getByLabelText('Modelo')).toHaveValue('Borrador');
     const ownerOption = await dialog.findByRole('option', {
       name: /Titular de prueba/,
     });
@@ -360,7 +369,7 @@ describe('TS-31 · Vehículos', () => {
       screen.queryByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
     ).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Estado del vehículo'), {
-      target: { value: 'inactivos' },
+      target: { value: 'archivados' },
     });
     expect(
       await screen.findByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
@@ -390,7 +399,7 @@ describe('TS-31 · Vehículos', () => {
       expect.objectContaining({ model: 'Cronos actualizado' }),
     ]);
     expect(router.state.location.pathname).toBe('/vehiculos');
-    expect(router.state.location.search).toBe('?estado=inactivos');
+    expect(router.state.location.search).toBe('?estado=archivados');
   });
 
   it('busca por patente o VIN, distingue los estados y conserva la búsqueda al abrir una ficha', async () => {
@@ -432,6 +441,13 @@ describe('TS-31 · Vehículos', () => {
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: 'Vehículos' }),
     ).toHaveAttribute('href', '/vehiculos?q=testvin');
+    fireEvent.click(screen.getByRole('link', { name: 'Buscar patente o VIN' }));
+    expect(
+      await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
+    ).toHaveFocus();
+    expect(
+      screen.getByRole('searchbox', { name: 'Buscar patente o VIN' }),
+    ).toHaveValue('testvin');
   });
 
   it('muestra la patente duplicada en el campo y permite guardar solo con titular', async () => {
@@ -446,6 +462,16 @@ describe('TS-31 · Vehículos', () => {
     };
     const fetchMock = mockApi({
       ...session,
+      'GET /api/customers?q=1100000001': () =>
+        json(200, [
+          customer,
+          {
+            ...customer,
+            id: 'archived',
+            active: false,
+            name: 'Cliente archivado',
+          },
+        ]),
       'POST /api/vehicles': (body) =>
         (body as { plate: string }).plate
           ? json(409, {
@@ -467,6 +493,18 @@ describe('TS-31 · Vehículos', () => {
     );
     expect(calls(fetchMock, 'POST /api/vehicles')).toHaveLength(0);
     await screen.findByRole('option', { name: /Titular de prueba/ });
+    fireEvent.change(
+      screen.getByRole('searchbox', {
+        name: 'Buscar cliente por nombre o teléfono',
+      }),
+      {
+        target: { value: customer.phone },
+      },
+    );
+    await screen.findByRole('option', { name: /Titular de prueba/ });
+    expect(
+      screen.queryByRole('option', { name: /Cliente archivado/ }),
+    ).not.toBeInTheDocument();
     const plate = screen.getByLabelText('Patente');
     fireEvent.change(screen.getByLabelText('Titular'), {
       target: { value: customer.id },
@@ -478,6 +516,9 @@ describe('TS-31 · Vehículos', () => {
       /Ya hay un vehículo activo con esa patente\./,
     );
     expect(plate).toHaveValue('ab 123-cd');
+    expect(
+      screen.getByRole('link', { name: /Buscar vehículo existente/ }),
+    ).toHaveAttribute('href', '/vehiculos?q=AB123CD&estado=activos');
     expect(screen.getByLabelText('Titular')).toHaveValue(customer.id);
     fireEvent.change(plate, { target: { value: '' } });
     fireEvent.click(save);
@@ -503,6 +544,29 @@ describe('TS-31 · Vehículos', () => {
         vin: null,
         mileage: null,
       },
+    ]);
+  });
+
+  it('keeps the customer fixed when registering a vehicle from the customer profile', async () => {
+    const fetchMock = mockApi({
+      ...session,
+      'POST /api/vehicles': () => json(201, vehicle),
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+    });
+    renderAt(`/vehiculos/nuevo?cliente=${customer.id}`);
+    expect(await screen.findByDisplayValue(customer.name)).toHaveAttribute(
+      'readonly',
+    );
+    expect(
+      screen.queryByRole('combobox', { name: 'Titular' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar vehículo' }));
+    expect(
+      await screen.findByRole('link', { name: 'Volver al cliente' }),
+    ).toHaveAttribute('href', `/clientes/${customer.id}#vehiculos`);
+    expect(calls(fetchMock, 'POST /api/vehicles')).toEqual([
+      expect.objectContaining({ customerId: customer.id }),
     ]);
   });
 

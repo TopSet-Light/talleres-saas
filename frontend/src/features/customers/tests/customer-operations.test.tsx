@@ -98,6 +98,9 @@ it('muestra movimientos, categoría vacía y módulo aún no disponible en una f
   renderAt(`/clientes/${id}`);
   expect(await screen.findByText('Cliente archivado')).toBeVisible();
   expect(
+    screen.queryByRole('link', { name: /Registrar vehículo/ }),
+  ).not.toBeInTheDocument();
+  expect(
     await historySection().findByText('OT-0042 · Fiat Cronos'),
   ).toBeVisible();
   expect(historySection().getByText('OT-0043 · Diagnóstico')).toBeVisible();

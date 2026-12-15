@@ -1,4 +1,10 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import './modal.css';
 
@@ -6,26 +12,54 @@ export function Modal({
   title,
   busy,
   size,
+  hasDraft,
   onDismiss,
   children,
 }: Readonly<{
   title: string;
   busy: boolean;
   size?: 'form' | 'wide';
+  hasDraft?: boolean;
   onDismiss: () => void;
-  children: ReactNode;
+  children: ReactNode | ((requestDismiss: () => void) => ReactNode);
 }>) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
+    const trigger = document.activeElement;
     element.showModal();
     heading.current?.focus({ preventScroll: true });
-    return () => element.close();
+    return () => {
+      element.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
   }, []);
+
+  useLayoutEffect(() => {
+    if (confirming) keepEditing.current?.focus();
+    else previousFocus.current?.focus();
+  }, [confirming]);
+
+  function requestDismiss() {
+    if (busy) return;
+    if (confirming) {
+      setConfirming(false);
+    } else if (hasDraft) {
+      const active = document.activeElement;
+      previousFocus.current = active instanceof HTMLElement ? active : null;
+      setConfirming(true);
+    } else {
+      onDismiss();
+    }
+  }
 
   return (
     <dialog
@@ -35,7 +69,7 @@ export function Modal({
       aria-modal="true"
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) onDismiss();
+        requestDismiss();
       }}
     >
       <header className="workspace-modal-header">
@@ -46,12 +80,32 @@ export function Modal({
           type="button"
           className="secondary"
           disabled={busy}
-          onClick={onDismiss}
+          onClick={requestDismiss}
         >
           Cerrar
         </button>
       </header>
-      <div className="workspace-modal-body">{children}</div>
+      <div className="workspace-modal-body" hidden={confirming}>
+        {typeof children === 'function' ? children(requestDismiss) : children}
+      </div>
+      {confirming && (
+        <div className="workspace-modal-body">
+          <p>Si cerrás el formulario, se perderán los cambios sin guardar.</p>
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              ref={keepEditing}
+              onClick={requestDismiss}
+            >
+              Seguir editando
+            </button>
+            <button type="button" className="danger" onClick={onDismiss}>
+              Descartar cambios
+            </button>
+          </div>
+        </div>
+      )}
     </dialog>
   );
 }

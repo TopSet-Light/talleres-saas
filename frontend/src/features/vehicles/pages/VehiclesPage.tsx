@@ -24,12 +24,15 @@ export function VehiclesPage() {
   const [params, setParams] = useSearchParams();
   const input = useRef<HTMLInputElement>(null);
   const query = params.get('q') ?? '';
-  const filter = params.get('estado') || 'activos';
+  const stateFilter = params.get('estado');
+  const filter =
+    stateFilter === 'inactivos' ? 'archivados' : stateFilter || 'activos';
   const canWrite = me?.permissions.includes('customers.write') ?? false;
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: RecordAction; vehicle: Vehicle }
   >();
   const [saving, setSaving] = useState(false);
+  const [hasDraft, setHasDraft] = useState(false);
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
   const { result, retry } = useQuery(listVehicles, query.trim(), 250);
   const { result: customers, retry: retryCustomers } = useQuery(
@@ -52,7 +55,7 @@ export function VehiclesPage() {
 
   function isVehicleVisible(vehicle: Vehicle) {
     if (filter === 'activos') return vehicle.active;
-    if (filter === 'inactivos') return !vehicle.active;
+    if (filter === 'archivados') return !vehicle.active;
     return true;
   }
   const vehicles =
@@ -65,7 +68,9 @@ export function VehiclesPage() {
 
   const formModal = {
     onPending: setSaving,
+    onDraftChange: setHasDraft,
     onSaved: (saved: Vehicle) => {
+      setHasDraft(false);
       setNotice({
         message:
           dialog?.kind === 'edit'
@@ -95,6 +100,7 @@ export function VehiclesPage() {
           <span aria-hidden="true">⌕</span>
           <span className="visually-hidden">Buscar patente o VIN</span>
           <input
+            id="buscar-vehiculos"
             ref={input}
             type="search"
             placeholder="Buscar patente o VIN"
@@ -111,7 +117,7 @@ export function VehiclesPage() {
           onChange={(event) => setFilter('estado', event.target.value)}
         >
           <option value="activos">Activos</option>
-          <option value="inactivos">Inactivos</option>
+          <option value="archivados">Archivados</option>
           <option value="todos">Todos</option>
         </select>
       </div>
@@ -161,31 +167,64 @@ export function VehiclesPage() {
             />
           </>
         ) : (
-          <output className="vehicle-panel">
-            {query.trim() || filter !== 'activos' || result.data.length
-              ? 'No encontramos vehículos para esta búsqueda.'
-              : 'Todavía no hay vehículos registrados.'}
-          </output>
+          <div className="vehicle-panel">
+            <output>
+              {query.trim()
+                ? 'No encontramos vehículos para esta búsqueda.'
+                : filter === 'archivados'
+                  ? 'No hay vehículos archivados.'
+                  : result.data.length
+                    ? 'No hay vehículos activos.'
+                    : 'Todavía no hay vehículos registrados.'}
+            </output>
+            {query.trim() && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setFilter('q', '')}
+              >
+                Limpiar búsqueda
+              </button>
+            )}
+            {!query.trim() && filter === 'archivados' && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setFilter('estado', 'activos')}
+              >
+                Ver activos
+              </button>
+            )}
+          </div>
         ))}
       {dialog && dialog.kind !== 'archive' && canWrite && (
         <Modal
           title={dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'}
           size="form"
           busy={saving}
-          onDismiss={() => setDialog(undefined)}
+          hasDraft={hasDraft}
+          onDismiss={() => {
+            setHasDraft(false);
+            setDialog(undefined);
+          }}
         >
-          {dialog.kind === 'edit' ? (
-            <VehicleEditor id={dialog.vehicle.id} modal={formModal} />
-          ) : (
-            <VehicleForm modal={formModal} />
-          )}
+          {(onCancel) =>
+            dialog.kind === 'edit' ? (
+              <VehicleEditor
+                id={dialog.vehicle.id}
+                modal={{ ...formModal, onCancel }}
+              />
+            ) : (
+              <VehicleForm modal={{ ...formModal, onCancel }} />
+            )
+          }
         </Modal>
       )}
       {dialog?.kind === 'archive' && canWrite && (
         <ArchiveDialog
           title="Archivar vehículo"
           label={`${vehicleName(dialog.vehicle)} · ${vehiclePlate(dialog.vehicle.plate)}`}
-          message="La ficha quedará disponible en Inactivos, junto con sus órdenes e historial."
+          message="La ficha quedará disponible en Archivados, junto con sus órdenes e historial."
           archive={() => archiveVehicle(dialog.vehicle.id)}
           onDismiss={() => setDialog(undefined)}
           onArchived={() => {
@@ -277,7 +316,7 @@ function VehicleResults({
                   <span
                     className={`vehicle-badge${vehicle.active ? '' : ' vehicle-inactive'}`}
                   >
-                    {vehicle.active ? 'Activo' : 'Inactivo'}
+                    {vehicle.active ? 'Activo' : 'Archivado'}
                   </span>
                 </td>
                 {onAction && (

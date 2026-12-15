@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import {
   listCustomers,
@@ -21,14 +21,34 @@ export function VehicleOwnerSelect({
   excludeCustomerId?: string;
 }>) {
   const id = useId();
-  const { result, retry } = useQuery(listCustomers, '');
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<CustomerSummary>();
+  const query = search.trim();
+  const { result, retry } = useQuery(listCustomers, query, query ? 250 : 0);
   const options =
     result.status === 'success'
-      ? result.data.filter((customer) => customer.id !== excludeCustomerId)
+      ? result.data.filter(
+          (customer) => customer.active && customer.id !== excludeCustomerId,
+        )
       : [];
+  const visibleOptions =
+    selected?.id === value && !options.some(({ id }) => id === value)
+      ? [selected, ...options]
+      : options;
 
   return (
     <div className="field">
+      <label htmlFor={`${id}-search`}>
+        Buscar cliente por nombre o teléfono
+      </label>
+      <input
+        id={`${id}-search`}
+        type="search"
+        value={search}
+        maxLength={160}
+        autoComplete="off"
+        onChange={(event) => setSearch(event.target.value)}
+      />
       <label htmlFor={id}>{label}</label>
       <select
         id={id}
@@ -36,20 +56,19 @@ export function VehicleOwnerSelect({
         required
         value={value}
         onChange={(event) => {
-          const selected = event.target.value;
-          onChange(
-            selected,
-            options.find((customer) => customer.id === selected),
+          const customer = visibleOptions.find(
+            ({ id }) => id === event.target.value,
           );
+          setSelected(customer);
+          onChange(customer?.id ?? '', customer);
         }}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
       >
         <option value="">Elegí un cliente</option>
-        {options.map((customer) => (
+        {visibleOptions.map((customer) => (
           <option key={customer.id} value={customer.id}>
             {customerName(customer)} · {customer.phone}
-            {customer.active ? '' : ' · Archivado'}
           </option>
         ))}
       </select>
@@ -63,9 +82,11 @@ export function VehicleOwnerSelect({
       )}
       {result.status === 'success' && !options.length && (
         <output>
-          {excludeCustomerId
-            ? 'No hay otro cliente del taller para seleccionar.'
-            : 'Registrá un cliente para asociarle el vehículo.'}
+          {query
+            ? 'No encontramos clientes activos para esta búsqueda.'
+            : excludeCustomerId
+              ? 'No hay otro cliente activo para seleccionar.'
+              : 'Registrá un cliente activo para asociarle el vehículo.'}
         </output>
       )}
       {error && (

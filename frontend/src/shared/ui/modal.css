@@ -40,6 +40,12 @@ html:has(.workspace-modal[open]) {
   padding: 16px;
 }
 
+.workspace-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .workspace-modal-form {
   width: min(760px, calc(100% - 24px));
 }
