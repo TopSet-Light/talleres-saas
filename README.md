@@ -606,16 +606,16 @@ Resumen de reglas:
 - El Mecánico ve sus órdenes y las que no tienen mecánico.
 - Las órdenes de otro taller o asignadas a otro mecánico responden 404.
 
-| Método y ruta                                  | Permiso               | Resultado                                                             |
-| ---------------------------------------------- | --------------------- | --------------------------------------------------------------------- |
-| `GET /api/work-orders`                         | `workOrders.read`     | 200 con `{ items, truncated }` para el tablero.                       |
-| `GET /api/work-orders/mechanics`               | `workOrders.assign`   | 200 con los responsables activos del taller como `{ id, name, role }`.         |
-| `PUT /api/work-orders/:id/diagnosis`           | `workOrders.diagnose` | 200 con la ficha. Guarda el diagnóstico y las observaciones técnicas. |
-| `PUT /api/work-orders/:id/mechanic`            | `workOrders.assign`   | 200 con la ficha. Asigna o quita el mecánico. Solo Dueño y Recepción. |
-| `POST /api/work-orders/:id/status`             | `workOrders.diagnose` | 200 con la ficha. Cambia el estado y registra el historial.           |
-| `GET /api/work-orders/:id/history`             | `workOrders.read`     | 200 con estados y ediciones visibles en orden cronológico.       |
-| `POST /api/work-orders/:id/items`              | `inventory.consume`   | 201 con la línea nueva, o 200 con la existente si es un reintento.    |
-| `POST /api/work-orders/:id/items/:itemId/void` | `inventory.consume`   | 200 con la línea anulada.                                             |
+| Método y ruta                                  | Permiso               | Resultado                                                              |
+| ---------------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
+| `GET /api/work-orders`                         | `workOrders.read`     | 200 con `{ items, truncated }` para el tablero.                        |
+| `GET /api/work-orders/mechanics`               | `workOrders.assign`   | 200 con los responsables activos del taller como `{ id, name, role }`. |
+| `PUT /api/work-orders/:id/diagnosis`           | `workOrders.diagnose` | 200 con la ficha. Guarda el diagnóstico y las observaciones técnicas.  |
+| `PUT /api/work-orders/:id/mechanic`            | `workOrders.assign`   | 200 con la ficha. Asigna o quita el mecánico. Solo Dueño y Recepción.  |
+| `POST /api/work-orders/:id/status`             | `workOrders.diagnose` | 200 con la ficha. Cambia el estado y registra el historial.            |
+| `GET /api/work-orders/:id/history`             | `workOrders.read`     | 200 con estados y ediciones visibles en orden cronológico.             |
+| `POST /api/work-orders/:id/items`              | `inventory.consume`   | 201 con la línea nueva, o 200 con la existente si es un reintento.     |
+| `POST /api/work-orders/:id/items/:itemId/void` | `inventory.consume`   | 200 con la línea anulada.                                              |
 
 **Ficha** (`GET /api/work-orders/:id` y respuestas de las acciones): además de los campos de TS-34, incluye:
 

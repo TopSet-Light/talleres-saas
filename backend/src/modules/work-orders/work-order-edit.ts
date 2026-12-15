@@ -33,7 +33,8 @@ export async function validateMechanic(
           WHERE taller_id = ${access.workshopId}::uuid AND usuario_id = ${mechanicId}::uuid FOR SHARE`;
     if (!member?.ok)
       throw validation({
-        mechanicId: 'Elegí un mecánico o dueño/administrador activo de tu taller.',
+        mechanicId:
+          'Elegí un mecánico o dueño/administrador activo de tu taller.',
       });
   }
 }
