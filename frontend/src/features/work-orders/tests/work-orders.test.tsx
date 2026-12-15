@@ -2268,7 +2268,7 @@ it('vuelve de configurar órdenes a la lista con sus filtros', async () => {
   fireEvent.click(
     await screen.findByRole('link', { name: 'Ir a configuración de órdenes' }),
   );
-  await screen.findByRole('heading', { name: 'Configurar órdenes' });
+  await screen.findByRole('heading', { name: 'Órdenes', level: 1 });
   fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
   await screen.findByRole('button', { name: 'Lista' });
   expect(router.state.location.search).toBe('?view=list&status=IN_REPAIR');

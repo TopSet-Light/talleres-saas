@@ -142,11 +142,19 @@ async function register(api, browser, { workshopName, ownerName, email }) {
 
 async function registerAndLogin(api, browser, data, password = PASSWORD) {
   const token = await register(api, browser, data);
-  assert.equal(
-    (await browser.post('/auth/registration/complete', { token, password }))
-      .status,
-    201,
-  );
+  const completed = await browser.post('/auth/registration/complete', {
+    token,
+    password,
+  });
+  assert.equal(completed.status, 201);
+  // Completar el registro deja la sesión iniciada con el dueño del taller nuevo.
+  assert.equal(completed.body.user.email, data.email.toLowerCase());
+  assert.equal(completed.body.role, 'OWNER');
+  assert.equal(completed.body.passwordConfigured, true);
+  assert.ok(!('token' in completed.body), 'el token viaja solo en la cookie');
+  const me = await browser.get('/auth/me');
+  assert.equal(me.status, 200);
+  assert.equal(me.body.user.email, data.email.toLowerCase());
   const login = await browser.post('/auth/login', {
     email: data.email,
     password,
@@ -161,16 +169,17 @@ async function inviteAndAccept(api, owner, { email, role, name }) {
   assert.equal(invitation.body.emailSent, true);
   const token = tokenFrom(api.outbox.at(-1));
   const guest = new Browser(api);
-  assert.equal(
-    (
-      await guest.post('/invitations/accept', {
-        token,
-        name,
-        password: PASSWORD,
-      })
-    ).status,
-    201,
-  );
+  const accepted = await guest.post('/invitations/accept', {
+    token,
+    name,
+    password: PASSWORD,
+  });
+  assert.equal(accepted.status, 201);
+  // Aceptar deja la sesión iniciada en el taller y con el rol de la invitación.
+  assert.equal(accepted.body.user.email, email.toLowerCase());
+  assert.equal(accepted.body.role, role);
+  assert.ok(!('token' in accepted.body), 'el token viaja solo en la cookie');
+  assert.equal((await guest.get('/auth/me')).body.role, role);
   assert.equal(
     (await guest.post('/auth/login', { email, password: PASSWORD })).status,
     200,

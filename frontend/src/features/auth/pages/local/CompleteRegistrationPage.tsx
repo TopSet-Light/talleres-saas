@@ -1,5 +1,5 @@
 import { type SubmitEvent, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import { formatDateTime, tokenFromHash } from '../../../../shared/lib/format';
 import { Alert } from '../../../../shared/ui/Alert';
@@ -11,17 +11,19 @@ import {
 } from '../../api/auth';
 import { PASSWORD_HINT } from '../../lib/password';
 import { AuthScreen } from '../../components/AuthScreen';
+import { useSession } from '../../providers/session';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'invalid'; message: string }
-  | { kind: 'ready'; registration: RegistrationPreview }
-  | { kind: 'done'; message: string };
+  | { kind: 'ready'; registration: RegistrationPreview };
 
 /** Destino del enlace del email: quien controla el buzón elige la contraseña y crea la cuenta. */
 export function CompleteRegistrationPage() {
   const { hash } = useLocation();
   const token = tokenFromHash(hash);
+  const { setMe } = useSession();
+  const navigate = useNavigate();
   const [state, setState] = useState<State>(
     token
       ? { kind: 'loading' }
@@ -69,10 +71,9 @@ export function CompleteRegistrationPage() {
     setSubmitting(true);
     setError(null);
     try {
-      setState({
-        kind: 'done',
-        message: (await completeRegistration(token, password)).message,
-      });
+      // La API inicia la sesión al crear la cuenta: se entra directo al taller.
+      setMe(await completeRegistration(token, password));
+      void navigate('/', { replace: true });
     } catch (error_) {
       setError(toApiError(error_));
     } finally {
@@ -95,16 +96,6 @@ export function CompleteRegistrationPage() {
           <Alert tone="error">{state.message}</Alert>
           <p>
             <Link to="/registro">Registrar el taller</Link>
-          </p>
-        </>
-      )}
-      {state.kind === 'done' && (
-        <>
-          <Alert tone="success" persistent>
-            {state.message}
-          </Alert>
-          <p>
-            <Link to="/login">Ir a iniciar sesión</Link>
           </p>
         </>
       )}

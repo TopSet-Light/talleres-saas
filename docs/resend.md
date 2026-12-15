@@ -1,6 +1,12 @@
 # Correo transaccional con Resend · TS-22
 
-Registro y verificación (AUTH-01), invitaciones (AUTH-03) y recuperación de contraseña (AUTH-05) usan `MailService`. En desarrollo y producción los correos se envían por `POST https://api.resend.com/emails`, autenticado con `RESEND_API_KEY`, mediante el `fetch` de Node 22. No se agrega un SDK ni se modifica la base de datos. Los textos, vencimientos, límites por destinatario y tokens de un solo uso se conservan.
+Registro y verificación (AUTH-01), invitaciones (AUTH-03) y recuperación de contraseña (AUTH-05) usan `MailService`. En desarrollo y producción los correos se envían por `POST https://api.resend.com/emails`, autenticado con `RESEND_API_KEY`, mediante el `fetch` de Node 22. No se agrega un SDK ni se modifica la base de datos. Los vencimientos, límites por destinatario y tokens de un solo uso se conservan.
+
+## Plantilla
+
+`src/mail/templates.ts` arma cada correo en dos versiones, texto y HTML, con la marca Tsgarage, un botón de acción y el enlace también como texto por si el cliente de correo bloquea el botón. Los estilos van en línea y los nombres de taller y personas se escapan. Resend recibe `text` y `html`; los asuntos terminan en «· Tsgarage».
+
+Completar el registro y aceptar una invitación inician la sesión en el navegador que abrió el enlace, igual que el alta con Google. La recuperación de contraseña cierra todas las sesiones y lleva al ingreso.
 
 ## 1. Verificar un dominio propio
 

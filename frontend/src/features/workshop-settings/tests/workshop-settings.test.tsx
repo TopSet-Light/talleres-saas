@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { SettingsInput } from '../api/workshop-settings';
@@ -159,4 +165,69 @@ it('sube multipart y elimina el logo sin descartar el texto pendiente', async ()
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText('Nombre comercial')).toHaveValue('Sin guardar');
   await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalled());
+});
+
+it('muestra las mismas secciones de configuración en datos, órdenes y horarios', async () => {
+  mockApi({
+    'GET /api/auth/me': () => json(200, owner),
+    'GET /api/workshop-settings': () => json(200, settings),
+    'GET /api/appointments/schedule': () =>
+      json(200, { capacity: 1, windows: [] }),
+  });
+  renderAt('/configuracion');
+  const nav = await screen.findByRole('navigation', {
+    name: 'Secciones de configuración',
+  });
+  expect(
+    within(nav)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual([
+    'Datos del taller',
+    'Órdenes',
+    'Horarios y cupos',
+    'Equipo y accesos',
+  ]);
+  expect(
+    within(nav).getByRole('link', { name: 'Datos del taller' }),
+  ).toHaveAttribute('aria-current', 'page');
+  // Un solo título por sección, igual en celular y escritorio.
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    'Datos del taller',
+  );
+  // Los límites del formulario coinciden con los que valida la API.
+  expect(await screen.findByLabelText('Domicilio')).toHaveAttribute(
+    'maxLength',
+    '300',
+  );
+  expect(screen.getByLabelText('Pie de los documentos')).toHaveAttribute(
+    'maxLength',
+    '1000',
+  );
+  expect(
+    screen.getByText('Todavía no hay un logo cargado.'),
+  ).toBeInTheDocument();
+
+  fireEvent.click(within(nav).getByRole('link', { name: 'Horarios y cupos' }));
+  const scheduleNav = await screen.findByRole('navigation', {
+    name: 'Secciones de configuración',
+  });
+  expect(
+    within(scheduleNav).getByRole('link', { name: 'Horarios y cupos' }),
+  ).toHaveAttribute('aria-current', 'page');
+  // «Datos del taller» (/configuracion) no queda marcada como actual en una subsección.
+  expect(
+    within(scheduleNav)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page'),
+  ).toHaveLength(1);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    'Horarios y cupos',
+  );
+  // Desde Configuración no se ofrece «volver» a una agenda de la que no se vino.
+  expect(screen.queryByText('‹ Volver a Agenda')).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+    'href',
+    '/agenda',
+  );
 });

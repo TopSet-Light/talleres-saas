@@ -119,3 +119,40 @@ test('Resend: rechazos, límites, fallas de red, timeout y respuestas inválidas
     ]);
   }
 });
+
+test('plantilla: arma texto y HTML con el mismo enlace y escapa los datos del taller', () => {
+  const { renderEmail, PRODUCT_NAME } = require('../dist/mail/templates');
+  const url = 'https://taller.example.com/invitacion#token=token&ficticio';
+  const { text, html } = renderEmail({
+    title: 'Te invitaron a <Taller "Norte">',
+    greeting: 'Hola:',
+    intro: ['Ana <script>alert(1)</script> te invitó.'],
+    action: { label: 'Aceptar invitación', url },
+    notes: ['Vence en 72 horas.'],
+  });
+  assert.match(
+    text,
+    /Aceptar invitación: https:\/\/taller\.example\.com\/invitacion#token=token&ficticio/,
+  );
+  assert.match(text, /Vence en 72 horas\./);
+  assert.ok(text.endsWith(`— ${PRODUCT_NAME}`));
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  assert.ok(!html.includes('<script>'), 'escapa etiquetas');
+  assert.ok(html.includes('&lt;Taller &quot;Norte&quot;&gt;'));
+  assert.ok(
+    html.includes(
+      'href="https://taller.example.com/invitacion#token=token&amp;ficticio"',
+    ),
+  );
+});
+
+test('Resend: envía la versión HTML junto con el texto cuando existe', async (t) => {
+  const request = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ id: 'email-ficticio' }),
+  );
+  const mail = new MailService(loadConfig(resendEnv));
+  assert.equal(await mail.send({ ...message, html: '<p>Hola</p>' }), true);
+  const body = JSON.parse(request.mock.calls[0].arguments[1].body);
+  assert.equal(body.text, message.text);
+  assert.equal(body.html, '<p>Hola</p>');
+});

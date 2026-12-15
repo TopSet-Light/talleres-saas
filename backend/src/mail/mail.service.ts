@@ -5,6 +5,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** Versión HTML opcional; `text` se envía siempre como alternativa. */
+  html?: string;
 }
 export const RESEND_TIMEOUT_MS = 10_000;
 
@@ -29,6 +31,7 @@ export class MailService {
           to: [message.to],
           subject: message.subject,
           text: message.text,
+          ...(message.html ? { html: message.html } : {}),
         }),
         signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
         redirect: 'error',

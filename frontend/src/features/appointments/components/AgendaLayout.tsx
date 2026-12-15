@@ -17,12 +17,11 @@ export function AgendaLayout({
   children: ReactNode;
 }>) {
   const me = useMe();
-  const settings = back === '/configuracion';
   return (
     <>
       <div className="home-toolbar agenda-toolbar">
         <p>
-          {me?.workshop.name} / {settings ? 'Configuración' : 'Recepción'}
+          {me?.workshop.name} / Recepción
           {' / '}
           {title}
         </p>
@@ -32,19 +31,17 @@ export function AgendaLayout({
       </div>
       <main className="agenda">
         <Link className="agenda-mobile" to={back}>
-          ‹ {settings ? 'Configuración' : back === '/mas' ? 'Menú' : 'Agenda'}
+          ‹ {back === '/mas' ? 'Menú' : 'Agenda'}
         </Link>
         <div className="agenda-row">
           <div>
-            <span className="agenda-desktop eyebrow">
-              {settings ? 'CONFIGURACIÓN' : 'RECEPCIÓN'}
-            </span>
+            <span className="agenda-desktop eyebrow">RECEPCIÓN</span>
             <h1>{title}</h1>
             <p>{subtitle}</p>
           </div>
           <div className="agenda-desktop">
             {action ?? (
-              <Link className="button-link" to={settings ? '/agenda' : back}>
+              <Link className="button-link" to={back}>
                 ‹ Volver a Agenda
               </Link>
             )}

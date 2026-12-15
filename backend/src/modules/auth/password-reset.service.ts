@@ -9,6 +9,7 @@ import {
 import { hashToken, newToken } from '../../common/tokens';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../../mail/mail.service';
+import { PRODUCT_NAME, renderEmail } from '../../mail/templates';
 import { rejectPasswordEqualToEmail } from './auth.service';
 import { LoginAttemptsService } from './login-attempts.service';
 import { PasswordService } from './password.service';
@@ -70,8 +71,17 @@ export class PasswordResetService {
     const link = `${this.config.appUrl}/restablecer-contrasena#token=${token}`;
     await this.mail.send({
       to: email,
-      subject: 'Recuperá tu contraseña · Gestión de talleres',
-      text: `Hola ${user.name}:\n\nPara elegir una contraseña nueva, abrí este enlace dentro de la próxima hora:\n${link}\n\nAl cambiarla se cierran todas tus sesiones abiertas.\nSi no pediste recuperar la contraseña, ignorá este mensaje: tu contraseña actual sigue siendo válida.`,
+      subject: `Recuperá tu contraseña · ${PRODUCT_NAME}`,
+      ...renderEmail({
+        title: 'Recuperá tu contraseña',
+        greeting: `Hola ${user.name}:`,
+        intro: ['Recibimos un pedido para elegir una contraseña nueva.'],
+        action: { label: 'Elegir contraseña nueva', url: link },
+        notes: [
+          'El enlace vence en una hora y sirve una sola vez. Al cambiar la contraseña se cierran todas tus sesiones abiertas.',
+          'Si no pediste recuperar la contraseña, ignorá este mensaje: tu contraseña actual sigue siendo válida.',
+        ],
+      }),
     });
   }
 

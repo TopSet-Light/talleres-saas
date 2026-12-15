@@ -12,6 +12,7 @@ import { Prisma } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../../mail/mail.service';
+import { PRODUCT_NAME, renderEmail } from '../../mail/templates';
 import {
   EMAILS_PER_RECIPIENT_PER_HOUR,
   lockRecipient,
@@ -168,8 +169,19 @@ export class AuthService {
     const link = `${this.config.appUrl}/verificar-email#token=${token}`;
     await this.mail.send({
       to: dto.email,
-      subject: 'Completá el registro de tu taller · Gestión de talleres',
-      text: `Hola ${dto.ownerName}:\n\nPara terminar de registrar ${dto.workshopName}, abrí este enlace dentro de las próximas 24 horas y elegí tu contraseña:\n${link}\n\nSi no pediste registrar un taller, ignorá este mensaje: no se creó ninguna cuenta.`,
+      subject: `Completá el registro de tu taller · ${PRODUCT_NAME}`,
+      ...renderEmail({
+        title: 'Completá el registro de tu taller',
+        greeting: `Hola ${dto.ownerName}:`,
+        intro: [
+          `Para terminar de registrar ${dto.workshopName}, abrí el enlace y elegí tu contraseña. Al confirmarla vas a ingresar directamente al taller.`,
+        ],
+        action: { label: 'Completar registro', url: link },
+        notes: [
+          'El enlace vence en 24 horas y sirve una sola vez.',
+          'Si no pediste registrar un taller, ignorá este mensaje: no se creó ninguna cuenta.',
+        ],
+      }),
     });
   }
 
@@ -201,8 +213,9 @@ export class AuthService {
     const pending = await this.findPending(dto.token, now);
     rejectPasswordEqualToEmail(dto.password, pending.email);
     const passwordHash = await this.passwords.hash(dto.password);
+    let session: { token: string; expiresAt: Date };
     try {
-      await this.prisma.$transaction(async (tx) => {
+      session = await this.prisma.$transaction(async (tx) => {
         await lockRecipient(tx, 'registro', pending.email);
         // Condicional: dos usos simultáneos del mismo enlace no pasan ambos.
         const used = await tx.pendingRegistration.updateMany({
@@ -219,6 +232,9 @@ export class AuthService {
           where: { email: pending.email, usedAt: null },
           data: { usedAt: now },
         });
+        // Quien abrió el enlace probó el control del buzón y eligió la contraseña: entra directo,
+        // igual que en el alta con Google. La sesión nace en la misma transacción que la cuenta.
+        return this.sessions.issue(tx, user.id, now);
       });
     } catch (error) {
       // Quien llega acá controla el buzón: puede saber que ya tiene una cuenta.
@@ -231,6 +247,14 @@ export class AuthService {
       }
       throw error;
     }
+    return this.sessionWithMe(session, now);
+  }
+
+  /** Completa la sesión recién emitida con los datos de `/auth/me`. */
+  async sessionWithMe(session: { token: string; expiresAt: Date }, now: Date) {
+    const access = await this.sessions.resolve(session.token, now);
+    if (!access) throw new UnauthorizedException(INVALID_CREDENTIALS);
+    return { ...session, me: toMe(access) };
   }
 
   /** AUTH-02. Devuelve el token para la cookie; nunca se incluye en el cuerpo. */

@@ -24,6 +24,7 @@ import {
   updateEmployee,
 } from '../api/users';
 import { useMe } from '../../auth/providers/session';
+import { SettingsLayout } from '../../workshop-settings/components/SettingsLayout';
 
 type Data = { employees: Employee[]; invitations: Invitation[] };
 type Feedback = { tone: 'success' | 'error' | 'info'; message: string } | null;
@@ -110,26 +111,32 @@ export function EmployeesPage() {
 
   if (loadError) {
     return (
-      <main className="page">
-        <h1>Empleados</h1>
+      <SettingsLayout
+        section="Equipo y accesos"
+        description="Invitaciones, roles y accesos de las personas del taller."
+      >
         <Alert tone="error">{loadError}</Alert>
         <button type="button" onClick={() => void load()}>
           Reintentar
         </button>
-      </main>
+      </SettingsLayout>
     );
   }
   if (!data)
     return (
-      <main className="page">
-        <h1>Empleados</h1>
+      <SettingsLayout
+        section="Equipo y accesos"
+        description="Invitaciones, roles y accesos de las personas del taller."
+      >
         <p aria-busy="true">Cargando empleados…</p>
-      </main>
+      </SettingsLayout>
     );
 
   return (
-    <main className="page">
-      <h1>Empleados</h1>
+    <SettingsLayout
+      section="Equipo y accesos"
+      description="Invitaciones, roles y accesos de las personas del taller."
+    >
       {feedback && <Alert tone={feedback.tone}>{feedback.message}</Alert>}
 
       <section aria-labelledby="equipo">
@@ -316,6 +323,6 @@ export function EmployeesPage() {
           )}
         </section>
       )}
-    </main>
+    </SettingsLayout>
   );
 }

@@ -187,12 +187,12 @@ it('registro: pide solo los datos del taller, muestra errores de la API y luego 
   ).toBeEnabled();
 });
 
-it('el enlace del email muestra el registro y permite elegir la contraseña', async () => {
+it('el enlace del email muestra el registro, permite elegir la contraseña y entra al taller', async () => {
   const fetchMock = mockApi({
     'GET /api/auth/me': anonymous,
     'POST /api/auth/registration/preview': () => json(200, registration),
     'POST /api/auth/registration/complete': () =>
-      json(201, { message: 'Registro completo. Ya podés iniciar sesión.' }),
+      json(201, { ...owner, passwordConfigured: true }),
   });
   renderAt(`/verificar-email#token=${TOKEN}`);
   expect(await screen.findByText('Taller ficticio Norte')).toBeInTheDocument();
@@ -209,9 +209,11 @@ it('el enlace del email muestra el registro y permite elegir la contraseña', as
 
   fill('Repetí la contraseña', 'contraseña de prueba');
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  // La API inicia la sesión: se entra al inicio sin volver a escribir la contraseña.
   expect(
-    await screen.findByText('Registro completo. Ya podés iniciar sesión.'),
+    await screen.findByRole('heading', { name: 'Inicio' }),
   ).toBeInTheDocument();
+  expect(calls(fetchMock, 'POST /api/auth/login')).toHaveLength(0);
   expect(calls(fetchMock, 'POST /api/auth/registration/complete')).toEqual([
     { token: TOKEN, password: 'contraseña de prueba' },
   ]);
@@ -275,7 +277,16 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
         expiresAt: '2026-11-12T12:00:00.000Z',
       }),
     'POST /api/invitations/accept': () =>
-      json(201, { message: 'Te sumaste al taller. Ya podés iniciar sesión.' }),
+      json(201, {
+        ...owner,
+        user: {
+          id: 'u2',
+          name: 'Mecánico Norte',
+          email: 'mecanico@example.invalid',
+        },
+        role: 'MECHANIC',
+        permissions: [],
+      }),
   });
   renderAt(`/invitacion#token=${TOKEN}`);
   expect(await screen.findByText('Taller ficticio Norte')).toBeInTheDocument();
@@ -284,8 +295,9 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
   fill('Contraseña', 'contraseña de prueba');
   fill('Repetí la contraseña', 'contraseña de prueba');
   fireEvent.click(screen.getByRole('button', { name: 'Aceptar invitación' }));
+  // Aceptar inicia la sesión y lleva al inicio del taller.
   expect(
-    await screen.findByText('Te sumaste al taller. Ya podés iniciar sesión.'),
+    await screen.findByRole('heading', { name: 'Inicio' }),
   ).toBeInTheDocument();
   expect(calls(fetchMock, 'POST /api/invitations/accept')).toEqual([
     { token: TOKEN, name: 'Mecánico Norte', password: 'contraseña de prueba' },
