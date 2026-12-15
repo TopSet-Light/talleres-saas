@@ -7,12 +7,14 @@ import {
 } from 'react';
 
 import './modal.css';
+import { useFormViewport } from './useFormViewport';
 
 export function Modal({
   title,
   busy,
   size,
   hasDraft,
+  dockedForm,
   onDismiss,
   children,
 }: Readonly<{
@@ -20,6 +22,7 @@ export function Modal({
   busy: boolean;
   size?: 'form' | 'wide';
   hasDraft?: boolean;
+  dockedForm?: boolean;
   onDismiss: () => void;
   children: ReactNode | ((requestDismiss: () => void) => ReactNode);
 }>) {
@@ -48,6 +51,8 @@ export function Modal({
     else previousFocus.current?.focus();
   }, [confirming]);
 
+  useFormViewport(dialog, Boolean(dockedForm));
+
   function requestDismiss() {
     if (busy) return;
     if (confirming) {
@@ -64,7 +69,7 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
-      className={`workspace-modal${size ? ` workspace-modal-${size}` : ''}`}
+      className={`workspace-modal${size ? ` workspace-modal-${size}` : ''}${dockedForm ? ' workspace-modal-docked' : ''}`}
       aria-labelledby={id}
       aria-modal="true"
       onCancel={(event) => {

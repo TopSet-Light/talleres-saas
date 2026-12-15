@@ -15,6 +15,7 @@ import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
 import { Modal } from '../../../shared/ui/Modal';
+import { RecordListControls } from '../../../shared/ui/RecordListControls';
 import {
   RecordActions,
   type RecordAction,
@@ -22,7 +23,7 @@ import {
 import { CustomerEditor, CustomerForm } from './CustomerFormPage';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 
-const SEARCH_LABEL = 'Buscar por nombre, teléfono, DNI o CUIT';
+const SEARCH_LABEL = 'Buscar nombre, teléfono o DNI/CUIT';
 
 export function CustomersPage() {
   const me = useMe();
@@ -86,48 +87,26 @@ export function CustomersPage() {
         <div>
           <p className="customer-eyebrow">Contactos</p>
           <h1>Clientes</h1>
-          <p>Buscá por nombre, teléfono, DNI o CUIT.</p>
         </div>
       </header>
-      <div className="customer-filters">
-        <label className="customer-search">
-          <span aria-hidden="true">⌕</span>
-          <span className="visually-hidden">{SEARCH_LABEL}</span>
-          <input
-            id="buscar-clientes"
-            ref={input}
-            type="search"
-            value={searchText.value}
-            maxLength={160}
-            placeholder={SEARCH_LABEL}
-            autoComplete="off"
-            onChange={(event) => searchText.onChange(event.target.value)}
-          />
-        </label>
-        <label
-          className={`customer-filter${status ? ' customer-filter-active' : ''}`}
-        >
-          <span className="visually-hidden">Estado del cliente</span>
-          <select
-            value={status}
-            onChange={(event) => setFilter('estado', event.target.value)}
-          >
-            <option value="activos">Activos</option>
-            <option value="archivados">Archivados</option>
-            <option value="todos">Todos</option>
-          </select>
-        </label>
-      </div>
-      {canWrite && (
-        <button
-          type="button"
-          className="primary customer-new"
-          aria-haspopup="dialog"
-          onClick={() => setDialog({ kind: 'create' })}
-        >
-          + Nuevo cliente
-        </button>
-      )}
+      <RecordListControls
+        searchId="buscar-clientes"
+        searchRef={input}
+        searchLabel={SEARCH_LABEL}
+        searchValue={searchText.value}
+        onSearchChange={searchText.onChange}
+        statusLabel="Estado del cliente"
+        status={status}
+        onStatusChange={(value) => setFilter('estado', value)}
+        create={
+          canWrite
+            ? {
+                label: 'Nuevo cliente',
+                onClick: () => setDialog({ kind: 'create' }),
+              }
+            : undefined
+        }
+      />
       {notice && (
         <Alert tone="success">
           {notice.message}{' '}
@@ -194,6 +173,7 @@ export function CustomersPage() {
         <Modal
           title={dialog.kind === 'edit' ? 'Editar cliente' : 'Nuevo cliente'}
           size="form"
+          dockedForm
           busy={saving}
           hasDraft={hasDraft}
           onDismiss={() => {

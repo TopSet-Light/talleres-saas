@@ -242,21 +242,30 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
     [`GET ${path}/history`]: () => json(200, history),
   });
   renderAt(`/clientes/${id}`);
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Archivar cliente' }),
+  const more = await screen.findByRole('button', { name: 'Más acciones' });
+  expect(more.closest('header')).toContainElement(
+    screen.getByRole('link', { name: 'Editar cliente' }),
   );
+  expect(
+    screen.queryByRole('button', { name: 'Archivar cliente' }),
+  ).not.toBeInTheDocument();
+  function openArchive() {
+    fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archivar cliente' }));
+  }
+  openArchive();
   fireEvent.click(screen.getByRole('button', { name: 'Volver a la ficha' }));
   expect(calls(fetchMock, `PATCH ${path}/archive`)).toHaveLength(0);
   expect(screen.getByText('Activo', { exact: true })).toBeVisible();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Archivar cliente' }));
+  openArchive();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se pudo archivar el cliente.',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Volver a la ficha' }));
   expect(screen.getByText('Activo', { exact: true })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Archivar cliente' }));
+  openArchive();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }));
   expect(
     await screen.findByText(
@@ -264,6 +273,9 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
     ),
   ).toBeVisible();
   expect(screen.getByText('Archivado', { exact: true })).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Más acciones' }),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Archivar cliente' }),
   ).not.toBeInTheDocument();

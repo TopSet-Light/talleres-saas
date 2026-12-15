@@ -34,25 +34,10 @@
   display: none;
 }
 
-.vehicle-filters,
 .vehicle-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.vehicle-filters {
-  justify-content: space-between;
-}
-
-.vehicle-state-filter {
-  width: auto;
-  min-height: 46px;
-  font-weight: 600;
-}
-
-.vehicle-create {
-  justify-self: start;
 }
 
 .workspace-layout .vehicle-panel,
@@ -378,30 +363,6 @@
     line-height: 45px;
   }
 
-  .vehicle-list .vehicle-heading {
-    padding-right: 172px;
-  }
-
-  .vehicle-create {
-    position: absolute;
-    top: 47px;
-    right: 32px;
-  }
-
-  .vehicle-detail-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-  }
-
-  .vehicle-edit.button-link {
-    flex-shrink: 0;
-    border-color: var(--taller-primary);
-    color: white;
-    background: var(--taller-primary);
-  }
-
   .vehicle-results {
     overflow: hidden;
     border: 1px solid var(--taller-line);
@@ -466,12 +427,6 @@
 
   .vehicle-page .button-link.vehicle-desktop {
     display: inline-flex;
-  }
-
-  .vehicle-form .vehicle-actions {
-    flex-direction: column;
-    align-items: start;
-    gap: 16px;
   }
 
   .vehicle-form .field-hint:has(> .vehicle-mobile:only-child) {

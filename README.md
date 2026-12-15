@@ -422,6 +422,10 @@ Desde una ficha, el alta o la edición, **Volver a clientes** regresa al listado
 
 Dueño/Administrador y Recepción pueden usar **Nuevo cliente** para registrar un contacto con solo el teléfono en un modal sobre el listado. El lápiz de cada fila abre otro modal con los datos de la ficha. Al guardar, la grilla se actualiza y conserva la búsqueda y el filtro. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
 
+En la ficha, **Editar cliente** está junto al nombre. Para archivar un cliente activo, abrí **Más acciones** y elegí **Archivar cliente**. La ficha pide confirmación antes de guardar el cambio.
+
+En los formularios de Clientes y Vehículos, **Guardar** y **Cancelar** quedan visibles al desplazarse por los campos. En móvil, los formularios que se abren desde el listado aparecen como un panel inferior.
+
 TS-29 incorpora el **Historial** de órdenes de trabajo, presupuestos y pagos a la ficha. Cada categoría indica si tiene movimientos, está vacía o su módulo aún no está disponible. Una falla de consulta permite reintentar el historial desde la ficha. En esta versión, los tres módulos comerciales informan que aún no están disponibles.
 
 El listado abre en **Activos**. Dueño/Administrador y Recepción pueden archivar con el tacho de la fila o desde la ficha. Los usuarios con acceso de lectura pueden seguir consultando la ficha y sus vínculos desde **Archivados** o **Todos**. Si se detectan posibles duplicados al guardar, la pantalla muestra las coincidencias y permite abrir las fichas existentes en otra pestaña o volver a editar los datos ingresados. El siguiente guardado actualiza la ficha guardada.
@@ -457,6 +461,8 @@ La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo
 Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en móvil. La ficha también se abre desde los vehículos asociados al cliente. Recepción y Dueño pueden crear y editar vehículos. Mecánica puede consultar. Para el alta alcanza con elegir un titular y el formulario señala los errores junto a los campos.
 
 **Nuevo vehículo** y el lápiz de cada fila abren modales de alta y edición sobre el listado. Los modales de Clientes y Vehículos piden confirmación al cerrar un formulario con cambios sin guardar. Después de guardar se mantienen la búsqueda y el filtro. El vehículo archivado sigue disponible desde **Archivados** o **Todos**, con su titularidad y sus órdenes.
+
+En la ficha del vehículo, **Editar vehículo** está en el encabezado. **Más acciones** permite archivar un vehículo activo con confirmación.
 
 **Registrar vehículo** desde la ficha de un cliente mantiene fijo ese titular. Desde el listado o al cambiar el titular, el selector busca clientes activos por nombre o teléfono. Si la patente de un alta ya pertenece a un vehículo activo, el formulario permite buscar esa ficha sin perder el borrador.
 

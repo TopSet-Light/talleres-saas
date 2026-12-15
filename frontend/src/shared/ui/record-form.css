@@ -1,0 +1,75 @@
+.record-form-content {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+.record-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 0;
+  border-top: 1px solid var(--taller-line);
+  background: white;
+}
+
+.record-form:not(.record-form-modal) > .record-form-actions {
+  position: sticky;
+  z-index: 1;
+  inset-block-end: 0;
+}
+
+.workspace-modal-docked .record-form-shell,
+.workspace-modal-docked .record-form.record-form-modal {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workspace-modal-docked .record-form-modal {
+  gap: 0;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  border: 0;
+}
+
+.workspace-modal-docked .record-form-content {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 12px 0;
+}
+
+.workspace-modal-docked .record-form-actions {
+  flex: none;
+  padding-inline: 16px;
+  padding-block-end: max(10px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 899px) {
+  .record-form:not(.record-form-modal) > .record-form-actions {
+    inset-block-end: max(
+      var(--workspace-mobile-nav-height),
+      var(--form-viewport-bottom, 0px)
+    );
+  }
+
+  .record-form-actions > :is(button, .button-link) {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 900px) {
+  .workspace-modal-docked :is(.record-form-content, .record-form-actions) {
+    padding-inline: 24px;
+  }
+}

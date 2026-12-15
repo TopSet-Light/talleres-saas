@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { Alert } from '../../../shared/ui/Alert';
+import { ProfileActions } from '../../../shared/ui/ProfileActions';
 import {
   getCustomer,
   listCustomerVehicles,
@@ -86,7 +87,7 @@ function CustomerDetail({
     <>
       {notice && !archiveSuccess && <Alert tone="success">{notice}</Alert>}
       <div className="customer-detail">
-        <header className="customer-heading">
+        <header className="customer-heading profile-heading">
           <div>
             <p className="customer-eyebrow">Clientes / Ficha</p>
             <h1 ref={heading} tabIndex={-1}>
@@ -100,6 +101,25 @@ function CustomerDetail({
               </span>
             </p>
           </div>
+          {canWrite && (
+            <ProfileActions
+              edit={{
+                to: `/clientes/${customer.id}/editar${search}`,
+                label: 'Editar cliente',
+              }}
+              archive={
+                customer.active
+                  ? {
+                      label: 'Archivar cliente',
+                      onClick: () => {
+                        restoreFocus.current = true;
+                        setConfirming(true);
+                      },
+                    }
+                  : undefined
+              }
+            />
+          )}
         </header>
         {archiveSuccess && (
           <div className="customer-archive-success">
@@ -146,26 +166,6 @@ function CustomerDetail({
                 </div>
               )}
             </dl>
-            {canWrite && (
-              <Link
-                className="button-link customer-edit"
-                to={`/clientes/${customer.id}/editar${search}`}
-              >
-                Editar cliente
-              </Link>
-            )}
-            {canWrite && customer.active && (
-              <button
-                className="customer-danger customer-archive"
-                type="button"
-                onClick={() => {
-                  restoreFocus.current = true;
-                  setConfirming(true);
-                }}
-              >
-                Archivar cliente
-              </button>
-            )}
           </section>
           <div className="customer-detail-operations">
             <CustomerVehicles id={customer.id} active={customer.active} />

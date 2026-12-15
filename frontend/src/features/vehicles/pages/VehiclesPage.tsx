@@ -5,6 +5,7 @@ import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
 import { Modal } from '../../../shared/ui/Modal';
+import { RecordListControls } from '../../../shared/ui/RecordListControls';
 import {
   RecordActions,
   type RecordAction,
@@ -84,53 +85,34 @@ export function VehiclesPage() {
   };
 
   return (
-    <main className="vehicle-page vehicle-list">
+    <main className="vehicle-page">
       <div className="vehicle-mobile">
-        <CustomerBack to="/mas">Más</CustomerBack>
+        <CustomerBack to="/mas">Menú</CustomerBack>
       </div>
       <header className="vehicle-heading">
         <div>
           <p className="vehicle-eyebrow">Fichas e historial</p>
           <h1>Vehículos</h1>
-          <p>Buscá por patente o VIN.</p>
         </div>
       </header>
-      <div className="vehicle-filters">
-        <label className="customer-search">
-          <span aria-hidden="true">⌕</span>
-          <span className="visually-hidden">Buscar patente o VIN</span>
-          <input
-            id="buscar-vehiculos"
-            ref={input}
-            type="search"
-            placeholder="Buscar patente o VIN"
-            maxLength={160}
-            value={searchText.value}
-            autoComplete="off"
-            onChange={(event) => searchText.onChange(event.target.value)}
-          />
-        </label>
-        <select
-          aria-label="Estado del vehículo"
-          className="vehicle-state-filter"
-          value={filter}
-          onChange={(event) => setFilter('estado', event.target.value)}
-        >
-          <option value="activos">Activos</option>
-          <option value="archivados">Archivados</option>
-          <option value="todos">Todos</option>
-        </select>
-      </div>
-      {canWrite && (
-        <button
-          type="button"
-          className="primary vehicle-create"
-          aria-haspopup="dialog"
-          onClick={() => setDialog({ kind: 'create' })}
-        >
-          + Nuevo vehículo
-        </button>
-      )}
+      <RecordListControls
+        searchId="buscar-vehiculos"
+        searchRef={input}
+        searchLabel="Buscar patente o VIN"
+        searchValue={searchText.value}
+        onSearchChange={searchText.onChange}
+        statusLabel="Estado del vehículo"
+        status={filter}
+        onStatusChange={(value) => setFilter('estado', value)}
+        create={
+          canWrite
+            ? {
+                label: 'Nuevo vehículo',
+                onClick: () => setDialog({ kind: 'create' }),
+              }
+            : undefined
+        }
+      />
       {notice && (
         <Alert tone="success">
           {notice.message}{' '}
@@ -201,6 +183,7 @@ export function VehiclesPage() {
         <Modal
           title={dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'}
           size="form"
+          dockedForm
           busy={saving}
           hasDraft={hasDraft}
           onDismiss={() => {

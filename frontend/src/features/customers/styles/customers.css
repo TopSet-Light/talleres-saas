@@ -95,64 +95,6 @@
   display: none;
 }
 
-.customer-filters {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-}
-
-.customer-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  min-height: 49px;
-  padding-left: 14px;
-  border: 1px solid var(--taller-line);
-  border-radius: 8px;
-  background: white;
-  color: var(--taller-muted);
-}
-
-.customer-search input {
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  padding-left: 0;
-}
-
-.customer-search:focus-within {
-  outline: 2px solid #60a5fa;
-  outline-offset: 1px;
-}
-
-.customer-search input:focus-visible {
-  outline: none;
-}
-
-.customer-search input::placeholder {
-  color: var(--taller-muted);
-}
-
-.customer-filter {
-  display: none;
-}
-
-.customer-filter-active {
-  display: block;
-}
-
-.customer-filter select {
-  min-height: 46px;
-  border-color: var(--taller-line);
-  font-weight: 600;
-}
-
-.customer-new {
-  justify-self: start;
-}
-
 .customers-page .customer-empty,
 .customers-page .customer-query-error {
   padding: 16px;
@@ -260,10 +202,6 @@
   white-space: pre-wrap;
 }
 
-.customer-edit {
-  margin-top: 12px;
-}
-
 .workspace-layout .customer-vehicles {
   display: grid;
   gap: 14px;
@@ -347,13 +285,7 @@
   border-color: #b34135;
 }
 
-.customer-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.customer-form-actions .customer-form-more {
+.customer-form-more {
   display: none;
 }
 
@@ -421,13 +353,10 @@
     display: none;
   }
 
-  .customer-form-actions .button-link {
-    display: none;
-  }
-
-  .customer-form-actions .customer-form-more {
+  .customer-form .customer-form-more {
     display: inline-flex;
     align-items: center;
+    justify-self: start;
     padding-inline: 6px;
     background: transparent;
     border-color: transparent;
@@ -504,27 +433,6 @@
     line-height: 45px;
   }
 
-  .customer-list-page .customer-heading,
-  .customer-detail .customer-heading {
-    padding-right: 156px;
-  }
-
-  .customer-search {
-    width: min(410px, 100%);
-    min-height: 46px;
-    font-size: 13px;
-  }
-
-  .customer-filter {
-    display: block;
-  }
-
-  .customer-new {
-    position: absolute;
-    top: 48px;
-    right: 32px;
-  }
-
   .customer-results {
     overflow: hidden;
     border: 1px solid var(--taller-line);
@@ -594,16 +502,6 @@
 
   .customer-contact dl {
     gap: 16px;
-  }
-
-  .customer-edit.button-link {
-    position: absolute;
-    top: 24px;
-    right: 0;
-    margin: 0;
-    border-color: var(--taller-primary);
-    background: var(--taller-primary);
-    color: white;
   }
 
   .workspace-layout .customer-vehicles {

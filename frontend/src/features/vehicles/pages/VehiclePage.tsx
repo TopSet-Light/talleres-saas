@@ -1,10 +1,15 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
+import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
+import { ProfileActions } from '../../../shared/ui/ProfileActions';
 import { useMe } from '../../auth/providers/session';
 import { listCustomers } from '../../customers/api/customers';
 import { CustomerBack } from '../../customers/components/CustomerBack';
 import { customerName } from '../../customers/lib/format';
 import {
+  archiveVehicle,
   getVehicle,
   getVehicleHistory,
   type Vehicle,
@@ -60,24 +65,22 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
   const me = useMe();
   const { search, state } = useLocation();
   const canWrite = me?.permissions.includes('customers.write') ?? false;
+  const [confirming, setConfirming] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const active = vehicle.active && !archived;
+  useEffect(() => {
+    if (archived) heading.current?.focus();
+  }, [archived]);
   const name = vehicleName(vehicle);
   const plate = vehiclePlate(vehicle.plate);
   const facts = [
     vehicle.year,
     vehicleMileage(vehicle.mileage),
     vehicle.vin ? `VIN ${vehicle.vin}` : 'VIN pendiente',
-    !vehicle.active && 'Archivado',
+    !active && 'Archivado',
   ];
   const canOpen = me?.permissions.includes('workOrders.open');
-  const edit = canWrite && (
-    <Link
-      to={`/vehiculos/${vehicle.id}/editar${search}`}
-      state={state}
-      className="button-link vehicle-edit"
-    >
-      Editar vehículo
-    </Link>
-  );
 
   return (
     <>
@@ -88,10 +91,10 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
             : 'Cambios guardados correctamente.'}
         </output>
       )}
-      <header className="vehicle-heading vehicle-detail-heading">
+      <header className="vehicle-heading profile-heading">
         <div>
           <p className="vehicle-eyebrow">Vehículos / Ficha</p>
-          <h1>
+          <h1 ref={heading} tabIndex={-1}>
             {name}
             <span className="vehicle-desktop"> · {plate}</span>
           </h1>
@@ -100,9 +103,26 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
             {facts.filter(Boolean).join(' · ')}
           </p>
         </div>
-        <div className="vehicle-actions">
-          {edit}
-          {canOpen && vehicle.active && (
+        <ProfileActions
+          edit={
+            canWrite
+              ? {
+                  to: `/vehiculos/${vehicle.id}/editar${search}`,
+                  label: 'Editar vehículo',
+                  state,
+                }
+              : undefined
+          }
+          archive={
+            canWrite && active
+              ? {
+                  label: 'Archivar vehículo',
+                  onClick: () => setConfirming(true),
+                }
+              : undefined
+          }
+        >
+          {canOpen && active && (
             <Link
               className="button-link"
               to={`/vehiculos/${vehicle.id}/ingreso${search}`}
@@ -110,8 +130,22 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
               Nuevo ingreso
             </Link>
           )}
-        </div>
+        </ProfileActions>
       </header>
+      {archived && <Alert tone="success">Vehículo archivado.</Alert>}
+      {confirming && canWrite && active && (
+        <ArchiveDialog
+          title="Archivar vehículo"
+          label={`${name} · ${plate}`}
+          message="La ficha quedará disponible en Archivados, junto con sus órdenes e historial."
+          archive={() => archiveVehicle(vehicle.id)}
+          onDismiss={() => setConfirming(false)}
+          onArchived={() => {
+            setConfirming(false);
+            setArchived(true);
+          }}
+        />
+      )}
       <div className="vehicle-detail-grid">
         <div className="vehicle-detail-primary">
           <VehicleHistory id={vehicle.id} />
