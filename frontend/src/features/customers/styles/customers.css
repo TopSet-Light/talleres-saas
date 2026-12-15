@@ -2,35 +2,6 @@
   background: #f6f8fa;
 }
 
-.workspace-customers .home-mobile-bar {
-  min-height: 92px;
-  padding: 12px 16px;
-}
-
-.workspace-customers .home-mobile-bar .taller-symbol {
-  width: 30px;
-  height: 32px;
-}
-
-.customer-mobile-account {
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-}
-
-.customer-mobile-account .home-role {
-  color: white;
-  text-decoration: none;
-}
-
-.workspace-customers .workspace-logout {
-  min-height: 32px;
-  background: #673b49;
-  border-color: #673b49;
-  color: white;
-  font-size: 12px;
-}
-
 .customers-toolbar .home-search {
   gap: 8px;
   padding: 9px 12px;
@@ -379,29 +350,6 @@
   /* El nombre abre la ficha con su historial: se ve como enlace. */
   .customer-result-name a {
     color: #1d4ed8;
-  }
-
-  .workspace-customers .home-sidebar-account {
-    gap: 4px;
-    padding: 12px 10px;
-    border-radius: 8px;
-    background: #334155;
-  }
-
-  .workspace-customers .home-sidebar-account .home-sidebar-box {
-    gap: 3px;
-    padding: 0;
-  }
-
-  .workspace-customers .home-desktop-nav a.active {
-    font-weight: 600;
-  }
-
-  .workspace-customers .home-desktop-nav .desktop-menu-icon:has(img) {
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
   }
 
   .workspace-layout .customers-page {

@@ -311,6 +311,12 @@ pnpm --filter backend test:data
 
 El lanzador usa un PostgreSQL propio con puerto aleatorio en loopback, contraseña efímera y almacenamiento `tmpfs`, sin leer `.env` ni montar el volumen de desarrollo. Compila el backend y ejecuta los archivos de `backend/test/integration/`, cada uno en su propio esquema. Los datos prueban instalación vacía, actualización con datos, relaciones cruzadas, patentes, concurrencia, historial y rollback. El acceso levanta la API real contra esa base, con los emails capturados en memoria: registro en dos pasos (incluido el intento de apropiarse de un email ajeno), sesiones, invitaciones, permisos, accesos cruzados entre dos talleres, bajas y límites de intentos, también con `X-Forwarded-For` falso. Al finalizar elimina el contenedor. Si se interrumpe abruptamente, identificar cualquier contenedor `talleres-point07-*` con `docker ps` antes de detenerlo. Esta integración es independiente de `pnpm test` y no está incorporada al workflow de CI.
 
+## Navegación y avisos (TS-68)
+
+En escritorio, el botón junto a Tsgarage contrae la barra lateral y deja visibles los íconos de los módulos habilitados. La elección se mantiene al navegar hasta recargar la aplicación. En móvil, la barra flotante inferior ofrece Inicio, Órdenes, Buscar y Menú. Ambas barras resaltan la sección activa en azul y respetan la preferencia del dispositivo de reducir el movimiento. Para ver el perfil o cerrar sesión en móvil, abrí **Menú**. El cierre requiere confirmación.
+
+Los avisos de éxito y error usan Snackbar y Alert de Material UI. Aparecen abajo a la izquierda en escritorio y arriba al centro en móvil. Se pueden cerrar manualmente y desaparecen a los 5 y 8 segundos respectivamente. Las acciones de reintento siguen disponibles en la pantalla y las validaciones de campo quedan junto al dato a corregir.
+
 ## Acceso y usuarios
 
 La referencia de TS-21 es [Acceso y cuenta · escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=55-373) y [Cuenta, acceso y administración · móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=31-303). El alta con Google está diseñada para [escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=102-336) y [móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=104-147).

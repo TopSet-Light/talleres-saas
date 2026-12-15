@@ -100,7 +100,9 @@ export function CompleteRegistrationPage() {
       )}
       {state.kind === 'done' && (
         <>
-          <Alert tone="success">{state.message}</Alert>
+          <Alert tone="success" persistent>
+            {state.message}
+          </Alert>
           <p>
             <Link to="/login">Ir a iniciar sesión</Link>
           </p>

@@ -2,24 +2,6 @@
   background: #f6f8fa;
 }
 
-.workspace-dashboard .home-mobile-bar {
-  min-height: 92px;
-  padding: 12px 16px;
-}
-
-.workspace-dashboard .home-mobile-bar .taller-symbol {
-  width: 30px;
-  height: 32px;
-}
-
-.workspace-dashboard .workspace-logout {
-  min-height: 32px;
-  border-color: #673b49;
-  background: #673b49;
-  color: white;
-  font-size: 12px;
-}
-
 .workspace-dashboard .home-content {
   padding-inline: 16px;
 }
@@ -293,24 +275,6 @@
 
   .workspace-dashboard .home-heading h1 {
     font-size: 32px;
-  }
-
-  .workspace-dashboard .home-sidebar-account {
-    gap: 4px;
-    padding: 12px 10px;
-    border-radius: 8px;
-    background: #334155;
-  }
-
-  .workspace-dashboard .home-sidebar-account .home-sidebar-box {
-    gap: 3px;
-    padding: 0;
-  }
-
-  .workspace-dashboard .home-desktop-nav .desktop-menu-icon:has(img) {
-    width: 18px;
-    height: 18px;
-    flex-basis: 18px;
   }
 
   .home-indicators {

@@ -484,3 +484,30 @@ it('un 401 tardío del /auth/me inicial no pisa un login exitoso', async () => {
     screen.queryByRole('heading', { name: 'Ingresá a tu taller' }),
   ).not.toBeInTheDocument();
 });
+
+it('TS-68 · mantiene la barra contraída al navegar y deja la salida en Menú', async () => {
+  mockApi({ 'GET /api/auth/me': () => json(200, owner) });
+  const router = renderAt('/');
+  const sidebar = within(await screen.findByRole('complementary'));
+  const header = screen.getByRole('banner', { name: 'Taller' });
+  expect(header).not.toHaveTextContent('Cerrar sesión');
+  expect(header).not.toHaveTextContent('Dueño');
+  fireEvent.click(
+    sidebar.getByRole('button', { name: 'Contraer barra lateral' }),
+  );
+  expect(sidebar.getByRole('link', { name: 'Configuración' })).toHaveAttribute(
+    'href',
+    '/configuracion',
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Menú' }));
+  const menu = await screen.findByRole('list', { name: 'Módulos del taller' });
+  const expand = sidebar.getByRole('button', {
+    name: 'Expandir barra lateral',
+  });
+  expect(expand).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(expand);
+  expect(expand).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(within(menu).getByRole('link', { name: /Cerrar sesión/ }));
+  await screen.findByRole('heading', { name: 'Cerrar sesión' });
+  expect(router.state.location.pathname).toBe('/cerrar-sesion');
+});

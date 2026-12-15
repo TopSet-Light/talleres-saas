@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
-import { Alert } from '../../../shared/ui/Alert';
+import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
@@ -100,6 +100,7 @@ function Detail({
   item,
   refresh,
 }: Readonly<{ item: AppointmentDetail; refresh: () => void }>) {
+  const notify = useSuccessNotice();
   const [action, setAction] = useState<Change['action']>();
   const [linking, setLinking] = useState(false);
   const [intake, setIntake] = useState(false);
@@ -143,7 +144,17 @@ function Detail({
         summary={summary}
         back={back}
         close={() => setAction(undefined)}
-        refresh={refresh}
+        refresh={() => {
+          notify(
+            {
+              reason: 'Motivo actualizado.',
+              cancel: 'Turno cancelado.',
+              'no-show': 'Ausencia registrada.',
+              reschedule: 'Turno reprogramado.',
+            }[action],
+          );
+          refresh();
+        }}
       />
     );
   return (
@@ -223,7 +234,10 @@ function Detail({
         <LinkRecords
           item={item}
           close={() => setLinking(false)}
-          refresh={refresh}
+          refresh={() => {
+            notify('Fichas vinculadas.');
+            refresh();
+          }}
         />
       )}
       {intake && (
@@ -237,7 +251,13 @@ function Detail({
             initialCustomer={customer ?? undefined}
             initialVehicle={vehicle ?? undefined}
             appointment={item}
-            modal={{ onPending: setBusy, onCreated: refresh }}
+            modal={{
+              onPending: setBusy,
+              onCreated: () => {
+                notify('Ingreso registrado.');
+                refresh();
+              },
+            }}
           />
         </Modal>
       )}

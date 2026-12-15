@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router';
-import { Alert } from '../../../shared/ui/Alert';
+import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { toApiError } from '../../../shared/api/http';
 import { RecordFields, useRecords } from '../components/RecordFields';
@@ -18,6 +18,7 @@ import {
 } from '../lib/calendar';
 
 export function BookingPage() {
+  const notify = useSuccessNotice();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const slot = useSlot(selectedDay(params.get('fecha')));
@@ -59,6 +60,7 @@ export function BookingPage() {
         start,
         reason: reason.trim(),
       });
+      notify('Turno agendado.');
       navigate('/agenda?fecha=' + saved.date, { replace: true });
     } catch (err) {
       const failure = toApiError(err);

@@ -158,7 +158,9 @@ function InvitationForm({
       )}
       {state.kind === 'accepted' && (
         <>
-          <Alert tone="success">{state.message}</Alert>
+          <Alert tone="success" persistent>
+            {state.message}
+          </Alert>
           <p>
             <Link to="/login">Ir a iniciar sesión</Link>
           </p>
