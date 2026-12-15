@@ -77,7 +77,7 @@ Acceso, Clientes, Empleados y Configuración del taller agrupan sus pantallas en
 
 En Acceso, `pages/local/` agrupa el ingreso por email y contraseña, el registro, la verificación del correo y la recuperación. `pages/google/` contiene el paso para completar el alta con Google. `pages/account/` reúne Mi perfil y la confirmación de cierre de sesión. `pages/invitations/` contiene la aceptación de invitaciones. El botón compartido de Google vive en `components/GoogleAccess.tsx` y aparece tanto en el ingreso como en el registro.
 
-Los módulos comerciales podrán integrar su lectura mediante `CUSTOMER_HISTORY_READERS`. Clientes verifica la ficha con el taller de la sesión antes de invocar a cada lector. Cada lector recibe el contexto autenticado y el ID del cliente para aplicar los permisos de su módulo y limitar la consulta a ese cliente y taller.
+Órdenes, Presupuestos y Liquidaciones integran sus lectores mediante `CUSTOMER_HISTORY_READERS`. Clientes verifica la ficha con el taller de la sesión antes de invocar a cada lector. El lector de pagos consulta los movimientos de las órdenes ingresadas a nombre del cliente y aplica el permiso `pricing.manage`.
 
 TS-30 agrega `backend/src/modules/vehicles/` para el alta, la ficha, la búsqueda y el historial de vehículos. Comparte la proyección de ficha con la consulta de vehículos de Clientes y usa el esquema de patente y titularidad existente. EP-04 prevé conectar su lector mediante `VEHICLE_HISTORY_READER` en el módulo de Vehículos. El [contrato de la API](../README.md#api-de-vehículos) describe los estados del historial.
 

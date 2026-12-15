@@ -116,7 +116,7 @@ it('muestra movimientos, categoría vacía y módulo aún no disponible en una f
   ).not.toBeInTheDocument();
 });
 
-it('HIS-02 · enlaza las OT y los presupuestos del cliente con su estado, e indica una categoría restringida', async () => {
+it('HIS-02 links customer orders, estimates and payments and shows restricted categories', async () => {
   mockCustomer({
     [`GET ${path}/history`]: () =>
       json(200, {
@@ -145,7 +145,20 @@ it('HIS-02 · enlaza las OT y los presupuestos del cliente con su estado, e indi
             },
           ],
         },
-        payments: { status: 'unavailable' },
+        payments: {
+          status: 'available',
+          items: [
+            {
+              id: 'ajuste-a',
+              workOrderId: 'orden-a',
+              number: 'OT-0042',
+              status: 'REFUND',
+              date: '2026-12-05T13:00:00.000Z',
+              amount: '-20.25',
+              description: 'Devolución parcial',
+            },
+          ],
+        },
       }),
   });
   renderAt(`/clientes/${id}`);
@@ -162,6 +175,15 @@ it('HIS-02 · enlaza las OT y los presupuestos del cliente con su estado, e indi
   expect(
     historySection().getByText(/Enviado · \$\s?150\.000,50/),
   ).toBeVisible();
+  const payments = within(
+    historySection().getByRole('heading', { name: 'Pagos' }).parentElement!,
+  );
+  expect(payments.getByRole('link', { name: 'OT-0042' })).toHaveAttribute(
+    'href',
+    '/ordenes/orden-a',
+  );
+  expect(payments.getByText('Devolución parcial')).toBeVisible();
+  expect(payments.getByText(/Devolución · -\$\s?20,25/)).toBeVisible();
   cleanup();
 
   mockCustomer({
