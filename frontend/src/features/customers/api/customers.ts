@@ -29,6 +29,7 @@ type SavedCustomer = Customer & {
 
 export type HistoryOperation = {
   id?: string;
+  workOrderId?: string;
   number?: string | number;
   title?: string;
   description?: string;
