@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toApiError } from '../../../../shared/api/http';
-import { Alert } from '../../../../shared/ui/Alert';
+import { Alert, useSuccessNotice } from '../../../../shared/ui/Alert';
 import { useMe, useSession } from '../../providers/session';
 
 export function ConfirmLogoutPage() {
+  const notify = useSuccessNotice();
   const me = useMe();
   const { logout } = useSession();
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export function ConfirmLogoutPage() {
     setError(undefined);
     try {
       await logout();
+      notify('Sesión cerrada.');
       void navigate('/login', { replace: true });
     } catch (error_) {
       setError(toApiError(error_).message);

@@ -6,232 +6,167 @@ import {
 } from '../../features/auth/providers/session';
 import { GoogleFeedback } from '../../features/auth/components/GoogleAccess';
 import { ROLE_LABELS } from '../../shared/lib/format';
-import { MenuIcon } from './MenuIcon';
+import HomeFilledIcon from '@mui/icons-material/HomeFilled';
+import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
+import SearchRounded from '@mui/icons-material/SearchRounded';
+import GridViewRounded from '@mui/icons-material/GridViewRounded';
+import MenuOpenRounded from '@mui/icons-material/MenuOpenRounded';
+import MenuRounded from '@mui/icons-material/MenuRounded';
+import LogoutRounded from '@mui/icons-material/LogoutRounded';
+import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
+import { NoticeProvider } from '../../shared/ui/Alert';
+import { modules } from './navigation';
 
-const modules = [
-  ['▦', 'Agenda', 'appointments.manage'],
-  ['▤', 'Órdenes de trabajo', 'workOrders.read'],
-  ['person', 'Clientes', 'customers.read'],
-  ['car', 'Vehículos', 'customers.read'],
-  ['document', 'Presupuestos', 'estimates.manage'],
-  ['$', 'Liquidaciones y cobros', 'pricing.manage'],
-  ['box', 'Productos y stock', 'products.read'],
+const mobileLinks = [
+  { path: '/', label: 'Inicio', icon: HomeFilledIcon },
+  { path: '/ordenes', label: 'Órdenes', icon: AssignmentOutlined },
+  { path: '/buscar', label: 'Buscar', icon: SearchRounded },
+  { path: '/mas', label: 'Menú', icon: GridViewRounded },
 ];
 
-const modulePaths: Record<string, string> = {
-  '▦': '/agenda',
-  '▤': '/ordenes',
-  person: '/clientes',
-  car: '/vehiculos',
-  document: '/presupuestos',
-  box: '/productos',
-  $: '/liquidaciones',
-};
-
 function Header({
-  home,
-  showAccount,
-  customers,
-}: Readonly<{
-  home: boolean;
-  showAccount: boolean;
-  customers: boolean;
-}>) {
+  collapsed,
+  onToggle,
+}: Readonly<{ collapsed: boolean; onToggle: () => void }>) {
   const { state } = useSession();
   const { pathname } = useLocation();
-  const dashboard = pathname === '/';
-  const showModuleIcons = customers || dashboard;
+  if (state.status !== 'authenticated') return null;
+  const { me } = state;
   const orders = /^\/ordenes(?:\/|$)|^\/vehiculos\/[^/]+\/ingreso\/?$/.test(
     pathname,
   );
-  const searching = /^\/buscar\/?$/.test(pathname);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const me = state.status === 'authenticated' ? state.me : null;
-
-  const logoutButton = (
-    <Link className="workspace-logout" to="/cerrar-sesion">
-      Cerrar sesión
-    </Link>
-  );
-  const accountActions = me && (
+  const menu = pathname !== '/' && !orders && !/^\/buscar\/?$/.test(pathname);
+  const toggleLabel = collapsed
+    ? 'Expandir barra lateral'
+    : 'Contraer barra lateral';
+  return (
     <>
-      <Link className="workspace-profile" to="/perfil">
-        <strong>{me.user.name}</strong>
-        <span className="visually-hidden"> · Mi perfil</span>
-      </Link>
-      <div>{ROLE_LABELS[me.role]}</div>
-    </>
-  );
-  const settingsLink = me?.permissions.includes('settings.read') && (
-    <NavLink to="/configuracion">
-      <MenuIcon name="⚙" /> Configuración
-    </NavLink>
-  );
-
-  if (home && me) {
-    return (
-      <>
-        <header className="home-mobile-bar">
-          <span className="taller-brand">
-            <span className="taller-symbol" aria-hidden="true">
-              T
-            </span>
-            {showAccount || showModuleIcons ? (
-              <span className="mobile-account-brand">
-                Tsgarage<small>{me.workshop.name}</small>
-              </span>
-            ) : (
-              me.workshop.name
-            )}
+      <header className="home-mobile-bar" aria-label="Taller">
+        <Link className="taller-brand" to="/">
+          <span className="taller-symbol" aria-hidden="true">
+            T
           </span>
-          {showModuleIcons ? (
-            <div className="customer-mobile-account">
-              <Link className="home-role" to="/perfil">
-                {ROLE_LABELS[me.role]}
-              </Link>
-              {logoutButton}
-            </div>
-          ) : (
-            <details
-              className="home-mobile-account"
-              onToggle={(event) => setAccountOpen(event.currentTarget.open)}
-            >
-              <summary className="home-role">{ROLE_LABELS[me.role]}</summary>
-              {accountOpen && (
-                <div className="home-mobile-account-panel">
-                  <div className="home-account-details">{accountActions}</div>
-                  {logoutButton}
-                </div>
-              )}
-            </details>
-          )}
-        </header>
-        <aside className="home-sidebar">
-          <NavLink to="/" className="taller-brand">
+          <span className="mobile-account-brand">
+            Tsgarage<small>{me.workshop.name}</small>
+          </span>
+        </Link>
+      </header>
+      <aside className="home-sidebar">
+        <div className="sidebar-heading">
+          <Link className="taller-brand" to="/">
             <span className="taller-symbol" aria-hidden="true">
               T
             </span>
             <span className="home-brand-name">
               Tsgarage<small>Espacio de trabajo</small>
             </span>
-          </NavLink>
-          <div className="home-sidebar-box">
-            <strong>{me.workshop.name}</strong>
-            <div>Sucursal única</div>
-          </div>
-          <nav aria-label="Operación" className="home-desktop-nav">
-            <small>Operación</small>
-            <NavLink to="/" end>
-              <MenuIcon name="⌂" /> Inicio
-            </NavLink>
-            {modules
-              .filter(([, , permission]) => me.permissions.includes(permission))
-              .map(([icon, label]) =>
-                modulePaths[icon] ? (
-                  <NavLink
-                    to={modulePaths[icon]}
-                    className={icon === '▤' && orders ? 'active' : undefined}
-                    key={label}
-                  >
-                    <MenuIcon name={icon} customers={showModuleIcons} />
-                    {label}
-                  </NavLink>
-                ) : (
-                  <span
-                    className="home-unavailable"
-                    aria-disabled="true"
-                    key={label}
-                  >
-                    <MenuIcon name={icon} customers={showModuleIcons} />
-                    {label}
-                  </span>
-                ),
-              )}
-            {settingsLink}
-          </nav>
-          <div className="home-sidebar-account">
-            <div className="home-sidebar-box">{accountActions}</div>
-            {logoutButton}
-          </div>
-        </aside>
-        <nav className="home-mobile-nav" aria-label="Principal">
-          <NavLink to="/" end>
-            <MenuIcon className="mobile-nav-icon" name="home" />
-            Inicio
-          </NavLink>
-          {me.permissions.includes('workOrders.read') ? (
-            <NavLink to="/ordenes" className={orders ? 'active' : undefined}>
-              <MenuIcon className="mobile-nav-icon" name="orders" />
-              Órdenes
-            </NavLink>
-          ) : (
-            <button type="button" disabled>
-              <MenuIcon className="mobile-nav-icon" name="orders" />
-              Órdenes
-            </button>
-          )}
-          {me.permissions.includes('workOrders.read') ? (
-            <NavLink to="/buscar">
-              <MenuIcon className="mobile-nav-icon" name="search" />
-              Buscar
-            </NavLink>
-          ) : (
-            <button type="button" disabled>
-              <MenuIcon className="mobile-nav-icon" name="search" />
-              Buscar
-            </button>
-          )}
-          <NavLink
-            to="/mas"
-            end
-            className={
-              showAccount || (customers && !orders && !searching)
-                ? 'account-nav-active'
-                : undefined
-            }
+          </Link>
+          <button
+            type="button"
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            aria-expanded={!collapsed}
+            aria-controls="sidebar-nav"
+            onClick={onToggle}
           >
-            <MenuIcon className="mobile-nav-icon" name="menu" />
-            Menú
+            {collapsed ? <MenuRounded /> : <MenuOpenRounded />}
+          </button>
+        </div>
+        <div className="home-sidebar-box">
+          <strong>{me.workshop.name}</strong>
+          <div>Sucursal única</div>
+        </div>
+        <nav
+          id="sidebar-nav"
+          aria-label="Operación"
+          className="home-desktop-nav"
+        >
+          <small>Operación</small>
+          <NavLink to="/" end aria-label="Inicio" title="Inicio">
+            <HomeFilledIcon />
+            <span>Inicio</span>
           </NavLink>
-        </nav>
-      </>
-    );
-  }
-
-  return (
-    <header className="topbar">
-      <div className="topbar-inner">
-        <NavLink to="/" className="taller-brand">
-          <span className="taller-symbol" aria-hidden="true">
-            T
-          </span>
-          {me?.workshop.name ?? 'Taller'}
-        </NavLink>
-        {me && (
-          <>
-            <nav aria-label="Principal">
-              <NavLink to="/" end>
-                Inicio
+          {modules
+            .filter(({ permission }) => me.permissions.includes(permission))
+            .map(({ path, label, icon: Icon }) => (
+              <NavLink
+                key={path}
+                to={path}
+                aria-label={label}
+                title={label}
+                className={path === '/ordenes' && orders ? 'active' : undefined}
+              >
+                <Icon />
+                <span>{label}</span>
               </NavLink>
-              {settingsLink}
-            </nav>
-            <div className="account">
-              <Link className="workspace-profile" to="/perfil">
-                Mi perfil
-              </Link>
-              {logoutButton}
-            </div>
-          </>
-        )}
-      </div>
-    </header>
+            ))}
+        </nav>
+        <div className="home-sidebar-account">
+          <Link
+            className="workspace-profile"
+            to="/perfil"
+            title="Mi perfil"
+            aria-label={me.user.name + ' · Mi perfil'}
+          >
+            <PersonOutlineRounded />
+            <span>
+              <strong>{me.user.name}</strong>
+              <small>{ROLE_LABELS[me.role]}</small>
+            </span>
+          </Link>
+          <Link
+            className="workspace-logout"
+            to="/cerrar-sesion"
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+          >
+            <LogoutRounded />
+            <span>Cerrar sesión</span>
+          </Link>
+        </div>
+      </aside>
+      <nav className="home-mobile-nav" aria-label="Principal">
+        {mobileLinks.map(({ path, label, icon: Icon }) => {
+          const content = (
+            <>
+              <span className="mobile-nav-icon" aria-hidden="true">
+                <Icon />
+              </span>
+              {label}
+            </>
+          );
+          if (
+            (path === '/ordenes' || path === '/buscar') &&
+            !me.permissions.includes('workOrders.read')
+          )
+            return (
+              <button key={path} type="button" disabled>
+                {content}
+              </button>
+            );
+          const selected =
+            (path === '/ordenes' && orders) || (path === '/mas' && menu);
+          return (
+            <NavLink
+              key={path}
+              to={path}
+              className={selected ? 'active' : undefined}
+            >
+              {content}
+            </NavLink>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 
 export function AppLayout() {
   return (
     <SessionProvider>
-      <LayoutContent />
+      <NoticeProvider>
+        <LayoutContent />
+      </NoticeProvider>
     </SessionProvider>
   );
 }
@@ -240,26 +175,24 @@ function LayoutContent() {
   const { state } = useSession();
   const { pathname, search } = useLocation();
   const authenticated = state.status === 'authenticated';
-  const showAccount = /^\/(perfil|cerrar-sesion)\/?$/i.test(pathname);
+  const [collapsed, setCollapsed] = useState(false);
   const customers =
     /^\/(agenda|configuracion\/(?:horarios|ordenes)|clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
       pathname,
     );
-  const home =
-    customers ||
-    showAccount ||
-    pathname === '/' ||
-    /^\/(mas|configuracion)\/?$/i.test(pathname);
   return (
     <div
       className={
         authenticated
-          ? `workspace-layout${home ? ' workspace-home' : ''}${customers ? ' workspace-customers' : ''}${pathname === '/' ? ' workspace-dashboard' : ''}`
+          ? `workspace-layout workspace-home${collapsed ? ' sidebar-collapsed' : ''}${customers ? ' workspace-customers' : ''}${pathname === '/' ? ' workspace-dashboard' : ''}`
           : undefined
       }
     >
       {authenticated && (
-        <Header home={home} showAccount={showAccount} customers={customers} />
+        <Header
+          collapsed={collapsed}
+          onToggle={() => setCollapsed((value) => !value)}
+        />
       )}
       <div className="workspace-content">
         {authenticated &&

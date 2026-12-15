@@ -59,7 +59,7 @@ export function RegisterPage() {
         title="Revisá tu correo"
         badge="Registro de taller"
       >
-        <Alert tone="success">
+        <Alert tone="success" persistent>
           Si el email puede registrarse, te enviamos a{' '}
           <strong>{sent.email}</strong> un enlace para elegir tu contraseña y
           terminar el registro. Vence en 24 horas.

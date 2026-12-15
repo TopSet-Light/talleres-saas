@@ -1,7 +1,7 @@
 import { type SubmitEvent, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
-import { Alert } from '../../../../shared/ui/Alert';
+import { Alert, useSuccessNotice } from '../../../../shared/ui/Alert';
 import { Field } from '../../../../shared/ui/Field';
 import { login } from '../../api/auth';
 import { AuthScreen } from '../../components/AuthScreen';
@@ -9,6 +9,7 @@ import { GoogleAccess, GoogleFeedback } from '../../components/GoogleAccess';
 import { useSession } from '../../providers/session';
 
 export function LoginPage() {
+  const notify = useSuccessNotice();
   const { state, setMe } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,6 +56,7 @@ export function LoginPage() {
           typeof password === 'string' ? password : '',
         ),
       );
+      notify('Sesión iniciada.');
       await navigate(from, { replace: true });
     } catch (error_) {
       setError(toApiError(error_));

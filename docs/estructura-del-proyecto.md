@@ -167,6 +167,8 @@ Las carpetas que aparecen a continuación y no están en el repositorio son **pr
 
 ## Frontend
 
+TS-68 comparte los módulos, permisos e íconos MUI entre el sidebar y Menú en `frontend/src/app/layouts/navigation.ts`. El proveedor de `shared/ui/Alert.tsx` se monta en `AppLayout`. Usá `Alert` para el resultado de la pantalla y `useSuccessNotice` para confirmaciones que deben continuar tras cerrar un modal o cambiar de ruta.
+
 ```text
 frontend/
 ├── Dockerfile

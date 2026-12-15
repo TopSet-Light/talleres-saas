@@ -59,7 +59,9 @@ function RecoveryForm() {
       {error && <Alert tone="error">{error.message}</Alert>}
       {message ? (
         <>
-          <Alert tone="success">{message}</Alert>
+          <Alert tone="success" persistent>
+            {message}
+          </Alert>
           <button
             className="secondary"
             type="button"
@@ -149,7 +151,11 @@ function ResetForm({ token }: Readonly<{ token: string }>) {
   let content;
   if (message) {
     title = 'Contraseña actualizada';
-    content = <Alert tone="success">{message}</Alert>;
+    content = (
+      <Alert tone="success" persistent>
+        {message}
+      </Alert>
+    );
   } else if (invalid) {
     title = 'El enlace no es válido';
     content = (

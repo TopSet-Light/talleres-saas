@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../../shared/api/http';
 import { ROLE_LABELS } from '../../../../shared/lib/format';
-import { Alert } from '../../../../shared/ui/Alert';
+import { Alert, useSuccessNotice } from '../../../../shared/ui/Alert';
 import { unlinkGoogle } from '../../api/auth';
 import { useGoogleAvailability } from '../../hooks/useGoogleAvailability';
 import { useMe, useSession } from '../../providers/session';
 
 export function ProfilePage() {
+  const notify = useSuccessNotice();
   const me = useMe();
   const { setMe } = useSession();
   const google = useGoogleAvailability();
@@ -21,6 +22,7 @@ export function ProfilePage() {
     setError(undefined);
     try {
       await unlinkGoogle();
+      notify('Cuenta de Google desvinculada.');
       setMe({ ...me, googleLinked: false });
     } catch (error_) {
       setError(toApiError(error_).message);

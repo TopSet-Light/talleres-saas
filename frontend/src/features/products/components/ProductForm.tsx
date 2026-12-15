@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, toApiError } from '../../../shared/api/http';
-import { Alert } from '../../../shared/ui/Alert';
+import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { decimalInput } from '../../estimates/lib/format';
@@ -73,6 +73,7 @@ export function ProductForm({
   onPending,
   onSaved,
 }: ProductFormProps) {
+  const notify = useSuccessNotice();
   const [error, setError] = useState<ApiError>();
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -98,6 +99,7 @@ export function ProductForm({
       const product = initial
         ? await updateProduct(initial.id, input)
         : await createProduct(input);
+      notify(initial ? 'Producto actualizado.' : 'Producto creado.');
       onSaved(product);
     } catch (cause) {
       setError(toApiError(cause));
