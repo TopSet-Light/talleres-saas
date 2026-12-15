@@ -1,14 +1,22 @@
 import { Alert } from '../../../shared/ui/Alert';
 import googleIcon from '../assets/google.svg';
 
+/**
+ * Botón de Google con su separador. `first` lo ubica antes del formulario de email
+ * (ingreso); por defecto va después (registro).
+ */
 export function GoogleAccess({
   register = false,
-}: Readonly<{ register?: boolean }>) {
+  first = false,
+}: Readonly<{ register?: boolean; first?: boolean }>) {
+  const divider = (
+    <div className="auth-divider" aria-hidden="true">
+      {first ? 'o con tu email' : 'o'}
+    </div>
+  );
   return (
     <>
-      <div className="auth-divider" aria-hidden="true">
-        o
-      </div>
+      {!first && divider}
       <a
         className="button-link google-button"
         href={
@@ -20,6 +28,7 @@ export function GoogleAccess({
         <img src={googleIcon} width={18} height={18} alt="" /> Continuar con
         Google
       </a>
+      {first && divider}
     </>
   );
 }
@@ -29,7 +38,7 @@ const messages: Record<string, string> = {
   cancelled: 'Se canceló el acceso con Google.',
   unverified: 'Verificá tu email en Google antes de continuar.',
   'not-linked':
-    'Si ya tenés una cuenta del taller, ingresá con tu email y contraseña y vinculá Google desde Mi perfil. Si vas a crear un taller, elegí Registrar taller.',
+    'Si ya tenés una cuenta del taller, ingresá con tu email y contraseña y vinculá Google desde Mi perfil. Si vas a crear un taller, elegí Registrá tu taller.',
   'already-registered':
     'Ese email ya tiene una cuenta. Iniciá sesión con tu método habitual.',
   'email-needs-verification':

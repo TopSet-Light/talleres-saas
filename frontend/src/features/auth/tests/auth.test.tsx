@@ -401,6 +401,37 @@ it.each([
   ).toHaveAttribute('href', href);
 });
 
+it('el ingreso ofrece Google primero, recuperar la contraseña junto al campo y registrar el taller', async () => {
+  mockApi({ 'GET /api/auth/me': anonymous });
+  renderAt('/login');
+  const google = await screen.findByRole('link', {
+    name: 'Continuar con Google',
+  });
+  const email = screen.getByLabelText('Email');
+  // Google aparece antes que el formulario de email.
+  expect(
+    google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
+  ).toHaveAttribute('href', '/recuperar-contrasena');
+  expect(
+    screen.getByRole('link', { name: 'Registrá tu taller' }),
+  ).toHaveAttribute('href', '/registro');
+  // El panel ilustrado se puede recorrer con sus indicadores.
+  const showcase = screen.getByRole('complementary', {
+    name: 'Qué podés hacer con Tsgarage',
+  });
+  fireEvent.click(
+    within(showcase).getByRole('button', { name: 'Ver mensaje 2 de 3' }),
+  );
+  expect(
+    within(showcase).getByRole('heading', {
+      name: 'Presupuestos que llegan por WhatsApp',
+    }),
+  ).toBeInTheDocument();
+});
+
 it('informa que faltan credenciales sin quitar la opción de Google', async () => {
   mockApi({ 'GET /api/auth/me': anonymous });
   renderAt('/login?google=unavailable');

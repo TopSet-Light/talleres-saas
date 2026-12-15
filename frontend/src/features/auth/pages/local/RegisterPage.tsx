@@ -133,9 +133,9 @@ export function RegisterPage() {
         </button>
         <GoogleAccess register />
       </form>
-      <Link className="button-link" to="/login">
-        Volver al inicio de sesión
-      </Link>
+      <p className="auth-signup">
+        ¿Ya tenés cuenta? <Link to="/login">Iniciá sesión</Link>
+      </p>
     </AuthScreen>
   );
 }
