@@ -222,14 +222,16 @@ test('TS-57 · configuración comercial, documentos y numeración en dos tallere
         'Taller Documentos A',
         'CUIT 20-12345678-6',
         'Av. Ficticia 100, Córdoba',
-        '0351-000-0100 · a@example.test',
+        '0351-000-0100',
+        'a@example.test',
         'Texto de documentos del taller A.',
       ];
       const ownB = [
         'Taller Documentos B',
         'CUIT 27-23456789-1',
         'Calle Inventada 200, Rosario',
-        '0341-000-0200 · b@example.test',
+        '0341-000-0200',
+        'b@example.test',
         'Texto de documentos del taller B.',
       ];
 

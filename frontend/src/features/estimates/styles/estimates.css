@@ -12,7 +12,7 @@
 .estimate-content {
   display: grid;
   gap: 14px;
-  padding: 27px 16px 18px;
+  padding: 20px 16px 18px;
 }
 
 .estimate-heading,
@@ -36,24 +36,14 @@
 .estimate-toolbar span {
   margin-inline: 8px;
 }
-.estimate-back {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 14px;
-  color: var(--taller-primary, #1d4ed8);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-}
 .estimate-page .estimate-heading h1 {
   margin: 0;
-  font-size: 25px;
+  font-size: 22px;
   line-height: 32px;
   letter-spacing: -0.025em;
 }
 .estimate-subtitle {
-  margin: 4px 0 0;
+  margin: 4px 0 0 56px;
   color: #475569;
   font-size: 13px;
 }
@@ -142,49 +132,125 @@ fieldset.estimate-fields {
 }
 
 .estimate-actions,
-.estimate-status-filters,
 .estimate-choice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.estimate-actions > select {
-  width: auto;
+.estimate-filters,
+.estimate-selects {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.estimate-selects {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.estimate-selects select {
   font-weight: 600;
 }
-.estimate-page :is(button, .button-link),
+.estimate-search {
+  position: relative;
+  min-width: 0;
+}
+.estimate-search input {
+  padding-left: 40px;
+}
+.estimate-search > svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+  pointer-events: none;
+  font-size: 20px;
+}
+.estimate-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #475569;
+}
+.estimate-page select,
+.estimate-fields select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23334155' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  padding-right: 38px;
+  max-width: 100%;
+}
+@media (forced-colors: active) {
+  .estimate-page select,
+  .estimate-fields select {
+    appearance: auto;
+    background-image: none;
+  }
+}
+.estimate-page :is(button, .button-link):where(:not(.back-button)),
 .estimate-fields button {
   min-height: 44px;
   border-radius: 8px;
   font-weight: 600;
   text-align: center;
 }
-.estimate-page :is(.estimate-choice, .estimate-status-filters) button {
-  min-height: 34px;
+.estimate-page .estimate-choice button {
+  min-height: 44px;
   padding: 6px 9px;
   border: 1px solid var(--taller-line, #e2e8f0);
   color: #475569;
   background: white;
   font-size: 11px;
 }
-.estimate-page
-  :is(.estimate-choice, .estimate-status-filters)
-  button[aria-pressed='true'] {
+.estimate-page .estimate-choice button[aria-pressed='true'] {
   border-color: #dbeafe;
   background: #dbeafe;
   color: #1e40af;
 }
-.estimate-page .estimate-status-filters {
-  gap: 6px;
+.estimate-price {
+  font-variant-numeric: tabular-nums;
 }
-.estimate-page .estimate-status-filters button[hidden] {
-  display: none;
+.estimate-table .estimate-price {
+  text-align: right;
 }
-.estimate-status-filters.estimate-mobile {
-  justify-self: stretch;
+.estimate-expired {
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
 }
-
+.estimate-page button.estimate-reject {
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.estimate-page button.estimate-reject:hover {
+  background: #fef2f2;
+}
+.estimate-sharing .estimate-download {
+  justify-items: stretch;
+}
+.estimate-sharing > .button-link,
+.estimate-stack .estimate-panel > .button-link,
+.estimate-editor-summary .estimate-actions > *,
+.estimate-sharing button,
+.estimate-stack .estimate-actions > :is(button, a) {
+  width: 100%;
+  justify-content: center;
+}
+.estimate-page
+  .button-link:hover:not(.primary, .back-button, .estimate-whatsapp-link),
+.estimate-page button.secondary:hover:not(.estimate-reject) {
+  border-color: var(--taller-primary);
+  color: var(--taller-primary);
+}
+.estimate-page :is(button, a):focus-visible {
+  outline: 3px solid var(--taller-primary);
+  outline-offset: 2px;
+}
 .estimate-table {
   width: 100%;
   table-layout: fixed;
@@ -196,7 +262,7 @@ fieldset.estimate-fields {
 }
 .estimate-table :is(th, td) {
   text-align: start;
-  padding: 14px 16px;
+  padding: 14px clamp(6px, 1vw, 16px);
   border-bottom: 1px solid var(--taller-line, #e2e8f0);
 }
 .estimate-table thead {
@@ -245,8 +311,7 @@ fieldset.estimate-fields {
   align-content: start;
   padding-right: 32px;
 }
-.estimate-card small,
-.estimate-card-label {
+.estimate-card small {
   color: var(--taller-primary, #1d4ed8);
   font-size: 11px;
   font-weight: 700;
@@ -255,14 +320,16 @@ fieldset.estimate-fields {
 .estimate-card > strong {
   font-size: 15px;
 }
-.estimate-card-meta,
 .estimate-muted {
   color: #475569;
   font-size: 12px;
   font-weight: 400;
 }
-.estimate-card-meta {
-  margin: 5px 0;
+.estimate-card .estimate-price {
+  margin: 6px 0 2px;
+}
+.estimate-card .estimate-badge {
+  margin-top: 6px;
 }
 .estimate-card-chevron {
   position: absolute;
@@ -329,7 +396,7 @@ fieldset.estimate-fields {
 .estimate-page .estimate-text-button {
   justify-self: start;
   padding: 0;
-  min-height: 0;
+  min-height: 44px;
   border: 0;
   background: transparent;
   color: var(--taller-primary, #1d4ed8);
@@ -356,8 +423,8 @@ fieldset.estimate-fields {
   text-align: right;
 }
 .estimate-page .estimate-remove {
-  min-width: 32px;
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 2px;
   background: white;
   color: #991b1b;
@@ -394,16 +461,6 @@ fieldset.estimate-fields {
   border: 0;
   background: white;
 }
-.estimate-pdf-share > div:first-child {
-  background: #dbeafe;
-  color: #1e40af;
-  padding: 12px 14px;
-  border-radius: 8px;
-}
-.estimate-pdf-share p {
-  margin-top: 5px;
-  font-size: 13px;
-}
 .estimate-pdf-share {
   background: transparent;
   padding: 0;
@@ -419,6 +476,21 @@ fieldset.estimate-fields {
   display: grid;
   gap: 12px;
 }
+.estimate-pdf-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.estimate-pdf-actions .estimate-download {
+  display: contents;
+}
+.estimate-pdf-actions :is(output, .alert) {
+  grid-column: 1 / -1;
+}
+.estimate-pdf-actions :is(button, .button-link) {
+  padding-inline: 6px;
+  justify-content: center;
+}
 .estimate-whatsapp .alert-info {
   margin: 0;
   border: 0;
@@ -432,6 +504,22 @@ fieldset.estimate-fields {
 }
 
 @media (max-width: 899px) {
+  .estimate-heading .estimate-actions > .button-link {
+    width: 100%;
+    justify-content: center;
+  }
+  .estimate-editor-item {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 4px 8px;
+  }
+  .estimate-editor-item strong {
+    grid-row: 2;
+    text-align: left;
+  }
+  .estimate-editor-item .estimate-remove {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
   .estimate-whatsapp {
     border: 0;
     padding: 0;
@@ -461,8 +549,7 @@ fieldset.estimate-fields {
 }
 
 @media (min-width: 900px) {
-  .estimate-page .estimate-mobile,
-  .estimate-page .estimate-back {
+  .estimate-page .estimate-mobile {
     display: none;
   }
   .estimate-page .estimate-desktop {
@@ -491,12 +578,16 @@ fieldset.estimate-fields {
   }
   .estimate-subtitle {
     font-size: 14px;
-    margin-top: 6px;
+    margin: 6px 0 0;
   }
   .estimate-grid {
     grid-template-columns: minmax(0, 1.89fr) minmax(0, 1fr);
     align-items: start;
     gap: 20px;
+  }
+  .estimate-grid > .estimate-sharing {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
   .estimate-stack {
     gap: 16px;
@@ -516,36 +607,17 @@ fieldset.estimate-fields {
   .estimate-form-section-title {
     display: block;
   }
-  .estimate-page .estimate-eyebrow,
-  .estimate-page .estimate-card-label {
+  .estimate-page .estimate-eyebrow {
     letter-spacing: 0;
   }
-  .estimate-page .estimate-filters {
-    display: flex;
+  .estimate-filters {
+    grid-template-columns: minmax(0, 410px) auto;
     justify-content: space-between;
     gap: 16px;
-  }
-  .estimate-search {
-    position: relative;
-    width: min(100%, 410px);
-  }
-  .estimate-search input {
-    padding-left: 32px;
-  }
-  .estimate-search > span[aria-hidden] {
-    position: absolute;
-    left: 13px;
-    top: 12px;
-    color: #64748b;
   }
   .estimate-pdf-share {
     background: white;
     border: 1px solid var(--taller-line, #e2e8f0);
-  }
-  .estimate-pdf-share > div:first-child {
-    background: transparent;
-    color: inherit;
-    padding: 0;
   }
 }
 
@@ -589,23 +661,21 @@ fieldset.estimate-fields {
   color: #475569;
 }
 
+.estimate-conversion-actions > :is(button, .button-link) {
+  flex: 1 1 136px;
+  justify-content: center;
+  padding-inline: 10px;
+}
+
 .estimate-outcome-summary {
   display: grid;
   gap: 12px;
 }
 
 @media (max-width: 899px) {
-  .estimate-outcome {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .estimate-outcome-summary {
-    padding: 14px;
-    border: 1px solid var(--taller-line, #e2e8f0);
-    border-radius: 12px;
-    background: white;
+  #cotizacion .estimate-outcome > :is(button, .button-link) {
+    width: 100%;
+    justify-content: center;
   }
 }
 
@@ -708,4 +778,133 @@ fieldset.estimate-fields {
   flex-wrap: wrap;
   align-items: center;
   gap: 5px 9px;
+}
+
+@media (max-width: 359px) {
+  .estimate-selects {
+    grid-template-columns: 1fr;
+  }
+}
+@media (min-width: 900px) and (max-width: 1130px) {
+  .estimate-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(238px, 0.75fr);
+  }
+  .estimate-fields-pair:not(.estimate-vehicle-fields) {
+    grid-template-columns: 1fr;
+  }
+  .estimate-table :is(th, td) {
+    padding-inline: 6px;
+  }
+}
+
+.estimate-price-input {
+  position: relative;
+}
+.estimate-price-input > span {
+  position: absolute;
+  inset: 0 auto 0 12px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  font-weight: 600;
+  color: #475569;
+}
+.estimate-fields .estimate-price-input input {
+  padding-left: 27px;
+  font-variant-numeric: tabular-nums;
+}
+
+.estimate-share-phone {
+  display: grid;
+  gap: 4px;
+}
+.estimate-phone-warning {
+  display: flex;
+  gap: 6px;
+  color: #92400e;
+  font-size: 13px;
+}
+.estimate-page .estimate-whatsapp-link {
+  justify-content: center;
+  gap: 8px;
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #86d6a4;
+  padding-inline: 10px;
+}
+.estimate-page .estimate-whatsapp-link:hover {
+  background: #dcfce7;
+  border-color: #15803d;
+}
+
+@media (max-width: 899px) {
+  .estimate-pdf-sheet {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .estimate-pdf-share {
+    gap: 8px;
+  }
+  .estimate-pdf-share > .button-link,
+  .estimate-pdf-share .estimate-download > button {
+    width: 100%;
+    justify-content: center;
+  }
+  .estimate-pdf-share .estimate-download {
+    grid-row: 1;
+  }
+}
+
+.estimate-viewer {
+  margin: 0;
+  padding: 0;
+  background: white;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.estimate-viewer-tools {
+  display: flex;
+  align-items: center;
+  padding: 4px 6px;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.estimate-viewer-tools > span {
+  flex: 1;
+  padding-left: 4px;
+  font-weight: 600;
+}
+.estimate-viewer-tools :is(button, .button-link) {
+  min-width: 44px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.estimate-viewer-scroll {
+  max-height: clamp(260px, 100dvh - 426px, 125vw);
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  background: #e2e8f0;
+  border-top: 1px solid var(--taller-line);
+}
+.estimate-viewer-sheet {
+  width: 100%;
+  background: white;
+  position: relative;
+}
+.estimate-viewer-sheet + .estimate-viewer-sheet::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 4px;
+  background: #cbd5e1;
+}
+.estimate-viewer-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }

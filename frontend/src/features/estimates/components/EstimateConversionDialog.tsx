@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { estimateVehicle } from '../lib/format';
 import { Modal } from '../../../shared/ui/Modal';
 import type { CreatedWorkOrder } from '../../work-orders/api/work-orders';
 import { IntakeForm } from '../../work-orders/pages/IntakePage';
@@ -25,9 +26,9 @@ export function EstimateConversionDialog({
         Completá los datos de ingreso para generar la OT vinculada a{' '}
         {estimate.number}.
       </p>
-      {estimate.vehicleDescription && (
+      {!estimate.vehicle && estimateVehicle(estimate) && (
         <p className="estimate-convert-description">
-          Vehículo cotizado: {estimate.vehicleDescription}
+          Vehículo cotizado: {estimateVehicle(estimate)}
         </p>
       )}
       <IntakeForm
@@ -36,6 +37,10 @@ export function EstimateConversionDialog({
         conversion={{
           contact: estimate.contact,
           vehicleDescription: estimate.vehicleDescription,
+          vehicleBrand: estimate.vehicleBrand,
+          vehicleModel: estimate.vehicleModel,
+          vehicleYear: estimate.vehicleYear,
+          vehiclePlate: estimate.vehiclePlate,
           create: (body) => convertEstimate(estimate.id, body),
         }}
         modal={{ onCreated, onPending: setBusy }}

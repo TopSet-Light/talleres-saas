@@ -29,6 +29,23 @@ export const itemSelect = {
   updatedAt: true,
 } satisfies Prisma.EstimateItemSelect;
 
+export const estimateVehicleFields = {
+  vehicleDescription: true,
+  vehicleBrand: true,
+  vehicleModel: true,
+  vehicleYear: true,
+  vehiclePlate: true,
+} as const;
+
+export function freeVehicleName(
+  estimate: Prisma.EstimateGetPayload<{ select: typeof estimateVehicleFields }>,
+) {
+  const name =
+    [estimate.vehicleBrand, estimate.vehicleModel].filter(Boolean).join(' ') ||
+    estimate.vehicleDescription;
+  return [name, estimate.vehicleYear].filter(Boolean).join(' ') || null;
+}
+
 const workOrderLink = { id: true, number: true, status: true } as const;
 
 /** Ficha del presupuesto: mismos campos al crear, consultar y modificar. */
@@ -43,7 +60,7 @@ export const estimateDetails = {
   vehicle: {
     select: { id: true, plate: true, brand: true, model: true, year: true },
   },
-  vehicleDescription: true,
+  ...estimateVehicleFields,
   validUntil: true,
   terms: true,
   notes: true,
@@ -157,6 +174,7 @@ export interface EstimateContent {
     taxId: string | null;
   };
   vehicle: string | null;
+  vehiclePlate?: string | null;
   // Las primeras copias emitidas todavía no guardaban los IDs de las referencias.
   customerId?: string | null;
   vehicleId?: string | null;

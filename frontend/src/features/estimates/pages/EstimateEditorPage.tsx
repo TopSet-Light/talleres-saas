@@ -1,5 +1,6 @@
+import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../shared/api/http';
 import { Field } from '../../../shared/ui/Field';
 import {
@@ -17,9 +18,10 @@ import { EstimateItemDialog } from '../components/EstimateItemDialog';
 import {
   EstimateError,
   EstimateLayout,
+  EstimateLink,
+  useEstimateList,
   EstimateTotals,
   estimateUrl,
-  estimatesUrl,
 } from '../components/EstimateLayout';
 import {
   estimateHeaderBody,
@@ -48,7 +50,14 @@ export function EstimateEditorPage({
   const active = useRef(false);
   const itemCounter = useRef(0);
   const totals = estimateTotals(rows, form);
-  const back = saved ? estimateUrl(saved.id) : estimatesUrl;
+  const list = useEstimateList();
+  const back = saved ? estimateUrl(saved.id) : list.to;
+  const markSaved = useUnsavedEstimate(
+    removedIds.length > 0 ||
+      rows.some((row) => row.dirty) ||
+      JSON.stringify(form) !== JSON.stringify(initialHeader(saved)),
+    busy,
+  );
   const revisionVersion = initial?.status === 'SENT' ? initial.version : null;
   const revision = revisionVersion !== null;
 
@@ -134,6 +143,15 @@ export function EstimateEditorPage({
       );
       return;
     }
+    if (
+      form.vehicleMode === 'text' &&
+      form.vehicleYear &&
+      (!/^\d{4}$/.test(form.vehicleYear) || Number(form.vehicleYear) < 1886)
+    ) {
+      const message = 'Ingresá un año entre 1886 y 9999.';
+      setError(new ApiError(400, message, undefined, { vehicleYear: message }));
+      return;
+    }
     if (revision && (!form.validUntil || form.validUntil < localDate())) {
       setError(
         new ApiError(
@@ -177,11 +195,18 @@ export function EstimateEditorPage({
             })
           : await saveDraft(header);
       if (active.current) {
+        markSaved();
         navigate(estimateUrl(updated.id), {
           replace: true,
-          state: revision
-            ? { revisedEstimateId: updated.id, revisedVersion: updated.version }
-            : { savedEstimateId: updated.id },
+          state: {
+            ...list.state,
+            ...(revision
+              ? {
+                  revisedEstimateId: updated.id,
+                  revisedVersion: updated.version,
+                }
+              : { savedEstimateId: updated.id }),
+          },
         });
       }
     } catch (reason) {
@@ -214,12 +239,7 @@ export function EstimateEditorPage({
           ? undefined
           : 'Cotizá para un contacto nuevo o asociá una ficha existente.'
       }
-      back={{ to: back, label: initial ? 'Presupuesto' : 'Presupuestos' }}
-      actions={
-        <Link className="button-link" to={estimatesUrl}>
-          Volver a presupuestos
-        </Link>
-      }
+      back={saved ? { to: back, label: 'Volver al presupuesto' } : undefined}
     >
       <form
         className="estimate-editor"
@@ -360,16 +380,16 @@ export function EstimateEditorPage({
                     ? 'Emitir nueva versión'
                     : 'Guardar presupuesto'}
               </button>
-              <Link
+              <EstimateLink
                 to={back}
-                className="button-link estimate-desktop"
+                className="button-link"
                 aria-disabled={busy}
                 onClick={(event) => {
                   if (busy) event.preventDefault();
                 }}
               >
                 Cancelar
-              </Link>
+              </EstimateLink>
             </div>
           </section>
         </fieldset>

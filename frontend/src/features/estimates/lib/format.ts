@@ -1,6 +1,7 @@
 import { vehicleName } from '../../vehicles/lib/format';
 import type {
   EstimateItemType,
+  EstimateSummary,
   EstimateStatus,
   EstimateVehicle,
 } from '../api/estimates';
@@ -31,6 +32,33 @@ export const localDate = (date = new Date()) => argentinaDate.format(date);
 
 export function vehicleLabel(vehicle: EstimateVehicle) {
   return [vehicleName(vehicle), vehicle.plate].filter(Boolean).join(' · ');
+}
+
+export function estimateVehicle(
+  estimate: Pick<
+    EstimateSummary,
+    | 'vehicle'
+    | 'vehicleDescription'
+    | 'vehiclePlate'
+    | 'vehicleBrand'
+    | 'vehicleModel'
+    | 'vehicleYear'
+  >,
+) {
+  const vehicle = estimate.vehicle;
+  const name = vehicle
+    ? vehicleName(vehicle)
+    : [estimate.vehicleBrand, estimate.vehicleModel]
+        .filter(Boolean)
+        .join(' ') || estimate.vehicleDescription;
+  const description = [name, vehicle?.year ?? estimate.vehicleYear]
+    .filter(Boolean)
+    .join(' ');
+  return (
+    [description, vehicle?.plate ?? estimate.vehiclePlate]
+      .filter(Boolean)
+      .join(' · ') || null
+  );
 }
 
 export const decimalInput = (value: string) => value.trim().replace(',', '.');

@@ -91,6 +91,34 @@ test('TS-41 · el PDF comercial incluye título, taller, destinatario, ítems, i
   assert.equal(pages(pdf), 1);
 });
 
+test('TS-69 · el PDF identifica cada dato disponible y usa el día argentino de emisión', async () => {
+  const pdf = await renderEstimatePdf(
+    content({
+      issuedAt: '2026-11-07T01:30:00.000Z',
+      recipient: {
+        name: 'Contacto de prueba',
+        phone: '3515550123',
+        email: 'contacto@example.test',
+        taxId: null,
+      },
+      vehicle: 'Fiat Cronos',
+      vehiclePlate: 'AB123CD',
+    }),
+    null,
+  );
+  const text = pdfText(pdf);
+  for (const value of [
+    'Teléfono: 0351-0000000',
+    'Email: taller@example.test',
+    'Teléfono: 3515550123',
+    'Email: contacto@example.test',
+    'Patente: AB123CD',
+    'Emitido el 06/11/2026',
+    'Válido hasta el 13/11/2026',
+  ])
+    assert.ok(text.includes(value), value);
+});
+
 test('TS-41 · un borrador se identifica como tal y muestra el porcentaje de descuento', async () => {
   const pdf = await renderEstimatePdf(
     content({
@@ -108,7 +136,8 @@ test('TS-41 · un borrador se identifica como tal y muestra el porcentaje de des
   );
   const text = pdfText(pdf);
   assert.ok(text.includes('PRESUPUESTO · BORRADOR'));
-  assert.ok(text.includes('Borrador sin emitir'));
+  assert.match(text, /Borrador sin emitir · Generado el \d{2}\/\d{2}\/\d{4}/);
+  assert.ok(!text.includes('Patente:'));
   assert.ok(text.includes('Descuento (10 %)'));
   assert.ok(!text.includes('Emitido el'));
   assert.match(pdf.toString('latin1'), /\/Subtype \/Image/);

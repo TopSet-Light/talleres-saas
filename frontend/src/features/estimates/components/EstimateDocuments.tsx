@@ -1,5 +1,7 @@
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { EstimatePdfViewer } from './EstimatePdfViewer';
+import WhatsApp from '@mui/icons-material/WhatsApp';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
@@ -10,14 +12,26 @@ import {
   getEstimateVersionPdf,
   type Estimate,
 } from '../api/estimates';
-import { dateOnly, pesos, vehicleLabel } from '../lib/format';
+import { dateOnly, pesos } from '../lib/format';
 import { whatsappLink, whatsappNumber } from '../lib/whatsapp';
 import {
   EstimateError,
   EstimateLayout,
-  EstimateTotals,
+  EstimateLink,
   estimateUrl,
 } from './EstimateLayout';
+
+export function EstimateWhatsAppLink({ id }: Readonly<{ id: string }>) {
+  return (
+    <EstimateLink
+      to={estimateUrl(id) + '/whatsapp'}
+      className="button-link estimate-whatsapp-link"
+    >
+      <WhatsApp aria-hidden="true" fontSize="small" />
+      Compartir por WhatsApp
+    </EstimateLink>
+  );
+}
 
 export function estimateRecipient(estimate: Estimate) {
   return (
@@ -28,10 +42,8 @@ export function estimateRecipient(estimate: Estimate) {
   );
 }
 
-export function estimateVehicle(estimate: Estimate) {
-  return estimate.vehicle
-    ? vehicleLabel(estimate.vehicle)
-    : estimate.vehicleDescription;
+export function estimatePhone(estimate: Estimate) {
+  return (estimate.customer ?? estimate.contact)?.phone?.trim() ?? '';
 }
 
 function estimateWhatsapp(estimate: Estimate, workshop: string) {
@@ -39,7 +51,7 @@ function estimateWhatsapp(estimate: Estimate, workshop: string) {
   const name = recipient?.name?.trim().split(/\s+/)[0];
   const greeting = name ? 'Hola, ' + name + '.' : 'Hola.';
   return {
-    phone: whatsappNumber(recipient?.phone),
+    phone: estimatePhone(estimate),
     message:
       greeting +
       ' Te compartimos el presupuesto ' +
@@ -67,7 +79,8 @@ export function EstimatePdfDownload({
   id,
   number,
   version,
-}: Readonly<{ id: string; number: string; version?: number }>) {
+  preview,
+}: Readonly<{ id: string; number: string; version?: number; preview?: Blob }>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [downloaded, setDownloaded] = useState(false);
@@ -78,9 +91,11 @@ export function EstimatePdfDownload({
     setError('');
     setDownloaded(false);
     try {
-      const pdf = await (version === undefined
-        ? getEstimatePdf(id)
-        : getEstimateVersionPdf(id, version));
+      const pdf =
+        preview ??
+        (await (version === undefined
+          ? getEstimatePdf(id)
+          : getEstimateVersionPdf(id, version)));
       const href = URL.createObjectURL(pdf);
       const link = document.createElement('a');
       link.href = href;
@@ -99,7 +114,12 @@ export function EstimatePdfDownload({
 
   return (
     <div className="estimate-download" aria-busy={busy}>
-      <button type="button" disabled={busy} onClick={() => void download()}>
+      <button
+        type="button"
+        className="secondary"
+        disabled={busy}
+        onClick={() => void download()}
+      >
         {busy ? 'Descargando PDF…' : 'Descargar PDF'}
       </button>
       {error && (
@@ -137,7 +157,8 @@ export function EstimateConcepts({
   );
 }
 
-function PdfFrame({ pdf, number }: Readonly<{ pdf: Blob; number: string }>) {
+function PdfPreview({ pdf, number }: Readonly<{ pdf: Blob; number: string }>) {
+  const desktop = useMediaQuery('(min-width: 900px)');
   const [documentUrl, setDocumentUrl] = useState<{ pdf: Blob; href: string }>();
   useLayoutEffect(() => {
     const href = URL.createObjectURL(pdf);
@@ -145,6 +166,10 @@ function PdfFrame({ pdf, number }: Readonly<{ pdf: Blob; number: string }>) {
     return () => URL.revokeObjectURL(href);
   }, [pdf]);
   if (documentUrl?.pdf !== pdf) return null;
+  if (!desktop)
+    return (
+      <EstimatePdfViewer pdf={pdf} href={documentUrl.href} number={number} />
+    );
 
   return (
     <iframe
@@ -159,7 +184,6 @@ export function EstimatePdfPage({
   estimate,
 }: Readonly<{ estimate: Estimate }>) {
   const { result, retry } = useQuery(getEstimatePdf, estimate.id);
-  const me = useMe();
   const detailUrl = estimateUrl(estimate.id);
   const version = estimate.version ? 'Versión ' + estimate.version : 'Borrador';
   return (
@@ -167,10 +191,10 @@ export function EstimatePdfPage({
       title="Presupuesto comercial"
       section="Documentos / Vista previa"
       subtitle={'Vista previa · ' + estimate.number + ' · ' + version}
-      back={{ to: detailUrl, label: 'Presupuesto' }}
+      back={{ to: detailUrl, label: 'Volver al presupuesto' }}
     >
       <div className="estimate-grid">
-        <div className="estimate-pdf-sheet estimate-desktop">
+        <div className="estimate-pdf-sheet">
           {result.status === 'loading' && (
             <output>Preparando vista previa…</output>
           )}
@@ -182,35 +206,16 @@ export function EstimatePdfPage({
             />
           )}
           {result.status === 'success' && (
-            <PdfFrame pdf={result.data} number={estimate.number} />
+            <PdfPreview pdf={result.data} number={estimate.number} />
           )}
         </div>
-        <div className="estimate-panel estimate-mobile">
-          <p className="estimate-card-label">{me?.workshop.name}</p>
-          <h2>{estimateRecipient(estimate)}</h2>
-          <p className="estimate-muted">
-            {[
-              estimateVehicle(estimate),
-              'Válido hasta el ' + dateOnly(estimate.validUntil),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <EstimateConcepts estimate={estimate} />
-          <EstimateTotals
-            subtotal={estimate.subtotal}
-            discount={estimate.discountAmount}
-            total={estimate.total}
-          />
-        </div>
         <div className="estimate-panel estimate-pdf-share">
-          <Link to={detailUrl + '/whatsapp'} className="button-link primary">
-            Compartir por WhatsApp
-          </Link>
-          <EstimatePdfDownload id={estimate.id} number={estimate.number} />
-          <Link to={detailUrl} className="button-link estimate-desktop">
-            Volver al presupuesto
-          </Link>
+          <EstimateWhatsAppLink id={estimate.id} />
+          <EstimatePdfDownload
+            id={estimate.id}
+            number={estimate.number}
+            preview={result.status === 'success' ? result.data : undefined}
+          />
         </div>
       </div>
     </EstimateLayout>
@@ -301,8 +306,8 @@ export function EstimateWhatsAppPage({
     estimate,
     me?.workshop.name ?? 'tu taller',
   );
-  const [temporaryNumber, setTemporaryNumber] = useState('');
-  const number = phone ?? whatsappNumber(temporaryNumber);
+  const [temporaryNumber, setTemporaryNumber] = useState(phone);
+  const number = whatsappNumber(temporaryNumber);
   const detailUrl = estimateUrl(estimate.id);
 
   return (
@@ -310,7 +315,7 @@ export function EstimateWhatsAppPage({
       title="Compartir por WhatsApp"
       section="Cotizaciones / Envío"
       subtitle={estimate.number + ' · ' + estimateRecipient(estimate)}
-      back={{ to: detailUrl, label: 'Presupuesto' }}
+      back={{ to: detailUrl, label: 'Volver al presupuesto' }}
     >
       <div className="estimate-grid">
         <section className="estimate-panel estimate-whatsapp">
@@ -326,49 +331,49 @@ export function EstimateWhatsAppPage({
                 message={message}
               />
             )}
-          {!phone && (
-            <Field
-              label="Teléfono para WhatsApp"
-              name="whatsappPhone"
-              type="tel"
-              value={temporaryNumber}
-              placeholder="Ej. +54 9 351 555 0123"
-              hint="Ingresá un número válido para abrir el chat directo."
-              error={
-                temporaryNumber && !number
-                  ? 'Revisá el código de área y el número.'
-                  : undefined
-              }
-              onChange={(event) => setTemporaryNumber(event.target.value)}
-            />
-          )}
+          <Field
+            label="Teléfono"
+            name="whatsappPhone"
+            type="tel"
+            value={temporaryNumber}
+            placeholder="Ej. +54 9 351 555 0123"
+            hint="Incluí el código de área. Los cambios solo se usan para este envío."
+            error={
+              temporaryNumber && !number
+                ? 'Revisá el código de área y el número.'
+                : undefined
+            }
+            onChange={(event) => setTemporaryNumber(event.target.value)}
+          />
           <Alert tone="info">
             <strong>Envío desde el chat directo</strong>
             <p>Descargá el PDF y adjuntalo al mensaje en WhatsApp.</p>
           </Alert>
-          <EstimatePdfDownload
-            id={estimate.id}
-            number={estimate.number}
-            version={estimate.version ?? undefined}
-          />
-          <div className="estimate-actions">
-            {number && (
-              <a
-                className="button-link"
-                href={whatsappLink(number, message)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Abrir WhatsApp
-              </a>
-            )}
-            <Link className="button-link" to={detailUrl + '/pdf'}>
+          <div
+            className="estimate-pdf-actions"
+            role="group"
+            aria-label="Acciones del PDF"
+          >
+            <EstimateLink className="button-link" to={detailUrl + '/pdf'}>
               Ver PDF
-            </Link>
-            <Link className="button-link" to={detailUrl}>
-              Volver al presupuesto
-            </Link>
+            </EstimateLink>
+            <EstimatePdfDownload
+              id={estimate.id}
+              number={estimate.number}
+              version={estimate.version ?? undefined}
+            />
           </div>
+          {number && (
+            <a
+              className="button-link estimate-whatsapp-link"
+              href={whatsappLink(number, message)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <WhatsApp aria-hidden="true" fontSize="small" />
+              Abrir WhatsApp
+            </a>
+          )}
         </section>
       </div>
     </EstimateLayout>

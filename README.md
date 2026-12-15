@@ -313,6 +313,8 @@ El lanzador usa un PostgreSQL propio con puerto aleatorio en loopback, contrase�
 
 ## Navegación y avisos (TS-68)
 
+El menú de módulos (`/mas`) está reservado para móviles. En escritorio, a partir de 900 px, la ruta redirige a Inicio y los módulos se abren desde la barra lateral.
+
 En escritorio, el botón junto a Tsgarage contrae la barra lateral y deja visibles los íconos de los módulos habilitados. La elección se mantiene al navegar hasta recargar la aplicación. En móvil, la barra flotante inferior ofrece Inicio, Órdenes, Buscar y Menú. Ambas barras resaltan la sección activa en azul y respetan la preferencia del dispositivo de reducir el movimiento. Para ver el perfil o cerrar sesión en móvil, abrí **Menú**. El cierre requiere confirmación.
 
 Los avisos de éxito y error usan Snackbar y Alert de Material UI. Aparecen abajo a la izquierda en escritorio y arriba al centro en móvil. Se pueden cerrar manualmente y desaparecen a los 5 y 8 segundos respectivamente. Las acciones de reintento siguen disponibles en la pantalla y las validaciones de campo quedan junto al dato a corregir.
@@ -759,12 +761,15 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 | `POST /api/estimates/:id/send`            | 200 con la ficha. Marca como Enviado y guarda la copia emitida.                   |
 | `GET /api/estimates/:id/pdf`              | 200 con `application/pdf` (`inline; filename="presupuesto-PRE-0001.pdf"`).        |
 
-**Alta** (`POST`). Lleva un destinatario: `customerId` de un cliente registrado **o** `contact` para alguien sin ficha, nunca los dos. El vehículo es opcional: `vehicleId` registrado **o** `vehicleDescription` libre, no ambos.
+**Alta** (`POST`). Lleva un destinatario: `customerId` de un cliente registrado **o** `contact` para alguien sin ficha, nunca los dos. El vehículo es opcional. Usá `vehicleId` para una ficha registrada. Sin ficha, podés omitir todos los datos o combinar `vehicleBrand`, `vehicleModel`, `vehiclePlate` y `vehicleYear` (entero de 1886 a 9999). Se conserva `vehicleDescription` para presupuestos anteriores. La API normaliza la patente a mayúsculas, sin espacios ni guiones, y admite hasta 20 caracteres alfanuméricos.
 
 ```json
 {
   "contact": { "name": "Ana Pérez", "phone": "11 5555-0000", "email": null },
-  "vehicleDescription": "Fiat Cronos 2021",
+  "vehicleBrand": "Fiat",
+  "vehicleModel": "Cronos",
+  "vehicleYear": 2023,
+  "vehiclePlate": "AB123CD",
   "validUntil": "2026-12-24",
   "terms": "Precios finales en ARS.",
   "notes": "Cliente pide turno a la mañana."
@@ -809,7 +814,7 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 
 **Importes**. Todos viajan como **texto decimal** con punto, para no perder centavos: `"190500.00"`. La ficha incluye `subtotal`, `discountAmount` y `total`. Cada ítem trae `amount = quantity × unitPrice`, redondeado a centavos. El porcentaje de descuento se redondea a centavos.
 
-**Ficha**: `id`, `number`, `status` (`DRAFT`, `SENT`, `ACCEPTED` o `REJECTED`), `customer` o `contact`, `vehicle` o `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, número de la copia vigente una vez enviado).
+**Ficha**: `id`, `number`, `status` (`DRAFT`, `SENT`, `ACCEPTED` o `REJECTED`), `customer` o `contact`, `vehicle` o los datos libres `vehicleBrand`, `vehicleModel`, `vehiclePlate`, `vehicleYear` y la descripción anterior `vehicleDescription`, `validUntil`, `terms`, `notes`, `discount`, los importes, `items`, `createdBy`, `sentBy`, `sentAt`, `createdAt`, `updatedAt` y `version` (`null` en Borrador, número de la copia vigente una vez enviado).
 
 **Listado**. Filtros en la query:
 
@@ -819,11 +824,11 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 - `q`, que busca en número, nombre del contacto y nombre del cliente;
 - `limit` entre 1 y 500 (100 por omisión). `truncated: true` indica que hay más resultados.
 
-Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `vehicleDescription`, `total`, `validUntil`, `createdAt`, `updatedAt` y `sentAt`.
+Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `vehicleDescription`, `vehicleBrand`, `vehicleModel`, `vehiclePlate`, `vehicleYear`, `total`, `validUntil`, `createdAt`, `updatedAt` y `sentAt`.
 
 **Envío** (`POST /:id/send`). Congela el contenido del PDF como versión 1. El PDF de un presupuesto emitido usa la última copia congelada. Para cambiar un Enviado, emití una nueva versión con el flujo de TS-43.
 
-**PDF**. Abrilo en una pestaña o con un enlace `download`; usa la cookie de sesión. En Borrador muestra los datos actuales con la marca «Borrador». Descargarlo no cambia el estado.
+**PDF**. Abrilo en una pestaña o con un enlace `download`; usa la cookie de sesión. En Borrador muestra la fecha de generación y en cada versión emitida conserva la fecha de emisión en hora argentina. Incluye el vencimiento, la patente si está disponible y las etiquetas «Teléfono» y «Email» para los datos informados del taller y del destinatario. Descargarlo no cambia el estado.
 
 **Errores**:
 
@@ -864,7 +869,7 @@ TS-42 cubre PRE-06 a PRE-08, solo en el backend. Las reglas están en [0006 · E
 ```
 
 - Si la versión aceptada tiene cliente o vehículo registrados, se usan esos: se pueden omitir, y mandar otros responde 400 en `fields.customerId` o `fields.vehicleId`.
-- Si es de un contacto o de un vehículo descripto a mano, hay que elegir uno existente (`customerId`, `vehicleId`) o mandar los datos del nuevo. Conviene precargar el formulario con el contacto y la descripción del presupuesto.
+- Si es de un contacto o de un vehículo descripto a mano, hay que elegir uno existente (`customerId`, `vehicleId`) o mandar los datos del nuevo. El formulario precarga el contacto, la marca, el modelo, la patente y el año en campos separados. Las descripciones anteriores se muestran como referencia sin inferir la marca ni el modelo. Si la patente ya tiene ficha, usá **Elegir vehículo existente**.
 - La OT no copia ítems ni precios: el consumo real se carga en la OT. Aceptar o convertir no toca stock.
 - Un reintento o una solicitud simultánea devuelve la misma OT con 200, aunque el cuerpo sea distinto.
 - Errores: 409 `ESTIMATE_NOT_ACCEPTED` y 409 `ESTIMATE_HAS_WORK_ORDER` (el presupuesto se creó desde una OT). Valen también los errores del alta de OT, como 409 `VEHICLE_PLATE_IN_USE`. Si algo falla, no queda OT, cliente, vehículo ni vínculo.
@@ -914,17 +919,20 @@ Aplicá la migración `202612100004_estimate_revisions` antes de habilitar las r
 
 TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y móvil para Dueño y Recepción (PRE-01 a PRE-05). Se accede desde **Presupuestos** en el menú del taller.
 
-- Podés guardar un borrador para un cliente registrado o un contacto sin ficha. El vehículo es opcional y se puede buscar entre los registrados o describir en texto libre.
-- El editor permite agregar, editar y quitar conceptos, y aplicar un descuento global en porcentaje o pesos. La ficha muestra los importes confirmados por la API. Si falla un guardado, el editor conserva los cambios e identifica qué operaciones ya se completaron para poder reintentar.
-- Desde el editor, **Volver a presupuestos** abre el listado.
-- Desde la ficha o la vista previa, **Compartir por WhatsApp** prepara un mensaje con el folio, el total y la vigencia. En dispositivos compatibles, **Compartir PDF y mensaje** abre el menú del sistema para elegir WhatsApp y el contacto. **Abrir WhatsApp** abre el chat directo con el texto preparado y permite adjuntar el PDF descargado. Si falta un número válido, podés ingresarlo en la pantalla del mensaje para abrir ese chat.
+- Podés guardar un borrador para un cliente registrado o un contacto sin ficha. En TS-69 podés elegir una ficha de vehículo y consultar sus datos en solo lectura o completar marca, modelo, patente y año manualmente. Los cuatro campos son independientes y opcionales. El listado, la ficha, las versiones nuevas y el PDF muestran los datos informados.
+- El editor permite agregar, editar y quitar conceptos, y aplicar un descuento global en porcentaje o pesos. El precio unitario muestra el signo $ y separa los miles mientras escribís. Al salir del campo completa los centavos, por ejemplo `$ 290.000,50`. La ficha muestra los importes confirmados por la API. Si falla un guardado, el editor conserva los cambios e identifica qué operaciones ya se completaron para poder reintentar.
+- TS-69 unifica el buscador y los filtros de estado y vigencia en móvil y escritorio. El listado resalta los vencimientos, muestra la cantidad de resultados y permite **Limpiar filtros**.
+- En el listado, **Volver al menú** solo aparece en móvil. El botón de regreso conserva la búsqueda y los filtros al volver de la ficha. Desde edición, versiones, PDF y WhatsApp vuelve a la ficha. Desde un alta vuelve al listado o a la OT de origen. Si hay cambios sin guardar, el editor pide confirmación antes de salir.
+- La ficha agrupa la vista previa, la descarga y WhatsApp en **PDF y envío**. Tras la respuesta, este panel aparece junto a la confirmación en escritorio y debajo de ella en móvil, antes del detalle comercial.
+- En móvil, **Ver PDF** muestra el documento real con PDF.js. Podés desplazarte entre páginas, ampliar con dos dedos o con los botones, tocar el porcentaje para ajustar al ancho y abrir el archivo en otra pestaña. Si falla la visualización, siguen disponibles la apertura externa y la descarga. En escritorio se conserva el visor del navegador.
+- Desde la ficha o la vista previa, **Compartir por WhatsApp** prepara un mensaje con el folio, el total y la vigencia. En dispositivos compatibles, **Compartir PDF y mensaje** abre el menú del sistema para elegir WhatsApp y el contacto. **Abrir WhatsApp** abre el chat directo con el texto preparado y permite adjuntar el PDF descargado. La ficha muestra el teléfono del contacto o cliente. La pantalla del mensaje lo precarga incluso si requiere correcciones. Podés cambiarlo solo para ese envío sin modificar el dato guardado.
 - La transición a Enviado se registra con **Marcar como enviado**.
 
 ### Respuestas y órdenes de trabajo en el frontend (TS-45)
 
 Desde la ficha de un borrador, **Marcar como enviado** pide confirmar la emisión. Desde un Enviado, Dueño y Recepción pueden registrar la aceptación de la versión vigente o el rechazo con un motivo opcional. La ficha se actualiza cuando la API confirma la operación.
 
-- **Convertir en OT** aparece en los presupuestos aceptados que pueden generar una orden. El formulario conserva el cliente y el vehículo registrados y pide los datos de ingreso. Se puede abrir la OT desde el presupuesto convertido y volver a la cotización original desde la orden con el permiso de Presupuestos.
+- **Convertir en OT** aparece en los presupuestos aceptados que pueden generar una orden. El formulario conserva el cliente y el vehículo registrados y pide los datos de ingreso. La confirmación aparece una sola vez al convertir. Se puede abrir la OT desde el presupuesto convertido y volver a la cotización original desde la orden con el permiso de Presupuestos.
 - **Nuevo presupuesto desde OT** inicia un borrador con el cliente y el vehículo de una orden abierta. La API carga el diagnóstico o el problema informado como observaciones. Una vez guardado, se pueden editar los conceptos o volver a la OT de origen.
 
 ### Historial de versiones en el frontend (TS-46)

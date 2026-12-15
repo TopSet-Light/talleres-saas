@@ -162,7 +162,8 @@ export function renderEstimatePdf(
   const contact = [
     workshop.taxId && `CUIT ${formatTaxId(workshop.taxId)}`,
     [workshop.address, workshop.locality].filter(Boolean).join(', '),
-    [workshop.phone, workshop.email].filter(Boolean).join(' · '),
+    workshop.phone && `Teléfono: ${workshop.phone}`,
+    workshop.email && `Email: ${workshop.email}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -204,21 +205,28 @@ export function renderEstimatePdf(
   const dates = [
     content.issuedAt
       ? `Emitido el ${issuedDay(content.issuedAt)}`
-      : 'Borrador sin emitir',
+      : `Borrador sin emitir · Generado el ${issuedDay(new Date().toISOString())}`,
     `Válido hasta el ${formatDay(content.validUntil)}`,
   ].join('   ·   ');
   text(dates, MARGIN, doc.y + 5, { size: 10, color: COLORS.muted, width });
 
   y = doc.y + 16;
   const recipientContact = [
-    [recipient.phone, recipient.email].filter(Boolean).join(' · '),
+    recipient.phone && `Teléfono: ${recipient.phone}`,
+    recipient.email && `Email: ${recipient.email}`,
     recipient.taxId ? `DNI/CUIT ${formatTaxId(recipient.taxId)}` : '',
   ]
     .filter(Boolean)
     .join('\n');
   const column = (width - 36) / 2;
   const vehicleX = MARGIN + 24 + column;
-  const vehicle = content.vehicle ?? 'Sin vehículo';
+  const vehicle =
+    [
+      content.vehicle,
+      content.vehiclePlate && `Patente: ${content.vehiclePlate}`,
+    ]
+      .filter(Boolean)
+      .join('\n') || 'Sin vehículo';
   const measure = (
     value: string,
     weight: keyof typeof FONTS,

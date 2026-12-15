@@ -21,6 +21,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { normalizePlate } from '../vehicles/dto';
 import { normalizeEmail, trimText } from '../../common/tokens';
 
 /** Texto opcional: recorta espacios y guarda null si queda vacío. */
@@ -113,6 +114,27 @@ class EstimateHeaderDto {
 
   @OptionalText('la descripción del vehículo', 160)
   vehicleDescription?: string | null;
+
+  @OptionalText('la marca', 80)
+  vehicleBrand?: string | null;
+
+  @OptionalText('el modelo', 100)
+  vehicleModel?: string | null;
+
+  @ValidateIf((_, value: unknown) => value !== undefined && value !== null)
+  @IsInt({ message: 'Ingresá el año como un número entero.' })
+  @Min(1886, { message: 'El año mínimo es 1886.' })
+  @Max(9999, { message: 'El año máximo es 9999.' })
+  vehicleYear?: number | null;
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? normalizePlate(value) || null : value,
+  )
+  @ValidateIf((_, value: unknown) => value !== undefined && value !== null)
+  @Matches(/^[A-Z0-9]{1,20}$/, {
+    message: 'Ingresá una patente alfanumérica de hasta 20 caracteres.',
+  })
+  vehiclePlate?: string | null;
 
   @OptionalText('las observaciones', 2000)
   notes?: string | null;

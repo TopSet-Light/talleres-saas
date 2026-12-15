@@ -39,6 +39,10 @@ function draft(changes: Partial<Estimate> = {}): Estimate {
     customer: null,
     contact: { name: 'Ana Pérez', phone: '0351 15 555 0123', email: null },
     vehicle: null,
+    vehicleBrand: null,
+    vehicleModel: null,
+    vehicleYear: null,
+    vehiclePlate: null,
     vehicleDescription: 'Fiat Cronos',
     validUntil: '2099-12-20',
     sentAt: null,
@@ -86,6 +90,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test('en escritorio el listado principal no ofrece volver al menú móvil', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 900px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=500': () =>
+      json(200, { items: [], truncated: false }),
+  });
+  renderAt('/presupuestos');
+  await screen.findByRole('heading', { name: 'Presupuestos' });
+  expect(screen.queryByRole('link', { name: 'Volver al menú' })).toBeNull();
+});
+
 test('abre la sección desde el menú y filtra por patente en el listado', async () => {
   const data = draft({
     customer: {
@@ -115,6 +135,10 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
     within(mobileMenu).getByRole('link', { name: /Presupuestos/ }),
   );
   const folio = await screen.findByRole('link', { name: 'PRE-0001' });
+  expect(screen.getByRole('link', { name: 'Volver al menú' })).toHaveAttribute(
+    'href',
+    '/mas',
+  );
   fill(screen, 'Buscar presupuestos', 'otro');
   expect(
     screen.getByText('No hay presupuestos que coincidan con los filtros.'),
@@ -124,9 +148,16 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   fireEvent.click(screen.getByRole('link', { name: 'PRE-0001' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(router.state.location.pathname).toBe(estimateUrl);
+  fireEvent.click(screen.getByRole('link', { name: 'Editar presupuesto' }));
+  await screen.findByRole('heading', { name: 'Editar presupuesto' });
+  fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
+  await screen.findByRole('heading', { name: /PRE-0001/ });
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a presupuestos' }));
+  await screen.findByRole('link', { name: 'PRE-0001' });
+  expect(screen.getByLabelText('Buscar presupuestos')).toHaveValue('ab 123 cd');
 });
 
-test('permite volver al listado desde la edición de un presupuesto', async () => {
+test('avisa al descartar cambios y conserva la edición si se cancela la salida', async () => {
   const data = draft();
   mockApi({
     'GET /api/auth/me': session,
@@ -136,9 +167,85 @@ test('permite volver al listado desde la edición de un presupuesto', async () =
   });
   const router = renderAt(estimateUrl + '/editar');
   await screen.findByRole('heading', { name: 'Editar presupuesto' });
-  fireEvent.click(screen.getByRole('link', { name: 'Volver a presupuestos' }));
-  expect(await screen.findByRole('link', { name: 'PRE-0001' })).toBeVisible();
-  expect(router.state.location.pathname).toBe('/presupuestos');
+  const confirm = vi
+    .spyOn(window, 'confirm')
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  fill(screen, 'Nombre', 'Nuevo contacto');
+  fireEvent.click(screen.getByRole('link', { name: 'Cancelar' }));
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Nuevo contacto');
+  fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
+  await screen.findByRole('heading', { name: /PRE-0001/ });
+  expect(router.state.location.pathname).toBe(estimateUrl);
+});
+
+test('formatea el precio en pesos al escribir, pegar y volver a editar', async () => {
+  mockApi({ 'GET /api/auth/me': session });
+  renderAt('/presupuestos/nuevo');
+  fireEvent.click(
+    await screen.findByRole('button', { name: '+ Agregar concepto' }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('$')).toBeVisible();
+  fireEvent.change(dialog.getByLabelText('Descripción'), {
+    target: { value: 'Distribución' },
+  });
+  const price = dialog.getByLabelText('Precio unitario (ARS)');
+  fireEvent.focus(price);
+  fireEvent.change(price, { target: { value: '290000' } });
+  expect(price).toHaveValue('290.000');
+  fireEvent.blur(price);
+  expect(price).toHaveValue('290.000,00');
+  fireEvent.focus(price);
+  fireEvent.change(price, { target: { value: '$290.000,50' } });
+  expect(price).toHaveValue('290.000,50');
+  fireEvent.click(dialog.getByRole('button', { name: 'Guardar concepto' }));
+  expect(screen.getAllByText('$ 290.000,50').length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Editar Distribución' }));
+  expect(screen.getByLabelText('Precio unitario (ARS)')).toHaveValue(
+    '290.000,50',
+  );
+});
+
+test('permite seguir editando un concepto antes de descartarlo', async () => {
+  mockApi({ 'GET /api/auth/me': session });
+  renderAt('/presupuestos/nuevo');
+  fireEvent.click(
+    await screen.findByRole('button', { name: '+ Agregar concepto' }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByLabelText('Descripción'), {
+    target: { value: 'Cambio de aceite' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+  expect(dialog.getByLabelText('Descripción')).toHaveValue('Cambio de aceite');
+  fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Descartar cambios' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('filtra rechazados vencidos, cuenta resultados y limpia los filtros', async () => {
+  const data = { ...draft(), validUntil: '2020-01-01', status: 'REJECTED' };
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=500&status=REJECTED': () =>
+      json(200, { items: [data], truncated: false }),
+    'GET /api/estimates?limit=500': () =>
+      json(200, {
+        items: [data, { ...draft(), id: 'est-2', number: 'PRE-0002' }],
+        truncated: false,
+      }),
+  });
+  const router = renderAt('/presupuestos?estado=REJECTED&vigencia=vencidos');
+  await screen.findByText('1 presupuesto');
+  expect(screen.getByLabelText('Estado')).toHaveValue('REJECTED');
+  expect(screen.getByLabelText('Vigencia')).toHaveValue('vencidos');
+  expect(screen.getAllByText(/Vencido ·/)).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+  await screen.findByText('2 presupuestos');
+  expect(router.state.location.search).toBe('');
 });
 
 test('conserva la cabecera, el descuento y los conceptos si falla el guardado y reintenta desde el último cambio confirmado', async () => {
@@ -181,8 +288,12 @@ test('conserva la cabecera, el descuento y los conceptos si falla el guardado y 
   const router = renderAt('/presupuestos/nuevo');
   await screen.findByRole('heading', { name: 'Nuevo presupuesto' });
   fill(screen, 'Nombre', 'Ana Pérez');
-  fill(screen, 'WhatsApp', '0351 15 555 0123');
-  await addConcept('Pastillas', '1000,25');
+  fill(screen, 'Teléfono', '0351 15 555 0123');
+  fill(screen, 'Marca (opcional)', 'Fiat');
+  fill(screen, 'Modelo (opcional)', 'Cronos');
+  fill(screen, 'Año (opcional)', '2023');
+  fill(screen, 'Patente (opcional)', 'ab123cd');
+  await addConcept('Pastillas', '$1.000,25');
   await addConcept('Mano de obra', '400');
   fill(screen, 'Tipo de descuento', 'PERCENT');
   fill(screen, 'Descuento (%)', '10');
@@ -207,6 +318,10 @@ test('conserva la cabecera, el descuento y los conceptos si falla el guardado y 
     {
       contact: { name: 'Ana Pérez', phone: '0351 15 555 0123', email: null },
       notes: null,
+      vehicleBrand: 'Fiat',
+      vehicleModel: 'Cronos',
+      vehicleYear: 2023,
+      vehiclePlate: 'AB123CD',
     },
   ]);
   expect(
@@ -214,6 +329,9 @@ test('conserva la cabecera, el descuento y los conceptos si falla el guardado y 
       (body) => body.description,
     ),
   ).toEqual(['Pastillas', 'Mano de obra', 'Mano de obra']);
+  expect(calls(mock, 'POST ' + estimatePath + '/items')[0].unitPrice).toBe(
+    '1000.25',
+  );
   expect(calls(mock, 'PUT ' + estimatePath)[0].discount).toEqual({
     type: 'PERCENT',
     value: '10',
@@ -257,6 +375,47 @@ test('edita y quita ítems de un borrador sin volver a crear el presupuesto', as
   expect(calls(mock, 'POST /api/estimates')).toEqual([]);
   expect(calls(mock, 'DELETE ' + estimatePath + '/items/i2')).toHaveLength(1);
   expect(calls(mock, 'PUT ' + estimatePath + '/items/i1')).toHaveLength(1);
+});
+
+test('al editar con un vehículo registrado muestra los cuatro datos y conserva el vínculo', async () => {
+  const data = draft({
+    vehicleDescription: null,
+    vehicle: {
+      id: 'v1',
+      brand: 'Land Rover',
+      model: 'Range Rover',
+      plate: 'AB123CD',
+      year: 2023,
+    },
+  });
+  const mock = mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, data),
+    ['PUT ' + estimatePath]: () => json(200, data),
+  });
+  renderAt(estimateUrl + '/editar');
+  await screen.findByRole('heading', { name: 'Editar presupuesto' });
+  for (const [label, value] of Object.entries({
+    Marca: 'Land Rover',
+    Modelo: 'Range Rover',
+    Patente: 'AB123CD',
+    Año: '2023',
+  })) {
+    const input = screen.getByLabelText(label + ' (opcional)');
+    expect(input).toHaveValue(value);
+    expect(input).toHaveAttribute('readonly');
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }));
+  await screen.findByText('Presupuesto guardado.');
+  const [header] = calls(mock, 'PUT ' + estimatePath);
+  expect(header.vehicleId).toBe('v1');
+  for (const key of [
+    'vehicleBrand',
+    'vehicleModel',
+    'vehiclePlate',
+    'vehicleYear',
+  ])
+    expect(header).not.toHaveProperty(key);
 });
 
 test('selecciona un cliente registrado y guarda un borrador sin vehículo', async () => {
@@ -355,12 +514,18 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
     await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
   );
   const whatsapp = await screen.findByRole('link', { name: 'Abrir WhatsApp' });
+  expect(screen.getByLabelText('Teléfono')).toHaveValue('0351 15 555 0123');
   const link = new URL(whatsapp.getAttribute('href')!);
   expect(link.origin + link.pathname).toBe('https://wa.me/5493515550123');
   expect(link.searchParams.get('text')).toContain(
     'Hola, Ana. Te compartimos el presupuesto PRE-0001',
   );
-  expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  const pdf = within(screen.getByRole('group', { name: 'Acciones del PDF' }));
+  expect(pdf.getByRole('link', { name: 'Ver PDF' })).toHaveAttribute(
+    'href',
+    estimateUrl + '/pdf',
+  );
+  expect(pdf.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
   fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(0);
@@ -438,20 +603,56 @@ test('indica cómo corregir un número inválido y ofrece el PDF', async () => {
       ),
   });
   renderAt(estimateUrl);
-  expect(await screen.findByText(/Falta un número válido/)).toBeVisible();
+  expect(await screen.findByText('123')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
-  expect(
-    screen.queryByRole('link', { name: 'Compartir por WhatsApp' }),
-  ).toBeNull();
-  fireEvent.click(
-    screen.getByRole('link', { name: 'Ingresar número para WhatsApp' }),
-  );
+  expect(screen.getByText('Revisá el número antes de enviar.')).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'Compartir por WhatsApp' }));
   await screen.findByRole('heading', { name: 'Compartir por WhatsApp' });
-  fill(screen, 'Teléfono para WhatsApp', '+54 9 351 555 0123');
+  expect(screen.getByLabelText('Teléfono')).toHaveValue('123');
+  expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
+  fill(screen, 'Teléfono', '+54 9 351 555 0123');
   expect(screen.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(
     'href',
     expect.stringContaining('https://wa.me/5493515550123'),
   );
+});
+
+test('muestra y precarga el teléfono del cliente registrado y permite cambiarlo para el envío', async () => {
+  const data = draft({
+    contact: null,
+    customer: { id: 'c1', name: 'Ana Pérez', phone: '3515550123', email: null },
+  });
+  mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, data),
+  });
+  renderAt(estimateUrl);
+  expect(await screen.findByText('3515550123')).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'Compartir por WhatsApp' }));
+  expect(await screen.findByLabelText('Teléfono')).toHaveValue('3515550123');
+  fill(screen, 'Teléfono', '3515550124');
+  expect(screen.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(
+    'href',
+    expect.stringContaining('https://wa.me/5493515550124?'),
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
+  expect(await screen.findByText('3515550123')).toBeVisible();
+});
+
+test('permite ingresar un teléfono si el contacto no tiene uno', async () => {
+  const data = draft({
+    contact: { name: 'Ana Pérez', phone: null, email: null },
+  });
+  mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, data),
+  });
+  renderAt(estimateUrl);
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
+  );
+  expect(await screen.findByLabelText('Teléfono')).toHaveValue('');
+  expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
 });
 
 test('bloquea la ficha a usuarios sin el permiso de presupuestos', async () => {

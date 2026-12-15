@@ -26,6 +26,7 @@ export function EstimateContactFields({
   hasSource: boolean;
   editing: boolean;
 }>) {
+  const selected = form.vehicleMode === 'registered' ? form.vehicle : undefined;
   return (
     <section className="estimate-panel" aria-labelledby="estimate-contact">
       <h2 id="estimate-contact" className="estimate-form-section-title">
@@ -69,7 +70,7 @@ export function EstimateContactFields({
               }
             />
             <Field
-              label="WhatsApp"
+              label="Teléfono"
               name="contactPhone"
               type="tel"
               autoComplete="tel"
@@ -96,7 +97,7 @@ export function EstimateContactFields({
           />
         )}
         <div className="estimate-fields">
-          {form.vehicleMode === 'registered' ? (
+          {form.vehicleMode === 'registered' && (
             <RecordLookup
               label="Vehículo (opcional)"
               placeholder="Buscar por patente o VIN"
@@ -106,18 +107,65 @@ export function EstimateContactFields({
               display={vehicleLabel}
               error={fields.vehicleId}
             />
-          ) : (
-            <Field
-              label="Vehículo (opcional)"
-              name="vehicleDescription"
-              placeholder="Ej. Toyota Etios"
-              maxLength={160}
-              value={form.vehicleDescription}
-              error={fields.vehicleDescription ?? fields.vehicleId}
-              onChange={(event) =>
-                change({ vehicleDescription: event.target.value })
-              }
-            />
+          )}
+          {form.vehicleMode === 'text' && form.vehicleDescription && (
+            <p className="estimate-muted">
+              Descripción anterior: {form.vehicleDescription}
+            </p>
+          )}
+          {(form.vehicleMode === 'text' || selected) && (
+            <div className="estimate-fields-pair estimate-vehicle-fields">
+              <Field
+                label="Marca (opcional)"
+                name="vehicleBrand"
+                maxLength={80}
+                placeholder={selected ? 'Sin informar' : 'Ej. Fiat'}
+                readOnly={Boolean(selected)}
+                value={selected ? (selected.brand ?? '') : form.vehicleBrand}
+                error={fields.vehicleBrand ?? fields.vehicleId}
+                onChange={(event) =>
+                  change({ vehicleBrand: event.target.value })
+                }
+              />
+              <Field
+                label="Modelo (opcional)"
+                name="vehicleModel"
+                maxLength={100}
+                placeholder={selected ? 'Sin informar' : 'Ej. Cronos'}
+                readOnly={Boolean(selected)}
+                value={selected ? (selected.model ?? '') : form.vehicleModel}
+                error={fields.vehicleModel}
+                onChange={(event) =>
+                  change({ vehicleModel: event.target.value })
+                }
+              />
+              <Field
+                label="Patente (opcional)"
+                name="vehiclePlate"
+                autoCapitalize="characters"
+                maxLength={20}
+                placeholder={selected ? 'Sin informar' : 'Ej. AB123CD'}
+                readOnly={Boolean(selected)}
+                value={selected ? (selected.plate ?? '') : form.vehiclePlate}
+                error={fields.vehiclePlate}
+                onChange={(event) =>
+                  change({ vehiclePlate: event.target.value.toUpperCase() })
+                }
+              />
+              <Field
+                label="Año (opcional)"
+                name="vehicleYear"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder={selected ? 'Sin informar' : 'Ej. 2023'}
+                readOnly={Boolean(selected)}
+                value={selected ? (selected.year ?? '') : form.vehicleYear}
+                error={fields.vehicleYear}
+                onChange={(event) =>
+                  change({ vehicleYear: event.target.value })
+                }
+              />
+            </div>
           )}
           {!hasSource && (
             <button
@@ -132,7 +180,7 @@ export function EstimateContactFields({
             >
               {form.vehicleMode === 'text'
                 ? 'Buscar vehículo registrado'
-                : 'Describir vehículo'}
+                : 'Cargar vehículo manualmente'}
             </button>
           )}
         </div>

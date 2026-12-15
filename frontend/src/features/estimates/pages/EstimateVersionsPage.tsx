@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import {
@@ -14,6 +14,7 @@ import {
 import {
   EstimateError,
   EstimateLayout,
+  EstimateLink,
   EstimateTotals,
   estimateUrl,
 } from '../components/EstimateLayout';
@@ -44,7 +45,7 @@ export function EstimateVersionsPage({
       title="Versiones del presupuesto"
       section="Cotizaciones / Versiones"
       subtitle={estimate.number + ' · ' + estimateRecipient(estimate)}
-      back={{ to: url, label: 'Cotización' }}
+      back={{ to: url, label: 'Volver al presupuesto' }}
     >
       <div className="estimate-grid">
         <section className="estimate-panel estimate-versions">
@@ -76,7 +77,7 @@ export function EstimateVersionsPage({
               >
                 {entries.map((entry) => (
                   <li key={entry.version}>
-                    <Link
+                    <EstimateLink
                       className="estimate-version-link"
                       to={url + '/versiones/' + entry.version}
                       aria-current={
@@ -98,7 +99,7 @@ export function EstimateVersionsPage({
                           {formatTimestamp(entry.issuedAt)}
                         </time>
                       </span>
-                    </Link>
+                    </EstimateLink>
                   </li>
                 ))}
               </ul>
@@ -113,9 +114,6 @@ export function EstimateVersionsPage({
               )}
             </>
           )}
-          <Link className="button-link primary" to={url}>
-            Volver a la cotización
-          </Link>
         </section>
       </div>
     </EstimateLayout>
@@ -160,6 +158,12 @@ function VersionDetail({
           <div>
             <dt>Vehículo</dt>
             <dd>{content.vehicle}</dd>
+          </div>
+        )}
+        {content.vehiclePlate && (
+          <div>
+            <dt>Patente</dt>
+            <dd>{content.vehiclePlate}</dd>
           </div>
         )}
         <div>

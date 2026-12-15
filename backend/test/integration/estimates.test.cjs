@@ -108,6 +108,10 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
         contact: { name: 'Carlos Pérez', phone: '0000-0042', email: null },
         vehicle: null,
         vehicleDescription: null,
+        vehicleBrand: null,
+        vehicleModel: null,
+        vehicleYear: null,
+        vehiclePlate: null,
         validUntil: addDays(todayInArgentina(), 10),
         terms: 'Precios finales en pesos.',
         notes: null,
@@ -157,10 +161,21 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
       assert.equal(registered.vehicle.plate, 'AB041CD');
       assert.equal(registered.terms, null);
       const described = await ok(
-        owner.post(route, { contact, vehicleDescription: 'Fiat Cronos' }),
+        owner.post(route, {
+          contact,
+          vehicleDescription: 'Fiat Cronos',
+          vehiclePlate: 'ac 123-de',
+        }),
         201,
       );
       assert.equal(described.vehicleDescription, 'Fiat Cronos');
+      assert.equal(described.vehiclePlate, 'AC123DE');
+      const pdf = await owner.raw('GET', `${route}/${described.id}/pdf`);
+      assert.ok(
+        pdfText(Buffer.from(await pdf.arrayBuffer())).includes(
+          'Patente: AC123DE',
+        ),
+      );
     },
   );
 
@@ -177,6 +192,19 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
         [
           'vehicleId',
           { contact, vehicleId: vehicle.id, vehicleDescription: 'Otro' },
+        ],
+        [
+          'vehicleId',
+          { contact, vehicleId: vehicle.id, vehiclePlate: 'ABC123' },
+        ],
+        ['vehiclePlate', { contact, vehiclePlate: 'AB@123' }],
+        ['vehicleBrand', { contact, vehicleBrand: 'x'.repeat(81) }],
+        ['vehicleModel', { contact, vehicleModel: 'x'.repeat(101) }],
+        ['vehicleYear', { contact, vehicleYear: 1885 }],
+        ['vehicleYear', { contact, vehicleYear: 2020.5 }],
+        [
+          'vehicleId',
+          { contact, vehicleId: vehicle.id, vehicleModel: 'Cronos' },
         ],
         [
           'validUntil',
@@ -385,6 +413,30 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
     },
   );
 
+  await t.test(
+    'TS-69: cada dato manual del vehículo se puede guardar de forma independiente',
+    async () => {
+      const draft = await ok(owner.post(route, { contact }), 201);
+      for (const [key, value] of Object.entries({
+        vehicleBrand: 'Land Rover',
+        vehicleModel: 'Range Rover',
+        vehicleYear: 2023,
+        vehiclePlate: 'AC123DE',
+      })) {
+        const updated = await ok(
+          owner.put(`${route}/${draft.id}`, {
+            contact,
+            validUntil: draft.validUntil,
+            discount: null,
+            [key]: value,
+          }),
+        );
+        assert.equal(updated[key], value);
+        assert.equal(updated.vehicle, null);
+      }
+    },
+  );
+
   await t.test('listado con filtros', async () => {
     const list = await ok(owner.get(`${route}?q=valentina`));
     assert.ok(list.items.length >= 2);
@@ -410,7 +462,11 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
       'updatedAt',
       'validUntil',
       'vehicle',
+      'vehicleBrand',
       'vehicleDescription',
+      'vehicleModel',
+      'vehiclePlate',
+      'vehicleYear',
       'workOrderId',
     ]);
     for (const query of [
@@ -458,7 +514,8 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
         'PRESUPUESTO · BORRADOR',
         estimate.number,
         'Valentina Acosta',
-        'Toyota Etios · AB041CD',
+        'Toyota Etios',
+        'Patente: AB041CD',
         'Kit de frenos delanteros',
         '$ 190.000,00',
         'Seña del 30 %.',
