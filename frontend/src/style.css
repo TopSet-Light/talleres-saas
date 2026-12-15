@@ -225,6 +225,7 @@ button.link-button {
   --taller-line: #e2e8f0;
   --taller-primary: #1d4ed8;
   --taller-muted: #475569;
+  --workspace-mobile-nav-height: 59px;
 }
 
 a {
@@ -450,7 +451,7 @@ main.home-page {
   place-items: center;
   align-content: center;
   gap: 3px;
-  min-height: 58px;
+  min-height: calc(var(--workspace-mobile-nav-height) - 1px);
   padding: 5px;
   color: #334155;
   background: white;

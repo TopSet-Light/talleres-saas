@@ -717,6 +717,46 @@ describe('TS-31 · Vehículos', () => {
     expect(within(history).queryByRole('alert')).toBeNull();
   });
 
+  it('archives a vehicle from the profile menu after confirmation', async () => {
+    const fetchMock = mockApi({
+      ...session,
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+      [`PATCH ${vehiclePath}/archive`]: () =>
+        json(200, { ...vehicle, active: false }),
+    });
+    renderAt(`/vehiculos/${vehicle.id}`);
+    const more = await screen.findByRole('button', { name: 'Más acciones' });
+    expect(more.closest('header')).toContainElement(
+      screen.getByRole('link', { name: 'Editar vehículo' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Archivar vehículo' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(more);
+    let action = screen.getByRole('button', { name: 'Archivar vehículo' });
+    fireEvent.keyDown(action, { key: 'Escape' });
+    expect(more).toHaveFocus();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    action = screen.getByRole('button', { name: 'Archivar vehículo' });
+    fireEvent.click(action);
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Archivar vehículo' }),
+    );
+    expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
+    expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Más acciones' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Nuevo ingreso' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Editar vehículo' })).toBeVisible();
+    expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(1);
+  });
+
   it('permite la lectura y protege las rutas de edición e ingreso', async () => {
     mockApi({
       ...session,
@@ -735,6 +775,9 @@ describe('TS-31 · Vehículos', () => {
     ).toBeVisible();
     expect(
       screen.queryByRole('link', { name: 'Editar vehículo' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Más acciones' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Nuevo ingreso' }),

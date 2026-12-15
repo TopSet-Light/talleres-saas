@@ -1,4 +1,4 @@
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import {
   Link,
   useLocation,
@@ -25,6 +25,8 @@ import {
 } from '../components/VehicleIdentifierFields';
 import { VehicleOwnerSelect } from '../components/VehicleOwnerSelect';
 import { vehicleName, vehiclePlate } from '../lib/format';
+import '../../../shared/ui/record-form.css';
+import { useFormViewport } from '../../../shared/ui/useFormViewport';
 
 const maxMileage = 2_147_483_647;
 
@@ -101,6 +103,8 @@ export function VehicleForm({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [duplicatePlate, setDuplicatePlate] = useState('');
+  const form = useRef<HTMLFormElement>(null);
+  useFormViewport(form, !modal);
   const fixedOwnerId = !vehicle ? initialCustomerId : '';
   const sourceCustomerId = state?.sourceCustomerId ?? fixedOwnerId;
   const query = new URLSearchParams(search);
@@ -186,7 +190,7 @@ export function VehicleForm({
 
   const Container = modal ? 'div' : 'main';
   return (
-    <Container className={modal ? undefined : 'vehicle-page'}>
+    <Container className={modal ? 'record-form-shell' : 'vehicle-page'}>
       {!modal && (
         <>
           <div className="vehicle-mobile">
@@ -221,7 +225,8 @@ export function VehicleForm({
         </>
       )}
       <form
-        className={`vehicle-panel vehicle-form${vehicle ? ' vehicle-form-edit' : ''}`}
+        ref={form}
+        className={`vehicle-panel vehicle-form record-form${modal ? ' record-form-modal' : ''}${vehicle ? ' vehicle-form-edit' : ''}`}
         onSubmit={submit}
         onChange={(event) => {
           const target = event.target;
@@ -251,100 +256,98 @@ export function VehicleForm({
         }}
         noValidate
       >
-        <h2>Datos del vehículo</h2>
-        <fieldset disabled={saving}>
-          <div className="vehicle-form-owner">
-            {vehicle || fixedOwnerId ? (
-              <CurrentVehicleOwner id={vehicle?.customerId ?? fixedOwnerId} />
-            ) : (
-              <VehicleOwnerSelect
-                value={customerId}
-                onChange={setCustomerId}
-                error={fields.customerId}
+        <div className="record-form-content">
+          <h2>Datos del vehículo</h2>
+          <fieldset disabled={saving}>
+            <div className="vehicle-form-owner">
+              {vehicle || fixedOwnerId ? (
+                <CurrentVehicleOwner id={vehicle?.customerId ?? fixedOwnerId} />
+              ) : (
+                <VehicleOwnerSelect
+                  value={customerId}
+                  onChange={setCustomerId}
+                  error={fields.customerId}
+                />
+              )}
+              {fixedOwnerId && fields.customerId && (
+                <p className="field-error">{fields.customerId}</p>
+              )}
+            </div>
+            <div className="vehicle-form-plate">
+              <VehiclePlateField
+                name="plate"
+                defaultValue={vehicle?.plate ? vehiclePlate(vehicle.plate) : ''}
+                error={fields.plate}
+                hint={
+                  vehicle ? undefined : (
+                    <span className="vehicle-mobile">
+                      Podés guardar el vehículo sin patente.
+                    </span>
+                  )
+                }
               />
-            )}
-            {fixedOwnerId && fields.customerId && (
-              <p className="field-error">{fields.customerId}</p>
-            )}
-          </div>
-          <div className="vehicle-form-plate">
-            <VehiclePlateField
-              name="plate"
-              defaultValue={vehicle?.plate ? vehiclePlate(vehicle.plate) : ''}
-              error={fields.plate}
-              hint={
-                vehicle ? undefined : (
-                  <span className="vehicle-mobile">
-                    Podés guardar el vehículo sin patente.
-                  </span>
-                )
-              }
-            />
-          </div>
-          <div className="vehicle-form-identification">
-            <Field
-              label="Marca"
-              name="brand"
-              defaultValue={vehicle?.brand ?? ''}
-              maxLength={80}
-              error={fields.brand}
-            />
-            <Field
-              label="Modelo"
-              name="model"
-              defaultValue={vehicle?.model ?? ''}
-              maxLength={100}
-              error={fields.model}
-            />
-            <Field
-              label="Año"
-              name="year"
-              inputMode="numeric"
-              defaultValue={vehicle?.year ?? ''}
-              error={fields.year}
-            />
-          </div>
-          <div className="vehicle-form-vin">
-            <VehicleVinField
-              name="vin"
-              defaultValue={vehicle?.vin ?? ''}
-              error={fields.vin}
-            />
-          </div>
-          <div className="vehicle-form-mileage">
-            <Field
-              label="Kilometraje"
-              name="mileage"
-              inputMode="numeric"
-              defaultValue={vehicle?.mileage ?? ''}
-              error={fields.mileage}
-            />
-          </div>
-        </fieldset>
-        {error && <Alert tone="error">{error}</Alert>}
-        {duplicatePlate && (
-          <Link
-            to={`/vehiculos?${new URLSearchParams({ q: duplicatePlate, estado: 'activos' })}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Buscar vehículo existente (abre otra pestaña)
-          </Link>
-        )}
-        {Object.keys(fields).length > 0 && !error && (
-          <Alert tone="error">Revisá los campos indicados.</Alert>
-        )}
-        <div className="vehicle-actions">
+            </div>
+            <div className="vehicle-form-identification">
+              <Field
+                label="Marca"
+                name="brand"
+                defaultValue={vehicle?.brand ?? ''}
+                maxLength={80}
+                error={fields.brand}
+              />
+              <Field
+                label="Modelo"
+                name="model"
+                defaultValue={vehicle?.model ?? ''}
+                maxLength={100}
+                error={fields.model}
+              />
+              <Field
+                label="Año"
+                name="year"
+                inputMode="numeric"
+                defaultValue={vehicle?.year ?? ''}
+                error={fields.year}
+              />
+            </div>
+            <div className="vehicle-form-vin">
+              <VehicleVinField
+                name="vin"
+                defaultValue={vehicle?.vin ?? ''}
+                error={fields.vin}
+              />
+            </div>
+            <div className="vehicle-form-mileage">
+              <Field
+                label="Kilometraje"
+                name="mileage"
+                inputMode="numeric"
+                defaultValue={vehicle?.mileage ?? ''}
+                error={fields.mileage}
+              />
+            </div>
+          </fieldset>
+          {error && <Alert tone="error">{error}</Alert>}
+          {duplicatePlate && (
+            <Link
+              to={`/vehiculos?${new URLSearchParams({ q: duplicatePlate, estado: 'activos' })}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Buscar vehículo existente (abre otra pestaña)
+            </Link>
+          )}
+          {Object.keys(fields).length > 0 && !error && (
+            <Alert tone="error">Revisá los campos indicados.</Alert>
+          )}
+        </div>
+        <div className="record-form-actions">
           <button type="submit" disabled={saving}>
-            {(() => {
-              let submitLabel = 'Guardar vehículo';
-              if (saving) {
-                submitLabel = 'Guardando…';
-              } else if (vehicle) {
-                submitLabel = 'Guardar cambios';
-              }
-              return submitLabel;
-            })()}
+            {saving
+              ? 'Guardando…'
+              : vehicle
+                ? 'Guardar cambios'
+                : 'Guardar vehículo'}
           </button>
           {modal ? (
             <button
@@ -356,11 +359,7 @@ export function VehicleForm({
               Cancelar
             </button>
           ) : (
-            <Link
-              className="button-link vehicle-desktop"
-              to={cancel}
-              state={state}
-            >
+            <Link className="button-link" to={cancel} state={state}>
               Cancelar
             </Link>
           )}

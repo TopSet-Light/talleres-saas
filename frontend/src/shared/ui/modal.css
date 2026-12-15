@@ -50,6 +50,44 @@ html:has(.workspace-modal[open]) {
   width: min(760px, calc(100% - 24px));
 }
 
+.workspace-modal-docked[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--form-viewport-height, 100dvh) - 24px);
+  overflow: hidden;
+}
+
+.workspace-modal-docked > .workspace-modal-header {
+  flex: none;
+}
+
+.workspace-modal-docked > .workspace-modal-body {
+  min-height: 0;
+  overflow: auto;
+}
+
+.workspace-modal-docked
+  > .workspace-modal-body:not([hidden]):has(.record-form) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 899px) {
+  .workspace-modal-docked[open] {
+    position: fixed;
+    inset: auto 0 var(--form-viewport-bottom, 0px);
+    width: 100%;
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .workspace-modal-docked > .workspace-modal-header {
+    padding-block: 8px;
+  }
+}
+
 @media (min-width: 900px) {
   .workspace-modal-header,
   .workspace-modal-body {
