@@ -135,6 +135,11 @@ export class WorkOrdersService {
               createdById: userId,
               receivedAt,
               reportedIssue: dto.reportedIssue,
+              ...(dto.fuelLevel && {
+                fuelLevel: dto.fuelLevel,
+                receptionUpdatedAt: new Date(),
+                receptionUpdatedById: userId,
+              }),
               sequence: value,
               number,
             },

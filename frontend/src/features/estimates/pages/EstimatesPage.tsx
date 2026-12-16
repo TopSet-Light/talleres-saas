@@ -1,7 +1,8 @@
 import SearchRounded from '@mui/icons-material/SearchRounded';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
-import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import {
+  RecordPagination,
+  usePageSize,
+} from '../../../shared/ui/RecordPagination';
 import { useState } from 'react';
 import { RecordActions } from '../../../shared/ui/RecordActions';
 import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
@@ -56,9 +57,8 @@ export function EstimatesPage() {
       ? requestedValidity
       : '';
   const search = params.get('q') ?? '';
-  const desktop = useMediaQuery('(min-width: 900px)');
   const size = params.get('cantidad');
-  const limit = desktop && (size === '25' || size === '50') ? Number(size) : 10;
+  const { desktop, limit } = usePageSize(size);
   const requestedPage = Number(params.get('pagina'));
   const page =
     Number.isInteger(requestedPage) &&
@@ -82,13 +82,6 @@ export function EstimatesPage() {
   const today = localDate();
   const rows = result.status === 'success' ? result.data.items : [];
   const total = result.status === 'success' ? result.data.total : 0;
-  const pages = Math.ceil(total / limit);
-  const visiblePages = Math.min(pages, desktop ? 5 : 3);
-  const start = Math.max(
-    1,
-    Math.min(page - Math.floor(visiblePages / 2), pages - visiblePages + 1),
-  );
-
   function actions(estimate: EstimateSummary) {
     if (estimate.status !== 'DRAFT') return null;
     return (
@@ -286,68 +279,13 @@ export function EstimatesPage() {
         </>
       )}
       {total > 0 && (
-        <footer className="estimate-pagination">
-          <span>
-            Mostrando {(page - 1) * limit + 1}–
-            {(page - 1) * limit + rows.length} de {total}{' '}
-            {total === 1 ? 'presupuesto' : 'presupuestos'}
-          </span>
-          {desktop && (
-            <label>
-              Por página
-              <select
-                value={limit}
-                onChange={(event) =>
-                  filter(
-                    'cantidad',
-                    event.target.value === '10' ? '' : event.target.value,
-                  )
-                }
-              >
-                {[10, 25, 50].map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {pages > 1 && (
-            <nav aria-label="Páginas de presupuestos">
-              <button
-                type="button"
-                className="secondary"
-                aria-label="Página anterior"
-                disabled={page === 1}
-                onClick={() => goToPage(page - 1)}
-              >
-                <ChevronLeftRounded />
-              </button>
-              {Array.from(
-                { length: visiblePages },
-                (_, index) => start + index,
-              ).map((number) => (
-                <button
-                  key={number}
-                  type="button"
-                  className={number === page ? 'primary' : 'secondary'}
-                  aria-label={'Página ' + number}
-                  aria-current={number === page ? 'page' : undefined}
-                  onClick={() => goToPage(number)}
-                >
-                  {number}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="secondary"
-                aria-label="Página siguiente"
-                disabled={page === pages}
-                onClick={() => goToPage(page + 1)}
-              >
-                <ChevronRightRounded />
-              </button>
-            </nav>
-          )}
-        </footer>
+        <RecordPagination
+          {...{ page, limit, total, desktop, goToPage }}
+          count={rows.length}
+          singular="presupuesto"
+          plural="presupuestos"
+          onSize={(size) => filter('cantidad', size)}
+        />
       )}
       {target && (
         <DeleteDraft

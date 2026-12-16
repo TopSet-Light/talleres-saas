@@ -272,17 +272,6 @@
   }
 }
 
-.ot-history {
-  min-width: 0;
-}
-.ot-history summary {
-  font-size: 13px;
-  color: #475569;
-  cursor: pointer;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-
 .ot-view-row {
   display: flex;
   align-items: center;
@@ -358,4 +347,87 @@
 .ot-checks select {
   padding-right: 28px;
   background-position: right 7px center;
+}
+
+.work-order-board-page .MuiTabs-root {
+  border-bottom: 1px solid var(--taller-line);
+}
+.work-order-board-page .MuiTab-root {
+  text-transform: none;
+  font-weight: 600;
+  font-size: 15px;
+  color: #475569;
+}
+.work-order-board-page .MuiTab-root.Mui-selected {
+  color: var(--taller-primary);
+}
+@media (max-width: 899px) {
+  .work-order-board-page
+    :is(
+      button,
+      .button-link,
+      select,
+      input:not([type='checkbox']),
+      .work-order-table th a
+    ) {
+    min-height: 44px;
+  }
+  .work-order-board-page .work-order-table th a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .work-order-board-page .ot-quick,
+  .work-order-board-page .ot-refresh {
+    min-width: 44px;
+  }
+  .work-order-board-tools .field {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+.ot-drop-final {
+  display: flex;
+  gap: 12px;
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+}
+.ot-drop-final div {
+  padding: 18px;
+  background: white;
+  border: 2px dashed var(--taller-primary);
+  border-radius: 12px;
+}
+.ot-drop-final [data-over='true'] {
+  background: #dbeafe;
+}
+
+@media (max-width: 899px) {
+  .work-order-table[data-history='true'] tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .work-order-table[data-history='true'] td {
+    grid-column: 1/-1;
+  }
+  .work-order-table[data-history='true'] td:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .work-order-table[data-history='true'] .ot-actions {
+    margin: 0;
+  }
+  .work-order-board-page .ot-indicators {
+    flex-wrap: wrap;
+  }
+  .work-order-board-page .ot-indicators button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .work-order-board-page .work-order-drag-handle {
+    min-width: 44px;
+  }
 }

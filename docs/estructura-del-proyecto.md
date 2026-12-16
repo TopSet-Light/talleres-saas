@@ -99,6 +99,8 @@ TS-37 incorpora `/ordenes` al mismo módulo y conecta el tablero y la ficha con 
 
 TS-67 incorpora la selección de etapas y controles por taller en `work-orders/pages/OrderSettingsPage.tsx`. La API valida las transiciones en `work-orders/status.ts` y conserva los nombres de los controles en cada revisión. También separa el tablero y la lista en `work-orders/components/BoardOrders.tsx` y agrega `VehicleInspection.tsx` al resumen. El servidor consulta y guarda versiones del control general en `control_vehiculo`, con claves compuestas por taller, orden y autor. Las reglas de presentación del control en PDF y los recuentos se encuentran en `backend/src/modules/work-orders/inspection.ts`. [Uso y permisos](../README.md#tablero-lista-y-control-general-ts-67)
 
+TS-73 separa Activas e Historial en `WorkOrdersBoardPage.tsx`. El componente `shared/ui/RecordPagination.tsx` comparte los tamaños y la navegación con Presupuestos. En `backend/src/modules/work-orders/order-page.ts`, PostgreSQL filtra por taller, rol, estado, fechas y búsqueda antes de seleccionar los identificadores de la página. El tablero usa `row_number()` por estado y el historial ordena por entrega o cancelación. El servicio consulta detalles e indicadores en la misma instantánea. Se conservan los índices existentes por taller y estado, mecánico y correlativo, sin tablas de archivo ni migraciones.
+
 TS-39 agrega las secciones de Recepción y PDF a la ficha y la confirmación de cancelación al formulario de estado que comparten la ficha y el tablero. Las fotos de órdenes y de vehículos reutilizan los controles de carga y vista previa de `frontend/src/shared/ui/PhotoEvidence.tsx`.
 
 TS-36 suma al mismo módulo del backend:

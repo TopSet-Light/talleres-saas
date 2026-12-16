@@ -692,3 +692,10 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 
 - Build de frontend con typecheck, lint y 212 pruebas de frontend aprobadas al repetir la suite. En la primera ejecución falló la búsqueda del enlace «Ver agenda» en Configuración. Pasó sin cambios al repetir.
 - Chrome con API simulada sobre el compilado local a 320, 390 y 1440 px. Se comprobó la carga del logo en ingreso, registro, recuperación, sesión vencida y navegación interna, sin desbordamiento horizontal. El favicon y el enlace de iOS apuntan al PNG compilado. No se probó la instalación en un dispositivo iOS.
+
+## TS-73 · Activas e Historial de órdenes
+
+- Node 22.23.4 y pnpm 10.26.2. Pasaron las 214 pruebas de frontend y las 42 de backend de `pnpm test`. La prueba HTTP de salud necesitó acceso al puerto local.
+- `pnpm --filter backend test:data` pasó 187 pruebas en PostgreSQL descartable. Se generaron 20.000 cierres y 45 activas de prueba, con 44 órdenes en un mismo estado. Se comprobó la distribución en dos páginas, búsqueda antigua, cierre a ambos lados de la medianoche argentina, roles y aislamiento. El caso de Dashboard con una entrega parcialmente cobrada verifica también Activas, Historial y Cobros pendientes.
+- En Chrome con Vite y respuestas simuladas se revisaron tablero, lista, historial y período personalizado a 1440, 375 y 320 px. El ancho del documento coincidió con el de la ventana. Las listas mostraron 10 filas y el selector de escritorio permitió pasar a 50. La prueba de volumen se ejecutó por API, sin cargar la base de desarrollo.
+- Nuevo ingreso. La prueba del modal verifica que el combustible elegido se conserve al reintentar y que cerrar el snackbar quite el enlace sin dejar un mensaje fijo. La integración comprueba que la ficha recupere el nivel, autor y fecha, que se rechacen niveles inválidos y que omitir el dato no registre controles. Se reconstruyó la API local y se verificó la salud de PostgreSQL a través de Vite.

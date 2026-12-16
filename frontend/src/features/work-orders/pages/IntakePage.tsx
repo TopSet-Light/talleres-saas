@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
+import { FuelLevelField, readFuelLevel } from '../components/FuelLevelField';
 import { Field } from '../../../shared/ui/Field';
 import { getCustomer, listCustomers } from '../../customers/api/customers';
 import {
@@ -218,6 +219,7 @@ export function IntakeForm({
     event.preventDefault();
     if (inFlight.current) return;
     const form = new FormData(event.currentTarget);
+    const fuelLevel = readFuelLevel(form);
     const mileageValue = form.get('mileage');
     const mileage = typeof mileageValue === 'string' ? mileageValue : '';
     const reportedIssueValue = form.get('reportedIssue');
@@ -288,6 +290,7 @@ export function IntakeForm({
           : { vehicleId: vehicle!.id }),
         receivedAt: date.toISOString(),
         mileage: Number(mileage),
+        ...(fuelLevel && { fuelLevel }),
         reportedIssue,
       });
       if (modal) {
@@ -621,6 +624,7 @@ export function IntakeForm({
                     : undefined
                 }
               />
+              <FuelLevelField error={fields.fuelLevel} />
             </div>
             <div className="field">
               <label htmlFor={issueId}>Motivo del ingreso</label>

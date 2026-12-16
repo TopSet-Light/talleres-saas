@@ -1,3 +1,9 @@
+import Tabs from '@mui/material/Tabs';
+import Tab from '@mui/material/Tab';
+import {
+  RecordPagination,
+  usePageSize,
+} from '../../../shared/ui/RecordPagination';
 import { useState } from 'react';
 import { Link, Navigate, useSearchParams, useLocation } from 'react-router';
 import { useMe } from '../../auth/providers/session';
@@ -40,19 +46,49 @@ export function WorkOrdersBoardPage() {
   const location = useLocation();
   const read = (name: string) => params.get(name) ?? '';
   const requested = read('status');
-  const selected =
+  const requestedStatus =
     aliases.get(requested) ?? statuses.find((status) => status === requested);
+  const history =
+    read('tab') === 'history' ||
+    (!read('tab') && !!requestedStatus && isClosed(requestedStatus));
+  const available = statuses.filter((s) => isClosed(s) === history);
+  const selected =
+    requestedStatus && available.includes(requestedStatus)
+      ? requestedStatus
+      : undefined;
   const group =
-    requested === 'Activas' || requested === 'En taller' ? requested : '';
-  const mode = read('view') === 'list' ? 'list' : 'board';
+    !history && (requested === 'Activas' || requested === 'En taller')
+      ? requested
+      : '';
+  const mode = history || read('view') === 'list' ? 'list' : 'board';
   const search = read('q');
-  const page = Math.max(1, Number.parseInt(read('page'), 10) || 1);
-  const [expanded, setExpanded] = useState(false);
+  const { desktop, limit: size } = usePageSize(read('size'));
+  const limit = mode === 'board' ? 30 : size;
+  const period = ['7', '30', '90', 'custom', 'all'].includes(read('period'))
+    ? read('period')
+    : search.trim()
+      ? 'all'
+      : '30';
+  const custom = history && period === 'custom';
+  const from = history ? 'closedFrom' : 'receivedFrom';
+  const to = history ? 'closedTo' : 'receivedTo';
+  const requestedPage = Number(read('page'));
+  const page =
+    Number.isInteger(requestedPage) &&
+    requestedPage > 0 &&
+    requestedPage <= 1000000
+      ? requestedPage
+      : 1;
+  const [expanded, setExpanded] = useState(custom);
+  const canFilterMechanic =
+    me?.permissions.includes('workOrders.assign') ?? false;
   const [feedback, setFeedback] = useState('');
   function change(fields: Record<string, string>, reset = false) {
     const next = reset ? new URLSearchParams() : new URLSearchParams(params);
     next.delete('page');
-    if (mode === 'list') next.set('view', 'list');
+    if (read('view') === 'list') next.set('view', 'list');
+    if (history) next.set('tab', 'history');
+    if (read('size')) next.set('size', read('size'));
     for (const [key, value] of Object.entries(fields))
       if (value) next.set(key, value);
       else next.delete(key);
@@ -64,26 +100,32 @@ export function WorkOrdersBoardPage() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedWorkOrder>();
   const extra: WorkOrderFilterValues = {
-    receivedFrom: read('receivedFrom'),
-    receivedTo: read('receivedTo'),
+    receivedFrom: !history || custom ? read(from) : '',
+    receivedTo: !history || custom ? read(to) : '',
     mechanicId: read('mechanicId'),
   };
   const visible = selected
     ? [selected]
-    : group
-      ? statuses.filter(
-          (status) =>
-            !isClosed(status) &&
-            (group !== 'En taller' || status !== 'READY_FOR_DELIVERY'),
-        )
-      : statuses;
+    : available.filter(
+        (status) => group !== 'En taller' || status !== 'READY_FOR_DELIVERY',
+      );
   const query = new URLSearchParams({
+    view: history ? 'history' : mode,
     status: visible.join(','),
-    ...filterParams(extra),
-    limit: '30',
-    page: String(page),
   });
-  for (const key of ['q', 'delivery', 'overdue', 'sort', 'direction'])
+  if (history) {
+    query.set('period', custom ? 'all' : period);
+    if (extra.receivedFrom) query.set(from, extra.receivedFrom);
+    if (extra.receivedTo) query.set(to, extra.receivedTo);
+    if (extra.mechanicId) query.set('mechanicId', extra.mechanicId);
+  } else
+    for (const [key, value] of Object.entries(filterParams(extra)))
+      query.set(key, value);
+  query.set('limit', String(limit));
+  query.set('page', String(page));
+  for (const key of history
+    ? ['q']
+    : ['q', 'delivery', 'overdue', 'sort', 'direction'])
     if (read(key).trim()) query.set(key, read(key).trim());
   const invalid = invalidRange(extra);
   const { result, retry } = useQuery(
@@ -110,6 +152,17 @@ export function WorkOrdersBoardPage() {
   ) {
     setLastConfig({ workshop, disabled });
   }
+  if (data?.page && data.page !== page) {
+    const next = new URLSearchParams(params);
+    if (data.page === 1) next.delete('page');
+    else next.set('page', String(data.page));
+    return (
+      <Navigate
+        replace
+        to={{ pathname: location.pathname, search: next.toString() }}
+      />
+    );
+  }
   if (selected && data?.disabledStatuses?.includes(selected)) {
     const next = new URLSearchParams(params);
     next.delete('status');
@@ -126,8 +179,8 @@ export function WorkOrdersBoardPage() {
   const tags: Record<string, string> = {
     q: search,
     status: selected ? statusLabels[selected] : group,
-    receivedFrom: extra.receivedFrom && 'Desde ' + extra.receivedFrom,
-    receivedTo: extra.receivedTo && 'Hasta ' + extra.receivedTo,
+    [from]: extra.receivedFrom && 'Desde ' + extra.receivedFrom,
+    [to]: extra.receivedTo && 'Hasta ' + extra.receivedTo,
     mechanicId:
       extra.mechanicId === 'unassigned'
         ? 'Sin asignar'
@@ -174,41 +227,60 @@ export function WorkOrdersBoardPage() {
         )}
       </WorkOrderHeader>
       <div className="work-order-content work-order-main">
-        <div className="ot-view-row">
-          <div
-            className="work-order-switch"
-            role="group"
-            aria-label="Vista de órdenes"
-          >
-            {(['board', 'list'] as const).map((view) => (
-              <button
-                type="button"
-                key={view}
-                aria-pressed={mode === view}
-                disabled={busy}
-                onClick={() =>
-                  change({
-                    view: view === 'board' ? '' : view,
-                    page: read('page'),
-                  })
-                }
-              >
-                {view === 'board' ? 'Tablero' : 'Lista'}
-              </button>
-            ))}
-          </div>
-          {me?.permissions.includes('settings.manage') && (
-            <Link
-              className="button-link"
-              to="/configuracion/ordenes"
-              state={{ board: location.search }}
+        <Tabs
+          value={history ? 'history' : 'active'}
+          aria-label="Órdenes de trabajo"
+          onChange={(_, tab) => {
+            setExpanded(false);
+            change({ tab: tab === 'history' ? 'history' : '' }, true);
+          }}
+        >
+          <Tab
+            disabled={busy}
+            value="active"
+            label={
+              'Activas' +
+              (data?.indicators ? ' (' + data.indicators.active + ')' : '')
+            }
+          />
+          <Tab disabled={busy} value="history" label="Historial" />
+        </Tabs>
+        {!history && (
+          <div className="ot-view-row">
+            <div
+              className="work-order-switch"
+              role="group"
+              aria-label="Vista de órdenes"
             >
-              Ir a configuración de órdenes <span aria-hidden="true">→</span>
-            </Link>
-          )}
-        </div>
+              {(['board', 'list'] as const).map((view) => (
+                <button
+                  type="button"
+                  key={view}
+                  aria-pressed={mode === view}
+                  disabled={busy}
+                  onClick={() =>
+                    change({
+                      view: view === 'board' ? '' : view,
+                    })
+                  }
+                >
+                  {view === 'board' ? 'Tablero' : 'Lista'}
+                </button>
+              ))}
+            </div>
+            {me?.permissions.includes('settings.manage') && (
+              <Link
+                className="button-link"
+                to="/configuracion/ordenes"
+                state={{ board: location.search }}
+              >
+                Ir a configuración de órdenes <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
+        )}
         {created && (
-          <Alert tone="success">
+          <Alert tone="success" persistent={false}>
             {created.number} quedó en Ingresado.{' '}
             <Link
               to={orderPath(created.id)}
@@ -219,32 +291,34 @@ export function WorkOrdersBoardPage() {
           </Alert>
         )}
         {feedback && <Alert tone="success">{feedback}</Alert>}
-        <div
-          className="ot-indicators"
-          role="group"
-          aria-label="Indicadores de órdenes activas"
-        >
-          {indicators
-            .filter(
-              ([key]) =>
-                !(
-                  (key === 'approval' && !enabled('AWAITING_APPROVAL')) ||
-                  (key === 'ready' && !enabled('READY_FOR_DELIVERY'))
-                ),
-            )
-            .map(([key, label, fields]) => (
-              <button
-                key={key}
-                type="button"
-                disabled={busy}
-                data-id={key}
-                onClick={() => change(fields, true)}
-              >
-                <strong>{data?.indicators?.[key] ?? '–'}</strong>
-                {label}
-              </button>
-            ))}
-        </div>
+        {!history && (
+          <div
+            className="ot-indicators"
+            role="group"
+            aria-label="Indicadores de órdenes activas"
+          >
+            {indicators
+              .filter(
+                ([key]) =>
+                  !(
+                    (key === 'approval' && !enabled('AWAITING_APPROVAL')) ||
+                    (key === 'ready' && !enabled('READY_FOR_DELIVERY'))
+                  ),
+              )
+              .map(([key, label, fields]) => (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={busy}
+                  data-id={key}
+                  onClick={() => change(fields, true)}
+                >
+                  <strong>{data?.indicators?.[key] ?? '–'}</strong>
+                  {label}
+                </button>
+              ))}
+          </div>
+        )}
         <div className="work-order-board-tools">
           <label className="field work-order-board-search">
             <span className="visually-hidden">Buscar órdenes</span>
@@ -253,20 +327,24 @@ export function WorkOrdersBoardPage() {
               autoComplete="off"
               maxLength={100}
               disabled={busy}
-              placeholder="Buscar OT"
+              placeholder={
+                desktop ? 'Buscar OT, cliente o patente' : 'Buscar OT'
+              }
               title="Patente, vehículo, cliente, teléfono, OT o mecánico"
               value={search}
               onChange={(e) => change({ q: e.target.value })}
             />
           </label>
-          <button
-            type="button"
-            className="secondary"
-            aria-expanded={expanded || invalid}
-            onClick={() => setExpanded(!expanded)}
-          >
-            Filtros
-          </button>
+          {(!history || custom || canFilterMechanic) && (
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={expanded || invalid}
+              onClick={() => setExpanded(!expanded)}
+            >
+              Filtros
+            </button>
+          )}
           <button
             type="button"
             className="secondary ot-refresh"
@@ -291,69 +369,102 @@ export function WorkOrdersBoardPage() {
               }
             >
               <option value="Todas">Todas</option>
-              {statuses.filter(enabled).map((status) => (
+              {available.filter(enabled).map((status) => (
                 <option key={status} value={status}>
-                  {statusLabels[status]}
+                  {history
+                    ? status === 'DELIVERED'
+                      ? 'Entregadas'
+                      : 'Canceladas'
+                    : statusLabels[status]}
                 </option>
               ))}
             </select>
           </label>
+          {history && (
+            <label className="field ot-status">
+              <span className="visually-hidden">Fecha de cierre</span>
+              <select
+                disabled={busy}
+                value={period}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  change({ period: value, closedFrom: '', closedTo: '' });
+                  if (value === 'custom' || !canFilterMechanic)
+                    setExpanded(value === 'custom');
+                }}
+              >
+                {['7', '30', '90'].map((days) => (
+                  <option key={days} value={days}>
+                    Últimos {days} días
+                  </option>
+                ))}
+                <option value="custom">Período personalizado</option>
+                <option value="all">Todo el historial</option>
+              </select>
+            </label>
+          )}
           <div className="ot-more" hidden={!expanded && !invalid}>
             <WorkOrderFilters
               values={extra}
-              onChange={(values) => change(values)}
-              canFilterMechanic={
-                me?.permissions.includes('workOrders.assign') ?? false
+              history={history}
+              custom={!history || custom}
+              onChange={({ receivedFrom, receivedTo, mechanicId }) =>
+                change({ [from]: receivedFrom, [to]: receivedTo, mechanicId })
               }
+              canFilterMechanic={canFilterMechanic}
               disabled={busy}
             />
-            <label className="field">
-              Entrega estimada
-              <input
-                type="date"
-                disabled={busy}
-                value={read('delivery')}
-                onChange={(e) => change({ delivery: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              Ordenar por
-              <select
-                value={sort}
-                disabled={busy}
-                onChange={(e) =>
-                  change({ sort: e.target.value, direction: '' })
-                }
-              >
-                {Object.entries(sorts).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => orderBy(sort)}
-            >
-              {direction === 'asc' ? '↑ Ascendente' : '↓ Descendente'}
-            </button>
-            <label>
-              <input
-                type="checkbox"
-                checked={!!read('overdue')}
-                disabled={busy}
-                onChange={(e) =>
-                  change({ overdue: e.target.checked ? 'yes' : '' })
-                }
-              />{' '}
-              Solo atrasadas
-            </label>
+            {!history && (
+              <>
+                <label className="field">
+                  Entrega estimada
+                  <input
+                    type="date"
+                    disabled={busy}
+                    value={read('delivery')}
+                    onChange={(e) => change({ delivery: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Ordenar por
+                  <select
+                    value={sort}
+                    disabled={busy}
+                    onChange={(e) =>
+                      change({ sort: e.target.value, direction: '' })
+                    }
+                  >
+                    {Object.entries(sorts).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => orderBy(sort)}
+                >
+                  {direction === 'asc' ? '↑ Ascendente' : '↓ Descendente'}
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!read('overdue')}
+                    disabled={busy}
+                    onChange={(e) =>
+                      change({ overdue: e.target.checked ? 'yes' : '' })
+                    }
+                  />{' '}
+                  Solo atrasadas
+                </label>
+              </>
+            )}
           </div>
         </div>
-        {(filtered || read('sort')) && (
+        {((history && read('period')) || filtered || read('sort')) && (
           <div className="work-order-switch ot-tags">
             {applied.map(([key, label]) => (
               <button
@@ -364,7 +475,13 @@ export function WorkOrdersBoardPage() {
                 {label} ×
               </button>
             ))}
-            <button disabled={busy} onClick={() => change({}, true)}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                setExpanded(false);
+                change({}, true);
+              }}
+            >
               Quitar filtros
             </button>
           </div>
@@ -381,32 +498,35 @@ export function WorkOrdersBoardPage() {
         )}
         {data && (
           <>
-            <div className="ot-meta">
-              <span>
-                {data.total ?? data.items.length} órdenes · Actualizado{' '}
-                {data.updatedAt.toLocaleTimeString('es-AR', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-              {(page > 1 || data.truncated) && (
-                <div className="work-order-switch">
-                  <button
-                    disabled={busy || page <= 1}
-                    onClick={() => change({ page: String(page - 1) })}
-                  >
-                    Anterior
-                  </button>{' '}
-                  Página {page} de {Math.max(1, Math.ceil(data.total / 30))}
-                  <button
-                    disabled={busy || !data.truncated}
-                    onClick={() => change({ page: String(page + 1) })}
-                  >
-                    Siguiente
-                  </button>
-                </div>
-              )}
-            </div>
+            {mode === 'board' && (
+              <div className="ot-meta">
+                <span>
+                  {data.total ?? data.items.length} órdenes · Actualizado{' '}
+                  {data.updatedAt.toLocaleTimeString('es-AR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                {(page > 1 || data.truncated) && (
+                  <div className="work-order-switch">
+                    <button
+                      disabled={busy || page <= 1}
+                      onClick={() => change({ page: String(page - 1) })}
+                    >
+                      Anterior
+                    </button>{' '}
+                    Página {page} de{' '}
+                    {Math.max(1, Math.ceil(data.total / limit))}
+                    <button
+                      disabled={busy || !data.truncated}
+                      onClick={() => change({ page: String(page + 1) })}
+                    >
+                      Siguiente
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             {!data.items.length ? (
               <div className="work-order-panel">
                 <strong>Sin órdenes</strong>
@@ -415,13 +535,14 @@ export function WorkOrdersBoardPage() {
                     ? 'Volvé a la página anterior.'
                     : search
                       ? 'No hay coincidencias para esta búsqueda.'
-                      : filtered
+                      : history || filtered
                         ? 'No hay órdenes con estos filtros.'
                         : 'Todavía no hay órdenes registradas.'}
                 </p>
               </div>
             ) : (
               <BoardOrders
+                history={history}
                 initial={data.items}
                 counts={data.counts}
                 visible={visible.filter(enabled)}
@@ -433,6 +554,20 @@ export function WorkOrdersBoardPage() {
                 sort={sort}
                 direction={direction}
                 orderBy={orderBy}
+              />
+            )}
+            {mode === 'list' && data.total > 0 && (
+              <RecordPagination
+                {...{ page, limit, desktop, busy }}
+                total={data.total}
+                count={data.items.length}
+                singular="orden de trabajo"
+                plural="órdenes de trabajo"
+                onSize={(size) => change({ size })}
+                goToPage={(number) => {
+                  change({ page: number === 1 ? '' : String(number) });
+                  window.scrollTo?.(0, 0);
+                }}
               />
             )}
           </>

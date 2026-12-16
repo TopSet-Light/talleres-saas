@@ -289,6 +289,16 @@ test('TS-55 · Dashboard con PostgreSQL y dos talleres', async (t) => {
         [[delivered.id, '65.35']],
       );
       assert.equal(pending.items[0].balance, refund.balance);
+      const active = await expect(
+        reception.get('/work-orders?view=board&page=1'),
+      );
+      const history = await expect(
+        reception.get('/work-orders?view=history&page=1&period=all'),
+      );
+      for (const order of [delivered, cancelled]) {
+        assert.ok(!active.items.some((o) => o.id === order.id));
+        assert.ok(history.items.some((o) => o.id === order.id && o.closedAt));
+      }
       const otherPending = await expect(dashboard(other, 'pending-balances'));
       assert.deepEqual(
         otherPending.items.map(({ id, balance }) => [id, balance]),

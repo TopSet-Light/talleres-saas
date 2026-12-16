@@ -13,7 +13,11 @@ export function useOrdersBack(): BackDestination | undefined {
   const search = state?.board;
   if (typeof search !== 'string' || (search !== '' && !search.startsWith('?')))
     return;
-  return { to: '/ordenes' + search, label: 'Volver a órdenes' };
+  return {
+    to: '/ordenes' + search,
+    label: 'Volver a órdenes',
+    state: { returnOrder: state?.returnOrder },
+  };
 }
 
 export function WorkOrderHeader({

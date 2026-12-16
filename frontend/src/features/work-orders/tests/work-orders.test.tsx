@@ -100,7 +100,12 @@ const detail: WorkOrderDetail = {
   allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
 };
 const boardRoute =
-  'GET /api/work-orders?status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY%2CDELIVERED%2CCANCELLED&limit=30&page=1';
+  'GET /api/work-orders?view=board&status=RECEIVED%2CIN_DIAGNOSIS%2CAWAITING_APPROVAL%2CIN_REPAIR%2CIN_TESTING%2CREADY_FOR_DELIVERY&limit=30&page=1';
+const listRoute = boardRoute
+  .replace('view=board', 'view=list')
+  .replace('limit=30', 'limit=10');
+const historyRoute =
+  'GET /api/work-orders?view=history&status=DELIVERED%2CCANCELLED&period=30&limit=10&page=1';
 
 const emptyBilling: WorkOrderBilling = {
   workOrderId: available.id,
@@ -618,8 +623,13 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
   const pending = new Promise<Response>((resolve) => {
     complete = resolve;
   });
-  mockApi({
+  const mock = mockApi({
     ...endpoints,
+    [listRoute]: () =>
+      json(200, {
+        items: hasOrder ? [{ ...detail, customer, vehicle }] : [],
+        truncated: false,
+      }),
     [boardRoute]: () =>
       json(200, {
         items: hasOrder ? [{ ...detail, customer, vehicle }] : [],
@@ -650,10 +660,14 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
     await dialog.findByRole('button', { name: /Fiat Cronos · AB 123 CD/ }),
   );
   fillReception();
+  const fuel = dialog.getByLabelText('Combustible');
+  expect(fuel).toHaveValue('');
+  fireEvent.change(fuel, { target: { value: 'THREE_QUARTERS' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar ingreso' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent(
     'Revisá el ingreso.',
   );
+  expect(fuel).toHaveValue('THREE_QUARTERS');
   expect(dialog.getByLabelText('Motivo del ingreso')).toHaveValue(
     available.reportedIssue,
   );
@@ -674,27 +688,43 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
     await within(rows).findByRole('link', { name: 'OT-0042' }),
   ).toBeVisible();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls(mock, 'POST /api/work-orders')[1]).toMatchObject({
+    fuelLevel: 'THREE_QUARTERS',
+  });
   expect(orderLink).toHaveAttribute('href', '/ordenes/order');
+  expect(orderLink.closest('.workspace-notice')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+  expect(screen.queryByText(/quedó en Ingresado/)).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Ver orden' })).toBeNull();
   expect(router.state.location.pathname).toBe('/ordenes');
 });
 
 it.each(['Tablero', 'Lista'])(
   'gestiona el estado en un modal desde %s y conserva la vista',
   async (view) => {
+    let current = detail;
     const fetchMock = mockApi({
       ...endpoints,
+      [listRoute]: () =>
+        json(200, {
+          items: [{ ...current, customer, vehicle }],
+          truncated: false,
+        }),
       [boardRoute]: () =>
         json(200, {
-          items: [{ ...detail, customer, vehicle }],
+          items: [{ ...current, customer, vehicle }],
           truncated: false,
         }),
       'POST /api/work-orders/order/status': () =>
-        json(200, {
-          ...detail,
-          status: 'IN_DIAGNOSIS',
-          statusVersion: 1,
-          allowedTransitions: [],
-        }),
+        json(
+          200,
+          (current = {
+            ...detail,
+            status: 'IN_DIAGNOSIS',
+            statusVersion: 1,
+            allowedTransitions: [],
+          }),
+        ),
     });
     const router = renderAt('/ordenes');
     fireEvent.click(await screen.findByRole('button', { name: view }));
@@ -744,19 +774,22 @@ it.each(['Tablero', 'Lista'])(
     );
     const switchedView =
       view === 'Lista'
-        ? screen.getByRole('region', { name: 'En diagnóstico' })
-        : screen.getByRole('table', { name: listName });
+        ? await screen.findByRole('region', { name: 'En diagnóstico' })
+        : await screen.findByRole('table', { name: listName });
     expect(within(switchedView).getByText('OT-0042')).toBeVisible();
     expect(origin).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/ordenes');
   },
 );
 
-function dragCard(handle: HTMLElement, column: HTMLElement) {
+function dragCard(handle: HTMLElement, column: HTMLElement | string) {
   const hitTest = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
   Object.defineProperty(document, 'elementFromPoint', {
     configurable: true,
-    value: () => column,
+    value: () =>
+      typeof column === 'string'
+        ? document.querySelector('[data-board-status="' + column + '"]')
+        : column,
   });
   function pointer(type: string, x: number) {
     const event = new MouseEvent(type, {
@@ -830,7 +863,7 @@ it('ignora una columna prohibida y conserva la tarjeta si el servidor rechaza el
   renderAt('/ordenes');
   const from = await screen.findByRole('region', { name: 'Ingresado' });
   const handle = within(from).getByRole('button', { name: 'Mover OT-0042' });
-  dragCard(handle, screen.getByRole('region', { name: 'Entregado' }));
+  dragCard(handle, screen.getByRole('region', { name: 'En pruebas' }));
   expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toHaveLength(
     0,
   );
@@ -874,7 +907,10 @@ it.each([
     });
     renderAt('/ordenes');
     const from = await screen.findByRole('region', { name: 'En reparación' });
-    const to = screen.getByRole('region', { name: column });
+    const to =
+      status === 'READY_FOR_DELIVERY'
+        ? screen.getByRole('region', { name: column })
+        : status;
     dragCard(within(from).getByRole('button', { name: 'Mover OT-0042' }), to);
     expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toHaveLength(
       0,
@@ -885,9 +921,14 @@ it.each([
       });
     }
     fireEvent.click(screen.getByRole('button', { name: confirmation }));
-    expect(
-      await within(to).findByRole('link', { name: /OT-0042/ }),
-    ).toBeVisible();
+    if (typeof to === 'string')
+      await waitFor(() =>
+        expect(screen.queryByRole('link', { name: /OT-0042/ })).toBeNull(),
+      );
+    else
+      expect(
+        await within(to).findByRole('link', { name: /OT-0042/ }),
+      ).toBeVisible();
     expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
       {
         status,
@@ -1042,6 +1083,14 @@ it('cancela con confirmación y motivo, y actualiza la ficha, el historial y el 
     'GET /api/work-orders/order': () => json(200, current),
     [boardRoute]: () =>
       json(200, {
+        items:
+          current.status === 'CANCELLED'
+            ? []
+            : [{ ...current, customer, vehicle }],
+        truncated: false,
+      }),
+    [historyRoute]: () =>
+      json(200, {
         items: [{ ...current, customer, vehicle }],
         truncated: false,
       }),
@@ -1114,7 +1163,9 @@ it('cancela con confirmación y motivo, y actualiza la ficha, el historial y el 
     detail.createdAt,
   );
   fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
-  const cancelled = await screen.findByRole('region', { name: 'Cancelado' });
+  await screen.findByText('Sin órdenes');
+  fireEvent.click(screen.getByRole('tab', { name: 'Historial' }));
+  const cancelled = await screen.findByRole('table');
   expect(
     within(cancelled).getByRole('link', { name: /OT-0042/ }),
   ).toBeVisible();
@@ -1398,10 +1449,8 @@ it('abre la orden desde Ingresado y el tablero muestra la finalización y entreg
   );
   fireEvent.click(screen.getByRole('button', { name: 'Registrar entrega' }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }));
-  const delivered = screen.getByRole('region', { name: 'Entregado' });
-  expect(
-    await within(delivered).findByRole('link', { name: /OT-0042/ }),
-  ).toBeVisible();
+  await screen.findByText('OT-0042 pasó a Entregado.');
+  expect(screen.queryByRole('region', { name: 'Entregado' })).toBeNull();
   expect(
     within(ready).queryByRole('link', { name: /OT-0042/ }),
   ).not.toBeInTheDocument();
@@ -1792,9 +1841,9 @@ it('permite consultar la ficha por enlace directo al mecánico y restringe el al
 it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista sin filtros', async () => {
   const mechanic = { id: 'm1', name: 'Mecánico Uno' };
   const filtered =
-    'GET /api/work-orders?status=IN_REPAIR&receivedFrom=2026-12-01&receivedTo=2026-12-09&mechanicId=m1&limit=30&page=1';
+    'GET /api/work-orders?view=board&status=IN_REPAIR&receivedFrom=2026-12-01&receivedTo=2026-12-09&mechanicId=m1&limit=30&page=1';
   const inverted =
-    'GET /api/work-orders?status=IN_REPAIR&mechanicId=m1&limit=30&page=1';
+    'GET /api/work-orders?view=board&status=IN_REPAIR&mechanicId=m1&limit=30&page=1';
   const fetchMock = mockApi({
     ...endpoints,
     'GET /api/auth/me': () => json(200, managedSession),
@@ -2123,10 +2172,10 @@ it('TS-67 · busca en el servidor, vuelve desde la ficha a la lista filtrada y l
     counts: { RECEIVED: 1 },
     truncated: false,
   };
-  const search = boardRoute + '&q=AB+123';
+  const search = listRoute + '&q=AB+123';
   const fetchMock = mockApi({
     ...endpoints,
-    [boardRoute]: () => json(200, page),
+    [listRoute]: () => json(200, page),
     [search]: () => json(200, page),
     'GET /api/work-orders/order': () => json(200, detail),
   });
@@ -2155,16 +2204,19 @@ it('TS-67 · pagina, ordena y ofrece acciones según los permisos en lista', asy
     total: 31,
     truncated: true,
   };
-  const second = boardRoute.replace('page=1', 'page=2');
+  vi.stubGlobal('scrollTo', vi.fn());
+  const second = listRoute.replace('page=1', 'page=2');
   const fetchMock = mockApi({
     ...endpoints,
-    [boardRoute]: () => json(200, first),
+    [listRoute]: () => json(200, first),
     [second]: () => json(200, { ...first, truncated: false }),
-    [boardRoute + '&sort=plate&direction=asc']: () => json(200, first),
+    [listRoute + '&sort=plate&direction=asc']: () => json(200, first),
   });
   renderAt('/ordenes?view=list');
-  fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
-  expect(await screen.findByText(/Página 2 de 2/)).toBeVisible();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Página siguiente' }),
+  );
+  expect(await screen.findByText(/Mostrando 11–11 de 31/)).toBeVisible();
   expect(calls(fetchMock, second)).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Patente' }));
   fireEvent.click(
@@ -2261,7 +2313,7 @@ it('vuelve de configurar órdenes a la lista con sus filtros', async () => {
       }),
     'GET /api/work-orders/settings': () =>
       json(200, { version: 0, disabled: [], points: [], counts: {} }),
-    'GET /api/work-orders?status=IN_REPAIR&limit=30&page=1': () =>
+    'GET /api/work-orders?view=list&status=IN_REPAIR&limit=10&page=1': () =>
       json(200, { items: [], truncated: false }),
   });
   const router = renderAt('/ordenes?view=list&status=IN_REPAIR');
@@ -2287,19 +2339,16 @@ it.each(['board', 'list'])(
         'READY_FOR_DELIVERY',
       ],
     };
-    mockApi({ ...endpoints, [boardRoute]: () => json(200, response) });
+    mockApi({
+      ...endpoints,
+      [view === 'list' ? listRoute : boardRoute]: () => json(200, response),
+    });
     renderAt('/ordenes?view=' + view);
     await screen.findByText('Sin órdenes');
     const filter = within(screen.getByLabelText('Filtrar por estado'));
     const options = () =>
       filter.getAllByRole('option').map((o) => o.textContent);
-    const expected = [
-      'Todas',
-      'Ingresado',
-      'En reparación',
-      'Entregado',
-      'Cancelado',
-    ];
+    const expected = ['Todas', 'Ingresado', 'En reparación'];
     expect(options()).toEqual(expected);
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar órdenes' }));
     expect(options()).toEqual(expected);
@@ -2316,8 +2365,8 @@ it('al volver a un estado desactivado usa Todas y conserva la vista', async () =
   };
   mockApi({
     ...endpoints,
-    [boardRoute]: () => json(200, response),
-    'GET /api/work-orders?status=IN_TESTING&limit=30&page=1': () =>
+    [listRoute]: () => json(200, response),
+    'GET /api/work-orders?view=list&status=IN_TESTING&limit=10&page=1': () =>
       json(200, response),
   });
   const router = renderAt('/ordenes?view=list&status=IN_TESTING');
@@ -2333,7 +2382,7 @@ it.each(['board', 'list'])(
     const card = { ...detail, vehicle, customer };
     mockApi({
       ...endpoints,
-      [boardRoute]: () =>
+      [view === 'list' ? listRoute : boardRoute]: () =>
         json(200, {
           items: [
             card,
@@ -2373,6 +2422,11 @@ it.each(['Tablero', 'Lista'])(
     const patch = 'PATCH /api/work-orders/order';
     const mock = mockApi({
       ...editorApi,
+      [listRoute]: () =>
+        json(200, {
+          items: [{ ...detail, customer, vehicle }],
+          truncated: false,
+        }),
       [boardRoute]: () =>
         json(200, {
           items: [{ ...detail, customer, vehicle }],
@@ -2419,7 +2473,9 @@ it.each(['Tablero', 'Lista'])(
     });
     expect(router.state.location.search).toBe(search);
     await waitFor(() =>
-      expect(calls(mock, boardRoute).length).toBeGreaterThan(1),
+      expect(
+        calls(mock, view === 'Lista' ? listRoute : boardRoute).length,
+      ).toBeGreaterThan(1),
     );
   },
 );
@@ -2545,3 +2601,97 @@ it.each(['MECHANIC', 'CANCELLED', 'DELIVERED'])(
     expect(screen.queryByRole('button', { name: 'Editar orden' })).toBeNull();
   },
 );
+it('TS-73 · Historial busca fuera de los 30 días y conserva la página al volver de la ficha', async () => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const order = {
+    ...detail,
+    vehicle,
+    customer,
+    status: 'DELIVERED',
+    closedAt: '2020-04-02T02:59:59Z',
+    allowedTransitions: [],
+  };
+  const old = historyRoute.replace('period=30', 'period=all') + '&q=Sof%C3%ADa';
+  const page = {
+    items: [order],
+    total: 20000,
+    indicators: { active: 15 },
+    counts: { DELIVERED: 20000 },
+  };
+  mockApi({
+    ...endpoints,
+    [boardRoute]: () => json(200, { ...page, items: [] }),
+    [historyRoute]: () => json(200, { ...page, items: [], total: 0 }),
+    [old]: () => json(200, page),
+    [old.replace('page=1', 'page=2')]: () => json(200, { ...page, page: 2 }),
+    'GET /api/work-orders/order': () => json(200, order),
+  });
+  const router = renderAt('/ordenes');
+  await screen.findByRole('tab', { name: 'Activas (15)' });
+  fireEvent.click(screen.getByRole('tab', { name: 'Historial' }));
+  await screen.findByText('Sin órdenes');
+  expect(screen.queryByRole('button', { name: 'Tablero' })).toBeNull();
+  expect(screen.getByLabelText('Fecha de cierre')).toHaveValue('30');
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: 'Sofía' },
+  });
+  await screen.findByText(/Mostrando 1–1 de 20.000/);
+  expect(screen.getByLabelText('Fecha de cierre')).toHaveValue('all');
+  fireEvent.click(screen.getByRole('button', { name: 'Página 2' }));
+  await screen.findByText(/Mostrando 11–11 de 20.000/);
+  const search = router.state.location.search;
+  fireEvent.click(screen.getByRole('link', { name: 'OT-0042' }));
+  await screen.findByRole('heading', { name: /OT-0042 · Fiat Cronos/ });
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Volver a órdenes' }),
+  );
+  await screen.findByRole('table');
+  expect(router.state.location.search).toBe(search);
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+  await screen.findByText('Sin órdenes');
+  expect(router.state.location.search).toBe('?tab=history');
+});
+it('TS-73 · corrige la página vacía y aplica estado y cierre personalizado antes de paginar', async () => {
+  const empty = { items: [], total: 0, page: 1, counts: {}, truncated: false };
+  const filtered =
+    'GET /api/work-orders?view=history&status=CANCELLED&period=all&closedFrom=2020-04-01&closedTo=2020-04-03&limit=10&page=1';
+  const mock = mockApi({
+    ...endpoints,
+    [historyRoute.replace('page=1', 'page=99')]: () => json(200, empty),
+    [historyRoute]: () => json(200, empty),
+    [filtered]: () =>
+      json(200, {
+        ...empty,
+        total: 1,
+        items: [
+          {
+            ...detail,
+            vehicle,
+            customer,
+            allowedTransitions: [],
+            status: 'CANCELLED',
+            closedAt: '2020-04-02T00:00:00Z',
+          },
+        ],
+      }),
+  });
+  const router = renderAt('/ordenes?tab=history&page=99');
+  await screen.findByText('Sin órdenes');
+  expect(router.state.location.search).toBe('?tab=history');
+  fireEvent.change(screen.getByLabelText('Filtrar por estado'), {
+    target: { value: 'CANCELLED' },
+  });
+  fireEvent.change(screen.getByLabelText('Fecha de cierre'), {
+    target: { value: 'custom' },
+  });
+  fireEvent.change(screen.getByLabelText('Cierre desde'), {
+    target: { value: '2020-04-01' },
+  });
+  fireEvent.change(screen.getByLabelText('Cierre hasta'), {
+    target: { value: '2020-04-03' },
+  });
+  await screen.findByRole('link', { name: 'OT-0042' });
+  expect(calls(mock, filtered)).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /Gestionar estado/ })).toBeNull();
+  expect(router.state.location.search).toContain('period=custom');
+});

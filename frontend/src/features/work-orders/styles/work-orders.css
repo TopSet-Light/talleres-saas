@@ -85,7 +85,8 @@ fieldset.work-order-main {
 .work-order-panel .field label {
   font-size: 13px;
 }
-.work-order-panel .field :is(input, textarea) {
+.work-order-panel .field :is(input, textarea),
+.work-order-panel .field select[name='fuelLevel'] {
   min-width: 0;
   width: 100%;
 }
@@ -97,7 +98,8 @@ fieldset.work-order-main {
   resize: vertical;
   min-height: 44px;
 }
-.work-order-panel :is(button, input, textarea) {
+.work-order-panel :is(button, input, textarea),
+.work-order-panel select[name='fuelLevel'] {
   font-size: 14px;
 }
 .work-order-panel textarea:focus-visible {
@@ -656,8 +658,23 @@ fieldset.work-order-main {
   .intake-preview p {
     color: #475569;
   }
-  .intake-identification,
-  .intake-reception-fields {
+  .work-order-panel:has(> .intake-reception-fields) {
+    container-type: inline-size;
+  }
+  @container (340px <= width < 530px) {
+    .intake-reception-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .intake-reception-fields .field:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @container (min-width: 530px) {
+    .intake-reception-fields {
+      grid-template-columns: minmax(214px, 1.35fr) 1fr 1fr;
+    }
+  }
+  .intake-identification {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .intake-vehicle-fields {

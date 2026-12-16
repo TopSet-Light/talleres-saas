@@ -53,40 +53,13 @@ import {
   validation,
 } from './work-order-edit';
 
+import { orderPage } from './order-page';
 type Tx = Prisma.TransactionClient;
-
-const BOARD_LIMIT = 200;
 
 const person = {
   select: { userId: true, user: { select: { name: true } } },
 } as const;
 const itemSelect = workOrderDetails.items.select;
-
-// Argentina usa UTC−3 todo el año, sin horario de verano.
-const WORKSHOP_UTC_OFFSET = '-03:00';
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * HIS-05 · El filtro usa la fecha de ingreso de la OT. Una fecha de calendario (`YYYY-MM-DD`)
- * abarca el día completo en Argentina: `receivedFrom` desde las 00:00 y `receivedTo` hasta el
- * final de ese día. Una fecha con hora se usa tal cual.
- */
-function receivedDate(
-  value: string | undefined,
-  field: string,
-  bound: 'from' | 'to',
-) {
-  if (value === undefined) return undefined;
-  const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const date = new Date(
-    calendarDay ? `${value}T00:00:00${WORKSHOP_UTC_OFFSET}` : value,
-  );
-  if (!Number.isFinite(date.getTime()))
-    throw validation({ [field]: 'Ingresá una fecha válida.' });
-  return calendarDay && bound === 'to'
-    ? new Date(date.getTime() + DAY_MS - 1)
-    : date;
-}
 
 /**
  * TS-36 · Gestión operativa de la OT: tablero, diagnóstico, mecánico, estados con historial y
@@ -175,166 +148,114 @@ export class WorkOrderManagementService {
 
   /** OT-07. Órdenes que el usuario puede ver, con su estado actual. */
   async list(access: Access, query: ListWorkOrdersQuery) {
-    const config = await this.config(this.prisma, access);
-    const limit = query.limit ?? BOARD_LIMIT;
-    const receivedFrom = receivedDate(
-      query.receivedFrom,
-      'receivedFrom',
-      'from',
-    );
-    const receivedTo = receivedDate(query.receivedTo, 'receivedTo', 'to');
-    if (receivedFrom && receivedTo && receivedFrom > receivedTo) {
-      throw validation({
-        receivedTo: 'La fecha final no puede ser anterior a la inicial.',
-      });
-    }
-    const text = query.q?.trim();
-    const now = new Date();
-    const scope: Prisma.WorkOrderWhereInput = {
-      workshopId: access.workshopId,
-      ...visibleTo(access),
-    };
-    const active: Prisma.WorkOrderWhereInput = {
-      ...scope,
-      status: { in: [...ACTIVE_STATUSES] },
-    };
-    const late: Prisma.WorkOrderWhereInput = {
-      ...active,
-      estimatedDeliveryAt: { lt: now },
-    };
-    const where: Prisma.WorkOrderWhereInput = {
-      workshopId: access.workshopId,
-      status: {
-        in: (query.status?.length ? query.status : ACTIVE_STATUSES).filter(
-          (s) => !config.disabled.includes(s),
-        ),
-      },
-      AND: [
-        visibleTo(access),
-        query.overdue ? late : {},
-        text ? { id: { in: await this.searchBoard(access, text) } } : {},
-        query.mechanicId === undefined
-          ? {}
-          : {
-              mechanicId:
-                query.mechanicId === 'unassigned' ? null : query.mechanicId,
-            },
-      ],
-      receivedAt: { gte: receivedFrom, lte: receivedTo },
-      estimatedDeliveryAt: query.delivery
-        ? {
-            gte: receivedDate(query.delivery, 'delivery', 'from'),
-            lte: receivedDate(query.delivery, 'delivery', 'to'),
-          }
-        : undefined,
-    };
-    const dir = query.direction ?? 'asc';
-    const sorts: Record<string, Prisma.WorkOrderOrderByWithRelationInput> = {
-      number: { sequence: dir },
-      plate: { vehicle: { plate: dir } },
-      customer: { customer: { name: dir } },
-      mechanic: { mechanic: { user: { name: dir } } },
-      status: { status: dir },
-      received: { receivedAt: dir },
-      delivery: { estimatedDeliveryAt: { sort: dir, nulls: 'last' } },
-      recent: { statusChangedAt: query.direction ?? 'desc' },
-    };
-    const rows = await this.prisma.workOrder.findMany({
-      where,
-      orderBy: [sorts[query.sort ?? 'recent'], { sequence: 'desc' }],
-      skip: ((query.page ?? 1) - 1) * limit,
-      take: limit + 1,
-      select: {
-        id: true,
-        number: true,
-        status: true,
-        statusVersion: true,
-        editVersion: true,
-        statusChangedAt: true,
-        receivedAt: true,
-        reportedIssue: true,
-        estimatedDeliveryAt: true,
-        inspections: {
-          orderBy: { version: 'desc' },
-          take: 1,
-          select: { checks: true },
-        },
-        mechanic: person,
-        vehicle: {
-          select: { id: true, plate: true, brand: true, model: true },
-        },
-        customer: { select: { id: true, name: true, phone: true } },
-      },
-    });
-    const metrics = query.page ? await this.metrics(where, active, late) : {};
-    return {
-      ...metrics,
-      disabledStatuses: config.disabled,
-      items: rows.slice(0, limit).map(({ mechanic, inspections, ...row }) => ({
-        inspectionSummary: inspectionSummary(
-          inspections?.[0],
-          config.points.length,
-        ),
-        ...row,
-        mechanic: toPerson(mechanic),
-        allowedTransitions: allowedTransitions(
-          access.role,
-          row.status,
+    return this.prisma.$transaction(
+      async (tx) => {
+        const config = await this.config(tx, access);
+        const now = new Date();
+        const { ids, truncated, ...pagination } = await orderPage(
+          tx,
+          access,
+          query,
           config.disabled,
-        ),
-      })),
-      // Hay más órdenes que el límite: el frontend puede filtrar o pedir un límite mayor.
-      truncated: rows.length > limit,
-    };
-  }
-
-  private async metrics(
-    where: Prisma.WorkOrderWhereInput,
-    active: Prisma.WorkOrderWhereInput,
-    late: Prisma.WorkOrderWhereInput,
-  ) {
-    const orders = this.prisma.workOrder;
-    const group = (filter: Prisma.WorkOrderWhereInput) =>
-      orders.groupBy({ by: ['status'], where: filter, _count: true });
-    const [filtered, all, unassigned, overdue] = await Promise.all([
-      group(where),
-      group(active),
-      orders.count({ where: { AND: [active, { mechanicId: null }] } }),
-      orders.count({ where: late }),
-    ]);
-    return {
-      counts: Object.fromEntries(
-        filtered.map((row) => [row.status, row._count]),
-      ),
-      total: filtered.reduce((n, r) => n + r._count, 0),
-      indicators: {
-        unassigned,
-        overdue,
-        active: all.reduce((n, r) => n + r._count, 0),
-        approval:
-          all.find((r) => r.status === 'AWAITING_APPROVAL')?._count ?? 0,
-        ready: all.find((r) => r.status === 'READY_FOR_DELIVERY')?._count ?? 0,
+          now,
+        );
+        const active: Prisma.WorkOrderWhereInput = {
+          workshopId: access.workshopId,
+          ...visibleTo(access),
+          status: { in: [...ACTIVE_STATUSES] },
+        };
+        const rows = await tx.workOrder.findMany({
+          where: {
+            workshopId: access.workshopId,
+            ...visibleTo(access),
+            id: { in: ids },
+          },
+          select: {
+            id: true,
+            number: true,
+            status: true,
+            statusVersion: true,
+            editVersion: true,
+            statusChangedAt: true,
+            deliveredAt: true,
+            cancelledAt: true,
+            receivedAt: true,
+            reportedIssue: true,
+            estimatedDeliveryAt: true,
+            inspections: {
+              orderBy: { version: 'desc' },
+              take: 1,
+              select: { checks: true },
+            },
+            mechanic: person,
+            vehicle: {
+              select: { id: true, plate: true, brand: true, model: true },
+            },
+            customer: { select: { id: true, name: true, phone: true } },
+          },
+        });
+        const positions = new Map(ids.map((id, i) => [id, i]));
+        rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+        return {
+          ...(query.page
+            ? {
+                ...pagination,
+                indicators: await this.indicators(tx, active, now),
+              }
+            : {}),
+          disabledStatuses: config.disabled,
+          items: rows.map(
+            ({ mechanic, inspections, deliveredAt, cancelledAt, ...row }) => ({
+              ...(isClosed(row.status)
+                ? {
+                    closedAt:
+                      row.status === 'DELIVERED' ? deliveredAt : cancelledAt,
+                  }
+                : {}),
+              inspectionSummary: inspectionSummary(
+                inspections?.[0],
+                config.points.length,
+              ),
+              ...row,
+              mechanic: toPerson(mechanic),
+              allowedTransitions: allowedTransitions(
+                access.role,
+                row.status,
+                config.disabled,
+              ),
+            }),
+          ),
+          truncated,
+        };
       },
-    };
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
-  // Comparación literal, también para patentes con espacios y nombres con tildes.
-  private async searchBoard(access: Access, text: string) {
-    const term = text
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .replace(/[\s-]/g, '');
-    if (!term) return [];
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT o.id FROM orden_trabajo o
-      JOIN vehiculo v ON v.id=o.vehiculo_id AND v.taller_id=o.taller_id
-      JOIN cliente c ON c.id=o.cliente_id AND c.taller_id=o.taller_id
-      LEFT JOIN usuario u ON u.id=o.mecanico_id
-      WHERE o.taller_id=${access.workshopId}::uuid
-      AND ${access.role === 'MECHANIC' ? Prisma.sql`(o.mecanico_id IS NULL OR o.mecanico_id=${access.userId}::uuid)` : Prisma.sql`TRUE`}
-      AND strpos(translate(lower(concat_ws('|',o.numero, v.patente, concat_ws(' ',v.brand,v.model), c.name,c.phone,u.name)), 'áéíóúüñ -','aeiouun'),${term})>0`;
-    return rows.map((row) => row.id);
+  private async indicators(
+    tx: Tx,
+    active: Prisma.WorkOrderWhereInput,
+    now: Date,
+  ) {
+    const orders = tx.workOrder;
+    const all = await orders.groupBy({
+      by: ['status'],
+      where: active,
+      _count: true,
+    });
+    const unassigned = await orders.count({
+      where: { AND: [active, { mechanicId: null }] },
+    });
+    const overdue = await orders.count({
+      where: { ...active, estimatedDeliveryAt: { lt: now } },
+    });
+    return {
+      unassigned,
+      overdue,
+      active: all.reduce((n, r) => n + r._count, 0),
+      approval: all.find((r) => r.status === 'AWAITING_APPROVAL')?._count ?? 0,
+      ready: all.find((r) => r.status === 'READY_FOR_DELIVERY')?._count ?? 0,
+    };
   }
 
   /**

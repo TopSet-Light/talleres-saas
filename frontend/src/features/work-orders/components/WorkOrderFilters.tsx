@@ -33,11 +33,15 @@ export function filterParams(values: WorkOrderFilterValues) {
 }
 
 export function WorkOrderFilters({
+  history = false,
+  custom = true,
   values,
   onChange,
   canFilterMechanic,
   disabled,
 }: Readonly<{
+  history?: boolean;
+  custom?: boolean;
   values: WorkOrderFilterValues;
   onChange: (values: WorkOrderFilterValues) => void;
   canFilterMechanic: boolean;
@@ -52,26 +56,30 @@ export function WorkOrderFilters({
   return (
     <fieldset className="work-order-filters" disabled={disabled}>
       <legend className="visually-hidden">Filtros de órdenes</legend>
-      <label className="field">
-        <span>Ingreso desde</span>
-        <input
-          type="date"
-          value={values.receivedFrom}
-          max={values.receivedTo || undefined}
-          onChange={set('receivedFrom')}
-        />
-      </label>
-      <label className="field">
-        <span>Ingreso hasta</span>
-        <input
-          type="date"
-          value={values.receivedTo}
-          min={values.receivedFrom || undefined}
-          aria-invalid={inverted || undefined}
-          aria-describedby={inverted ? 'work-order-range-error' : undefined}
-          onChange={set('receivedTo')}
-        />
-      </label>
+      {custom && (
+        <>
+          <label className="field">
+            <span>{history ? 'Cierre' : 'Ingreso'} desde</span>
+            <input
+              type="date"
+              value={values.receivedFrom}
+              max={values.receivedTo || undefined}
+              onChange={set('receivedFrom')}
+            />
+          </label>
+          <label className="field">
+            <span>{history ? 'Cierre' : 'Ingreso'} hasta</span>
+            <input
+              type="date"
+              value={values.receivedTo}
+              min={values.receivedFrom || undefined}
+              aria-invalid={inverted || undefined}
+              aria-describedby={inverted ? 'work-order-range-error' : undefined}
+              onChange={set('receivedTo')}
+            />
+          </label>
+        </>
+      )}{' '}
       {canFilterMechanic && (
         <MechanicFilter
           value={values.mechanicId}

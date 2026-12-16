@@ -32,6 +32,9 @@ export const sorts = {
   received: 'Ingreso',
   delivery: 'Entrega',
 };
+// El botón Atrás del navegador recupera la entrada original, sin el state del enlace de la ficha.
+let lastRow: { key: string; id: string } | undefined;
+
 export function BoardOrders({
   initial,
   counts,
@@ -41,6 +44,7 @@ export function BoardOrders({
   orderBy,
   visible,
   mode,
+  history,
 
   retry,
   busy,
@@ -54,6 +58,7 @@ export function BoardOrders({
   orderBy: (key: string) => void;
   visible: WorkOrderStatus[];
   mode: 'board' | 'list';
+  history: boolean;
 
   retry: () => void;
   busy: boolean;
@@ -64,6 +69,17 @@ export function BoardOrders({
   const location = useLocation();
   const navigate = useNavigate();
   const linkState = { board: location.search };
+  const table = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const id =
+      location.state?.returnOrder ??
+      (lastRow?.key === location.key ? lastRow.id : undefined);
+    if (id)
+      table.current?.querySelectorAll('tbody tr').forEach((row) => {
+        if (row.getAttribute('data-order-id') === id)
+          row.scrollIntoView?.({ block: 'center' });
+      });
+  }, [location.state, location.key]);
   const [quick, setQuick] = useState<{
     order: WorkOrderCard;
     action: 'edit' | 'menu' | 'mechanic' | 'pdf';
@@ -179,8 +195,8 @@ export function BoardOrders({
               key={order.id}
               data-dragging={drag?.order.id === order.id || undefined}
             >
-              {order.allowedTransitions.some((target) =>
-                visible.includes(target),
+              {order.allowedTransitions.some(
+                (target) => isClosed(target) || visible.includes(target),
               ) && (
                 <button
                   type="button"
@@ -201,7 +217,10 @@ export function BoardOrders({
                   <span aria-hidden="true">⠿</span>
                 </button>
               )}
-              <Link to={orderPath(order.id)} state={linkState}>
+              <Link
+                to={orderPath(order.id)}
+                state={{ ...linkState, returnOrder: order.id }}
+              >
                 <strong>{order.number}</strong>
                 <h3>{vehiclePlate(order.vehicle.plate)}</h3>
                 <b>{vehicleName(order.vehicle)}</b>
@@ -227,7 +246,7 @@ export function BoardOrders({
   }
 
   const active = visible.filter((status) => !isClosed(status));
-  const closed = visible.filter(isClosed);
+
   const listed = orders.filter(({ status }) => visible.includes(status));
   return (
     <>
@@ -251,7 +270,10 @@ export function BoardOrders({
         >
           {quick.action === 'menu' ? (
             <div className="work-order-main">
-              <Link to={orderPath(quick.order.id)} state={linkState}>
+              <Link
+                to={orderPath(quick.order.id)}
+                state={{ ...linkState, returnOrder: quick.order.id }}
+              >
                 Ver orden
               </Link>
               {!isClosed(quick.order.status) &&
@@ -377,6 +399,19 @@ export function BoardOrders({
       )}
       {mode === 'board' ? (
         <div className="work-order-main">
+          {drag && (
+            <div className="ot-drop-final">
+              {drag.order.allowedTransitions.filter(isClosed).map((status) => (
+                <div
+                  key={status}
+                  data-board-status={status}
+                  data-over={drag.over === status}
+                >
+                  {statusLabels[status]}
+                </div>
+              ))}
+            </div>
+          )}
           {active.length > 0 && (
             <div
               className="work-order-columns work-order-columns-board"
@@ -386,107 +421,141 @@ export function BoardOrders({
               {columns(active)}
             </div>
           )}
-          {closed.length > 0 && (
-            <details open className="ot-history">
-              <summary>
-                {closed.length === 2
-                  ? 'Historial · Entregadas y canceladas'
-                  : 'Historial de órdenes'}
-              </summary>
-              <div
-                className="work-order-columns work-order-columns-board work-order-columns-closed"
-                aria-label="Historial de órdenes cerradas"
-                role="group"
-              >
-                {columns(closed)}
-              </div>
-            </details>
-          )}
         </div>
       ) : (
-        <div className="work-order-table">
+        <div className="work-order-table" data-history={history} ref={table}>
           <table role="table" aria-label="Lista de órdenes de trabajo">
             <thead>
               <tr>
-                {Object.entries(sorts)
-                  .slice(1)
-                  .map(([key, label]) => (
-                    <th
-                      scope="col"
-                      key={key}
-                      aria-sort={
-                        key !== sort
-                          ? 'none'
-                          : direction === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                      }
-                    >
-                      <button
-                        className="link-button"
-                        disabled={busy}
-                        onClick={() => orderBy(key)}
-                      >
+                {history ? (
+                  <>
+                    {[
+                      'OT',
+                      'Cliente',
+                      'Vehículo y patente',
+                      'Mecánico',
+                      'Ingreso',
+                      'Cierre',
+                      'Estado',
+                    ].map((label) => (
+                      <th key={label} scope="col">
                         {label}
-                        {key === sort
-                          ? direction === 'asc'
-                            ? ' ↑'
-                            : ' ↓'
-                          : ''}
-                      </button>
-                    </th>
-                  ))}
+                      </th>
+                    ))}
+                  </>
+                ) : (
+                  Object.entries(sorts)
+                    .slice(1)
+                    .map(([key, label]) => (
+                      <th
+                        scope="col"
+                        key={key}
+                        aria-sort={
+                          key !== sort
+                            ? 'none'
+                            : direction === 'asc'
+                              ? 'ascending'
+                              : 'descending'
+                        }
+                      >
+                        <button
+                          className="link-button"
+                          disabled={busy}
+                          onClick={() => orderBy(key)}
+                        >
+                          {label}
+                          {key === sort
+                            ? direction === 'asc'
+                              ? ' ↑'
+                              : ' ↓'
+                            : ''}
+                        </button>
+                      </th>
+                    ))
+                )}
                 <th scope="col">Acciones</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
-              {listed.map((order) => (
-                <tr
-                  key={order.id}
-                  role="row"
-                  onClick={(event) => {
-                    if (
-                      !busy &&
-                      !(event.target as Element).closest('a,button') &&
-                      !window.getSelection()?.toString()
-                    )
-                      void navigate(orderPath(order.id), { state: linkState });
-                  }}
-                >
-                  <th scope="row" role="rowheader">
-                    <Link to={orderPath(order.id)} state={linkState}>
-                      {order.number}
-                    </Link>
-                    <Summary order={order} />
-                  </th>
-                  <td role="cell">
-                    <b>{vehiclePlate(order.vehicle.plate)}</b> ·{' '}
-                    {vehicleName(order.vehicle)}
-                  </td>
+              {listed.map((order) => {
+                const customer = (
                   <td role="cell">
                     <OrderPerson
                       role="Cliente"
                       name={order.customer.name || order.customer.phone}
                     />
                   </td>
-                  <td role="cell">
-                    <OrderPerson role="Mecánico" name={order.mechanic?.name} />
-                  </td>
+                );
+                const status = (
                   <td role="cell">
                     <WorkOrderStatusBadge status={order.status} />
                   </td>
-                  <td role="cell">
-                    <span className="work-order-mobile" aria-hidden="true">
-                      Ingreso:{' '}
-                    </span>
-                    {formatDateTime(order.receivedAt)}
-                  </td>
-                  <td role="cell">
-                    <Timing order={order} deliveryOnly />
-                  </td>
-                  <td role="cell">{actions(order)}</td>
-                </tr>
-              ))}
+                );
+                return (
+                  <tr
+                    key={order.id}
+                    data-order-id={order.id}
+                    onClickCapture={(event) => {
+                      if ((event.target as Element).closest('button')) return;
+                      lastRow = { key: location.key, id: order.id };
+                    }}
+                    role="row"
+                    onClick={(event) => {
+                      if (
+                        !busy &&
+                        !(event.target as Element).closest('a,button') &&
+                        !window.getSelection()?.toString()
+                      )
+                        void navigate(orderPath(order.id), {
+                          state: { ...linkState, returnOrder: order.id },
+                        });
+                    }}
+                  >
+                    <th scope="row" role="rowheader">
+                      <Link
+                        to={orderPath(order.id)}
+                        state={{ ...linkState, returnOrder: order.id }}
+                      >
+                        {order.number}
+                      </Link>
+                      {!history && <Summary order={order} />}
+                    </th>
+                    {history && customer}
+                    <td role="cell">
+                      <b>{vehiclePlate(order.vehicle.plate)}</b> ·{' '}
+                      {vehicleName(order.vehicle)}
+                    </td>
+                    {!history && customer}
+                    <td role="cell">
+                      <OrderPerson
+                        role="Mecánico"
+                        name={order.mechanic?.name}
+                      />
+                    </td>
+                    {!history && status}
+                    <td role="cell">
+                      <span className="work-order-mobile" aria-hidden="true">
+                        Ingreso:{' '}
+                      </span>
+                      {formatDateTime(order.receivedAt)}
+                    </td>
+                    <td role="cell">
+                      {history ? (
+                        <>
+                          <span className="work-order-mobile">Cierre: </span>
+                          {order.closedAt
+                            ? formatDateTime(order.closedAt)
+                            : '—'}
+                        </>
+                      ) : (
+                        <Timing order={order} deliveryOnly />
+                      )}
+                    </td>
+                    {history && status}
+                    <td role="cell">{actions(order)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

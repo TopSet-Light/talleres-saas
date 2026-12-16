@@ -1,0 +1,30 @@
+.record-pagination,
+.record-pagination label,
+.record-pagination nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.record-pagination {
+  gap: 14px;
+  color: #475569;
+  font-size: 13px;
+}
+.record-pagination label select {
+  width: auto;
+  min-height: 44px;
+}
+.record-pagination nav button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+}
+@media (min-width: 900px) {
+  .record-pagination > span {
+    margin-right: auto;
+  }
+}
