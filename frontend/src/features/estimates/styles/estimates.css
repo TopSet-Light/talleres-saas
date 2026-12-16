@@ -241,8 +241,7 @@ fieldset.estimate-fields {
   width: 100%;
   justify-content: center;
 }
-.estimate-page
-  .button-link:hover:not(.primary, .back-button, .estimate-whatsapp-link),
+.estimate-page .button-link:hover:not(.primary, .back-button, .whatsapp-link),
 .estimate-page
   button.secondary:hover:not(.estimate-reject, .record-actions button) {
   border-color: var(--taller-primary);
@@ -844,19 +843,6 @@ fieldset.estimate-fields {
   color: #92400e;
   font-size: 13px;
 }
-.estimate-page .estimate-whatsapp-link {
-  justify-content: center;
-  gap: 8px;
-  color: #166534;
-  background: #f0fdf4;
-  border-color: #86d6a4;
-  padding-inline: 10px;
-}
-.estimate-page .estimate-whatsapp-link:hover {
-  background: #dcfce7;
-  border-color: #15803d;
-}
-
 @media (max-width: 899px) {
   .estimate-pdf-sheet {
     min-width: 0;

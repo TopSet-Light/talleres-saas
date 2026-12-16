@@ -1,3 +1,7 @@
+import type {
+  EstimateItemInput,
+  EstimateDiscount,
+} from '../../estimates/api/estimates';
 import { request, requestPdf } from '../../../shared/api/http';
 import type { Customer, DuplicateMatch } from '../../customers/api/customers';
 import type { Vehicle } from '../../vehicles/api/vehicles';
@@ -50,6 +54,8 @@ export type WorkOrderItem = WorkOrderItemInput & {
 export type WorkOrderPaymentMethod = 'CASH' | 'TRANSFER';
 
 export type WorkOrderPaymentInput = {
+  workDescription?: string;
+  mode?: 'full' | 'partial' | 'advance';
   operationId: string;
   method: WorkOrderPaymentMethod;
   amount: string;
@@ -63,6 +69,8 @@ export type WorkOrderPaymentAdjustmentInput = {
 };
 
 export type WorkOrderPayment = WorkOrderPaymentInput & {
+  receiptNumber?: string;
+  hasChecklist?: boolean;
   id: string;
   type: 'ADVANCE' | 'PAYMENT';
   createdAt: string;
@@ -76,11 +84,25 @@ export type WorkOrderPaymentAdjustment = WorkOrderPaymentAdjustmentInput & {
   createdById: string;
 };
 
+export type SettlementInput = { discount?: EstimateDiscount } & (
+  | { items: SettlementPrice[]; concepts?: EstimateItemInput[] }
+  | { description: string; total: string; concepts?: EstimateItemInput[] }
+);
 export type SettlementPrice = { workOrderItemId: string; unitPrice: string };
 
 export type WorkOrderBilling = {
+  contact?: {
+    number: string;
+    customer: { name: string | null; phone: string };
+    vehicle: {
+      brand: string | null;
+      model: string | null;
+      plate: string | null;
+    };
+  };
   workOrderId: string;
   currency: 'ARS';
+  total?: string | null;
   canSettle: boolean;
   canRegisterPayment: boolean;
   totalPaid: string;
@@ -91,6 +113,19 @@ export type WorkOrderBilling = {
     number: string;
     total: string;
     createdAt: string;
+    concepts?: EstimateItemInput[];
+    discount?: (EstimateDiscount & { amount: string }) | null;
+    manualDescription?: string | null;
+    supplements?: {
+      concepts?: EstimateItemInput[];
+      discount?: (EstimateDiscount & { amount: string }) | null;
+      id: string;
+      number: string;
+      description: string;
+      amount: string;
+      createdAt: string;
+      createdById: string;
+    }[];
     items: (WorkOrderItemInput & SettlementPrice & { amount: string })[];
   } | null;
   payments: WorkOrderPayment[];
@@ -237,23 +272,45 @@ export function getWorkOrderBilling(id: string) {
   return request<WorkOrderBilling>(`${resource(id)}/billing`);
 }
 
-export function createWorkOrderSettlement(
+export function createWorkOrderSettlement(id: string, input: SettlementInput) {
+  const manual = 'description' in input;
+  return request<WorkOrderBilling>(
+    `${resource(id)}/settlement${manual ? '/manual' : ''}`,
+    {
+      method: 'POST',
+      body: input,
+    },
+  );
+}
+
+export function createSupplement(
   id: string,
-  items: SettlementPrice[],
+  body: {
+    description: string;
+    total: string;
+    operationId: string;
+    expectedCount: number;
+  },
 ) {
-  return request<WorkOrderBilling>(`${resource(id)}/settlement`, {
+  return request<WorkOrderBilling>(`${resource(id)}/settlement/supplements`, {
     method: 'POST',
-    body: { items },
+    body,
   });
 }
 
 export function registerWorkOrderPayment(
   id: string,
   body: WorkOrderPaymentInput,
+  initial?: SettlementInput,
 ) {
   return request<WorkOrderBilling>(`${resource(id)}/payments`, {
     method: 'POST',
-    body,
+    body: {
+      ...body,
+      ...(initial && 'items' in initial
+        ? { settlement: initial }
+        : { manualSettlement: initial }),
+    },
   });
 }
 
@@ -322,10 +379,14 @@ export function addWorkOrderPhoto(id: string, photo: File) {
 export const workOrderPhotoUrl = (id: string, photoId: string) =>
   `/api${resource(id)}/photos/${encodeURIComponent(photoId)}`;
 
-export const getWorkOrderPaymentReceipt = (id: string, paymentId: string) =>
-  requestPdf(
-    `${resource(id)}/payments/${encodeURIComponent(paymentId)}/receipt`,
-  );
+export const receiptPath = (id: string, paymentId: string, checklist = false) =>
+  `${resource(id)}/payments/${encodeURIComponent(paymentId)}/receipt${checklist ? '?checklist=true' : ''}`;
+
+export const getWorkOrderPaymentReceipt = (
+  id: string,
+  paymentId: string,
+  checklist = false,
+) => requestPdf(receiptPath(id, paymentId, checklist));
 
 export function adjustWorkOrderPayment(
   id: string,

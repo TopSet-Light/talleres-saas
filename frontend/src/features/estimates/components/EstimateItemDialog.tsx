@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ReactNode, type FormEvent } from 'react';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import type { EstimateItemInput, EstimateItemType } from '../api/estimates';
@@ -16,14 +16,21 @@ const emptyItem: EstimateItemInput = {
 
 export function EstimateItemDialog({
   initial,
+  children,
+  canAddAnother = false,
+  showCancel = true,
   onSave,
   onClose,
 }: Readonly<{
+  children?: ReactNode;
+  canAddAnother?: boolean;
+  showCancel?: boolean;
   initial?: EstimateItemInput;
-  onSave: (input: EstimateItemInput) => void;
+  onSave: (input: EstimateItemInput, data: FormData, keepOpen: boolean) => void;
   onClose: () => void;
 }>) {
   const [item, setItem] = useState(initial ?? emptyItem);
+  const [added, setAdded] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   function change<K extends keyof EstimateItemInput>(
     field: K,
@@ -33,7 +40,7 @@ export function EstimateItemDialog({
     setErrors((current) => ({ ...current, [field]: '' }));
   }
 
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = cleanItem(item);
     const validation = itemErrors(input);
@@ -41,7 +48,20 @@ export function EstimateItemDialog({
       setErrors(validation);
       return;
     }
-    onSave(input);
+    const form = event.currentTarget;
+    const keepOpen =
+      canAddAnother &&
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute('name') ===
+        'another';
+    onSave(input, new FormData(form), keepOpen);
+    if (keepOpen) {
+      setItem(emptyItem);
+      setErrors({});
+      setAdded((count) => count + 1);
+      form
+        .querySelector<HTMLInputElement>('input[name="description"]')
+        ?.focus();
+    }
   }
 
   return (
@@ -54,6 +74,14 @@ export function EstimateItemDialog({
     >
       {(requestDismiss) => (
         <form className="estimate-fields" onSubmit={submit} noValidate>
+          {added > 0 && (
+            <span role="status" className="field-hint">
+              {added === 1
+                ? 'Concepto agregado.'
+                : added + ' conceptos agregados.'}{' '}
+              Podés cargar otro.
+            </span>
+          )}
           <label className="field">
             <span>Tipo de concepto</span>
             <select
@@ -101,15 +129,23 @@ export function EstimateItemDialog({
               onChange={(price) => change('unitPrice', price)}
             />
           </div>
+          {children}
           <div className="estimate-actions">
             <button type="submit">Guardar concepto</button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={requestDismiss}
-            >
-              Cancelar
-            </button>
+            {canAddAnother && (
+              <button type="submit" name="another" className="secondary">
+                Guardar y agregar otro
+              </button>
+            )}
+            {showCancel && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={requestDismiss}
+              >
+                Cancelar
+              </button>
+            )}
           </div>
         </form>
       )}

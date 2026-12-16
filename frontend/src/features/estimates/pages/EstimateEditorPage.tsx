@@ -1,9 +1,10 @@
+import { ConceptList } from '../components/ConceptList';
 import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../shared/api/http';
 import { useSuccessNotice } from '../../../shared/ui/Alert';
-import { Field } from '../../../shared/ui/Field';
+import { DiscountFields } from '../components/DiscountFields';
 import {
   addEstimateItem,
   createEstimate,
@@ -29,12 +30,9 @@ import {
   estimateTotals,
   initialHeader,
   initialItems,
-  itemAmount,
-  MAX_ESTIMATE_ITEMS,
-  type DraftHeader,
   type DraftItem,
 } from '../lib/editor';
-import { estimateItemTypes, localDate, pesos } from '../lib/format';
+import { localDate } from '../lib/format';
 
 export function EstimateEditorPage({
   initial,
@@ -288,85 +286,19 @@ export function EstimateEditorPage({
                 <span className="estimate-desktop">Detalle</span>
                 <span className="estimate-mobile">Conceptos</span>
               </h2>
-              {rows.length === 0 && (
-                <p className="estimate-muted">Todavía no hay conceptos.</p>
-              )}
-              {rows.length > 0 && (
-                <ul className="estimate-item-list">
-                  {rows.map((row) => (
-                    <li key={row.key} className="estimate-editor-item">
-                      <button
-                        className="estimate-text-button"
-                        type="button"
-                        aria-label={'Editar ' + row.input.description}
-                        onClick={() => setItemDialog(row)}
-                      >
-                        {row.input.description}{' '}
-                        <span className="estimate-muted">
-                          · {estimateItemTypes[row.input.type]}
-                        </span>
-                      </button>
-                      <strong>{pesos(itemAmount(row.input))}</strong>
-                      <button
-                        className="estimate-remove"
-                        type="button"
-                        aria-label={'Quitar ' + row.input.description}
-                        onClick={() => remove(row)}
-                      >
-                        <span aria-hidden="true">×</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button
-                type="button"
-                className="secondary"
-                disabled={rows.length >= MAX_ESTIMATE_ITEMS}
-                onClick={() => setItemDialog('new')}
-              >
-                + Agregar concepto
-              </button>
-              <div className="estimate-fields-pair estimate-discount">
-                <label className="field">
-                  <span>Tipo de descuento</span>
-                  <select
-                    value={form.discountType}
-                    onChange={(event) =>
-                      setForm({
-                        ...form,
-                        discountType: event.target
-                          .value as DraftHeader['discountType'],
-                      })
-                    }
-                  >
-                    <option value="">Sin descuento</option>
-                    <option value="PERCENT">Porcentaje</option>
-                    <option value="AMOUNT">Importe fijo</option>
-                  </select>
-                </label>
-                {form.discountType && (
-                  <Field
-                    name="discountValue"
-                    label={
-                      form.discountType === 'PERCENT'
-                        ? 'Descuento (%)'
-                        : 'Descuento (ARS)'
-                    }
-                    inputMode="decimal"
-                    value={form.discountValue}
-                    error={
-                      error?.fields['discount.value'] ??
-                      (form.discountValue
-                        ? totals.error || undefined
-                        : undefined)
-                    }
-                    onChange={(event) =>
-                      setForm({ ...form, discountValue: event.target.value })
-                    }
-                  />
-                )}
-              </div>
+              <ConceptList
+                rows={rows}
+                onEdit={setItemDialog}
+                onRemove={remove}
+              />
+              <DiscountFields
+                form={form}
+                setForm={(next) => setForm({ ...form, ...next })}
+                error={
+                  error?.fields['discount.value'] ??
+                  (form.discountValue ? totals.error || undefined : undefined)
+                }
+              />
             </section>
           </div>
           <section className="estimate-panel estimate-editor-summary">

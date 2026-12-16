@@ -820,3 +820,16 @@ main.more-page {
   padding: 4px;
   border: 0;
 }
+
+.button-link.whatsapp-link {
+  justify-content: center;
+  gap: 8px;
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #86d6a4;
+  padding-inline: 10px;
+}
+.button-link.whatsapp-link:hover {
+  background: #dcfce7;
+  border-color: #15803d;
+}

@@ -1,4 +1,10 @@
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { EstimatePdfViewer } from '../../estimates/components/EstimatePdfViewer';
+import '../../estimates/styles/estimates.css';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import WhatsApp from '@mui/icons-material/WhatsApp';
+import { whatsappLink, whatsappNumber } from '../../estimates/lib/whatsapp';
+import '../../billing/styles/billing.css';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { useMe } from '../../auth/providers/session';
@@ -7,7 +13,10 @@ import { estimateStatuses, pesos } from '../../estimates/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import {
   getWorkOrderBilling,
+  type WorkOrderBilling,
+  type WorkOrderPayment,
   getWorkOrderPaymentReceipt,
+  receiptPath,
 } from '../api/work-orders';
 
 type Document = {
@@ -16,23 +25,19 @@ type Document = {
   description: string;
   filename: string;
   paymentId?: string;
+  billing?: WorkOrderBilling;
 };
 
 function DocumentRow({
-  orderId,
   document: doc,
   only,
-}: Readonly<{ orderId: string; document: Document; only: boolean }>) {
+}: Readonly<{ document: Document; only: boolean }>) {
   const [show, setShow] = useState(false);
   const { paymentId } = doc;
-  const load = useCallback(
-    (id: string) =>
-      paymentId
-        ? getWorkOrderPaymentReceipt(orderId, paymentId)
-        : getEstimatePdf(id),
-    [orderId, paymentId],
+  const { result, retry } = useQuery(
+    getEstimatePdf,
+    !paymentId && (only || show) ? doc.id : null,
   );
-  const { result, retry } = useQuery(load, only || show ? doc.id : null);
   return (
     <section className="work-order-panel" aria-label={doc.title}>
       <h2>{doc.title}</h2>
@@ -45,6 +50,13 @@ function DocumentRow({
         >
           Ver PDF
         </button>
+      ) : paymentId && doc.billing ? (
+        <PaymentReceipt
+          initiallyOpen
+          embedded
+          billing={doc.billing}
+          paymentId={paymentId}
+        />
       ) : result.status === 'loading' ? (
         <output>Preparando PDF…</output>
       ) : result.status === 'error' ? (
@@ -91,6 +103,7 @@ export function WorkOrderPdf({ id }: Readonly<{ id: string }>) {
       docs.push({
         id: payment.id,
         paymentId: payment.id,
+        billing: charges.result.data,
         title:
           (payment.type === 'ADVANCE' ? 'Anticipo' : 'Cobro') +
           ' · ' +
@@ -133,12 +146,7 @@ export function WorkOrderPdf({ id }: Readonly<{ id: string }>) {
       )}
       {!loading &&
         docs.map((doc) => (
-          <DocumentRow
-            key={doc.id}
-            orderId={id}
-            document={doc}
-            only={docs.length === 1}
-          />
+          <DocumentRow key={doc.id} document={doc} only={docs.length === 1} />
         ))}
       {estimates &&
         quotes.result.status === 'success' &&
@@ -162,7 +170,8 @@ export function WorkOrderPdf({ id }: Readonly<{ id: string }>) {
 export function PdfActions({
   pdf,
   filename,
-}: Readonly<{ pdf: Blob; filename: string }>) {
+  preview = false,
+}: Readonly<{ pdf: Blob; filename: string; preview?: boolean }>) {
   const [objectUrl, setObjectUrl] = useState<{ pdf: Blob; href: string }>();
 
   useLayoutEffect(() => {
@@ -175,6 +184,16 @@ export function PdfActions({
 
   return (
     <div className="work-order-actions">
+      {preview && (
+        <div className="receipt-preview" title="Vista previa del comprobante">
+          <EstimatePdfViewer
+            pdf={pdf}
+            href={objectUrl.href}
+            number={filename}
+            label="Vista previa del comprobante"
+          />
+        </div>
+      )}
       <a
         href={objectUrl.href}
         className="button-link primary"
@@ -187,5 +206,285 @@ export function PdfActions({
         Descargar PDF
       </a>
     </div>
+  );
+}
+
+export function receiptMessage(
+  billing: WorkOrderBilling,
+  payment: WorkOrderPayment,
+  workshop: string,
+) {
+  const contact = billing.contact;
+  const vehicle = contact?.vehicle;
+  const car = [
+    vehicle?.brand,
+    vehicle?.model,
+    vehicle?.plate && 'patente ' + vehicle.plate,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const advance = payment.type === 'ADVANCE';
+  return [
+    contact?.customer.name
+      ? 'Hola, ' + contact.customer.name + '. 👋'
+      : 'Hola. 👋',
+    'Te compartimos el comprobante de ' +
+      (advance ? 'anticipo' : 'pago') +
+      (car ? ' de tu vehículo ' + car : '') +
+      '.',
+    '',
+    [
+      contact?.number,
+      payment.receiptNumber,
+      formatArgentinaDateTime(payment.createdAt),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    (advance ? 'Anticipo recibido: ' : 'Importe abonado: ') +
+      pesos(payment.amount),
+    payment.netAmount && payment.netAmount !== payment.amount
+      ? 'Importe neto tras ajustes: ' + pesos(payment.netAmount)
+      : '',
+    billing.balance === null
+      ? 'El anticipo se descontará al definir el total del trabajo.'
+      : billing.credit !== '0.00'
+        ? 'Saldo a favor actual: ' + pesos(billing.credit)
+        : billing.balance === '0.00'
+          ? 'El trabajo quedó completamente abonado.'
+          : 'Saldo pendiente actual: ' + pesos(billing.balance),
+    '',
+    '¡Gracias por confiar en nosotros!',
+    workshop,
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function PaymentReceipt({
+  billing,
+  paymentId,
+  initiallyOpen = false,
+  embedded = false,
+}: Readonly<{
+  billing: WorkOrderBilling;
+  paymentId: string;
+  initiallyOpen?: boolean;
+  embedded?: boolean;
+}>) {
+  const me = useMe();
+  const key = 'receipt.checklist.' + me?.workshop.id + '.' + me?.user.id;
+  const [include, setInclude] = useState(() => preference(key));
+  const desktop = useMediaQuery('(min-width: 900px)');
+  const [open, setOpen] = useState(initiallyOpen && (!desktop || embedded));
+  const [sharing, setSharing] = useState(false);
+  const payment = billing.payments.find((p) => p.id === paymentId);
+  const [manualPhone, setManualPhone] = useState(
+    billing.contact?.customer.phone ?? '',
+  );
+
+  const recipient = whatsappNumber(manualPhone);
+  const checked = !!payment?.hasChecklist && include;
+  useEffect(() => {
+    function sync() {
+      setInclude(preference(key));
+    }
+    window.addEventListener('receipt-preference', sync);
+    return () => window.removeEventListener('receipt-preference', sync);
+  }, [key]);
+  if (!payment) return null;
+  const message = receiptMessage(billing, payment, me?.workshop.name ?? '');
+  return (
+    <div className="receipt-tools">
+      {payment.hasChecklist && (open || desktop) && (
+        <label className="checklist-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={checked}
+            onChange={(e) => {
+              const enabled = e.target.checked;
+              setInclude(enabled);
+              try {
+                localStorage.setItem(key, enabled ? '1' : '0');
+                window.dispatchEvent(new Event('receipt-preference'));
+              } catch {
+                /* La selección sigue disponible sin almacenamiento. */
+              }
+            }}
+          />
+          Incluir checklist de la orden en el PDF
+        </label>
+      )}
+      {!embedded && !open && desktop && (
+        <a
+          className="button-link"
+          target="_blank"
+          rel="noopener noreferrer"
+          href={'/api' + receiptPath(billing.workOrderId, paymentId, checked)}
+        >
+          Ver comprobante
+        </a>
+      )}
+      {!embedded && !open && !desktop && (
+        <button
+          className="secondary"
+          type="button"
+          onClick={() => setOpen(true)}
+        >
+          Ver comprobante
+        </button>
+      )}
+      {!open && billing.contact && (
+        <button
+          type="button"
+          className="button-link whatsapp-link"
+          onClick={() => {
+            setSharing(true);
+            setOpen(true);
+          }}
+        >
+          <WhatsApp aria-hidden="true" fontSize="small" /> Compartir por
+          WhatsApp
+        </button>
+      )}
+      {open && (
+        <div className="work-order-main receipt-content">
+          {sharing && (
+            <div className="charge-message">
+              <h3>Mensaje preparado</h3>
+              <p>{message}</p>
+            </div>
+          )}
+          {billing.contact && (
+            <label className="field">
+              <span>Teléfono para WhatsApp</span>
+              <input
+                type="tel"
+                placeholder="Ej. 351 555 1234"
+                value={manualPhone}
+                onChange={(event) => setManualPhone(event.target.value)}
+              />
+              <span className="field-hint">
+                Solo para este envío. La ficha del cliente no cambia.
+              </span>
+            </label>
+          )}
+          <ReceiptDocument
+            key={paymentId + checked}
+            orderId={billing.workOrderId}
+            payment={payment}
+            include={checked}
+            phone={recipient}
+            message={message}
+            preview={!desktop && !embedded && !sharing}
+          />
+          {!embedded && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setOpen(false);
+                setSharing(false);
+              }}
+            >
+              Cerrar comprobante
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReceiptDocument({
+  orderId,
+  payment,
+  include,
+  phone,
+  message,
+  preview,
+}: Readonly<{
+  orderId: string;
+  payment: WorkOrderPayment;
+  include: boolean;
+  phone: string | null;
+  message: string;
+  preview: boolean;
+}>) {
+  const [failure, setFailure] = useState(false);
+  const [read] = useState(
+    () => (id: string) => getWorkOrderPaymentReceipt(orderId, id, include),
+  );
+  const { result, retry } = useQuery(read, payment.id);
+  if (result.status === 'loading')
+    return <output>Preparando comprobante…</output>;
+  if (result.status === 'error')
+    return (
+      <VehicleQueryError
+        title="No pudimos cargar el comprobante."
+        message={result.message}
+        retry={retry}
+      />
+    );
+  const filename =
+    'comprobante-' + (payment.receiptNumber ?? payment.id) + '.pdf';
+  const data = {
+    files: [new File([result.data], filename, { type: 'application/pdf' })],
+    text: message,
+  };
+  return (
+    <>
+      <PdfActions pdf={result.data} filename={filename} preview={preview} />
+      {phone ? (
+        <>
+          <p className="muted">
+            Descargá el PDF y adjuntalo en WhatsApp. El mensaje se abrirá listo
+            para revisar.
+          </p>
+          <a
+            className="button-link whatsapp-link"
+            href={whatsappLink(phone, message)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <WhatsApp aria-hidden="true" fontSize="small" /> Abrir WhatsApp
+          </a>
+        </>
+      ) : (
+        <p>Ingresá un número válido con código de área para abrir WhatsApp.</p>
+      )}
+      {typeof navigator.share === 'function' && navigator.canShare?.(data) && (
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              setFailure(false);
+              await navigator.share(data);
+            } catch (error) {
+              if (!(
+                error instanceof DOMException && error.name === 'AbortError'
+              ))
+                setFailure(true);
+            }
+          }}
+        >
+          Compartir PDF
+        </button>
+      )}
+      {failure && (
+        <p role="alert">
+          No pudimos compartir el archivo. Descargá el PDF para adjuntarlo
+          manualmente.
+        </p>
+      )}
+    </>
   );
 }

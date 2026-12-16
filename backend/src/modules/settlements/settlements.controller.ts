@@ -15,8 +15,12 @@ import { AccessGuard } from '../auth/access.guard';
 import {
   AdjustPaymentDto,
   CreateSettlementDto,
+  ManualSettlementDto,
+  QuickSettlementDto,
+  SupplementDto,
   ListBillingDto,
   RegisterPaymentDto,
+  ReceiptOptionsDto,
 } from './dto';
 import { SettlementsService } from './settlements.service';
 
@@ -56,6 +60,33 @@ export class SettlementsController {
     return this.settlements.create(access, id, dto);
   }
 
+  @Post('settlement/quick')
+  createQuick(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: QuickSettlementDto,
+  ) {
+    return this.settlements.create(access, id, dto);
+  }
+
+  @Post('settlement/manual')
+  createManual(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: ManualSettlementDto,
+  ) {
+    return this.settlements.create(access, id, dto);
+  }
+
+  @Post('settlement/supplements')
+  supplement(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: SupplementDto,
+  ) {
+    return this.settlements.supplement(access, id, dto);
+  }
+
   @Post('payments')
   @RequirePermission('payments.register')
   registerPayment(
@@ -73,11 +104,13 @@ export class SettlementsController {
     @CurrentAccess() access: Access,
     @Param('id', uuid) id: string,
     @Param('paymentId', uuid) paymentId: string,
+    @Query() options: ReceiptOptionsDto,
   ) {
     const content = await this.settlements.getPaymentReceipt(
       access,
       id,
       paymentId,
+      options.checklist === 'true',
     );
     return new StreamableFile(content, {
       type: 'application/pdf',

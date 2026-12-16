@@ -699,3 +699,54 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 - `pnpm --filter backend test:data` pasó 187 pruebas en PostgreSQL descartable. Se generaron 20.000 cierres y 45 activas de prueba, con 44 órdenes en un mismo estado. Se comprobó la distribución en dos páginas, búsqueda antigua, cierre a ambos lados de la medianoche argentina, roles y aislamiento. El caso de Dashboard con una entrega parcialmente cobrada verifica también Activas, Historial y Cobros pendientes.
 - En Chrome con Vite y respuestas simuladas se revisaron tablero, lista, historial y período personalizado a 1440, 375 y 320 px. El ancho del documento coincidió con el de la ventana. Las listas mostraron 10 filas y el selector de escritorio permitió pasar a 50. La prueba de volumen se ejecutó por API, sin cargar la base de desarrollo.
 - Nuevo ingreso. La prueba del modal verifica que el combustible elegido se conserve al reintentar y que cerrar el snackbar quite el enlace sin dejar un mensaje fijo. La integración comprueba que la ficha recupere el nivel, autor y fecha, que se rechacen niveles inválidos y que omitir el dato no registre controles. Se reconstruyó la API local y se verificó la salud de PostgreSQL a través de Vite.
+
+## TS-71 · Liquidaciones y cobros (EP-06)
+
+- Node 22.23.4 y pnpm 10.26.2. Compilación y typecheck correctos. Pasaron 219 pruebas de frontend con Vitest y 42 de backend con Node. La suite completa se ejecutó con permiso para el puerto HTTP local.
+- Las 190 pruebas de integración de `pnpm --filter backend test:data` pasaron con PostgreSQL descartable. Se comprobaron el aislamiento entre talleres, el neto diario con devoluciones, el corte de medianoche en Argentina y el resumen sin coincidencias o fuera de página.
+- Con Vite y respuestas simuladas se verificaron filtros y tarjetas, la vista previa con cantidad fraccionaria, el descuento de anticipos, el importe precargado y el regreso al listado. El listado no desbordó a 320, 390, 768, 900, 1150 y 1366 px. A 1024 px con barra lateral se comprobó la corrección de acciones recortadas mediante tarjetas en dos columnas.
+- Se recompiló la API local en Compose y `GET /api/health` respondió con API y base disponibles. No se registraron movimientos en el taller local.
+- Se verificó el flujo manual sin ítems desde el listado con respuestas simuladas y en la API con PostgreSQL descartable. Las pruebas incluyen anticipos, crédito, reintentos concurrentes, comprobante PDF, rechazo si hay ítems activos y conservación del estado entregado.
+- Se aplicó en Compose local la migración aditiva `202612160001_manual_settlement`. Luego se aplicó `202612160002_settlement_supplements` y se verificó la nueva consulta del listado en modo lectura. La OT en reparación admite cobros y la cancelada los bloquea.
+- En PostgreSQL descartable se cobró una OT ingresada, se emitió una complementaria con reintentos concurrentes y se cobró la diferencia. Se comparó el texto del comprobante anterior y se verificaron la búsqueda por número, los indicadores, el aislamiento entre talleres y las restricciones de cancelación.
+- En navegador con datos ficticios se revisaron los cuatro indicadores y los estados en escritorio y móvil. En el formulario de complementaria se comprobó que sumar $30.000,50 sobre $250.000 ya cobrados deja $30.000,50 pendientes. Las pruebas de frontend verifican el reintento con el mismo identificador y la selección del saldo actualizado.
+- TS-71 unifica las acciones de cobro. A 390 y 1366 px, con datos ficticios, se verificaron los dos botones de 44 px de alto y el formulario parcial sin desborde horizontal. Vitest cubre anticipos sin total, saldo después del pago y envío conjunto. PostgreSQL descartable verifica reintentos y reversión de la liquidación si falla el cobro.
+
+### TS-71 · Registro unificado y comprobantes (16/12/2026)
+
+- Se conservó el trabajo previo en TS-71. Instalación congelada sin descargas con pnpm 10.26.2, typecheck del frontend, lint, build y `git diff --check` correctos. Vite advierte por tamaño de paquete.
+- `pnpm test` pasó con 220 pruebas de frontend y 43 de backend. La prueba HTTP de salud requirió habilitar la escucha local. El test de WhatsApp verifica el enlace y la solicitud del PDF con checklist, sin enviar mensajes.
+- `pnpm --filter backend test:data` pasó con 191 pruebas en PostgreSQL descartable. Se verificó la reversión ante un total incorrecto, el reintento simultáneo, la independencia del estado operativo, el aislamiento entre talleres y la versión del control al reimprimir.
+- Se aplicó únicamente `202612160003_payment_receipts` en Compose local y se recreó la API. Se revisaron dos comprobantes existentes en Chrome y el formulario en escritorio. Con zoom al 400 % se verificó la navegación móvil y la presencia de ambos medios y de la confirmación. No se registraron cobros manuales ni se probó el envío real o el teclado de un teléfono físico.
+
+- Ajuste de interfaz de TS-71. Se verificaron en Vitest la ficha precargada de solo lectura, el resumen y la vista del mensaje antes de abrir WhatsApp. Pasaron las 220 pruebas de frontend, typecheck, build, lint y `git diff --check`. Esta iteración no se revisó visualmente en Chrome.
+
+### TS-71 · Por cobrar, Historial y conceptos de liquidación
+
+- Pasaron typecheck de frontend, lint, build, `pnpm test` (221 pruebas de frontend y 43 de backend) y `git diff --check`. Vite advirtió sobre archivos de más de 500 kB tras minificar.
+- Pasaron 192 pruebas con `pnpm --filter backend test:data` sobre PostgreSQL descartable. Se comprobó la clasificación por saldo, el cálculo de conceptos y su inclusión en el comprobante. En Compose local se aplicó la migración aditiva `202612160004_settlement_concepts`.
+- En Chrome se revisaron la navegación entre pestañas, el regreso desde el comprobante, la ficha precargada en escritorio y el modal de conceptos en emulación móvil de 400 × 625. No se confirmó ningún cobro en la base del taller ni se enviaron mensajes reales.
+
+### TS-71 · Descuentos y comprobantes
+
+- Pasaron typecheck, lint, build, 223 pruebas de frontend, 43 de backend y 192 de integración con PostgreSQL descartable. Se comprobó la validación de descuentos, el cálculo antes de anticipos, la complementaria con descuento fijo, el PDF, la selección del medio en el modal y los accesos a comprobantes según el ancho de pantalla. Vite mantuvo la advertencia de tamaño de archivos.
+- Se aplicó la única migración pendiente `202612160005_settlement_discounts` en Compose local. En Chrome de escritorio se verificaron el modal, el selector de descuento, Ver detalle y la apertura del PDF en otra pestaña. La vista previa móvil de esta iteración se verificó con Testing Library. No se generaron cobros en la base local.
+
+### TS-71 · Registro unificado y descripción del trabajo
+
+- Pasaron typecheck de frontend, lint, build, 223 pruebas de frontend, 43 de backend y 192 en PostgreSQL descartable. Se cubrieron el acceso único a Registrar cobro, el importe calculado, el envío de la descripción, su límite, el rechazo de reintentos con texto cambiado y su impresión en varias páginas. Vite mantiene la advertencia de tamaño de archivos.
+- Se aplicó en Compose local la migración aditiva `202612160006_receipt_work_description`. Se renderizaron y revisaron con Poppler comprobantes de prueba de una y dos páginas. Se verificó el orden del resumen, el medio de pago en movimientos y la continuidad del texto antes del pie de página. No se registraron pagos en la base local.
+
+### TS-71 · Accesos, liquidación rápida y evaluación técnica
+
+- Pasaron typecheck, lint, build, 226 pruebas de frontend, 43 de backend y 192 con PostgreSQL descartable. Se verificaron el resumen con descuentos y anticipos, las etiquetas de los íconos, el selector de órdenes, la liquidación global concurrente con ítems, permisos, aislamiento y la ubicación del control histórico. Se mantiene la advertencia de Vite sobre archivos de más de 500 kB.
+- En Chrome se abrieron Nuevo cobro y Agregar liquidación sin confirmar operaciones. Con emulación móvil de 440 px se abrió un comprobante existente, se amplió y se restableció el ajuste al ancho. No se probó en un teléfono físico. Se revisó con Poppler una muestra con resultados, un control personalizado y observaciones. Se actualizó la API local en Compose sin migraciones nuevas.
+
+### TS-71 · Carga consecutiva y evaluación técnica en cuadros
+
+- Pasaron typecheck, lint, build, 226 pruebas de frontend, 43 de backend y 192 con PostgreSQL descartable. Se comprobó la asignación de íconos y la carga de dos conceptos sin cerrar el modal, conservando el medio elegido y reiniciando cantidad, descripción y precio. Vite mantiene su advertencia sobre archivos de más de 500 kB.
+- Se revisaron con Poppler comprobantes sintéticos de 8 y 35 controles, con resultados diferenciados, notas y saltos de página. Se actualizó la API local en Compose. En esta iteración se validó el formulario con Testing Library.
+
+### TS-71 · Formato de pesos y cierre del modal
+
+Pasaron las 226 pruebas de frontend, typecheck, build, lint y `git diff --check`. Se verificó el formato de miles al escribir, el pegado de `$60.000,50`, el envío de `60000.50` y la única acción de cierre durante la carga consecutiva en Cobros. Vite mantiene la advertencia de tamaño de archivos.

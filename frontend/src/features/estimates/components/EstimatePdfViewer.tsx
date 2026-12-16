@@ -17,7 +17,8 @@ export function EstimatePdfViewer({
   pdf,
   href,
   number,
-}: Readonly<{ pdf: Blob; href: string; number: string }>) {
+  label = 'PDF del presupuesto ' + number,
+}: Readonly<{ pdf: Blob; href: string; number: string; label?: string }>) {
   const [info, setInfo] = useState<DocumentInfo>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -66,7 +67,7 @@ export function EstimatePdfViewer({
     );
   if (!info) return <output>Preparando vista previa…</output>;
   return (
-    <Pages {...info} number={number} onFailure={setFailed}>
+    <Pages {...info} label={label} onFailure={setFailed}>
       {external}
     </Pages>
   );
@@ -75,12 +76,12 @@ export function EstimatePdfViewer({
 function Pages({
   doc,
   ratio,
-  number,
+  label,
   onFailure,
   children,
 }: Readonly<
   DocumentInfo & {
-    number: string;
+    label: string;
     onFailure: (failed: boolean) => void;
     children: React.ReactNode;
   }
@@ -141,10 +142,7 @@ function Pages({
   }, []);
 
   return (
-    <section
-      className="estimate-viewer"
-      aria-label={'PDF del presupuesto ' + number}
-    >
+    <section className="estimate-viewer" aria-label={label}>
       <div className="estimate-viewer-tools">
         <span>
           Pág. {page} de {doc.numPages}

@@ -1,12 +1,18 @@
+import {
+  EstimateDiscountDto,
+  EstimateItemDto,
+  ESTIMATE_ITEM_LIMIT,
+} from '../estimates/dto';
 import { PaymentAdjustmentType, PaymentMethod } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMinSize,
+  ArrayMaxSize,
   IsArray,
   IsEnum,
   IsIn,
   IsInt,
   IsOptional,
+  IsObject,
   IsString,
   IsUUID,
   Matches,
@@ -20,6 +26,10 @@ import {
 import { trimText } from '../../common/tokens';
 
 export class ListBillingDto {
+  @IsOptional()
+  @IsIn(['active', 'history'])
+  tab?: 'active' | 'history';
+
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
   @IsString()
@@ -32,8 +42,8 @@ export class ListBillingDto {
   method?: PaymentMethod;
 
   @IsOptional()
-  @IsIn(['pending', 'paid', 'unsettled'])
-  balance?: 'pending' | 'paid' | 'unsettled';
+  @IsIn(['pending', 'paid', 'unsettled', 'today'])
+  balance?: 'pending' | 'paid' | 'unsettled' | 'today';
 
   @IsOptional()
   @IsIn(['recent', 'oldest'])
@@ -45,6 +55,11 @@ export class ListBillingDto {
   @Min(1)
   @Max(10000)
   page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([10, 25, 50])
+  limit?: number;
 }
 
 class SettlementPriceDto {
@@ -61,15 +76,99 @@ class SettlementPriceDto {
   unitPrice!: string;
 }
 
-export class CreateSettlementDto {
+class DiscountedSettlementDto {
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EstimateDiscountDto)
+  discount?: EstimateDiscountDto;
+}
+
+export class CreateSettlementDto extends DiscountedSettlementDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ESTIMATE_ITEM_LIMIT)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => EstimateItemDto)
+  concepts?: EstimateItemDto[];
+
   @IsArray({ message: 'Enviá los precios de los ítems de la orden.' })
-  @ArrayMinSize(1, { message: 'Enviá al menos un ítem.' })
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => SettlementPriceDto)
   items!: SettlementPriceDto[];
 }
 
+export class QuickSettlementDto {
+  @IsString()
+  @Matches(/^(?!0+(?:\.0+)?$)\d{1,12}(?:\.\d{1,2})?$/, {
+    message: 'Ingresá un total mayor que cero, con hasta dos decimales.',
+  })
+  total!: string;
+}
+
+export class ManualSettlementDto extends DiscountedSettlementDto {
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString()
+  @Length(1, 300)
+  @NotContains('\u0000')
+  description!: string;
+
+  @IsString()
+  @Matches(/^(?!0+(?:\.0+)?$)\d{1,12}(?:\.\d{1,2})?$/, {
+    message: 'Ingresá un total mayor que cero, con hasta dos decimales.',
+  })
+  total!: string;
+}
+
+export class SupplementDto extends ManualSettlementDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ESTIMATE_ITEM_LIMIT)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => EstimateItemDto)
+  concepts?: EstimateItemDto[];
+
+  @IsUUID()
+  operationId!: string;
+
+  @IsInt()
+  @Min(0)
+  expectedCount!: number;
+}
+
+export class ReceiptOptionsDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  checklist?: string;
+}
+
 export class RegisterPaymentDto {
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => trimText(value))
+  @IsString()
+  @NotContains('\0')
+  @MaxLength(4000, { message: 'La descripción admite hasta 4000 caracteres.' })
+  workDescription?: string;
+
+  @IsOptional()
+  @IsIn(['full', 'partial', 'advance'])
+  mode?: 'full' | 'partial' | 'advance';
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => ManualSettlementDto)
+  manualSettlement?: ManualSettlementDto;
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => CreateSettlementDto)
+  settlement?: CreateSettlementDto;
+
   @IsUUID(undefined, { message: 'Enviá un identificador de operación válido.' })
   operationId!: string;
 

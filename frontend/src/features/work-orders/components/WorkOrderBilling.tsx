@@ -1,15 +1,40 @@
-import { type RefObject, type SubmitEvent, useState } from 'react';
+import { EstimateTotals } from '../../estimates/components/EstimateLayout';
+import { DiscountFields } from '../../estimates/components/DiscountFields';
+import { Modal } from '../../../shared/ui/Modal';
+import '../../estimates/styles/estimates.css';
+import { ConceptList } from '../../estimates/components/ConceptList';
+import { EstimateItemDialog } from '../../estimates/components/EstimateItemDialog';
+import {
+  discountTotals,
+  MAX_ESTIMATE_ITEMS,
+  type DiscountDraft,
+  itemAmount,
+  type DraftItem,
+} from '../../estimates/lib/editor';
+import { estimateItemTypes } from '../../estimates/lib/format';
+import type { EstimateItemInput } from '../../estimates/api/estimates';
+import { Field } from '../../../shared/ui/Field';
+import '../../billing/styles/billing.css';
+import {
+  type ReactNode,
+  type RefObject,
+  type SubmitEvent,
+  useState,
+} from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
-import { pesos } from '../../estimates/lib/format';
+import { Link } from 'react-router';
+import { pesos, scaledDecimal } from '../../estimates/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import {
   adjustWorkOrderPayment,
   createWorkOrderSettlement,
+  createSupplement,
   getWorkOrderBilling,
   registerWorkOrderPayment,
   type SettlementPrice,
+  type SettlementInput,
   type WorkOrderBilling,
   type WorkOrderDetail,
   type WorkOrderItem,
@@ -18,12 +43,14 @@ import {
 } from '../api/work-orders';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { moneyInput } from '../lib/billing';
+import { FinancialStatus } from './FinancialStatus';
 import { WorkOrderStatusBadge } from './WorkOrderHeader';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
 import { type AdjustmentValues } from './WorkOrderPaymentAdjustment';
+import { PaymentReceipt } from './WorkOrderPdf';
 import { WorkOrderPaymentHistory } from './WorkOrderPaymentHistory';
 
-const itemTypes = { SERVICE: 'Mano de obra', PART: 'Repuesto' };
+const itemTypes = { SERVICE: 'Servicio / mano de obra', PART: 'Repuesto' };
 
 type Props = Readonly<{
   order: WorkOrderDetail;
@@ -31,19 +58,15 @@ type Props = Readonly<{
   canAdjustPayment: boolean;
   paymentOperations: RefObject<Map<string, string>>;
   onPending?: (pending: boolean) => void;
-  paymentFirst?: boolean;
+  identity?: { customer?: string; vehicle?: string; orderLink: ReactNode };
+  intent?: string;
+  listUrl?: string;
 }>;
 
 export function WorkOrderBillingPanel(props: Props) {
   const { result, retry } = useQuery(getWorkOrderBilling, props.order.id);
   return (
     <div className="work-order-main">
-      <section className="work-order-panel">
-        <div className="work-order-status-heading">
-          <h2 className="work-order-eyebrow">Estado operativo</h2>
-          <WorkOrderStatusBadge status={props.order.status} />
-        </div>
-      </section>
       {result.status === 'loading' && (
         <output>Cargando liquidación y cobros…</output>
       )}
@@ -61,17 +84,51 @@ export function WorkOrderBillingPanel(props: Props) {
   );
 }
 
+function revealStep(node: HTMLElement | null) {
+  node?.scrollIntoView?.({ block: 'nearest' });
+}
+
 function BillingDetails({
   order,
   initial,
+  identity,
   canRegisterPayment,
   canAdjustPayment,
   paymentOperations,
-  paymentFirst,
+  intent,
+  listUrl,
   onPending,
 }: Props & Readonly<{ initial: WorkOrderBilling }>) {
   const [billing, setBilling] = useState(initial);
-  const [showPrices, setShowPrices] = useState(false);
+  const [mode, setMode] = useState<'full' | 'partial' | 'supplement' | null>(
+    () => {
+      if (
+        intent === '#complementaria' &&
+        initial.settlement &&
+        order.status !== 'CANCELLED'
+      )
+        return 'supplement';
+      if (
+        intent === '#parcial' ||
+        intent === '#liquidar-parcial' ||
+        (intent === '#registrar-cobro' &&
+          !initial.settlement &&
+          !initial.canSettle)
+      )
+        return 'partial';
+      if (
+        intent === '#liquidar' ||
+        initial.settlement ||
+        (identity &&
+          initial.canSettle &&
+          !['#historial', '#comprobante'].includes(intent ?? ''))
+      )
+        return 'full';
+      return null;
+    },
+  );
+  const [receipt, setReceipt] = useState<string>();
+  const historyFirst = intent === '#historial' || intent === '#comprobante';
   const [notice, setNotice] = useState('');
   const [adjustment, setAdjustment] = useState<{
     paymentId: string;
@@ -85,13 +142,43 @@ function BillingDetails({
   );
   const isAdvance = settlement === null;
 
-  function settle(prices: SettlementPrice[]) {
+  const supplements = settlement?.supplements ?? [];
+  const currentTotal = billing.total ?? settlement?.total;
+  function settle(prices: SettlementInput) {
     setNotice('');
     void run(async () => {
-      const updated = await createWorkOrderSettlement(order.id, prices);
+      let updated: WorkOrderBilling;
+      if (settlement && 'description' in prices) {
+        const signature = JSON.stringify([
+          'supplement',
+          supplements.length,
+          prices.description,
+          prices.total,
+          prices.concepts,
+          prices.discount,
+        ]);
+        const operations = paymentOperations.current;
+        const operationId = operations.get(signature) ?? crypto.randomUUID();
+        operations.set(signature, operationId);
+        updated = await createSupplement(order.id, {
+          ...prices,
+          operationId,
+          expectedCount: supplements.length,
+        });
+        operations.delete(signature);
+      } else {
+        updated = await createWorkOrderSettlement(order.id, prices);
+      }
+      setReceipt(undefined);
       setBilling(updated);
-      setShowPrices(false);
-      setNotice('Liquidación generada.');
+      setMode('full');
+      setNotice(
+        settlement
+          ? 'Liquidación complementaria registrada.'
+          : updated.balance === '0.00'
+            ? 'Liquidación saldada.'
+            : 'Liquidación generada.',
+      );
     });
   }
 
@@ -99,22 +186,56 @@ function BillingDetails({
     amount: string,
     method: WorkOrderPaymentMethod,
     form: HTMLFormElement,
+    initialSettlement?: SettlementInput,
   ) {
-    const signature = `${method}:${amount}`;
+    const workDescription = String(
+      new FormData(form).get('workDescription') ?? '',
+    ).trim();
+    const signature = JSON.stringify([
+      'payment',
+      mode,
+      billing.balance,
+      method,
+      amount,
+      workDescription,
+      initialSettlement,
+    ]);
     setNotice('');
     void run(async () => {
       const operations = paymentOperations.current;
       const operationId = operations.get(signature) ?? crypto.randomUUID();
       operations.set(signature, operationId);
-      const updated = await registerWorkOrderPayment(order.id, {
-        operationId,
-        amount,
-        method,
-      });
+      const updated = await registerWorkOrderPayment(
+        order.id,
+        {
+          operationId,
+          mode:
+            mode === 'full'
+              ? 'full'
+              : initialSettlement || settlement
+                ? 'partial'
+                : 'advance',
+          amount,
+          method,
+          ...(workDescription ? { workDescription } : {}),
+        },
+        initialSettlement,
+      );
       operations.delete(signature);
       form.reset();
       setBilling(updated);
-      setNotice('Movimiento registrado.');
+      setReceipt(
+        updated.payments.find((payment) => payment.operationId === operationId)
+          ?.id,
+      );
+      if (updated.balance === '0.00') {
+        setNotice('Cobro completado. La liquidación quedó saldada.');
+      } else
+        setNotice(
+          updated.balance
+            ? 'Cobro registrado. Saldo pendiente: ' + pesos(updated.balance)
+            : 'Movimiento registrado.',
+        );
     });
   }
 
@@ -137,6 +258,7 @@ function BillingDetails({
       operations.delete(signature);
       setBilling(updated);
       setAdjustment(undefined);
+      setReceipt(undefined);
       setNotice(
         values.type === 'REFUND'
           ? 'Devolución registrada.'
@@ -145,37 +267,80 @@ function BillingDetails({
     });
   }
 
-  const paymentForm = canRegisterPayment && billing.canRegisterPayment && (
-    <section className="work-order-panel" aria-labelledby="payment-heading">
-      <h2 id="payment-heading">
-        {isAdvance ? 'Registrar anticipo' : 'Registrar cobro'}
-      </h2>
-      <PaymentForm
-        isAdvance={isAdvance}
-        pending={billingLocked}
-        onSubmit={pay}
-      />
-    </section>
+  function choose(next: typeof mode) {
+    setNotice('');
+    clearError();
+    setReceipt(undefined);
+    setMode(next);
+  }
+  const canPay =
+    canRegisterPayment &&
+    billing.canRegisterPayment &&
+    order.status !== 'CANCELLED';
+  const prices = (extra: boolean) => (
+    <SettlementForm
+      items={extra ? [] : activeItems}
+      previousTotal={extra ? currentTotal : undefined}
+      paid={billing.totalPaid}
+      pending={billingLocked}
+      onSubmit={settle}
+      onCancel={() => choose(null)}
+    />
   );
-
-  return (
-    <>
-      {notice && <Alert tone="success">{notice}</Alert>}
-      {!adjustment && <WorkOrderMutationError error={error} />}
-      {paymentFirst && paymentForm}
-      <section
-        className="work-order-panel"
-        aria-labelledby="settlement-heading"
-      >
-        <h2 id="settlement-heading">
-          {settlement ? `Liquidación ${settlement.number}` : 'Liquidación'}
-        </h2>
-        {settlement ? (
-          <>
-            <p className="muted">
-              {formatArgentinaDateTime(settlement.createdAt)}
-            </p>
+  const modes = (
+    <div className="billing-modes" role="group" aria-label="Tipo de cobro">
+      {(['full', 'partial'] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          disabled={
+            billingLocked ||
+            (value === 'full' && isAdvance && !billing.canSettle)
+          }
+          className={(mode ?? 'full') === value ? 'primary' : 'secondary'}
+          aria-pressed={mode === value}
+          onClick={() => choose(value)}
+        >
+          {value === 'full' ? 'Cobro total' : 'Cobro parcial'}
+        </button>
+      ))}
+    </div>
+  );
+  const [showDetails, setShowDetails] = useState(false);
+  const collecting = mode !== 'supplement' && canPay;
+  const detail = (
+    <section className="work-order-panel" aria-labelledby="settlement-heading">
+      <h2 id="settlement-heading">
+        {settlement ? `Liquidación ${settlement.number}` : 'Liquidación'}
+      </h2>
+      {settlement ? (
+        <>
+          <p className="muted">
+            {formatArgentinaDateTime(settlement.createdAt)}
+          </p>
+          <FrozenConcepts rows={settlement.concepts} />
+          {settlement.discount && (
+            <p>Descuento · −{pesos(settlement.discount.amount)}</p>
+          )}
+          {settlement.items.length > 3 && (
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails(!showDetails)}
+            >
+              {showDetails ? 'Ocultar' : 'Ver'} detalle ·{' '}
+              {settlement.items.length} conceptos
+            </button>
+          )}
+          {(settlement.items.length <= 3 || showDetails) && (
             <ul className="work-order-records">
+              {settlement.manualDescription && (
+                <li>
+                  <strong>{settlement.manualDescription}</strong>
+                  <p>{pesos(settlement.total)}</p>
+                </li>
+              )}
               {settlement.items.map((item) => (
                 <li key={item.workOrderItemId}>
                   <strong>{item.description}</strong>
@@ -194,101 +359,382 @@ function BillingDetails({
                 </li>
               ))}
             </ul>
-          </>
-        ) : (
-          <p className="muted">Esta orden todavía no tiene liquidación.</p>
-        )}
-        <dl className="work-order-reception">
-          {settlement && (
-            <div>
-              <dt>Total liquidado</dt>
-              <dd>{pesos(settlement.total)}</dd>
-            </div>
           )}
+          {supplements.length > 0 && (
+            <>
+              <p>Liquidación original · {pesos(settlement.total)}</p>
+              <h3>Liquidaciones complementarias</h3>
+              <ul className="work-order-records">
+                {supplements.map((extra) => (
+                  <li key={extra.id}>
+                    <strong>
+                      {extra.number} · {extra.description}
+                    </strong>
+                    <p>
+                      {formatArgentinaDateTime(extra.createdAt)} ·{' '}
+                      {pesos(extra.amount)}
+                    </p>
+                    <FrozenConcepts rows={extra.concepts} />
+                    {extra.discount && (
+                      <p>Descuento · −{pesos(extra.discount.amount)}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      ) : (
+        <p className="muted">Esta orden todavía no tiene liquidación.</p>
+      )}
+      <dl className="work-order-reception">
+        {settlement && (
           <div>
-            <dt>{isAdvance ? 'Anticipos registrados' : 'Total cobrado'}</dt>
-            <dd>{pesos(billing.totalPaid)}</dd>
+            <dt>Total liquidado</dt>
+            <dd>{pesos(currentTotal ?? settlement.total)}</dd>
           </div>
-          {billing.balance !== null && (
-            <div>
-              <dt>Saldo pendiente</dt>
-              <dd>{pesos(billing.balance)}</dd>
-            </div>
-          )}
-          {billing.credit !== '0.00' && (
-            <div>
-              <dt>Saldo a favor</dt>
-              <dd>{pesos(billing.credit)}</dd>
-            </div>
-          )}
-        </dl>
-        {billing.canSettle && !activeItems.length && (
-          <p className="muted">
-            Agregá un servicio o repuesto a la orden para poder liquidarla.
-          </p>
         )}
-        {billing.canSettle &&
-          activeItems.length > 0 &&
-          (showPrices ? (
-            <SettlementForm
-              items={activeItems}
-              pending={billingLocked}
-              onSubmit={settle}
-              onCancel={() => {
-                clearError();
-                setShowPrices(false);
-              }}
+        <div>
+          <dt>{isAdvance ? 'Anticipos registrados' : 'Total cobrado'}</dt>
+          <dd>{pesos(billing.totalPaid)}</dd>
+        </div>
+        {billing.balance !== null && (
+          <div>
+            <dt>Saldo pendiente</dt>
+            <dd>{pesos(billing.balance)}</dd>
+          </div>
+        )}
+        {billing.credit !== '0.00' && (
+          <div>
+            <dt>Saldo a favor</dt>
+            <dd>{pesos(billing.credit)}</dd>
+          </div>
+        )}
+      </dl>
+      {order.status === 'CANCELLED' && (
+        <p className="muted">
+          La orden está cancelada. No admite nuevos cargos ni cobros.
+        </p>
+      )}
+      {((settlement && order.status !== 'CANCELLED') ||
+        (billing.canSettle && !canPay)) &&
+        (mode === 'supplement' || (!canPay && mode === 'full' && isAdvance) ? (
+          prices(!!settlement)
+        ) : (
+          <button
+            className="work-order-next"
+            type="button"
+            disabled={billingLocked}
+            onClick={() => choose(settlement ? 'supplement' : 'full')}
+          >
+            {settlement
+              ? 'Agregar liquidación complementaria'
+              : 'Generar liquidación'}
+          </button>
+        ))}
+    </section>
+  );
+  const recorded = billing.payments.find((payment) => payment.id === receipt);
+  const history = (
+    <WorkOrderPaymentHistory
+      billing={billing}
+      historyFirst={historyFirst}
+      openLatest={intent === '#comprobante'}
+      canAdjustPayment={canAdjustPayment}
+      pending={pending}
+      editing={adjustment}
+      error={error}
+      onEdit={(paymentId, type) => {
+        clearError();
+        setNotice('');
+        setAdjustment({ paymentId, type });
+      }}
+      onBack={clearError}
+      onCancel={() => {
+        clearError();
+        setAdjustment(undefined);
+      }}
+      onAdjust={adjust}
+    />
+  );
+  const contact = billing.contact;
+  const vehicle = contact?.vehicle;
+  const customerCard = (
+    <section className="work-order-panel charge-identity">
+      {identity && (
+        <>
+          <div className="charge-card-title">
+            <h2>Cliente y vehículo</h2>
+            {identity.orderLink}
+          </div>
+          <div className="charge-fields">
+            <Field
+              label="Cliente registrado"
+              name="registeredCustomer"
+              readOnly
+              value={
+                identity.customer ??
+                contact?.customer.name ??
+                contact?.customer.phone ??
+                'Sin datos'
+              }
             />
-          ) : (
-            <button
-              className="work-order-next"
-              type="button"
-              disabled={billingLocked}
-              onClick={() => setShowPrices(true)}
-            >
-              Generar liquidación
-            </button>
-          ))}
-      </section>
-      {!paymentFirst && paymentForm}
-      <WorkOrderPaymentHistory
-        billing={billing}
-        canAdjustPayment={canAdjustPayment}
-        pending={pending}
-        editing={adjustment}
-        error={error}
-        onEdit={(paymentId, type) => {
-          clearError();
-          setNotice('');
-          setAdjustment({ paymentId, type });
-        }}
-        onBack={clearError}
-        onCancel={() => {
-          clearError();
-          setAdjustment(undefined);
-        }}
-        onAdjust={adjust}
-      />
+            <Field
+              label="Vehículo"
+              name="registeredVehicle"
+              readOnly
+              value={
+                identity.vehicle ??
+                ([vehicle?.brand, vehicle?.model, vehicle?.plate]
+                  .filter(Boolean)
+                  .join(' ') ||
+                  'Sin datos')
+              }
+            />
+          </div>
+        </>
+      )}
+      <div className="billing-state-pair">
+        <div>
+          <h2 className="work-order-eyebrow">Estado operativo</h2>
+          <WorkOrderStatusBadge status={order.status} />
+        </div>
+        <div>
+          <h2 className="work-order-eyebrow">Estado de cobro</h2>
+          <FinancialStatus item={billing} />
+        </div>
+      </div>
+    </section>
+  );
+  const editingPayment = collecting && !!mode && !historyFirst;
+  return (
+    <>
+      {identity && (
+        <header className="billing-heading charge-heading">
+          <span className="work-order-eyebrow">
+            Liquidaciones / {editingPayment ? 'Registro' : 'Detalle'}
+          </span>
+          <h1>
+            {editingPayment
+              ? 'Registrar cobro'
+              : mode === 'supplement'
+                ? 'Liquidación complementaria'
+                : 'Detalle de liquidación'}
+          </h1>
+          <p>Orden de trabajo · {order.number}</p>
+        </header>
+      )}
+      {!editingPayment && customerCard}
+      {historyFirst && history}
+      {notice && <Alert tone="success">{notice}</Alert>}
+      {notice && (receipt || billing.balance === '0.00') && (
+        <div
+          className="work-order-actions"
+          role="group"
+          aria-label={
+            billing.balance === '0.00'
+              ? 'Liquidación saldada'
+              : 'Cobro registrado'
+          }
+          ref={revealStep}
+        >
+          {recorded && (
+            <div className="charge-result">
+              <strong>{pesos(recorded.amount)}</strong>
+              <span>
+                {[
+                  recorded.receiptNumber,
+                  recorded.method === 'CASH' ? 'Efectivo' : 'Transferencia',
+                  formatArgentinaDateTime(recorded.createdAt),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+          )}
+          {receipt && <PaymentReceipt billing={billing} paymentId={receipt} />}
+          {listUrl && (
+            <Link className="button-link" to={listUrl}>
+              Volver al listado
+            </Link>
+          )}
+        </div>
+      )}
+      {!adjustment && <WorkOrderMutationError error={error} />}
+
+      {collecting && mode ? (
+        <PaymentForm
+          key={billing.payments.length + ':' + billing.balance}
+          customerCard={editingPayment ? customerCard : null}
+          showTitle={!identity}
+          detail={settlement ? detail : null}
+          modes={modes}
+          billing={billing}
+          full={mode === 'full'}
+          items={activeItems}
+          pending={billingLocked}
+          onSubmit={pay}
+          onSettle={settle}
+          onCancel={() => choose(null)}
+          listUrl={listUrl}
+        />
+      ) : (
+        <>
+          {collecting && (
+            <section className="work-order-panel">
+              <h2>Registrar cobro</h2>
+              {modes}
+            </section>
+          )}
+          {detail}
+        </>
+      )}
+      {!historyFirst && history}
     </>
   );
 }
 
-function SettlementForm({
-  items,
-  pending,
-  onSubmit,
-  onCancel,
+function FrozenConcepts({ rows }: Readonly<{ rows?: EstimateItemInput[] }>) {
+  if (!rows?.length) return null;
+  return (
+    <ul className="work-order-records">
+      {rows.map((row, index) => (
+        <li key={index}>
+          <strong>{row.description}</strong>
+          <p>
+            {[
+              estimateItemTypes[row.type],
+              row.code,
+              row.quantity.replace('.', ',') + ' × ' + pesos(row.unitPrice),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          <strong>{pesos(itemAmount(row))}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PaymentMethods({
+  method,
+  onChange,
 }: Readonly<{
-  items: WorkOrderItem[];
-  pending: boolean;
-  onSubmit: (items: SettlementPrice[]) => void;
-  onCancel: () => void;
+  method?: WorkOrderPaymentMethod;
+  onChange?: (value: WorkOrderPaymentMethod) => void;
 }>) {
+  return (
+    <label className="field">
+      <span>Medio de pago</span>
+      <select
+        name="method"
+        defaultValue={method ?? ''}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          if (value === 'CASH' || value === 'TRANSFER') onChange?.(value);
+        }}
+      >
+        <option value="" disabled>
+          Elegí un medio de pago
+        </option>
+        <option value="CASH">Efectivo</option>
+        <option value="TRANSFER">Transferencia</option>
+      </select>
+    </label>
+  );
+}
+
+function useSettlementFields(
+  items: WorkOrderItem[],
+  paid: string,
+  previousTotal?: string,
+  preview = true,
+) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const lines = items.map((item) => {
+    const price = moneyInput(values[item.id] ?? '');
+    // Cantidades en milésimas y precios en centavos. Redondear cada línea como la API.
+    return price === null
+      ? null
+      : (scaledDecimal(item.quantity, 3) * scaledDecimal(price, 2) + 500n) /
+          1000n;
+  });
+  const [rows, setRows] = useState<DraftItem[]>([]);
+  const [editing, setEditing] = useState<DraftItem | 'new' | null>(null);
+  const [quick, setQuick] = useState(false);
+  const manual = !items.length && quick;
+  const conceptTotal = rows.reduce(
+    (sum, row) => sum + itemAmount(row.input),
+    0n,
+  );
+  const concepts = rows.map((row) => row.input);
+
+  const manualTotal = moneyInput(values.manualTotal ?? '');
+  const additional = previousTotal !== undefined;
+  const subtotal = manual
+    ? manualTotal === null
+      ? null
+      : scaledDecimal(manualTotal, 2)
+    : (!items.length && !rows.length) || lines.includes(null)
+      ? null
+      : lines.reduce<bigint>((sum, line) => sum + (line ?? 0n), conceptTotal);
+  const [method, setMethod] = useState<WorkOrderPaymentMethod>();
+  const [draft, setDraft] = useState<DiscountDraft>({
+    discountType: '',
+    discountValue: '',
+  });
+  const totals = discountTotals(subtotal ?? 0n, draft);
+  const discount = totals.discount ? { discount: totals.discount } : {};
+  const discountError =
+    totals.error ||
+    (totals.total === 0n && !!subtotal && (manual || additional)
+      ? 'El total con descuento debe ser mayor que cero.'
+      : '');
+  const total =
+    subtotal === null || discountError
+      ? null
+      : totals.total + scaledDecimal(previousTotal ?? '0.00', 2);
+  const due = total === null ? null : total - scaledDecimal(paid, 2);
   const [invalidItem, setInvalidItem] = useState<string>();
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const values = new FormData(event.currentTarget);
+  function read(values: FormData): SettlementInput | undefined {
+    if (discountError && subtotal !== null) {
+      setInvalidItem('discount');
+      return;
+    }
+    if (manual) {
+      const description = String(values.get('description') ?? '').trim();
+      if (!description) {
+        setInvalidItem('description');
+        return;
+      }
+      if (!manualTotal || manualTotal === '0.00') {
+        setInvalidItem('manualTotal');
+        return;
+      }
+      setInvalidItem(undefined);
+      return { description, total: manualTotal, ...discount };
+    }
+    if (!items.length && (!subtotal || !concepts.length)) {
+      setInvalidItem('concepts');
+      return;
+    }
+    if (subtotal !== null && subtotal > 99999999999999n) {
+      setInvalidItem('limit');
+      return;
+    }
+    if (additional && subtotal !== null) {
+      setInvalidItem(undefined);
+      return {
+        description:
+          concepts.length === 1
+            ? Array.from(concepts[0].description).slice(0, 300).join('')
+            : concepts.length + ' conceptos adicionales',
+        total: subtotal / 100n + '.' + String(subtotal % 100n).padStart(2, '0'),
+        concepts,
+        ...discount,
+      };
+    }
     const prices: SettlementPrice[] = [];
     for (const item of items) {
       const unitPrice = moneyInput(values.get(item.id));
@@ -299,127 +745,631 @@ function SettlementForm({
       prices.push({ workOrderItemId: item.id, unitPrice });
     }
     setInvalidItem(undefined);
-    onSubmit(prices);
+    return {
+      ...discount,
+      items: prices,
+      ...(concepts.length ? { concepts } : {}),
+    };
   }
 
-  return (
-    <form className="work-order-rule" onSubmit={submit} noValidate>
-      <fieldset className="work-order-main" disabled={pending}>
-        <legend>Precios unitarios definitivos (ARS)</legend>
-        {items.map((item) => (
-          <label className="field" key={item.id}>
-            <span>
-              {item.description} · {itemTypes[item.type]} · Cantidad{' '}
-              {item.quantity.replace('.', ',')}
-            </span>
+  const fields = (
+    <fieldset className="work-order-main">
+      {additional && <legend>Nueva liquidación complementaria</legend>}
+      {items.length > 0 && <legend>Precios unitarios definitivos (ARS)</legend>}
+      {manual && (
+        <>
+          <p className="muted">
+            {additional
+              ? 'Ingresá solo el importe adicional. Se suma al total anterior sin modificar los comprobantes emitidos.'
+              : 'Ingresá el total del trabajo antes de descontar anticipos. El concepto figurará en el comprobante sin modificar la orden ni el stock.'}
+          </p>
+          <label className="field">
+            <span>Concepto</span>
             <input
-              name={item.id}
-              inputMode="decimal"
-              placeholder="0,00"
-              required
-              aria-label={`Precio unitario de ${item.description}`}
-              aria-invalid={invalidItem === item.id || undefined}
-              aria-describedby={
-                invalidItem === item.id ? 'invalid-settlement-price' : undefined
+              name="description"
+              value={values.description ?? ''}
+              onChange={(e) =>
+                setValues({ ...values, description: e.target.value })
               }
+              maxLength={300}
+              required
+              placeholder="Ej. Diagnóstico y mano de obra"
+              aria-invalid={invalidItem === 'description' || undefined}
             />
           </label>
-        ))}
-        {invalidItem && (
-          <p className="field-error" role="alert" id="invalid-settlement-price">
-            Ingresá un precio no negativo, con hasta dos decimales.
+          <label className="field">
+            <span>
+              {additional
+                ? 'Importe adicional (ARS)'
+                : 'Total del trabajo (ARS)'}
+            </span>
+            <input
+              name="manualTotal"
+              value={values.manualTotal ?? ''}
+              inputMode="decimal"
+              required
+              placeholder="0,00"
+              onChange={(e) =>
+                setValues({ ...values, manualTotal: e.target.value })
+              }
+              aria-invalid={invalidItem === 'manualTotal' || undefined}
+            />
+          </label>
+        </>
+      )}
+      {items.map((item, index) => (
+        <label className="field billing-price" key={item.id}>
+          <span>
+            {item.description} · {itemTypes[item.type]} · Cantidad{' '}
+            {item.quantity.replace('.', ',')}
+          </span>
+          <input
+            name={item.id}
+            value={values[item.id] ?? ''}
+            onChange={(e) =>
+              setValues({ ...values, [item.id]: e.target.value })
+            }
+            inputMode="decimal"
+            placeholder="0,00"
+            required
+            aria-label={`Precio unitario de ${item.description}`}
+            aria-invalid={invalidItem === item.id || undefined}
+            aria-describedby={
+              invalidItem === item.id ? 'invalid-settlement-price' : undefined
+            }
+          />
+          <span className="field-hint">
+            Subtotal: {lines[index] === null ? '—' : pesos(lines[index])}
+          </span>
+        </label>
+      ))}
+      {!manual && (
+        <div className="estimate-page charge-concepts">
+          <ConceptList
+            rows={rows}
+            onEdit={setEditing}
+            onRemove={(row) => setRows(rows.filter((r) => r.key !== row.key))}
+            showQuantity
+          />
+          <p className="muted">
+            Los conceptos agregados acá solo se incluyen en la liquidación. No
+            modifican la OT ni el stock.
           </p>
-        )}
-        <div className="intake-actions">
-          <button type="submit">
-            {pending ? 'Guardando…' : 'Confirmar liquidación'}
-          </button>
-          <button type="button" className="secondary" onClick={onCancel}>
-            Cancelar
-          </button>
         </div>
-      </fieldset>
-    </form>
+      )}
+      {!items.length && !rows.length && (
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setQuick(!quick);
+            setInvalidItem(undefined);
+          }}
+        >
+          {manual ? 'Volver a conceptos' : 'Ingresar un total sin desglose'}
+        </button>
+      )}
+      <DiscountFields
+        form={draft}
+        setForm={(next) => {
+          setDraft(next);
+          setInvalidItem(undefined);
+        }}
+        error={
+          subtotal !== null &&
+          (draft.discountValue || invalidItem === 'discount')
+            ? discountError || undefined
+            : undefined
+        }
+      />
+      {preview && subtotal !== null && totals.discount && (
+        <dl className="billing-preview">
+          <div>
+            <dt>Subtotal</dt>
+            <dd>{pesos(subtotal)}</dd>
+          </div>
+          <div>
+            <dt>Descuento</dt>
+            <dd>−{pesos(totals.discountAmount)}</dd>
+          </div>
+        </dl>
+      )}
+      {preview && (
+        <dl className="billing-preview" aria-live="polite">
+          {additional && (
+            <div>
+              <dt>Total anterior</dt>
+              <dd>{pesos(previousTotal)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{additional ? 'Nuevo total' : 'Total a liquidar'}</dt>
+            <dd>{total === null ? '—' : pesos(total)}</dd>
+          </div>
+          <div>
+            <dt>{additional ? 'Ya cobrado' : 'Anticipos'}</dt>
+            <dd>{pesos(paid)}</dd>
+          </div>
+          <div>
+            <dt>
+              {due !== null && due < 0n ? 'Saldo a favor' : 'Saldo a cobrar'}
+            </dt>
+            <dd>{due === null ? '—' : pesos(due < 0n ? -due : due)}</dd>
+          </div>
+        </dl>
+      )}
+      {invalidItem && invalidItem !== 'discount' && (
+        <p className="field-error" role="alert" id="invalid-settlement-price">
+          {invalidItem === 'concepts'
+            ? 'Agregá un concepto con importe mayor que cero.'
+            : invalidItem === 'limit'
+              ? 'El total supera el máximo permitido.'
+              : invalidItem === 'description'
+                ? 'Ingresá el concepto del trabajo.'
+                : manual
+                  ? 'Ingresá un total mayor que cero, con hasta dos decimales.'
+                  : 'Ingresá un precio no negativo, con hasta dos decimales.'}
+        </p>
+      )}
+    </fieldset>
+  );
+  const dialog = editing && (
+    <EstimateItemDialog
+      initial={editing === 'new' ? undefined : editing.input}
+      showCancel={editing !== 'new'}
+      canAddAnother={editing === 'new' && rows.length + 1 < MAX_ESTIMATE_ITEMS}
+      onClose={() => setEditing(null)}
+      onSave={(input, data, keepOpen) => {
+        const selected = data.get('method');
+        if (selected === 'CASH' || selected === 'TRANSFER') setMethod(selected);
+        if (editing === 'new')
+          setRows([...rows, { key: crypto.randomUUID(), dirty: true, input }]);
+        else
+          setRows(
+            rows.map((row) =>
+              row.key === editing.key ? { ...row, input } : row,
+            ),
+          );
+        if (!keepOpen) setEditing(null);
+        setInvalidItem(undefined);
+      }}
+    >
+      {!preview && <PaymentMethods method={method} />}
+    </EstimateItemDialog>
+  );
+  const hasDraft =
+    rows.length > 0 ||
+    (manual
+      ? !!(values.description || values.manualTotal)
+      : items.some((item) => !!values[item.id]));
+  return {
+    fields,
+    read,
+    due,
+    additional,
+    total,
+    dialog,
+    hasDraft,
+    method,
+    setMethod,
+    totals,
+    hasConcepts: !!rows.length,
+    manual,
+  };
+}
+
+function SettlementForm({
+  items,
+  previousTotal,
+  paid,
+  pending,
+  onSubmit,
+  onCancel,
+}: Readonly<{
+  items: WorkOrderItem[];
+  previousTotal?: string;
+  paid: string;
+  pending: boolean;
+  onSubmit: (input: SettlementInput) => void;
+  onCancel: () => void;
+}>) {
+  const { fields, read, additional, dialog } = useSettlementFields(
+    items,
+    paid,
+    previousTotal,
+  );
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const input = read(new FormData(event.currentTarget));
+    if (input) onSubmit(input);
+  }
+  return (
+    <>
+      <form
+        className="work-order-rule"
+        ref={additional ? revealStep : undefined}
+        onSubmit={submit}
+        noValidate
+      >
+        <fieldset className="work-order-main" disabled={pending}>
+          {fields}
+          <p className="muted">
+            Al confirmar, los precios quedan definitivos. El cobro se registra
+            por separado.
+          </p>
+          <div className="intake-actions">
+            <button type="submit">
+              {pending
+                ? 'Guardando…'
+                : additional
+                  ? 'Confirmar complementaria'
+                  : 'Confirmar liquidación'}
+            </button>
+            <button type="button" className="secondary" onClick={onCancel}>
+              Cancelar
+            </button>
+          </div>
+        </fieldset>
+      </form>
+      {dialog}
+    </>
   );
 }
 
+function savedTotals(billing: WorkOrderBilling) {
+  const settlement = billing.settlement;
+  const extras = settlement?.supplements ?? [];
+  const total =
+    billing.total != null
+      ? scaledDecimal(billing.total, 2)
+      : extras.reduce(
+          (sum, extra) => sum + scaledDecimal(extra.amount, 2),
+          scaledDecimal(settlement?.total ?? '0', 2),
+        );
+  const discountAmount = extras.reduce(
+    (sum, extra) => sum + scaledDecimal(extra.discount?.amount ?? '0', 2),
+    scaledDecimal(settlement?.discount?.amount ?? '0', 2),
+  );
+  return { subtotal: total + discountAmount, discountAmount, total };
+}
+
 function PaymentForm({
-  isAdvance,
+  billing,
+  full,
+  items,
   pending,
   onSubmit,
+  onSettle,
+  onCancel,
+  listUrl,
+  detail,
+  customerCard,
+  showTitle,
+  modes,
 }: Readonly<{
-  isAdvance: boolean;
+  billing: WorkOrderBilling;
+  full: boolean;
+  items: WorkOrderItem[];
   pending: boolean;
   onSubmit: (
     amount: string,
     method: WorkOrderPaymentMethod,
     form: HTMLFormElement,
+    initial?: SettlementInput,
   ) => void;
+  onSettle: (initial: SettlementInput) => void;
+  onCancel: () => void;
+  listUrl?: string;
+  detail: ReactNode;
+  customerCard: ReactNode;
+  showTitle: boolean;
+  modes: ReactNode;
 }>) {
-  const [validation, setValidation] = useState<'amount' | 'method'>();
+  const { balance, totalPaid: paid, canSettle } = billing;
+  const [entered, setEntered] = useState('');
+  const [description, setDescription] = useState('');
+  const [totalChoice, setKnown] = useState<boolean>();
+  const ask = balance === null && canSettle;
+  const [changeMethod, setChangeMethod] = useState(false);
+  const {
+    fields,
+    read,
+    due,
+    dialog,
+    hasDraft,
+    method,
+    setMethod,
+    hasConcepts,
+    totals,
+    manual,
+  } = useSettlementFields(items, paid, undefined, false);
+  const known = totalChoice ?? hasDraft;
+  const combined = ask && (full || known);
+  const summary = combined ? totals : savedTotals(billing);
+  const limit =
+    balance !== null ? scaledDecimal(balance, 2) : combined ? due : null;
+  const covered = combined && limit !== null && limit <= 0n;
+  const amount = full
+    ? limit !== null && limit > 0n
+      ? limit / 100n + '.' + String(limit % 100n).padStart(2, '0')
+      : null
+    : moneyInput(entered);
+  const remaining =
+    limit !== null && amount !== null ? limit - scaledDecimal(amount, 2) : null;
+  const [validation, setValidation] = useState('');
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const form = event.currentTarget;
-    const values = new FormData(form);
-    const amount = moneyInput(values.get('amount'));
-    const method = values.get('method');
-    if (amount === null || amount === '0.00') {
-      setValidation('amount');
-    } else if (method !== 'CASH' && method !== 'TRANSFER') {
-      setValidation('method');
-    } else {
-      setValidation(undefined);
-      onSubmit(amount, method, form);
+    const data = new FormData(form);
+    const input = combined ? read(data) : undefined;
+    if (combined && !input) {
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLInputElement>('[aria-invalid=true]')?.focus(),
+      );
+      return;
     }
-  }
+    if (
+      input &&
+      (covered ||
+        (event.nativeEvent as globalThis.SubmitEvent).submitter?.getAttribute(
+          'name',
+        ) === 'settle')
+    ) {
+      onSettle(input);
+      return;
+    }
 
+    if (!amount || amount === '0.00')
+      setValidation(
+        'Ingresá un importe mayor que cero, con hasta dos decimales.',
+      );
+    else if (!full && remaining !== null && remaining <= 0n)
+      setValidation(
+        'El cobro parcial debe ser menor al saldo. Para saldarlo, elegí Cobro total.',
+      );
+    else if (!method) {
+      if (combined && hasConcepts) setChangeMethod(true);
+      else setValidation('Elegí efectivo o transferencia.');
+    } else onSubmit(amount, method, form, input);
+  }
+  const action = covered
+    ? 'Confirmar liquidación'
+    : full
+      ? 'Confirmar cobro total'
+      : 'Confirmar cobro parcial';
   return (
-    <form onSubmit={submit} noValidate>
-      <fieldset className="work-order-main" disabled={pending}>
-        <label className="field">
-          <span>Importe (ARS)</span>
-          <input
-            name="amount"
-            inputMode="decimal"
-            placeholder="0,00"
-            required
-            aria-invalid={validation === 'amount' || undefined}
-            aria-describedby={
-              validation === 'amount' ? 'invalid-payment-field' : undefined
-            }
+    <>
+      <form
+        className="charge-grid"
+        onSubmit={submit}
+        noValidate
+        onChange={() => setValidation('')}
+      >
+        <div className="charge-detail">
+          {customerCard}
+          {detail ?? (
+            <section className="work-order-panel">
+              <h2>Detalle del trabajo</h2>
+              <fieldset disabled={pending} className="work-order-main">
+                {ask && !full && (
+                  <fieldset className="work-order-main billing-question">
+                    <legend>¿Conocés el importe total del trabajo?</legend>
+                    {([false, true] as const).map((value) => (
+                      <label key={String(value)}>
+                        <input
+                          type="radio"
+                          name="known"
+                          checked={known === value}
+                          onChange={() => {
+                            setKnown(value);
+                            setValidation('');
+                          }}
+                        />
+                        {value
+                          ? 'Sí, ingresar el total'
+                          : 'No, todavía no está definido'}
+                      </label>
+                    ))}
+                    {!known && (
+                      <p className="muted">
+                        El importe se registra como anticipo y se descontará al
+                        liquidar.
+                      </p>
+                    )}
+                  </fieldset>
+                )}
+
+                {combined ? (
+                  <>
+                    {fields}
+                    <p className="muted">
+                      Los precios quedarán definitivos al confirmar.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    {items.length > 0 && (
+                      <details>
+                        <summary>Ver conceptos ({items.length})</summary>
+                        {items.map((i) => (
+                          <p key={i.id}>
+                            {i.description} · {itemTypes[i.type]} ×{' '}
+                            {i.quantity.replace('.', ',')}
+                          </p>
+                        ))}
+                      </details>
+                    )}
+                    <p className="muted">Total por definir</p>
+                  </>
+                )}
+              </fieldset>
+            </section>
+          )}
+          {!covered && (
+            <label className="field work-order-panel">
+              <span>Descripción del trabajo finalizado</span>
+              <textarea
+                name="workDescription"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                rows={3}
+                maxLength={4000}
+                disabled={pending}
+                placeholder="Detallá las tareas realizadas y las verificaciones finales."
+              />
+              <span className="field-hint">
+                Opcional. Se incluye al final del comprobante de este cobro.
+              </span>
+            </label>
+          )}
+          {!covered &&
+            (combined && hasConcepts ? (
+              <button
+                className="secondary"
+                type="button"
+                disabled={pending}
+                onClick={() => setChangeMethod(true)}
+              >
+                {method
+                  ? (method === 'CASH' ? 'Efectivo' : 'Transferencia') +
+                    ' · Cambiar medio de pago'
+                  : 'Elegir medio de pago'}
+              </button>
+            ) : (
+              (!combined || manual || items.length > 0) && (
+                <div className="work-order-panel">
+                  <PaymentMethods method={method} onChange={setMethod} />
+                </div>
+              )
+            ))}
+        </div>
+        <section
+          className="work-order-panel charge-summary"
+          aria-label="Registrar cobro"
+        >
+          <h2>{showTitle ? 'Registrar cobro' : 'Resumen del cobro'}</h2>
+          {modes}
+          <div aria-live="polite">
+            <EstimateTotals
+              subtotal={summary.subtotal}
+              discount={summary.discountAmount}
+              total={summary.total}
+            />
+          </div>
+          {scaledDecimal(paid, 2) > 0n && (
+            <dl className="billing-preview">
+              <div>
+                <dt>{balance === null ? 'Anticipos' : 'Ya cobrado'}</dt>
+                <dd>{pesos(paid)}</dd>
+              </div>
+              {limit !== null && (
+                <div>
+                  <dt>{limit < 0n ? 'Saldo a favor' : 'Saldo a cobrar'}</dt>
+                  <dd>
+                    {full && !covered ? (
+                      <output aria-label="Importe a cobrar">
+                        {pesos(limit)}
+                      </output>
+                    ) : (
+                      pesos(limit < 0n ? -limit : limit)
+                    )}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+          <fieldset className="work-order-main" disabled={pending}>
+            {!covered && !full && (
+              <label className="field">
+                <span>Importe (ARS)</span>
+                <input
+                  value={entered}
+                  name="amount"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  onChange={(e) => setEntered(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+            <div className="charge-confirm">
+              {validation && (
+                <p role="alert" className="field-error">
+                  {validation}
+                </p>
+              )}
+              {!full && remaining !== null && remaining >= 0n && !covered && (
+                <p aria-live="polite">
+                  Saldo después del cobro <strong>{pesos(remaining)}</strong>
+                </p>
+              )}
+              {covered && (
+                <p>El saldo está cubierto. No se registrará otro pago.</p>
+              )}
+              <button
+                type="submit"
+                className="work-order-next"
+                aria-label={pending ? 'Guardando…' : action}
+              >
+                {pending
+                  ? 'Guardando…'
+                  : covered
+                    ? action
+                    : !combined && balance === null
+                      ? 'Registrar anticipo'
+                      : action}
+                {!pending && !covered && amount && ' · ' + pesos(amount)}
+              </button>
+            </div>
+            {combined && !covered && (
+              <button
+                name="settle"
+                type="submit"
+                className="secondary"
+                aria-label="Solo liquidar, sin cobrar"
+              >
+                Solo liquidar, sin cobrar
+              </button>
+            )}
+            {listUrl && !pending ? (
+              <Link className="button-link" to={listUrl}>
+                Cancelar
+              </Link>
+            ) : (
+              <button type="button" className="secondary" onClick={onCancel}>
+                Cancelar
+              </button>
+            )}
+          </fieldset>
+        </section>
+      </form>
+      {changeMethod && (
+        <Modal
+          title="Elegí el medio de pago"
+          size="form"
+          busy={false}
+          onDismiss={() => setChangeMethod(false)}
+        >
+          <PaymentMethods
+            method={method}
+            onChange={(value) => {
+              setMethod(value);
+              setValidation('');
+              setChangeMethod(false);
+            }}
           />
-        </label>
-        <label className="field">
-          <span>Medio de pago</span>
-          <select
-            name="method"
-            required
-            aria-invalid={validation === 'method' || undefined}
-            aria-describedby={
-              validation === 'method' ? 'invalid-payment-field' : undefined
-            }
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setChangeMethod(false)}
           >
-            <option value="">Elegí un medio de pago</option>
-            <option value="CASH">Efectivo</option>
-            <option value="TRANSFER">Transferencia</option>
-          </select>
-        </label>
-        {validation && (
-          <p className="field-error" role="alert" id="invalid-payment-field">
-            {validation === 'amount'
-              ? 'Ingresá un importe mayor que cero, con hasta dos decimales.'
-              : 'Elegí efectivo o transferencia.'}
-          </p>
-        )}
-        <button className="work-order-next" type="submit">
-          {pending
-            ? 'Guardando…'
-            : isAdvance
-              ? 'Guardar anticipo'
-              : 'Guardar cobro'}
-        </button>
-      </fieldset>
-    </form>
+            Cerrar
+          </button>
+        </Modal>
+      )}
+      {dialog}
+    </>
   );
 }

@@ -1,15 +1,11 @@
 import {
-  settingsFrom,
-  inspectionLines,
+  type Check,
+  checks,
+  outcomes,
   type Inspection,
 } from '../work-orders/inspection';
 import { join } from 'node:path';
-import {
-  Prisma,
-  type FuelLevel,
-  type PaymentMethod,
-  type PaymentType,
-} from '@prisma/client';
+import { Prisma, type PaymentMethod, type PaymentType } from '@prisma/client';
 import PDFDocument from 'pdfkit';
 import { formatTaxId, printable } from '../../common/pdf-text';
 import { formatArs, formatQuantity } from '../estimates/estimate-money';
@@ -28,14 +24,6 @@ const timestamp = new Intl.DateTimeFormat('es-AR', {
   hour12: false,
 });
 const integer = new Intl.NumberFormat('es-AR');
-const fuel: Record<FuelLevel, string> = {
-  EMPTY: 'Vacío',
-  QUARTER: '¼',
-  HALF: '½',
-  THREE_QUARTERS: '¾',
-  FULL: 'Lleno',
-};
-
 const margin = 36;
 const ink = '#0f172a';
 const muted = '#475569';
@@ -51,27 +39,55 @@ type Payment = {
   createdAt: Date;
 };
 
+export function hasChecklist(record?: Inspection | null) {
+  return (
+    !!record &&
+    (!!record.notes.trim() ||
+      (record.checks as Check[]).some(
+        (c) => c.result !== 'pending' || c.note?.trim(),
+      ))
+  );
+}
 type ReceiptPayment = Payment & {
+  workDescription?: string | null;
+  receiptSequence: number;
+  inspection?: Inspection | null;
   workOrder: {
     number: string;
     mileage: number;
     reportedIssue: string;
     diagnosis: string | null;
-    inspections?: Inspection[];
-    fuelLevel: FuelLevel | null;
-    damages: string | null;
-    belongings: string | null;
-    customer: { name: string | null };
+
+    customer: {
+      name: string | null;
+      phone: string;
+      email: string | null;
+      address: string | null;
+      taxId: string | null;
+    };
     vehicle: {
+      year: number | null;
+      vin: string | null;
       brand: string | null;
       model: string | null;
       plate: string | null;
     };
     workshop: { name: string; orderSettings?: Prisma.JsonValue };
     settlement: {
+      concepts?: Prisma.JsonValue;
+      discount?: Prisma.JsonValue;
+      manualDescription?: string | null;
+      supplements?: {
+        concepts?: Prisma.JsonValue;
+        discount?: Prisma.JsonValue;
+        number: string;
+        description: string;
+        amount: Prisma.Decimal;
+      }[];
       number: string;
       total: Prisma.Decimal;
       items: {
+        type: string;
         description: string;
         quantity: Prisma.Decimal;
         unitPrice: Prisma.Decimal;
@@ -105,20 +121,23 @@ export function createPaymentReceipt(
   payment: ReceiptPayment,
   payments: readonly Payment[],
   adjustments: readonly ReceiptAdjustment[],
+  includeChecklist = false,
 ) {
   const order = payment.workOrder;
   const settlement = payment.type === 'PAYMENT' ? order.settlement : null;
-  const folio = settlement?.number ?? order.number;
+  const supplements = settlement?.supplements ?? [];
+  const total =
+    settlement &&
+    supplements.reduce((sum, s) => sum.plus(s.amount), settlement.total);
+  const folio = payment.receiptSequence
+    ? 'COB-' + String(payment.receiptSequence).padStart(6, '0')
+    : (settlement?.number ?? order.number);
   const totalPaid = [...payments, ...adjustments].reduce(
     (sum, movement) => sum.plus(movement.amount),
     new Prisma.Decimal(0),
   );
-  const balance = settlement
-    ? Prisma.Decimal.max(0, settlement.total.minus(totalPaid))
-    : null;
-  const credit = settlement
-    ? Prisma.Decimal.max(0, totalPaid.minus(settlement.total))
-    : null;
+  const balance = total ? Prisma.Decimal.max(0, total.minus(totalPaid)) : null;
+  const credit = total ? Prisma.Decimal.max(0, totalPaid.minus(total)) : null;
   const designation =
     payment.type === 'ADVANCE'
       ? 'ANTICIPO'
@@ -244,7 +263,7 @@ export function createPaymentReceipt(
       font: 'Bold',
     });
     text(
-      `Orden ${order.number}   ·   Emitido el ${day.format(payment.createdAt)}   ·   Moneda ARS`,
+      `Orden ${order.number}${settlement ? '   ·   ' + settlement.number : ''}   ·   Emitido el ${day.format(payment.createdAt)}   ·   Moneda ARS`,
       margin,
       rule + (continued ? 41 : 52),
       10,
@@ -270,114 +289,153 @@ export function createPaymentReceipt(
   }
 
   header();
-  box(margin, y, width, 69);
-  const third = (width - 12) / 3;
-  const x2 = margin + 12 + third;
-  const x3 = x2 + third;
-  label('CLIENTE', margin + 12, y + 12, third);
-  label('VEHÍCULO', x2, y + 12, third);
-  label('KILOMETRAJE', x3, y + 12, third - 12);
-  text(
-    order.customer.name ?? 'Sin nombre registrado',
-    margin + 12,
-    y + 27,
-    12,
-    { width: third - 12, height: 34, ellipsis: true, font: 'SemiBold' },
-  );
-  text(
-    [order.vehicle.brand, order.vehicle.model].filter(Boolean).join(' ') ||
-      'Sin marca ni modelo',
-    x2,
-    y + 27,
-    12,
-    { width: third - 12, height: 16, ellipsis: true, font: 'SemiBold' },
-  );
-  if (order.vehicle.plate)
-    text(`Patente ${order.vehicle.plate}`, x2, y + 46, 9, {
-      width: third - 12,
-      color: muted,
-    });
-  text(`${integer.format(order.mileage)} km`, x3, y + 27, 12, {
-    font: 'SemiBold',
-    width: third - 12,
-  });
-  y += 85;
-
   const column = (width - 12) / 2;
-  const intake = order.reportedIssue;
-  const report = order.diagnosis || 'Sin informe registrado.';
-  const heights = [intake, report].map((value) => {
-    const measured = doc
-      .font('Regular')
-      .fontSize(10)
-      .heightOfString(printable(value), { width: column - 24 });
-    return Math.min(190, Math.max(53, measured + 39));
-  });
-  for (const [index, [heading, value]] of [
-    ['MOTIVO DEL INGRESO', intake],
-    ['INFORME PARA EL CLIENTE', report],
-  ].entries()) {
-    const x = margin + index * (column + 12);
-    box(x, y, column, heights[index]);
-    label(heading, x + 12, y + 12, column - 24);
-    text(value, x + 12, y + 28, 10, {
-      width: column - 24,
-      height: heights[index] - 35,
-      ellipsis: true,
-    });
-  }
-  y += Math.max(...heights) + 16;
-
-  ensureSpace(58);
-  text('Checklist de recepción', margin, y, 13, { width, font: 'Bold' });
-  y += 20;
-  const checks = [
-    ['Nivel de combustible', order.fuelLevel && fuel[order.fuelLevel]],
-    ['Daños y accesorios', order.damages],
-    ['Pertenencias', order.belongings],
-  ];
-  for (const [index, [name, value]] of checks.entries()) {
-    if (index > 0 && index % 2 === 0) y += 23;
-    const x = margin + (index % 2) * (column + 12);
-    box(x, y, column, 20, panel, 3);
-    text(name ?? '', x + 5, y + 4, 9, { width: column * 0.44 });
-    text(value || 'Sin registrar', x + column * 0.45, y + 4, 9, {
-      width: column * 0.55 - 5,
-      align: 'right',
-      font: 'SemiBold',
-      height: 13,
-      ellipsis: true,
-    });
-  }
-  y += 37;
-  if (
-    order.inspections?.length ||
-    settingsFrom(order.workshop.orderSettings).points.length
-  ) {
-    ensureSpace(48);
-    text('Control general del vehículo', margin, y, 13, {
-      width,
-      font: 'Bold',
-    });
-    y += 21;
-    const inspection = order.inspections?.[0];
-    const lines = inspectionLines(inspection).map(
-      ([name, value]) => name + ' · ' + value,
-    );
-    if (!inspection) lines.push('Sin revisar');
-    if (inspection?.notes) lines.push(inspection.notes);
-    for (const line of lines) {
-      const height =
+  const { customer, vehicle } = order;
+  const cards = [
+    [
+      customer.name,
+      customer.taxId && 'DNI/CUIT ' + formatTaxId(customer.taxId),
+      customer.phone && 'Tel. ' + customer.phone,
+      customer.email,
+      customer.address,
+    ],
+    [
+      [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(' '),
+      vehicle.plate && 'Patente ' + vehicle.plate,
+      vehicle.vin && 'VIN ' + vehicle.vin,
+      integer.format(order.mileage) + ' km',
+    ],
+  ].map((fields) => fields.filter(Boolean).join('\n'));
+  const height =
+    40 +
+    Math.max(
+      ...cards.map((value) =>
         doc
           .font('Regular')
-          .fontSize(9)
-          .heightOfString(printable(line), { width }) + 5;
-      ensureSpace(height);
-      text(line, margin, y, 9, { width });
-      y += height;
+          .fontSize(10)
+          .heightOfString(printable(value), { width: column - 24 }),
+      ),
+    );
+  cards.forEach((value, i) => {
+    if (!value) return;
+    const x = margin + i * (column + 12);
+    box(x, y, column, height);
+    label(i ? 'VEHÍCULO' : 'CLIENTE', x + 12, y + 10, column - 24);
+    text(value, x + 12, y + 26, 10, { width: column - 24 });
+  });
+  y += height + 12;
+
+  function paragraph(title: string, value: string) {
+    if (!value.trim()) return;
+    const heading = () => {
+      label(title, margin, y, width);
+      y += 16;
+    };
+    let needsHeading = true;
+    // Cortar también observaciones largas con saltos manuales.
+    for (const line of value.split(/\r?\n/).filter(Boolean)) {
+      for (const part of line.match(/.{1,400}(?:\s|$)|.{1,400}/gu) ?? []) {
+        const h =
+          doc
+            .font('Regular')
+            .fontSize(10)
+            .heightOfString(printable(part), { width }) + 3;
+        if (ensureSpace(h + (needsHeading ? 16 : 0)) || needsHeading) heading();
+        needsHeading = false;
+        text(part, margin, y, 10, { width });
+        y += h;
+      }
     }
-    y += 10;
+    y += 7;
   }
+  paragraph('MOTIVO DEL INGRESO', order.reportedIssue);
+  if (
+    includeChecklist &&
+    payment.inspection &&
+    hasChecklist(payment.inspection)
+  ) {
+    const inspection = payment.inspection;
+    const colors = {
+      ok: ['#dcfce7', '#166534'],
+      observed: ['#fef3c7', '#92400e'],
+      critical: ['#fee2e2', '#991b1b'],
+      na: ['#f1f5f9', muted],
+      pending: ['#dbeafe', '#1e40af'],
+    };
+    const badgeWidth = 72;
+    const nameWidth = column - badgeWidth - 28;
+    const points = (inspection.checks as Check[]).map((check) => {
+      const name =
+        check.label ?? checks[check.key as keyof typeof checks] ?? check.key;
+      const note = check.note?.trim().replace(/\s+/g, ' ');
+      const nameHeight = doc
+        .font('SemiBold')
+        .fontSize(10)
+        .heightOfString(printable(name), { width: nameWidth });
+      const noteHeight = note
+        ? doc
+            .font('Regular')
+            .fontSize(9)
+            .heightOfString(printable(note), { width: column - 20 })
+        : 0;
+      const topHeight = Math.max(18, nameHeight);
+      return {
+        name,
+        note,
+        result: check.result,
+        nameHeight,
+        topHeight,
+        height: 16 + topHeight + (noteHeight ? 6 + noteHeight : 0),
+      };
+    });
+    function evaluationHeading() {
+      text('Evaluación técnica', margin, y, 13, { width, font: 'Bold' });
+      y += 23;
+    }
+    ensureSpace(
+      23 +
+        (points.length
+          ? Math.max(...points.slice(0, 2).map((point) => point.height))
+          : 64),
+    );
+    evaluationHeading();
+    for (let i = 0; i < points.length; i += 2) {
+      const row = points.slice(i, i + 2);
+      const rowHeight = Math.max(...row.map((point) => point.height));
+      if (ensureSpace(rowHeight)) evaluationHeading();
+      row.forEach((point, index) => {
+        const x = margin + index * (column + 12);
+        doc.roundedRect(x, y, column, rowHeight, 6).lineWidth(0.8).stroke(line);
+        text(
+          point.name,
+          x + 10,
+          y + 8 + (point.topHeight - point.nameHeight) / 2,
+          10,
+          { font: 'SemiBold', width: nameWidth },
+        );
+        const badgeX = x + column - badgeWidth - 10;
+        const badgeY = y + 8 + (point.topHeight - 18) / 2;
+        const [background, color] = colors[point.result];
+        box(badgeX, badgeY, badgeWidth, 18, background, 9);
+        text(outcomes[point.result], badgeX, badgeY + 3.5, 9, {
+          font: 'SemiBold',
+          width: badgeWidth,
+          align: 'center',
+          color,
+        });
+        if (point.note)
+          text(point.note, x + 10, y + 14 + point.topHeight, 9, {
+            width: column - 20,
+            color: muted,
+          });
+      });
+      y += rowHeight + 7;
+    }
+    if (inspection.notes.trim())
+      paragraph('Observaciones del control', inspection.notes);
+    y += 7;
+  }
+  if (order.diagnosis) paragraph('INFORME PARA EL CLIENTE', order.diagnosis);
   function repairHeading() {
     text('Detalle de la reparación', margin, y, 13, { width, font: 'Bold' });
     y += 23;
@@ -404,7 +462,87 @@ export function createPaymentReceipt(
     });
     y += 28;
   }
-  for (const [index, item] of (settlement?.items ?? []).entries()) {
+  function discountRows(value: Prisma.JsonValue | undefined, prefix = '') {
+    if (!value) return [];
+    const {
+      type,
+      value: rate,
+      amount,
+    } = value as { type: string; value: string; amount: string };
+    const negative = new Prisma.Decimal(amount).negated();
+    return [
+      {
+        description:
+          prefix +
+          'Descuento' +
+          (type === 'PERCENT' ? ' ' + formatQuantity(rate) + ' %' : ''),
+        quantity: new Prisma.Decimal(1),
+        unitPrice: negative,
+        amount: negative,
+      },
+    ];
+  }
+  const discounts = discountRows(settlement?.discount);
+  const details = settlement?.manualDescription
+    ? [
+        {
+          description: settlement.manualDescription,
+          quantity: new Prisma.Decimal(1),
+          unitPrice: settlement.total.minus(discounts[0]?.amount ?? 0),
+          amount: settlement.total.minus(discounts[0]?.amount ?? 0),
+        },
+      ]
+    : (settlement?.items ?? []).map((item) => ({
+        ...item,
+        description:
+          (item.type === 'PART'
+            ? 'Repuesto · '
+            : 'Servicio / mano de obra · ') + item.description,
+      }));
+  function concepts(value: Prisma.JsonValue | undefined, prefix = '') {
+    const rows = (value ?? []) as {
+      description: string;
+      code: string | null;
+      type: 'PART' | 'LABOR' | 'OTHER';
+      quantity: string;
+      unitPrice: string;
+      amount: string;
+    }[];
+    const types = {
+      PART: 'Repuesto',
+      LABOR: 'Mano de obra',
+      OTHER: 'Concepto libre',
+    };
+    return rows.map((row) => ({
+      description:
+        prefix +
+        [types[row.type], row.description, row.code]
+          .filter(Boolean)
+          .join(' · '),
+      quantity: new Prisma.Decimal(row.quantity),
+      unitPrice: new Prisma.Decimal(row.unitPrice),
+      amount: new Prisma.Decimal(row.amount),
+    }));
+  }
+  const additional = supplements.flatMap((s) => {
+    const rows = concepts(s.concepts, s.number + ' · ');
+    const extraDiscount = discountRows(s.discount, s.number + ' · ');
+    const gross = s.amount.minus(extraDiscount[0]?.amount ?? 0);
+    if (!rows.length)
+      rows.push({
+        description: s.number + ' · ' + s.description,
+        quantity: new Prisma.Decimal(1),
+        unitPrice: gross,
+        amount: gross,
+      });
+    return [...rows, ...extraDiscount];
+  });
+  for (const [index, item] of [
+    ...details,
+    ...concepts(settlement?.concepts),
+    ...discounts,
+    ...additional,
+  ].entries()) {
     const rowHeight = Math.max(
       28,
       doc
@@ -458,7 +596,7 @@ export function createPaymentReceipt(
   const summaryX = margin + column + 24;
   const summaryWidth = width - (summaryX - margin);
   const paymentWidth = summaryX - margin - 16;
-  ensureSpace(credit?.greaterThan(0) ? 144 : 118);
+  ensureSpace(credit?.greaterThan(0) ? 160 : 130);
   text('Pagos registrados', margin, y, 13, {
     width: paymentWidth,
     font: 'Bold',
@@ -470,8 +608,8 @@ export function createPaymentReceipt(
   y += 23;
   const summaryTop = y;
   const summaryRows = [
-    ['Total liquidado', settlement ? formatArs(settlement.total) : 'Pendiente'],
-    ['Total cobrado', formatArs(totalPaid)],
+    ['Total liquidado', total ? formatArs(total) : 'Pendiente'],
+    ['Saldo pendiente', balance ? formatArs(balance) : 'Por definir'],
   ];
   if (credit?.greaterThan(0))
     summaryRows.push(['Crédito a favor', formatArs(credit)]);
@@ -489,23 +627,17 @@ export function createPaymentReceipt(
   });
   const totalTop = summaryTop + summaryRows.length * 32 - 3;
   box(summaryX, totalTop, summaryWidth, 33, ink, 5);
-  text('Saldo pendiente', summaryX + 8, totalTop + 8, 13, {
+  text('Importe final', summaryX + 8, totalTop + 8, 13, {
     width: summaryWidth - 110,
     font: 'Bold',
     color: '#ffffff',
   });
-  text(
-    balance ? formatArs(balance) : 'Pendiente',
-    summaryX + 8,
-    totalTop + 8,
-    13,
-    {
-      width: summaryWidth - 16,
-      align: 'right',
-      font: 'Bold',
-      color: '#ffffff',
-    },
-  );
+  text(formatArs(totalPaid), summaryX + 8, totalTop + 8, 13, {
+    width: summaryWidth - 16,
+    align: 'right',
+    font: 'Bold',
+    color: '#ffffff',
+  });
   let summaryOnPage = true;
   for (const row of movementRows) {
     if (ensureSpace(46)) {
@@ -544,6 +676,10 @@ export function createPaymentReceipt(
     { width, color: muted },
   );
   y += 24;
+  if (payment.workDescription?.trim()) {
+    y += 12;
+    paragraph('Descripción del trabajo finalizado', payment.workDescription);
+  }
   // CFG-03: el texto para documentos del taller, igual que en OT y presupuestos.
   if (workshop.footer) {
     const height = doc

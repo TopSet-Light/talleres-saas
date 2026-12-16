@@ -137,6 +137,8 @@ test('TS-55 · Dashboard con PostgreSQL y dos talleres', async (t) => {
     assert.deepEqual(await expect(dashboard(reception, 'pending-balances')), {
       items: [],
       hasMore: false,
+      total: 0,
+      summary: { pending: '0.00', today: '0.00', ready: 0, paid: 0 },
     });
   });
 
@@ -289,6 +291,8 @@ test('TS-55 · Dashboard con PostgreSQL y dos talleres', async (t) => {
         [[delivered.id, '65.35']],
       );
       assert.equal(pending.items[0].balance, refund.balance);
+      assert.equal(pending.summary.pending, '65.35');
+      assert.equal(pending.summary.today, '135.65');
       const active = await expect(
         reception.get('/work-orders?view=board&page=1'),
       );
@@ -310,6 +314,8 @@ test('TS-55 · Dashboard con PostgreSQL y dos talleres', async (t) => {
         {
           items: [],
           hasMore: false,
+          total: 1,
+          summary: pending.summary,
         },
       );
       await expect(dashboard(mechanic, 'pending-balances'), 403);

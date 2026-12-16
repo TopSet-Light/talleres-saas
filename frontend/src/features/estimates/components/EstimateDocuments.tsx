@@ -25,7 +25,7 @@ export function EstimateWhatsAppLink({ id }: Readonly<{ id: string }>) {
   return (
     <EstimateLink
       to={estimateUrl(id) + '/whatsapp'}
-      className="button-link estimate-whatsapp-link"
+      className="button-link whatsapp-link"
     >
       <WhatsApp aria-hidden="true" fontSize="small" />
       Compartir por WhatsApp
@@ -365,7 +365,7 @@ export function EstimateWhatsAppPage({
           </div>
           {number && (
             <a
-              className="button-link estimate-whatsapp-link"
+              className="button-link whatsapp-link"
               href={whatsappLink(number, message)}
               target="_blank"
               rel="noopener noreferrer"

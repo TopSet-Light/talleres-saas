@@ -1,11 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { ApiError } from '../../../shared/api/http';
-import { useQuery } from '../../../shared/api/useQuery';
+
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
-import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
+
 import {
-  getWorkOrderPaymentReceipt,
   type WorkOrderBilling,
   type WorkOrderPayment,
   type WorkOrderPaymentAdjustment,
@@ -15,12 +14,14 @@ import {
   WorkOrderPaymentAdjustmentForm,
   type AdjustmentValues,
 } from './WorkOrderPaymentAdjustment';
-import { PdfActions } from './WorkOrderPdf';
+import { PaymentReceipt } from './WorkOrderPdf';
 
 const maxAdvanceCents = 99_999_999_999_999n;
 
 export function WorkOrderPaymentHistory({
   billing,
+  openLatest,
+  historyFirst,
   canAdjustPayment,
   editing,
   pending,
@@ -31,6 +32,8 @@ export function WorkOrderPaymentHistory({
   onAdjust,
 }: Readonly<{
   billing: WorkOrderBilling;
+  openLatest?: boolean;
+  historyFirst?: boolean;
   canAdjustPayment: boolean;
   editing?: { paymentId: string; type: AdjustmentValues['type'] };
   pending: boolean;
@@ -40,6 +43,10 @@ export function WorkOrderPaymentHistory({
   onCancel: () => void;
   onAdjust: (payment: WorkOrderPayment, values: AdjustmentValues) => void;
 }>) {
+  const [expanded, setExpanded] = useState(false);
+  const longHistory = !historyFirst && billing.payments.length > 2;
+  const payments =
+    longHistory && !expanded ? billing.payments.slice(0, 1) : billing.payments;
   const adjustmentsByPayment = new Map<string, WorkOrderPaymentAdjustment[]>();
   for (const adjustment of billing.adjustments ?? []) {
     const history = adjustmentsByPayment.get(adjustment.paymentId);
@@ -56,7 +63,7 @@ export function WorkOrderPaymentHistory({
       <h2 id="payments-heading">Historial de cobros</h2>
       {billing.payments.length ? (
         <ul className="work-order-records">
-          {billing.payments.map((payment) => {
+          {payments.map((payment) => {
             const adjustments = adjustmentsByPayment.get(payment.id);
             const net = payment.netAmount ?? payment.amount;
             const canDecrease = scaledDecimal(net, 2) > 0n;
@@ -67,14 +74,20 @@ export function WorkOrderPaymentHistory({
                   {pesos(payment.amount)}
                 </strong>
                 <p>
-                  {payment.method === 'CASH' ? 'Efectivo' : 'Transferencia'} ·{' '}
+                  {payment.receiptNumber && payment.receiptNumber + ' · '}
+                  {payment.method === 'CASH'
+                    ? 'Efectivo'
+                    : 'Transferencia'} ·{' '}
                   <time dateTime={payment.createdAt}>
                     {formatArgentinaDateTime(payment.createdAt)}
                   </time>
                 </p>
                 <div className="work-order-actions">
                   <PaymentReceipt
-                    orderId={billing.workOrderId}
+                    initiallyOpen={
+                      openLatest && billing.payments[0].id === payment.id
+                    }
+                    billing={billing}
                     paymentId={payment.id}
                   />
                   {canAdjustPayment && canDecrease && (
@@ -144,53 +157,19 @@ export function WorkOrderPaymentHistory({
       ) : (
         <p className="muted">Todavía no hay movimientos registrados.</p>
       )}
+      {longHistory && (
+        <button
+          className="secondary"
+          type="button"
+          disabled={pending || !!editing}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded
+            ? 'Mostrar solo el último cobro'
+            : 'Ver todos los cobros (' + billing.payments.length + ')'}
+        </button>
+      )}
     </section>
-  );
-}
-
-function PaymentReceipt({
-  orderId,
-  paymentId,
-}: Readonly<{ orderId: string; paymentId: string }>) {
-  const [show, setShow] = useState(false);
-  return show ? (
-    <div className="work-order-main">
-      <ReceiptActions orderId={orderId} paymentId={paymentId} />
-      <button
-        className="secondary"
-        type="button"
-        onClick={() => setShow(false)}
-      >
-        Cerrar comprobante
-      </button>
-    </div>
-  ) : (
-    <button className="secondary" type="button" onClick={() => setShow(true)}>
-      Ver comprobante
-    </button>
-  );
-}
-
-function ReceiptActions({
-  orderId,
-  paymentId,
-}: Readonly<{ orderId: string; paymentId: string }>) {
-  const read = useCallback(
-    (id: string) => getWorkOrderPaymentReceipt(orderId, id),
-    [orderId],
-  );
-  const { result, retry } = useQuery(read, paymentId);
-  if (result.status === 'loading')
-    return <output>Preparando comprobante…</output>;
-  if (result.status === 'error')
-    return (
-      <VehicleQueryError
-        title="No pudimos cargar el comprobante."
-        message={result.message}
-        retry={retry}
-      />
-    );
-  return (
-    <PdfActions pdf={result.data} filename={`comprobante-${paymentId}.pdf`} />
   );
 }

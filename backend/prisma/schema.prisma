@@ -171,6 +171,7 @@ model Membership {
   convertedEstimates   Estimate[]              @relation("EstimateConvertedBy")
   estimateVersions     EstimateVersion[]
   settlements          Settlement[]
+  supplements          SettlementSupplement[]
   registeredPayments   WorkOrderPayment[]
   paymentAdjustments   WorkOrderPaymentAdjustment[]
   auditEvents          AuditEvent[]
@@ -238,6 +239,7 @@ model Vehicle {
 }
 
 model WorkOrderInspection {
+  receipts WorkOrderPayment[]
   workshopId  String     @map("taller_id") @db.Uuid
   workOrderId String     @map("orden_id") @db.Uuid
   version     Int
@@ -413,6 +415,8 @@ model StockMovement {
 }
 
 model Settlement {
+  discount Json? @map("descuento")
+  concepts Json @default("[]") @map("conceptos")
   id          String           @id @default(uuid()) @db.Uuid
   workshopId  String           @map("taller_id") @db.Uuid
   workOrderId String           @map("orden_id") @db.Uuid
@@ -423,12 +427,36 @@ model Settlement {
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   workOrder   WorkOrder        @relation(fields: [workshopId, workOrderId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy   Membership       @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  manualDescription String? @map("concepto_manual") @db.VarChar(300)
   items       SettlementItem[]
+  supplements SettlementSupplement[]
 
   @@unique([workshopId, workOrderId])
   @@unique([workshopId, sequence])
   @@unique([workshopId, number])
   @@map("liquidacion")
+}
+
+model SettlementSupplement {
+  discount Json? @map("descuento")
+  concepts Json @default("[]") @map("conceptos")
+  id          String     @id @default(uuid()) @db.Uuid
+  workshopId  String     @map("taller_id") @db.Uuid
+  workOrderId String     @map("orden_id") @db.Uuid
+  createdById String     @map("creada_por_id") @db.Uuid
+  operationId String     @map("operacion_id") @db.Uuid
+  number      String     @map("numero") @db.VarChar(20)
+  sequence    Int        @map("correlativo")
+  description String     @map("concepto") @db.VarChar(300)
+  amount      Decimal    @map("importe") @db.Decimal(14, 2)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  settlement  Settlement @relation(fields: [workshopId, workOrderId], references: [workshopId, workOrderId], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   Membership @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, workOrderId, operationId])
+  @@unique([workshopId, sequence])
+  @@unique([workshopId, number])
+  @@map("liquidacion_complementaria")
 }
 
 model SettlementItem {
@@ -451,6 +479,12 @@ model SettlementItem {
 }
 
 model WorkOrderPayment {
+  workDescription String? @map("descripcion_trabajo") @db.VarChar(4000)
+  receiptSequence Int @map("comprobante")
+  inspectionVersion Int? @map("control_version")
+  inspection WorkOrderInspection? @relation(fields: [workshopId, workOrderId, inspectionVersion], references: [workshopId, workOrderId, version], onDelete: Restrict, onUpdate: Restrict, map: "cobro_ot_control_fkey")
+  @@unique([workshopId, receiptSequence])
+  supplementCount Int @default(0) @map("complementarias")
   id          String        @id @default(uuid()) @db.Uuid
   workshopId  String        @map("taller_id") @db.Uuid
   workOrderId String        @map("orden_id") @db.Uuid
