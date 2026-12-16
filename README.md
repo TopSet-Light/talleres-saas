@@ -548,9 +548,13 @@ Diseños de Figma para [ingreso en escritorio](https://www.figma.com/design/WpCW
 
 Antes de usar la nueva ficha, aplicá las migraciones `202612140001_vehicle_inspection` y `202612140002_order_settings` con el [procedimiento de migraciones](#migraciones-y-datos-de-prueba). Las órdenes existentes empiezan sin revisiones registradas.
 
-En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tablero apila los estados uno debajo del otro. En escritorio, los estados visibles se reparten el ancho de cada fila. Si queda uno solo ocupa todo el ancho. El desplazamiento horizontal aparece cuando las tarjetas ya no caben con su ancho mínimo. En ambas vistas podés plegar el historial de entregadas y canceladas. La lista muestra el cliente, la patente y la entrega prevista. En móvil cada fila se presenta como una tarjeta. Seleccioná una orden o abrí **Más acciones** para consultar los documentos PDF, contactar por WhatsApp o gestionar la asignación y el estado según tus permisos.
+En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tablero apila los estados uno debajo del otro. En escritorio, los estados visibles se reparten el ancho de cada fila. Si queda uno solo ocupa todo el ancho. El desplazamiento horizontal aparece cuando las tarjetas ya no caben con su ancho mínimo. En **Activas** solo aparecen las órdenes abiertas. **Historial** reúne entregadas y canceladas en una lista independiente (TS-73). La lista muestra el cliente, la patente y la entrega prevista. En móvil cada fila se presenta como una tarjeta. Seleccioná una orden o abrí **Más acciones** para consultar los documentos PDF, contactar por WhatsApp o gestionar la asignación y el estado según tus permisos.
 
-El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en Tablero como en Lista. Si se desactiva el estado de un filtro guardado, la vista vuelve a Todas. Los indicadores muestran todas las órdenes activas visibles para tu usuario. Al elegir uno se reemplazan los filtros actuales. Una orden activa está atrasada cuando venció su entrega estimada. Los contadores por columna incluyen todas las páginas del resultado filtrado. El tablero y la lista muestran 30 órdenes por página. La vista, la búsqueda, el orden y los filtros se conservan en la URL. **Quitar filtros** también limpia la búsqueda. Podés actualizar manualmente con el botón ↻.
+El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en Tablero como en Lista. Si se desactiva el estado de un filtro guardado, la vista vuelve a Todas. Los indicadores muestran todas las órdenes activas visibles para tu usuario. Al elegir uno se reemplazan los filtros actuales. Una orden activa está atrasada cuando venció su entrega estimada. Los contadores por columna incluyen todas las páginas del resultado filtrado. El tablero reparte hasta 30 órdenes por página, una por cada estado en cada ronda hasta completar el cupo. Cada columna respeta su orden interno. Las listas de Activas e Historial muestran 10 por página en móvil y permiten elegir 10, 25 o 50 en escritorio. La vista, la búsqueda, el orden y los filtros se conservan en la URL. **Quitar filtros** también limpia la búsqueda. Podés actualizar manualmente con el botón ↻.
+
+**Historial (TS-73)** muestra primero los cierres más recientes de los últimos 30 días, según la fecha efectiva de entrega o cancelación en Argentina. Podés elegir 7, 30 o 90 días, un período personalizado o todo el historial. Al escribir una búsqueda se amplía el período predeterminado a todo el historial. Si elegiste un período explícito se respeta. Al volver de la ficha se recuperan la página, los filtros y la fila si sigue en el resultado.
+
+Entregar una OT con deuda la quita de Activas y mantiene el saldo en Cobros pendientes. La grilla no muestra datos financieros. Se mantienen las transiciones del taller, incluida la vuelta de Listo para entregar a reparación cuando está habilitada. Entregado y Cancelado siguen siendo estados finales.
 
 En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Las transiciones omiten las etapas desactivadas. Si se desactiva Listo para entregar, la entrega registra la finalización en ese momento y la liquidación queda disponible al entregar. Se mantienen los permisos de gestión.
 
@@ -560,7 +564,7 @@ En **Resumen**, Dueño y el mecánico asignado pueden guardar avances del **Cont
 
 El historial del vehículo muestra el progreso por OT y la ficha muestra la última revisión con autor y fecha. El PDF de la orden y el comprobante distinguen ambas revisiones. Al crear un presupuesto desde la OT, podés agregar los puntos observados o críticos a las notas del borrador. Esto no registra conceptos, consumos ni cobros.
 
-**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al confirmar, se actualiza el tablero y aparece un enlace a la ficha creada. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
+**Nuevo ingreso** abre el formulario sobre la vista de órdenes. En **Recepción** podés indicar el combustible o dejarlo sin informar. Al confirmar, se actualiza la vista y aparece un aviso temporal con el enlace **Ver orden**. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
 
 Para mover una tarjeta, arrastrá su control de agarre hasta una columna resaltada, con el mouse o desde la pantalla táctil. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
 
@@ -592,6 +596,8 @@ TS-34 cubre OT-01 a OT-03. Dueño/Administrador y Recepción pueden abrir órden
 | `GET /api/work-orders/:id` | Devuelve 200 con la orden del taller autenticado. Devuelve 404 si la orden es ajena o inexistente. |
 
 Para el alta sin turno, enviá `customerId` o un objeto `customer` con los mismos campos de `POST /api/customers`. Enviá también `vehicleId` o un objeto `vehicle` con los datos opcionales `plate`, `brand`, `model`, `year` y `vin`. Un vehículo nuevo queda a nombre del cliente indicado. Para un vehículo existente, la OT registra el cliente del ingreso y conserva la titularidad vigente.
+
+En el alta de la OT, `fuelLevel` es opcional y admite los mismos niveles que el checklist de Recepción. Si se informa, se guarda con el autor y la hora del registro en la misma transacción.
 
 Para ingresar desde Agenda (EP-11), aplicá las migraciones hasta `202612130002_appointment_vehicle_fields` y enviá `appointmentId`, `mileage` y `reportedIssue` a `POST /api/work-orders`. La API usa las fichas del turno y comprueba que sigan activas y que el cliente siga siendo el titular. Si enviás identificadores de ficha deben coincidir. Las fichas faltantes se pueden seleccionar o crear dentro de la misma transacción. El flujo rechaza turnos ajenos (404), cancelados o ausentes (409).
 
@@ -643,10 +649,12 @@ Las personas se devuelven como `{ id, name }` o `null`. El `id` es el del usuari
 
 **Tablero**. Parámetros de consulta, todos opcionales:
 
-- `status`: lista separada por comas. Si se omite, devuelve los seis estados activos.
+- `view=board` y `view=list` restringen la consulta a estados activos. El tablero intercala estados y la lista usa el orden global. `view=history` solo devuelve entregadas y canceladas, con `closedAt` descendente y desempate por correlativo descendente.
+- `status` admite estados separados por comas dentro de la vista elegida. Sin vista se conserva el contrato anterior, con activas por defecto y estados finales solo por selección explícita.
+- En Historial, `period` admite `7`, `30`, `90` o `all`. Se incluye el día actual. Sin período, la API usa 30 días salvo que se indique una búsqueda o un rango de cierre. `closedFrom` y `closedTo` aceptan días inclusivos en Argentina (`YYYY-MM-DD`).
 - `mechanicId`: UUID de un mecánico, o `unassigned` para las órdenes sin mecánico.
 - `receivedFrom` y `receivedTo`: fecha de ingreso, como fecha de calendario (`YYYY-MM-DD`) o fecha y hora ISO 8601, por ejemplo `2026-12-09T08:30:00-03:00`. Una fecha de calendario abarca el día completo en hora argentina (TS-59). Un rango invertido responde 400 con `fields.receivedTo`.
-- `limit` admite entre 1 y 500, con 200 por defecto. `page` empieza en 1 y habilita `total`, `counts` por estado e `indicators` sobre las activas visibles.
+- `limit` admite entre 1 y 500, con 200 por defecto. `page` empieza en 1 y devuelve la página efectiva ajustada a la última disponible, `total`, `counts` por estado e `indicators` sobre las activas visibles.
 - `q` busca hasta 100 caracteres en número, patente, marca y modelo, cliente, teléfono o mecánico antes de paginar. `delivery` filtra la entrega prevista por día argentino y `overdue=yes` selecciona atrasadas.
 - `sort` admite `recent`, `number`, `plate`, `customer`, `mechanic`, `status`, `received` y `delivery`. `direction` admite `asc` y `desc`.
 

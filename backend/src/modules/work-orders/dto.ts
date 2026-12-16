@@ -30,7 +30,19 @@ import { MAX_MILEAGE, VehicleIntakeDetailsDto } from '../vehicles/dto';
 const DATE_TIME =
   /^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
+export const FUEL_LEVELS = [
+  'EMPTY',
+  'QUARTER',
+  'HALF',
+  'THREE_QUARTERS',
+  'FULL',
+] as const;
+
 export class CreateWorkOrderDto {
+  @ValidateIf((_, value: unknown) => value !== undefined && value !== null)
+  @IsIn(FUEL_LEVELS, { message: 'Elegí un nivel de combustible válido.' })
+  fuelLevel?: (typeof FUEL_LEVELS)[number] | null;
+
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsUUID(undefined, { message: 'Elegí un cliente válido.' })
   customerId?: string;
@@ -107,6 +119,20 @@ const optionalText = ({ value }: { value: unknown }) => {
 /** Tablero (OT-07). Sin `status` devuelve las órdenes activas (sin Entregado ni Cancelado). */
 export class ListWorkOrdersQuery {
   @ValidateIf((_, v) => v !== undefined)
+  @IsIn(['board', 'list', 'history'])
+  view?: 'board' | 'list' | 'history';
+  @ValidateIf((_, v) => v !== undefined)
+  @IsIn(['7', '30', '90', 'all'])
+  period?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  closedFrom?: string;
+  @ValidateIf((_, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  closedTo?: string;
+  @ValidateIf((_, v) => v !== undefined)
   @IsString()
   @MaxLength(100)
   @NotContains('\u0000')
@@ -133,7 +159,15 @@ export class ListWorkOrdersQuery {
     'received',
     'delivery',
   ])
-  sort?: string;
+  sort?:
+    | 'recent'
+    | 'number'
+    | 'plate'
+    | 'customer'
+    | 'mechanic'
+    | 'status'
+    | 'received'
+    | 'delivery';
   @ValidateIf((_, v) => v !== undefined) @IsIn(['asc', 'desc']) direction?:
     'asc' | 'desc';
 
@@ -301,14 +335,6 @@ export class VoidWorkOrderItemDto {
   @MaxLength(500, { message: 'El motivo admite hasta 500 caracteres.' })
   reason!: string;
 }
-
-export const FUEL_LEVELS = [
-  'EMPTY',
-  'QUARTER',
-  'HALF',
-  'THREE_QUARTERS',
-  'FULL',
-] as const;
 
 /**
  * OT-09 y OT-11 · Datos de recepción. Reemplazo completo: los cuatro campos son obligatorios

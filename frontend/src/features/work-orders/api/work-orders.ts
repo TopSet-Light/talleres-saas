@@ -157,6 +157,7 @@ export type WorkOrderCard = Pick<
   | 'allowedTransitions'
 > & {
   estimatedDeliveryAt?: string | null;
+  closedAt?: string | null;
   inspectionSummary?: InspectionSummary;
   vehicle: Pick<Vehicle, 'id' | 'plate' | 'brand' | 'model'>;
   customer: Pick<Customer, 'id' | 'name' | 'phone'>;
@@ -209,7 +210,11 @@ type VehicleInput =
     };
 
 type IntakeFields = Pick<WorkOrder, 'receivedAt' | 'mileage' | 'reportedIssue'>;
-export type WorkOrderIntake = CustomerInput & VehicleInput & IntakeFields;
+export type WorkOrderIntake = CustomerInput &
+  VehicleInput &
+  IntakeFields & {
+    fuelLevel?: WorkOrderReception['fuelLevel'];
+  };
 
 export type CreatedWorkOrder = WorkOrder & {
   warnings?: { code: 'POSSIBLE_DUPLICATE'; matches: DuplicateMatch[] }[];
@@ -266,6 +271,7 @@ export const saveOrderSettings = (body: {
   labels: string[];
 }) => request<OrderSettings>('/work-orders/settings', { method: 'PUT', body });
 export type BoardData = {
+  page: number;
   disabledStatuses?: WorkOrderStatus[];
   items: WorkOrderCard[];
   truncated: boolean;

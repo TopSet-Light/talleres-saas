@@ -76,6 +76,7 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
       const order = await create(reception, route, {
         ...existing,
         receivedAt: '2026-12-08T08:30:00-03:00',
+        fuelLevel: 'THREE_QUARTERS',
       });
       const creator = (await reception.get('/auth/me')).body.user;
       assert.deepEqual(order, {
@@ -95,19 +96,19 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         statusChangedAt: order.createdAt,
         statusVersion: 0,
         editVersion: 0,
-        identityLock: null,
+        identityLock: 'La orden tiene controles registrados.',
         finishedAt: null,
         deliveredAt: null,
         cancelledAt: null,
         estimatedDeliveryAt: null,
-        fuelLevel: null,
+        fuelLevel: 'THREE_QUARTERS',
         damages: null,
         belongings: null,
         inspectionPoints: require('../../dist/modules/work-orders/inspection')
           .defaultPoints,
         inspection: null,
-        receptionUpdatedAt: null,
-        receptionUpdatedBy: null,
+        receptionUpdatedAt: order.receptionUpdatedAt,
+        receptionUpdatedBy: { id: creator.id, name: creator.name },
         estimate: null,
         mechanic: null,
         diagnosisBy: null,
@@ -115,6 +116,7 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         photos: [],
         allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
       });
+      assert.ok(order.receptionUpdatedAt);
       assert.equal(new Date(order.createdAt).toISOString(), order.createdAt);
       assert.equal(
         (await owner.get(`/vehicles/${vehicle.id}`)).body.mileage,
@@ -162,6 +164,7 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         ],
         ['receivedAt', { receivedAt: '2026-02-30T08:30:00Z' }],
         ['mileage', { mileage: -1 }],
+        ['fuelLevel', { fuelLevel: 'INVALID' }],
         ['reportedIssue', { reportedIssue: '  ' }],
         ['workshopId', { workshopId: me.workshop.id }],
         ['status', { status: 'RECEIVED' }],
@@ -200,6 +203,10 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
           .sort(),
         ['OT-0002', 'OT-0003'],
       );
+      assert.equal(orders[0].fuelLevel, null);
+      assert.equal(orders[0].receptionUpdatedAt, null);
+      assert.equal(orders[0].receptionUpdatedBy, null);
+      assert.equal(orders[0].identityLock, null);
       const latest = orders.find(({ number }) => number === 'OT-0003');
       assert.equal(
         (await owner.get(`/vehicles/${vehicle.id}`)).body.mileage,

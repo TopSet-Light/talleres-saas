@@ -928,33 +928,3 @@ fieldset.estimate-fields {
   width: 100%;
   height: 100%;
 }
-
-.estimate-pagination,
-.estimate-pagination label,
-.estimate-pagination nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.estimate-pagination {
-  gap: 14px;
-  color: #475569;
-  font-size: 13px;
-}
-.estimate-pagination label select {
-  width: auto;
-  min-height: 44px;
-}
-.estimate-pagination nav button {
-  min-width: 44px;
-  padding: 0 6px;
-  display: grid;
-  place-items: center;
-}
-@media (min-width: 900px) {
-  .estimate-pagination > span {
-    margin-right: auto;
-  }
-}

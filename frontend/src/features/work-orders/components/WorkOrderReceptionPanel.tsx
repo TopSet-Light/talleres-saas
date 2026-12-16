@@ -12,19 +12,11 @@ import {
   workOrderPhotoUrl,
   type WorkOrderDetail,
   type WorkOrderPhoto,
-  type WorkOrderReception,
 } from '../api/work-orders';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
 
-const fuelLabels = {
-  EMPTY: 'Vacío',
-  QUARTER: '¼ tanque',
-  HALF: '½ tanque',
-  THREE_QUARTERS: '¾ tanque',
-  FULL: 'Lleno',
-} satisfies Record<NonNullable<WorkOrderReception['fuelLevel']>, string>;
-
+import { FuelLevelField, fuelLabels, readFuelLevel } from './FuelLevelField';
 import { orderInstant, toLocalInput } from '../lib/orderTime';
 export function WorkOrderReceptionPanel({
   order,
@@ -143,14 +135,13 @@ function ReceptionForm({
     if (busy) return;
     const data = new FormData(event.currentTarget);
     const delivery = String(data.get('estimatedDeliveryAt'));
-    const fuel = data.get('fuelLevel') as WorkOrderReception['fuelLevel'];
     const damages = String(data.get('damages')).trim();
     const belongings = String(data.get('belongings')).trim();
     void run(async () => {
       const updated = await saveWorkOrderReception(order.id, {
         editVersion: order.editVersion,
         estimatedDeliveryAt: orderInstant(delivery, savedEstimate),
-        fuelLevel: fuel || null,
+        fuelLevel: readFuelLevel(data),
         damages: damages || null,
         belongings: belongings || null,
       });
@@ -174,17 +165,7 @@ function ReceptionForm({
           defaultValue={savedEstimate ? toLocalInput(savedEstimate) : ''}
           hint="Hora de Argentina."
         />
-        <label className="field">
-          Combustible
-          <select name="fuelLevel" defaultValue={order.fuelLevel ?? ''}>
-            <option value="">Sin informar</option>
-            {Object.entries(fuelLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FuelLevelField value={order.fuelLevel} />
         <label className="field">
           Daños y accesorios
           <textarea

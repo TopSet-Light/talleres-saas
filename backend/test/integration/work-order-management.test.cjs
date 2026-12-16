@@ -440,6 +440,11 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         move(owner, order, 'READY_FOR_DELIVERY', 'IN_REPAIR', 'Pierde aceite'),
       );
       assert.equal(current.finishedAt, null);
+      assert.ok(
+        (await ok(owner.get(route + '?view=board&page=1'))).items.some(
+          (o) => o.id === order.id && o.status === 'IN_REPAIR',
+        ),
+      );
       current = await ok(
         move(mechanic, order, 'IN_REPAIR', 'READY_FOR_DELIVERY'),
       );
@@ -1139,6 +1144,103 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         (await owner.patch(url, relink)).body.code,
         'IDENTITY_LOCKED',
       );
+    },
+  );
+  await t.test(
+    'TS-73 · 20.000 cierres y columnas desiguales, por taller y rol',
+    async () => {
+      const base = {
+        workshopId: me.workshop.id,
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+        createdById: ids.owner,
+        mileage: 1,
+        receivedAt: new Date('2019-01-01'),
+        reportedIssue: 'Prueba',
+      };
+      await prisma.workOrder.createMany({
+        data: Array.from({ length: 20045 }, (_, i) => {
+          const at = new Date(
+            i === 0 ? '2020-04-02T02:59:59.999Z' : '2020-04-02T03:00:00Z',
+          );
+          return {
+            ...base,
+            sequence: 100000 + i,
+            number: 'TS-' + (100000 + i),
+            mechanicId: i % 2 ? ids.mechanic : ids.mechanic2,
+            ...(i >= 20000
+              ? { status: i === 20000 ? 'IN_DIAGNOSIS' : 'RECEIVED' }
+              : i % 2
+                ? { status: 'DELIVERED', finishedAt: at, deliveredAt: at }
+                : { status: 'CANCELLED', cancelledAt: at }),
+          };
+        }),
+      });
+      const get = (user, view, params = '') =>
+        ok(user.get(route + '?view=' + view + '&page=1&q=TS-1&' + params));
+      const first = await get(owner, 'board', 'limit=30');
+      assert.equal(first.total, 45);
+      assert.equal(first.items.length, 30);
+      assert.equal(first.counts.RECEIVED, 44);
+      assert.equal(
+        (await get(owner, 'list', 'limit=10&sort=number&direction=asc'))
+          .items[0].number,
+        'TS-120000',
+      );
+      assert.equal((await get(owner, 'board', 'status=CANCELLED')).total, 0);
+      assert.equal((await get(owner, 'history', 'status=RECEIVED')).total, 0);
+      assert.equal(
+        (await get(owner, 'history', 'mechanicId=' + ids.mechanic2)).total,
+        10000,
+      );
+      assert.equal(
+        (
+          await owner.get(
+            route + '?view=history&closedFrom=2026-05-02&closedTo=2026-05-01',
+          )
+        ).status,
+        400,
+      );
+      assert.ok(first.items.some((o) => o.status === 'IN_DIAGNOSIS'));
+      const second = await ok(
+        owner.get(route + '?view=board&q=TS-1&limit=30&page=2'),
+      );
+      assert.equal(
+        new Set([...first.items, ...second.items].map((o) => o.id)).size,
+        45,
+      );
+      assert.equal((await get(other, 'history')).total, 0);
+      const old = await get(reception, 'history', 'limit=10');
+      assert.equal(old.total, 20000);
+      assert.equal(old.items.length, 10);
+      assert.equal(old.items[0].number, 'TS-119999');
+      assert.equal((await get(owner, 'history', 'period=30')).total, 0);
+      const day = await get(
+        owner,
+        'history',
+        'closedFrom=2020-04-01&closedTo=2020-04-01',
+      );
+      assert.equal(day.total, 1);
+      assert.equal(day.items[0].closedAt, '2020-04-02T02:59:59.999Z');
+      const mine = await get(mechanic, 'history', 'limit=10');
+      assert.equal(mine.total, 10000);
+      assert.ok(
+        mine.items.every(
+          (o) =>
+            o.status === 'DELIVERED' &&
+            !o.billing &&
+            !o.allowedTransitions.length,
+        ),
+      );
+      assert.equal(
+        (await get(mechanic, 'history', 'status=CANCELLED')).total,
+        0,
+      );
+      const last = await ok(
+        owner.get(route + '?view=history&q=TS-1&limit=50&page=900'),
+      );
+      assert.equal(last.page, 400);
+      assert.equal(last.items.at(-1).number, 'TS-100000');
     },
   );
 });
