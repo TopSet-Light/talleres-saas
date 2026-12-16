@@ -209,6 +209,7 @@ it('muestra las mismas secciones de configuración en datos, órdenes y horarios
   ).toBeInTheDocument();
 
   fireEvent.click(within(nav).getByRole('link', { name: 'Horarios y cupos' }));
+  const agendaLink = await screen.findByRole('link', { name: 'Ver agenda' });
   const scheduleNav = await screen.findByRole('navigation', {
     name: 'Secciones de configuración',
   });
@@ -226,8 +227,5 @@ it('muestra las mismas secciones de configuración en datos, órdenes y horarios
   );
   // Desde Configuración no se ofrece «volver» a una agenda de la que no se vino.
   expect(screen.queryByText('‹ Volver a Agenda')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
-    'href',
-    '/agenda',
-  );
+  expect(agendaLink).toHaveAttribute('href', '/agenda');
 });

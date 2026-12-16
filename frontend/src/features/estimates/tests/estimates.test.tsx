@@ -98,8 +98,8 @@ test('en escritorio el listado principal no ofrece volver al menú móvil', asyn
   }));
   mockApi({
     'GET /api/auth/me': session,
-    'GET /api/estimates?limit=500': () =>
-      json(200, { items: [], truncated: false }),
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, { items: [], page: 1, total: 0, truncated: false }),
   });
   renderAt('/presupuestos');
   await screen.findByRole('heading', { name: 'Presupuestos' });
@@ -124,8 +124,12 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   });
   mockApi({
     'GET /api/auth/me': session,
-    'GET /api/estimates?limit=500': () =>
-      json(200, { items: [data], truncated: false }),
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, { items: [data], page: 1, total: 1, truncated: false }),
+    'GET /api/estimates?limit=10&page=1&q=otro': () =>
+      json(200, { items: [], page: 1, total: 0, truncated: false }),
+    'GET /api/estimates?limit=10&page=1&q=ab+123+cd': () =>
+      json(200, { items: [data], page: 1, total: 1, truncated: false }),
     ['GET ' + estimatePath]: () => json(200, data),
   });
   const router = renderAt('/mas');
@@ -141,11 +145,13 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   );
   fill(screen, 'Buscar presupuestos', 'otro');
   expect(
-    screen.getByText('No hay presupuestos que coincidan con los filtros.'),
+    await screen.findByText(
+      'No hay presupuestos que coincidan con los filtros.',
+    ),
   ).toBeVisible();
   fill(screen, 'Buscar presupuestos', 'ab 123 cd');
   expect(folio.getAttribute('href')).toBe(estimateUrl);
-  fireEvent.click(screen.getByRole('link', { name: 'PRE-0001' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'PRE-0001' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(router.state.location.pathname).toBe(estimateUrl);
   fireEvent.click(screen.getByRole('link', { name: 'Editar presupuesto' }));
@@ -161,8 +167,8 @@ test('avisa al descartar cambios y conserva la edición si se cancela la salida'
   const data = draft();
   mockApi({
     'GET /api/auth/me': session,
-    'GET /api/estimates?limit=500': () =>
-      json(200, { items: [data], truncated: false }),
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, { items: [data], page: 1, total: 1, truncated: false }),
     ['GET ' + estimatePath]: () => json(200, data),
   });
   const router = renderAt(estimateUrl + '/editar');
@@ -230,11 +236,13 @@ test('filtra rechazados vencidos, cuenta resultados y limpia los filtros', async
   const data = { ...draft(), validUntil: '2020-01-01', status: 'REJECTED' };
   mockApi({
     'GET /api/auth/me': session,
-    'GET /api/estimates?limit=500&status=REJECTED': () =>
-      json(200, { items: [data], truncated: false }),
-    'GET /api/estimates?limit=500': () =>
+    'GET /api/estimates?limit=10&page=1&status=REJECTED&validity=expired': () =>
+      json(200, { items: [data], page: 1, total: 1, truncated: false }),
+    'GET /api/estimates?limit=10&page=1': () =>
       json(200, {
         items: [data, { ...draft(), id: 'est-2', number: 'PRE-0002' }],
+        page: 1,
+        total: 2,
         truncated: false,
       }),
   });
@@ -672,4 +680,184 @@ test('acepta los formatos móviles argentinos y los números internacionales exp
   expect(whatsappNumber('+54 (351) 555-0123')).toBe('5493515550123');
   expect(whatsappNumber('+1 (415) 555-2671')).toBe('14155552671');
   expect(whatsappNumber('351-555-0123 interno 8')).toBeNull();
+});
+
+test('TS-72 · edita desde el listado con datos completos y vuelve con filtros', async () => {
+  const data = draft({
+    notes: 'Nota original',
+    items: [concept('1', 'Cambio de aceite', '100.00')],
+  });
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=2&status=DRAFT&validity=current&q=ana':
+      () =>
+        json(200, {
+          items: [{ ...data, contactName: 'Ana Pérez' }],
+          page: 2,
+          total: 11,
+          truncated: false,
+        }),
+    ['GET ' + estimatePath]: () => json(200, data),
+    ['PUT ' + estimatePath]: () => json(200, data),
+  });
+  const filters = '?estado=DRAFT&q=ana&vigencia=vigentes&pagina=2';
+  const router = renderAt('/presupuestos' + filters);
+  const table = within(await screen.findByRole('table'));
+  fireEvent.click(
+    table.getByRole('button', { name: 'Editar presupuesto PRE-0001' }),
+  );
+  await screen.findByRole('heading', { name: 'Editar presupuesto' });
+  expect(screen.getByDisplayValue('Ana Pérez')).toBeVisible();
+  expect(screen.getByDisplayValue('Nota original')).toBeInTheDocument();
+  expect(screen.getByText('Cambio de aceite')).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Volver a presupuestos' }),
+  ).toHaveAttribute('href', '/presupuestos' + filters);
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }));
+  await screen.findByRole('table');
+  expect(router.state.location.search).toBe(filters);
+  expect(screen.getByLabelText('Buscar presupuestos')).toHaveValue('ana');
+});
+
+test('TS-72 · solo los borradores tienen acciones y eliminar desde la tarjeta requiere confirmar', async () => {
+  let removed = false;
+  const data = { ...draft(), contactName: 'Ana Pérez' };
+  const others = ['SENT', 'ACCEPTED', 'REJECTED', 'ACCEPTED'].map(
+    (status, i) => ({
+      ...data,
+      status,
+      id: String(i),
+      number: 'OTRO-' + i,
+      workOrderId: i === 3 ? 'ot' : null,
+    }),
+  );
+  const api = mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, {
+        items: removed ? others : [data, ...others],
+        page: 1,
+        total: removed ? 4 : 5,
+        truncated: false,
+      }),
+    ['DELETE ' + estimatePath]: () => {
+      removed = true;
+      return json(204);
+    },
+  });
+  const router = renderAt('/presupuestos');
+  await screen.findByRole('table');
+  const buttons = screen.getAllByRole('button', {
+    name: /Eliminar presupuesto/,
+  });
+  expect(buttons).toHaveLength(2);
+  expect(
+    screen.getAllByRole('button', { name: /Editar presupuesto/ }),
+  ).toHaveLength(2);
+  fireEvent.click(buttons[0]);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(removed).toBe(false);
+  fireEvent.click(buttons[1]);
+  const dialog = screen.getByRole('dialog', { name: 'Eliminar borrador' });
+  expect(dialog).toHaveTextContent('PRE-0001 de Ana Pérez');
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Eliminar borrador' }),
+  );
+  await screen.findByText('4 presupuestos');
+  expect(screen.getAllByText('Presupuesto eliminado.')).toHaveLength(1);
+  expect(screen.queryByText('PRE-0001')).toBeNull();
+  expect(calls(api, 'DELETE ' + estimatePath)).toHaveLength(1);
+  expect(calls(api, 'GET ' + estimatePath)).toHaveLength(0);
+  expect(router.state.location.pathname).toBe('/presupuestos');
+});
+
+test('TS-72 · avanza, conserva la página al consultar y reinicia al cambiar la cantidad', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 900px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.stubGlobal('scrollTo', vi.fn());
+  const items = Array.from({ length: 11 }, (_, i) =>
+    draft({ id: 'est-' + i, number: 'PRE-' + i }),
+  );
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, {
+        items: items.slice(0, 10),
+        page: 1,
+        total: 11,
+        truncated: true,
+      }),
+    'GET /api/estimates?limit=10&page=2': () =>
+      json(200, {
+        items: items.slice(10),
+        page: 2,
+        total: 11,
+        truncated: false,
+      }),
+    'GET /api/estimates/est-10': () => json(200, items[10]),
+    'GET /api/estimates?limit=25&page=1': () =>
+      json(200, { items, page: 1, total: 11, truncated: false }),
+  });
+  const router = renderAt('/presupuestos');
+  await screen.findByText('Mostrando 1–10 de 11 presupuestos');
+  expect(
+    screen.getByRole('button', { name: 'Página anterior' }),
+  ).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  await screen.findByText('Mostrando 11–11 de 11 presupuestos');
+  expect(screen.getByRole('button', { name: 'Página 2' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'PRE-10' }));
+  await screen.findByRole('heading', { name: /PRE-10/ });
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Volver a presupuestos' }),
+  );
+  await screen.findByText('Mostrando 11–11 de 11 presupuestos');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Por página' }), {
+    target: { value: '25' },
+  });
+  await screen.findByText('Mostrando 1–11 de 11 presupuestos');
+  expect(router.state.location.search).toBe('?cantidad=25');
+});
+
+test('TS-72 · al eliminar el único borrador de la última página vuelve a la anterior', async () => {
+  let removed = false;
+  const previous = {
+    items: Array.from({ length: 10 }, (_, i) =>
+      draft({ id: 'prev-' + i, number: 'PREV-' + i }),
+    ),
+    total: 10,
+    page: 1,
+    truncated: false,
+  };
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=2&status=DRAFT': () =>
+      json(
+        200,
+        removed
+          ? previous
+          : { items: [draft()], total: 11, page: 2, truncated: false },
+      ),
+    'GET /api/estimates?limit=10&page=1&status=DRAFT': () =>
+      json(200, previous),
+    ['DELETE ' + estimatePath]: () => {
+      removed = true;
+      return json(204);
+    },
+  });
+  const router = renderAt('/presupuestos?estado=DRAFT&pagina=2');
+  const table = within(await screen.findByRole('table'));
+  fireEvent.click(
+    table.getByRole('button', { name: 'Eliminar presupuesto PRE-0001' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar borrador' }));
+  await screen.findByText('Mostrando 1–10 de 10 presupuestos');
+  expect(router.state.location.search).toBe('?estado=DRAFT');
+  expect(screen.getAllByText('Presupuesto eliminado.')).toHaveLength(1);
 });

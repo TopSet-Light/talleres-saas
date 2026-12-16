@@ -75,6 +75,12 @@ export class EstimatesController {
     return this.estimates.get(access, id);
   }
 
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@CurrentAccess() access: Access, @Param('id', uuid()) id: string) {
+    return this.estimates.remove(access, id);
+  }
+
   /** Cabecera completa de un Borrador, incluido el descuento. */
   @Put(':id')
   update(

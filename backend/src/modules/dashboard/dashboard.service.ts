@@ -85,7 +85,7 @@ export class DashboardService {
 
   async pendingEstimates(access: Access) {
     const estimates = await this.prisma.estimate.findMany({
-      where: { workshopId: access.workshopId, status: 'SENT' },
+      where: { workshopId: access.workshopId, status: 'SENT', deletedAt: null },
       orderBy: [{ sentAt: 'asc' }, { sequence: 'asc' }],
       select: {
         id: true,

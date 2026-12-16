@@ -1040,7 +1040,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         900,
       );
       assert.equal((await historyOf(owner, order)).length, 3);
-      await ok(
+      const draft = await ok(
         owner.post('/estimates/from-work-order', { workOrderId: order.id }),
         201,
       );
@@ -1052,6 +1052,12 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
           customerId: customer.id,
         }),
         409,
+      );
+      await ok(owner.delete('/estimates/' + draft.id), 204);
+      assert.equal((await ok(owner.get(path))).identityLock, null);
+      assert.deepEqual(
+        (await ok(owner.get('/estimates?workOrderId=' + order.id))).items,
+        [],
       );
       await ok(move(owner, order, 'RECEIVED', 'IN_DIAGNOSIS'));
       await ok(owner.patch(path, { ...edit, version: 2, mileage: 500 }), 409);

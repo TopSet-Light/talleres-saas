@@ -408,6 +408,9 @@ it('el ingreso ofrece Google primero, recuperar la contraseña junto al campo y 
     name: 'Continuar con Google',
   });
   const email = screen.getByLabelText('Email');
+  const logo = screen.getByRole('img', { name: 'TS Garage' });
+  expect(logo.closest('a')).toHaveAttribute('href', '/login');
+  expect(logo.nextElementSibling).toHaveTextContent('Gestión de talleres');
   // Google aparece antes que el formulario de email.
   expect(
     google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,

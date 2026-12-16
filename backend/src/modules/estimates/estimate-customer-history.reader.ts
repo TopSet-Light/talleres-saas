@@ -14,7 +14,7 @@ export function createCustomerEstimatesReader(
   return async (access, customerId) => {
     if (!hasPermission(access.role, 'estimates.manage')) return null;
     const estimates = await prisma.estimate.findMany({
-      where: { workshopId: access.workshopId, customerId },
+      where: { workshopId: access.workshopId, customerId, deletedAt: null },
       orderBy: [{ createdAt: 'desc' }, { sequence: 'desc' }],
       select: {
         id: true,

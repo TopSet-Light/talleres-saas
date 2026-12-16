@@ -283,7 +283,18 @@ export class ListEstimatesQuery {
   @IsUUID(undefined, { message: 'Elegí una orden de trabajo válida.' })
   workOrderId?: string;
 
-  // Número, nombre del cliente o del contacto.
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @Type(() => Number)
+  @IsInt({ message: 'La página debe ser un número entero.' })
+  @Min(1)
+  @Max(2147483647)
+  page?: number;
+
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsIn(['current', 'expired'], { message: 'Elegí una vigencia válida.' })
+  validity?: 'current' | 'expired';
+
+  // Número, destinatario o vehículo.
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @ValidateIf((_, value: unknown) => value !== undefined && value !== '')
   @IsString({ message: 'Ingresá un término de búsqueda.' })

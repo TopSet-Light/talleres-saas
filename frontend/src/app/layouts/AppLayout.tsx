@@ -1,3 +1,4 @@
+import { ProductLogo } from '../../shared/ui/ProductLogo';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import {
@@ -43,23 +44,14 @@ function Header({
     <>
       <header className="home-mobile-bar" aria-label="Taller">
         <Link className="taller-brand" to="/">
-          <span className="taller-symbol" aria-hidden="true">
-            T
-          </span>
-          <span className="mobile-account-brand">
-            Tsgarage<small>{me.workshop.name}</small>
-          </span>
+          <ProductLogo />
+          <span className="mobile-account-brand">{me.workshop.name}</span>
         </Link>
       </header>
       <aside className="home-sidebar">
         <div className="sidebar-heading">
           <Link className="taller-brand" to="/">
-            <span className="taller-symbol" aria-hidden="true">
-              T
-            </span>
-            <span className="home-brand-name">
-              Tsgarage<small>Espacio de trabajo</small>
-            </span>
+            <ProductLogo />
           </Link>
           <button
             type="button"

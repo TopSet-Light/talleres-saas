@@ -315,7 +315,9 @@ El lanzador usa un PostgreSQL propio con puerto aleatorio en loopback, contrase�
 
 El menú de módulos (`/mas`) está reservado para móviles. En escritorio, a partir de 900 px, la ruta redirige a Inicio y los módulos se abren desde la barra lateral.
 
-En escritorio, el botón junto a Tsgarage contrae la barra lateral y deja visibles los íconos de los módulos habilitados. La elección se mantiene al navegar hasta recargar la aplicación. En móvil, la barra flotante inferior ofrece Inicio, Órdenes, Buscar y Menú. Ambas barras resaltan la sección activa en azul y respetan la preferencia del dispositivo de reducir el movimiento. Para ver el perfil o cerrar sesión en móvil, abrí **Menú**. El cierre requiere confirmación.
+El logo de TS Garage (`frontend/src/assets/logo_tsgarage.png`) identifica las pantallas de acceso, la barra lateral, el encabezado móvil, las pestañas del navegador y el acceso directo en iOS. Cada taller mantiene su propio logo para los documentos comerciales.
+
+En escritorio, el botón junto al logo de TS Garage contrae la barra lateral y deja visibles los íconos de los módulos habilitados. La elección se mantiene al navegar hasta recargar la aplicación. En móvil, la barra flotante inferior ofrece Inicio, Órdenes, Buscar y Menú. Ambas barras resaltan la sección activa en azul y respetan la preferencia del dispositivo de reducir el movimiento. Para ver el perfil o cerrar sesión en móvil, abrí **Menú**. El cierre requiere confirmación.
 
 Los avisos de éxito y error usan Snackbar y Alert de Material UI. Aparecen abajo a la izquierda en escritorio y arriba al centro en móvil. Se pueden cerrar manualmente y desaparecen a los 5 y 8 segundos respectivamente. Las acciones de reintento siguen disponibles en la pantalla y las validaciones de campo quedan junto al dato a corregir.
 
@@ -756,9 +758,10 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 | Método y ruta                             | Resultado                                                                         |
 | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | `POST /api/estimates`                     | 201 con la ficha. Crea un Borrador con número `PRE-0001`, correlativo por taller. |
-| `GET /api/estimates`                      | 200 con `{ items, truncated }`, del más reciente al más antiguo.                  |
+| `GET /api/estimates`                      | 200 con `{ items, total, page, truncated }`, por última modificación descendente. |
 | `GET /api/estimates/:id`                  | 200 con la ficha.                                                                 |
 | `PUT /api/estimates/:id`                  | 200 con la ficha. Reemplaza los datos generales y el descuento. Solo Borrador.    |
+| `DELETE /api/estimates/:id`               | 204 sin cuerpo. Eliminación lógica de un Borrador (TS-72).                        |
 | `POST /api/estimates/:id/items`           | 201 con la ficha recalculada. Solo Borrador.                                      |
 | `PUT /api/estimates/:id/items/:itemId`    | 200 con la ficha recalculada. Solo Borrador.                                      |
 | `DELETE /api/estimates/:id/items/:itemId` | 200 con la ficha recalculada. Solo Borrador.                                      |
@@ -825,10 +828,14 @@ Todas las rutas exigen `estimates.manage`, que tienen Dueño y Recepción. El Me
 - `status=DRAFT,SENT,ACCEPTED,REJECTED`;
 - `workOrderId`: presupuestos creados desde esa OT o convertidos en ella (TS-42);
 - `customerId`;
-- `q`, que busca en número, nombre del contacto y nombre del cliente;
+- `q` busca por número, destinatario, teléfono y vehículo. Acepta patentes con espacios o guiones y nombres con o sin tilde.
+- `validity=current` incluye los que vencen hoy o después y `validity=expired` los que vencieron antes de hoy, según la fecha argentina.
+- `page` empieza en 1. Si supera la última página, la API devuelve la última disponible. Con cero resultados devuelve la página 1. `total` cuenta todas las coincidencias del taller antes de paginar.
 - `limit` entre 1 y 500 (100 por omisión). `truncated: true` indica que hay más resultados.
 
 Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `vehicleDescription`, `vehicleBrand`, `vehicleModel`, `vehiclePlate`, `vehicleYear`, `total`, `validUntil`, `createdAt`, `updatedAt` y `sentAt`.
+
+**Eliminación (TS-72).** La API bloquea el borrador en la misma transacción que registra la fecha y el usuario de la baja. Conserva el número, los conceptos y el vínculo con la OT de origen. El borrador eliminado deja de bloquear por sí solo la corrección del cliente y del vehículo de la OT. Se excluye de las búsquedas, del historial de clientes y de las consultas por OT. Las rutas individuales, incluido el PDF, responden 404 después de la baja.
 
 **Envío** (`POST /:id/send`). Congela el contenido del PDF como versión 1. El PDF de un presupuesto emitido usa la última copia congelada. Para cambiar un Enviado, emití una nueva versión con el flujo de TS-43.
 
@@ -838,7 +845,7 @@ Cada fila trae `id`, `number`, `status`, `customer`, `contactName`, `vehicle`, `
 
 - 400 `VALIDATION_ERROR` con `fields`, por ejemplo `customerId`, `vehicleId`, `validUntil`, `discount.value` o `unitPrice`. Si una edición se rechaza, el presupuesto queda como estaba.
 - 404 `ESTIMATE_NOT_FOUND`, `ITEM_NOT_FOUND`, `CUSTOMER_NOT_FOUND` o `VEHICLE_NOT_FOUND`, también para fichas de otro taller.
-- 409 `ESTIMATE_NOT_EDITABLE` al editar un presupuesto enviado.
+- 409 `ESTIMATE_NOT_EDITABLE` al editar o eliminar un presupuesto que ya salió de Borrador.
 - 409 `ESTIMATE_ALREADY_SENT`, `ESTIMATE_EMPTY` (sin ítems) o `ITEM_LIMIT_REACHED`.
 - 400 en `validUntil` al enviar un presupuesto vencido: hay que actualizar la vigencia antes.
 
@@ -926,7 +933,9 @@ TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y
 - Podés guardar un borrador para un cliente registrado o un contacto sin ficha. En TS-69 podés elegir una ficha de vehículo y consultar sus datos en solo lectura o completar marca, modelo, patente y año manualmente. Los cuatro campos son independientes y opcionales. El listado, la ficha, las versiones nuevas y el PDF muestran los datos informados.
 - El editor permite agregar, editar y quitar conceptos, y aplicar un descuento global en porcentaje o pesos. El precio unitario muestra el signo $ y separa los miles mientras escribís. Al salir del campo completa los centavos, por ejemplo `$ 290.000,50`. La ficha muestra los importes confirmados por la API. Si falla un guardado, el editor conserva los cambios e identifica qué operaciones ya se completaron para poder reintentar.
 - TS-69 unifica el buscador y los filtros de estado y vigencia en móvil y escritorio. El listado resalta los vencimientos, muestra la cantidad de resultados y permite **Limpiar filtros**.
-- En el listado, **Volver al menú** solo aparece en móvil. El botón de regreso conserva la búsqueda y los filtros al volver de la ficha. Desde edición, versiones, PDF y WhatsApp vuelve a la ficha. Desde un alta vuelve al listado o a la OT de origen. Si hay cambios sin guardar, el editor pide confirmación antes de salir.
+- En el listado, **Volver al menú** solo aparece en móvil. El botón de regreso conserva la búsqueda y los filtros al volver de la ficha. Desde la edición iniciada en la ficha, versiones, PDF y WhatsApp vuelve a la ficha. Desde un alta vuelve al listado o a la OT de origen. Si hay cambios sin guardar, el editor pide confirmación antes de salir.
+- TS-72 pagina el listado de a 10 presupuestos. En escritorio podés elegir 10, 25 o 50. El pie muestra el rango y el total, con páginas numeradas y botones para avanzar o retroceder. La API busca y filtra sobre todos los presupuestos del taller salvo los eliminados. Cambiar un filtro o el tamaño vuelve a la primera página. La URL conserva la página al volver de consultar o editar. Si eliminás el único borrador de la última página, volvés a la anterior.
+- TS-72 agrega **Acciones** al final de la tabla y abajo a la derecha de las tarjetas móviles. Solo los borradores muestran el lápiz y el cesto. Al editar desde el listado, guardar o cancelar devuelve al listado con la búsqueda y los filtros. Para eliminar, confirmá el número y el contacto en el diálogo. Al terminar se muestra un único aviso de éxito. Los enviados mantienen el flujo de nuevas versiones.
 - La ficha agrupa la vista previa, la descarga y WhatsApp en **PDF y envío**. Tras la respuesta, este panel aparece junto a la confirmación en escritorio y debajo de ella en móvil, antes del detalle comercial.
 - En móvil, **Ver PDF** muestra el documento real con PDF.js. Podés desplazarte entre páginas, ampliar con dos dedos o con los botones, tocar el porcentaje para ajustar al ancho y abrir el archivo en otra pestaña. Si falla la visualización, siguen disponibles la apertura externa y la descarga. En escritorio se conserva el visor del navegador.
 - Desde la ficha o la vista previa, **Compartir por WhatsApp** prepara un mensaje con el folio, el total y la vigencia. En dispositivos compatibles, **Compartir PDF y mensaje** abre el menú del sistema para elegir WhatsApp y el contacto. **Abrir WhatsApp** abre el chat directo con el texto preparado y permite adjuntar el PDF descargado. La ficha muestra el teléfono del contacto o cliente. La pantalla del mensaje lo precarga incluso si requiere correcciones. Podés cambiarlo solo para ese envío sin modificar el dato guardado.
