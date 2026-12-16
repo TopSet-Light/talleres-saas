@@ -760,3 +760,10 @@ Pasaron las 226 pruebas de frontend, typecheck, build, lint y `git diff --check`
 ### TS-71 · Historial único en el detalle de liquidación
 
 Pasaron las 227 pruebas de frontend, typecheck, lint, build de frontend y `git diff --check`. Se verificó que, al saldar una liquidación con un anticipo previo, el historial precede al detalle y cada movimiento ofrece una sola acción para ver el comprobante y otra para compartirlo por WhatsApp.
+
+### EP-06 · Restablecer liquidación y cobros
+
+- Pasaron la compilación de ambas aplicaciones, typecheck, lint, 229 pruebas de frontend, 43 de backend, 195 de integración con PostgreSQL descartable y `git diff --check`.
+- Las pruebas cubren la confirmación y cancelación en el listado, el reintento de un error, el aislamiento entre talleres, la reversión ante un error de auditoría, la vigencia de la OT y la conservación de los correlativos. Una OT cancelada que se restablece sigue apareciendo en Historial.
+- La migración `202612160008_payment_receipt_counter` se aplicó en PostgreSQL descartable y en Compose local. Prisma confirmó que el esquema está al día. La API reinició con la ruta de restablecimiento y tanto `/api/health` como `/liquidaciones` respondieron HTTP 200. La verificación local solo consultó el estado de la aplicación.
+- Para el ajuste visual, pasaron la compilación, lint y las 229 pruebas de frontend. En Chromium con datos ficticios se comprobó la fila de cuatro acciones a 1280 y 1440 px, y el aviso con ícono de información y una sola opción para cancelar en escritorio y a 390 px.

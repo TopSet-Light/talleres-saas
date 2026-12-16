@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -21,6 +22,7 @@ import {
   ListBillingDto,
   RegisterPaymentDto,
   ReceiptOptionsDto,
+  ResetBillingDto,
 } from './dto';
 import { SettlementsService } from './settlements.service';
 
@@ -49,6 +51,17 @@ export class SettlementsController {
   @Header('Cache-Control', 'private, no-store')
   getBilling(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
     return this.settlements.getBilling(access, id);
+  }
+
+  @Post('billing/reset')
+  @HttpCode(204)
+  @RequirePermission('payments.adjust')
+  resetBilling(
+    @CurrentAccess() access: Access,
+    @Param('id', uuid) id: string,
+    @Body() dto: ResetBillingDto,
+  ) {
+    return this.settlements.resetBilling(access, id, dto.operationId);
   }
 
   @Post('settlement')

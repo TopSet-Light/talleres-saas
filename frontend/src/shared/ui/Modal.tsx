@@ -12,6 +12,7 @@ import { useFormViewport } from './useFormViewport';
 export function Modal({
   title,
   busy,
+  hideCloseButton,
   size,
   hasDraft,
   dockedForm,
@@ -20,6 +21,7 @@ export function Modal({
 }: Readonly<{
   title: string;
   busy: boolean;
+  hideCloseButton?: boolean;
   size?: 'form' | 'wide';
   hasDraft?: boolean;
   dockedForm?: boolean;
@@ -81,14 +83,16 @@ export function Modal({
         <h2 id={id} ref={heading} tabIndex={-1}>
           {title}
         </h2>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={requestDismiss}
-        >
-          Cerrar
-        </button>
+        {!hideCloseButton && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={requestDismiss}
+          >
+            Cerrar
+          </button>
+        )}
       </header>
       <div className="workspace-modal-body" hidden={confirming}>
         {typeof children === 'function' ? children(requestDismiss) : children}
