@@ -68,11 +68,12 @@ export function LoginPage() {
   return (
     <AuthScreen
       title="Ingresá a tu taller"
-      description="Accedé con tu email o con Google."
+      description="Entrá con tu cuenta de Google o con tu email."
       badge="Acceso seguro"
     >
       <GoogleFeedback search={location.search} />
       {error && <Alert tone="error">{error.message}</Alert>}
+      <GoogleAccess first />
       <form className="auth-form" onSubmit={onSubmit} noValidate>
         <h2 className="form-section-title">Inicio de sesión</h2>
         <Field
@@ -83,28 +84,26 @@ export function LoginPage() {
           required
           error={error?.fields.email}
         />
-        <Field
-          label="Contraseña"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          error={error?.fields.password}
-        />
+        <div className="auth-password">
+          <Field
+            label="Contraseña"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            error={error?.fields.password}
+          />
+          <Link className="auth-forgot" to="/recuperar-contrasena">
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
         <button type="submit" disabled={submitting}>
           {submitting ? 'Ingresando…' : 'Iniciar sesión'}
         </button>
-        <GoogleAccess />
       </form>
-      <Link className="button-link" to="/recuperar-contrasena">
-        Olvidé mi contraseña
-      </Link>
-      <div className="auth-actions">
-        ¿No tienes cuenta?{' '}
-        <Link className="button-link" to="/registro">
-          Registrar taller
-        </Link>
-      </div>
+      <p className="auth-signup">
+        ¿Todavía no tenés cuenta? <Link to="/registro">Registrá tu taller</Link>
+      </p>
     </AuthScreen>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
-import { Link } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
+import { TextAreaField } from '../../../shared/ui/TextAreaField';
 import {
   ApiError,
   currentSessionVersion,
@@ -16,6 +16,7 @@ import {
   type WorkshopSettings,
   type SettingsInput,
 } from '../api/workshop-settings';
+import { SettingsLayout } from '../components/SettingsLayout';
 
 export function WorkshopSettingsPage() {
   const { state, setMe } = useSession();
@@ -31,6 +32,7 @@ export function WorkshopSettingsPage() {
   const [preview, setPreview] = useState<string>();
   const [logoError, setLogoError] = useState<string>();
   const [logoInput, setLogoInput] = useState(0);
+  const [logoMessage, setLogoMessage] = useState<string>();
 
   useEffect(() => {
     let active = true;
@@ -56,6 +58,7 @@ export function WorkshopSettingsPage() {
     setFile(undefined);
     setPreview(undefined);
     setLogoError(undefined);
+    setLogoMessage(undefined);
     if (!selected) return;
     if (
       !['image/png', 'image/jpeg', 'image/webp'].includes(selected.type) ||
@@ -71,7 +74,7 @@ export function WorkshopSettingsPage() {
     if (!remove && !file) return;
     setBusy(true);
     setLogoError(undefined);
-    setMessage(undefined);
+    setLogoMessage(undefined);
     try {
       const logo = remove
         ? (await deleteLogo(), null)
@@ -81,7 +84,7 @@ export function WorkshopSettingsPage() {
       setFile(undefined);
       setPreview(undefined);
       setLogoInput((value) => value + 1);
-      setMessage(remove ? 'Logo eliminado.' : 'Logo guardado.');
+      setLogoMessage(remove ? 'Logo eliminado.' : 'Logo guardado.');
     } catch (error_) {
       setLogoError(toApiError(error_).message);
     } finally {
@@ -153,51 +156,35 @@ export function WorkshopSettingsPage() {
   );
 
   return (
-    <>
-      <div className="home-toolbar">
-        <p>{me?.workshop.name} / Configuración</p>
-      </div>
-      <main className="page workshop-settings">
-        <Link to="/">‹ Inicio</Link>
-        <h1>
-          <span className="settings-title-desktop">Configuración</span>
-          <span className="settings-title-mobile">Datos del taller</span>
-        </h1>
-        <p className="muted">
-          Datos comerciales, documentos y numeración del taller.
-        </p>
-        {editable && (
-          <div className="work-order-switch">
-            <Link className="button-link" to="/configuracion/ordenes">
-              Órdenes y control general
-            </Link>
-            <Link className="button-link" to="/configuracion/horarios">
-              Horarios y cupos
-            </Link>
-          </div>
-        )}
-        {error && <Alert tone="error">{error.message}</Alert>}
-        {message && <Alert tone="success">{message}</Alert>}
-        {!settings ? (
-          settingsFallback
-        ) : (
-          <>
-            {!editable && (
-              <Alert tone="info">
-                Tenés acceso de lectura a la configuración.
-              </Alert>
-            )}
-            <form
-              key={version}
-              onSubmit={save}
-              noValidate
-              className="settings-grid"
-              aria-busy={busy}
-            >
-              <fieldset disabled={!editable || busy} className="settings-card">
-                <legend className="form-section-title">
-                  Datos comerciales
-                </legend>
+    <SettingsLayout
+      section="Datos del taller"
+      description="Datos comerciales, documentos y numeración del taller."
+      className="workshop-settings"
+    >
+      {error && <Alert tone="error">{error.message}</Alert>}
+      {message && <Alert tone="success">{message}</Alert>}
+      {!settings ? (
+        settingsFallback
+      ) : (
+        <>
+          {!editable && (
+            <Alert tone="info">
+              Tenés acceso de lectura a la configuración.
+            </Alert>
+          )}
+          <form
+            key={version}
+            onSubmit={save}
+            noValidate
+            className="settings-grid"
+            aria-busy={busy}
+          >
+            <fieldset disabled={!editable || busy} className="settings-card">
+              <legend className="form-section-title">Datos comerciales</legend>
+              <p className="settings-card-intro">
+                Identifican al taller en presupuestos, órdenes y comprobantes.
+              </p>
+              <div className="settings-fields">
                 <Field
                   label="Nombre comercial"
                   name="workshopName"
@@ -209,18 +196,24 @@ export function WorkshopSettingsPage() {
                 <Field
                   label="CUIT"
                   name="taxId"
+                  inputMode="numeric"
+                  maxLength={13}
                   defaultValue={settings.taxId ?? ''}
+                  hint="11 dígitos, con o sin guiones."
                   error={fields.taxId}
                 />
                 <Field
                   label="Domicilio"
                   name="address"
+                  maxLength={300}
+                  autoComplete="street-address"
                   defaultValue={settings.address ?? ''}
                   error={fields.address}
                 />
                 <Field
                   label="Ciudad o localidad"
                   name="locality"
+                  maxLength={120}
                   defaultValue={settings.locality ?? ''}
                   error={fields.locality}
                 />
@@ -228,6 +221,7 @@ export function WorkshopSettingsPage() {
                   label="Teléfono de contacto"
                   name="contactPhone"
                   type="tel"
+                  maxLength={40}
                   defaultValue={settings.contactPhone ?? ''}
                   error={fields.contactPhone}
                 />
@@ -235,14 +229,21 @@ export function WorkshopSettingsPage() {
                   label="Email de contacto"
                   name="contactEmail"
                   type="email"
+                  maxLength={254}
                   defaultValue={settings.contactEmail ?? ''}
                   error={fields.contactEmail}
                 />
-              </fieldset>
-              <fieldset disabled={!editable || busy} className="settings-card">
-                <legend className="form-section-title">
-                  Documentos y numeración
-                </legend>
+              </div>
+            </fieldset>
+            <fieldset disabled={!editable || busy} className="settings-card">
+              <legend className="form-section-title">
+                Presupuestos y documentos
+              </legend>
+              <p className="settings-card-intro">
+                Valores que se proponen al crear presupuestos y se imprimen en
+                los PDF.
+              </p>
+              <div className="settings-fields">
                 <Field
                   label="Vigencia del presupuesto (días)"
                   name="quoteValidityDays"
@@ -250,31 +251,34 @@ export function WorkshopSettingsPage() {
                   min={1}
                   max={365}
                   defaultValue={settings.quoteValidityDays}
+                  hint="De 1 a 365 días."
                   error={fields.quoteValidityDays}
                 />
-                <label className="field">
-                  <span>Condiciones predeterminadas</span>
-                  <textarea
-                    name="defaultTerms"
-                    maxLength={2000}
-                    defaultValue={settings.defaultTerms ?? ''}
-                    aria-invalid={!!fields.defaultTerms}
-                  />
-                  {fields.defaultTerms && (
-                    <span className="field-error">{fields.defaultTerms}</span>
-                  )}
-                </label>
-                <label className="field">
-                  <span>Pie de los documentos</span>
-                  <textarea
-                    name="documentFooter"
-                    defaultValue={settings.documentFooter ?? ''}
-                    aria-invalid={!!fields.documentFooter}
-                  />
-                  {fields.documentFooter && (
-                    <span className="field-error">{fields.documentFooter}</span>
-                  )}
-                </label>
+              </div>
+              <TextAreaField
+                label="Condiciones predeterminadas"
+                name="defaultTerms"
+                maxLength={2000}
+                defaultValue={settings.defaultTerms ?? ''}
+                hint="Se proponen en cada presupuesto nuevo. Hasta 2000 caracteres."
+                error={fields.defaultTerms}
+              />
+              <TextAreaField
+                label="Pie de los documentos"
+                name="documentFooter"
+                maxLength={1000}
+                defaultValue={settings.documentFooter ?? ''}
+                hint="Aparece al final de los PDF. Hasta 1000 caracteres."
+                error={fields.documentFooter}
+              />
+            </fieldset>
+            <fieldset disabled={!editable || busy} className="settings-card">
+              <legend className="form-section-title">Numeración</legend>
+              <p className="settings-card-intro">
+                La numeración no puede retroceder: solo se puede aumentar el
+                próximo número.
+              </p>
+              <div className="settings-numbering">
                 {(['workOrder', 'estimate'] as const).map((kind) => (
                   <div className="numbering-fields" key={kind}>
                     <Field
@@ -285,6 +289,7 @@ export function WorkshopSettingsPage() {
                       name={'numbering.' + kind + '.prefix'}
                       defaultValue={settings.numbering[kind].prefix}
                       maxLength={10}
+                      hint="Letras y guiones, sin números."
                       error={fields['numbering.' + kind + '.prefix']}
                     />
                     <Field
@@ -302,85 +307,83 @@ export function WorkshopSettingsPage() {
                     />
                   </div>
                 ))}
-                <p className="field-hint">La numeración no puede retroceder.</p>
-                {editable && (
-                  <button type="submit" disabled={busy}>
-                    {busy ? 'Guardando…' : 'Guardar configuración'}
-                  </button>
-                )}
-              </fieldset>
-            </form>
-            <section
-              className="settings-card logo-card"
-              aria-label="Logo del taller"
-            >
-              <h2 className="form-section-title">Logo del taller</h2>
-              {logoError && <Alert tone="error">{logoError}</Alert>}
-              {(preview || settings.logo) && (
-                <img
-                  className="workshop-logo-preview"
-                  src={
-                    preview ??
-                    '/api/workshop-settings/logo?v=' +
-                      encodeURIComponent(settings.logo!.updatedAt)
-                  }
-                  alt={
-                    preview ? 'Vista previa del logo' : 'Logo actual del taller'
-                  }
-                  onError={() =>
-                    setLogoError(
-                      'No pudimos mostrar el logo. Volvé a cargarlo.',
-                    )
+              </div>
+            </fieldset>
+            {editable && (
+              <div className="settings-actions">
+                <button type="submit" disabled={busy}>
+                  {busy ? 'Guardando…' : 'Guardar configuración'}
+                </button>
+              </div>
+            )}
+          </form>
+          <section
+            className="settings-card logo-card"
+            aria-label="Logo del taller"
+          >
+            <h2 className="form-section-title">Logo del taller</h2>
+            <p className="field-hint">
+              Se usa en presupuestos, órdenes y comprobantes.
+            </p>
+            {logoError && <Alert tone="error">{logoError}</Alert>}
+            {logoMessage && <Alert tone="success">{logoMessage}</Alert>}
+            {!preview && !settings.logo && (
+              <p className="muted">Todavía no hay un logo cargado.</p>
+            )}
+            {(preview || settings.logo) && (
+              <img
+                className="workshop-logo-preview"
+                src={
+                  preview ??
+                  '/api/workshop-settings/logo?v=' +
+                    encodeURIComponent(settings.logo!.updatedAt)
+                }
+                alt={
+                  preview ? 'Vista previa del logo' : 'Logo actual del taller'
+                }
+                onError={() =>
+                  setLogoError('No pudimos mostrar el logo. Volvé a cargarlo.')
+                }
+              />
+            )}
+            {editable && (
+              <>
+                <Field
+                  key={logoInput}
+                  label="Seleccionar logo"
+                  name="logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={busy}
+                  hint="PNG, JPEG o WebP de hasta 2 MB. Se guarda por separado de los datos comerciales."
+                  onChange={(event) =>
+                    selectLogo(event.currentTarget.files?.[0])
                   }
                 />
-              )}
-              {editable && (
-                <>
-                  <Field
-                    key={logoInput}
-                    label="Seleccionar logo"
-                    name="logo"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    disabled={busy}
-                    hint="PNG, JPEG o WebP de hasta 2 MB. Se guarda por separado de los datos comerciales."
-                    onChange={(event) =>
-                      selectLogo(event.currentTarget.files?.[0])
-                    }
-                  />
-                  <div className="actions">
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={busy || !file}
+                    onClick={() => void changeLogo()}
+                  >
+                    Guardar logo
+                  </button>
+                  {settings.logo && (
                     <button
                       type="button"
-                      disabled={busy || !file}
-                      onClick={() => void changeLogo()}
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => void changeLogo(true)}
                     >
-                      Guardar logo
+                      Eliminar logo
                     </button>
-                    {settings.logo && (
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() => void changeLogo(true)}
-                      >
-                        Eliminar logo
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-            </section>
-          </>
-        )}
-        {me?.permissions.includes('employees.read') && (
-          <section className="settings-card">
-            <h2 className="form-section-title">Administración</h2>
-            <Link className="button-link" to="/empleados">
-              Equipo y accesos
-            </Link>
+                  )}
+                </div>
+              </>
+            )}
           </section>
-        )}
-      </main>
-    </>
+        </>
+      )}
+    </SettingsLayout>
   );
 }

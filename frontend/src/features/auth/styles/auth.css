@@ -332,3 +332,253 @@ main.auth-screen {
     padding: 32px;
   }
 }
+
+/* Pantallas de acceso divididas: marca, formulario y pie a la izquierda; panel ilustrado a
+   la derecha en pantallas anchas. En celular queda solo el formulario, sin barra oscura. */
+main.auth-screen.auth-split {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: white;
+}
+.auth-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 20px 20px 24px;
+}
+.auth-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #0f172a;
+  text-decoration: none;
+}
+.auth-brand-symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: white;
+  background: var(--taller-primary);
+  font-size: 17px;
+  font-weight: 700;
+}
+.auth-brand-link > span:last-child {
+  display: grid;
+  line-height: 1.2;
+}
+.auth-brand-link strong {
+  font-size: 16px;
+}
+.auth-brand-link small {
+  color: var(--taller-muted);
+  font-size: 12px;
+}
+.auth-split .auth-card {
+  align-self: center;
+  justify-items: stretch;
+  gap: 20px;
+  width: 100%;
+  max-width: 420px;
+  margin-block: auto;
+  padding: 32px 0;
+  border: 0;
+  background: none;
+}
+.auth-split.auth-screen-card .auth-card {
+  max-width: 520px;
+}
+.auth-split .auth-heading {
+  gap: 8px;
+}
+.auth-split .auth-badge {
+  display: inline-block;
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.auth-split .auth-card h1 {
+  font-size: 28px;
+  line-height: 36px;
+}
+.auth-split .auth-form {
+  justify-items: stretch;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.auth-split .auth-form .form-section-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.auth-split .auth-form button[type='submit'] {
+  width: 100%;
+}
+.auth-split .auth-card > .button-link {
+  justify-self: start;
+}
+.auth-footer {
+  color: var(--taller-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Ingreso: Google primero, luego el email; «¿Olvidaste…?» junto a la contraseña. */
+.auth-password {
+  position: relative;
+  width: 100%;
+}
+.auth-password .auth-forgot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-password .auth-forgot:hover {
+  text-decoration: underline;
+}
+.auth-signup {
+  margin: 0;
+  color: var(--taller-muted);
+  text-align: center;
+}
+.auth-signup a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-signup a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 640px) {
+  .auth-split .auth-card h1 {
+    font-size: 32px;
+    line-height: 40px;
+  }
+}
+@media (min-width: 1024px) {
+  main.auth-screen.auth-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 16px;
+    padding: 16px;
+  }
+  .auth-pane {
+    min-height: calc(100dvh - 32px);
+    padding: 16px 32px;
+  }
+  .auth-footer {
+    text-align: left;
+  }
+}
+
+/* Celular y tablet: encabezado azul sereno (marca, frase y dos círculos tenues de fondo) y
+   el formulario en una hoja blanca con esquinas redondeadas que se apoya encima. */
+@media (max-width: 1023px) {
+  main.auth-screen.auth-split {
+    background: white;
+  }
+  .auth-pane {
+    padding: 0;
+  }
+  .auth-brand {
+    position: relative;
+    display: grid;
+    gap: 18px;
+    padding: 24px 24px 60px;
+    overflow: hidden;
+    color: white;
+    background: linear-gradient(155deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%);
+  }
+  /* Dos anillos grandes y muy tenues: dan profundidad sin competir con el texto. */
+  .auth-brand::before,
+  .auth-brand::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgb(255 255 255 / 14%);
+    pointer-events: none;
+  }
+  .auth-brand::before {
+    width: 260px;
+    height: 260px;
+    top: -90px;
+    right: -70px;
+    background: radial-gradient(
+      circle,
+      rgb(255 255 255 / 10%),
+      transparent 70%
+    );
+  }
+  .auth-brand::after {
+    width: 160px;
+    height: 160px;
+    top: -30px;
+    right: -10px;
+  }
+  .auth-brand > * {
+    position: relative;
+  }
+  .auth-brand .auth-brand-link {
+    color: white;
+  }
+  .auth-brand .auth-brand-symbol {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: var(--taller-primary);
+    background: white;
+    font-size: 19px;
+  }
+  .auth-brand .auth-brand-link strong {
+    font-size: 18px;
+  }
+  .auth-brand .auth-brand-link small {
+    color: rgb(255 255 255 / 75%);
+  }
+  .auth-brand-tagline {
+    max-width: 300px;
+    margin: 0;
+    color: white;
+    font-size: 20px;
+    line-height: 27px;
+    font-weight: 600;
+  }
+
+  /* El formulario se apoya sobre el encabezado como una hoja. */
+  .auth-split .auth-card {
+    position: relative;
+    flex: 1 0 auto;
+    align-content: start;
+    max-width: none;
+    margin: -32px 0 0;
+    padding: 28px max(20px, calc((100% - 480px) / 2)) 24px;
+    border-radius: 24px 24px 0 0;
+    background: white;
+  }
+  .auth-footer {
+    padding: 0 0 20px;
+  }
+}
+@media (min-width: 1024px) {
+  .auth-brand-tagline {
+    display: none;
+  }
+}

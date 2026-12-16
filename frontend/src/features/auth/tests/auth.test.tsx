@@ -187,12 +187,12 @@ it('registro: pide solo los datos del taller, muestra errores de la API y luego 
   ).toBeEnabled();
 });
 
-it('el enlace del email muestra el registro y permite elegir la contraseña', async () => {
+it('el enlace del email muestra el registro, permite elegir la contraseña y entra al taller', async () => {
   const fetchMock = mockApi({
     'GET /api/auth/me': anonymous,
     'POST /api/auth/registration/preview': () => json(200, registration),
     'POST /api/auth/registration/complete': () =>
-      json(201, { message: 'Registro completo. Ya podés iniciar sesión.' }),
+      json(201, { ...owner, passwordConfigured: true }),
   });
   renderAt(`/verificar-email#token=${TOKEN}`);
   expect(await screen.findByText('Taller ficticio Norte')).toBeInTheDocument();
@@ -209,9 +209,11 @@ it('el enlace del email muestra el registro y permite elegir la contraseña', as
 
   fill('Repetí la contraseña', 'contraseña de prueba');
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  // La API inicia la sesión: se entra al inicio sin volver a escribir la contraseña.
   expect(
-    await screen.findByText('Registro completo. Ya podés iniciar sesión.'),
+    await screen.findByRole('heading', { name: 'Inicio' }),
   ).toBeInTheDocument();
+  expect(calls(fetchMock, 'POST /api/auth/login')).toHaveLength(0);
   expect(calls(fetchMock, 'POST /api/auth/registration/complete')).toEqual([
     { token: TOKEN, password: 'contraseña de prueba' },
   ]);
@@ -275,7 +277,16 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
         expiresAt: '2026-11-12T12:00:00.000Z',
       }),
     'POST /api/invitations/accept': () =>
-      json(201, { message: 'Te sumaste al taller. Ya podés iniciar sesión.' }),
+      json(201, {
+        ...owner,
+        user: {
+          id: 'u2',
+          name: 'Mecánico Norte',
+          email: 'mecanico@example.invalid',
+        },
+        role: 'MECHANIC',
+        permissions: [],
+      }),
   });
   renderAt(`/invitacion#token=${TOKEN}`);
   expect(await screen.findByText('Taller ficticio Norte')).toBeInTheDocument();
@@ -284,8 +295,9 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
   fill('Contraseña', 'contraseña de prueba');
   fill('Repetí la contraseña', 'contraseña de prueba');
   fireEvent.click(screen.getByRole('button', { name: 'Aceptar invitación' }));
+  // Aceptar inicia la sesión y lleva al inicio del taller.
   expect(
-    await screen.findByText('Te sumaste al taller. Ya podés iniciar sesión.'),
+    await screen.findByRole('heading', { name: 'Inicio' }),
   ).toBeInTheDocument();
   expect(calls(fetchMock, 'POST /api/invitations/accept')).toEqual([
     { token: TOKEN, name: 'Mecánico Norte', password: 'contraseña de prueba' },
@@ -387,6 +399,37 @@ it.each([
   expect(
     await screen.findByRole('link', { name: 'Continuar con Google' }),
   ).toHaveAttribute('href', href);
+});
+
+it('el ingreso ofrece Google primero, recuperar la contraseña junto al campo y registrar el taller', async () => {
+  mockApi({ 'GET /api/auth/me': anonymous });
+  renderAt('/login');
+  const google = await screen.findByRole('link', {
+    name: 'Continuar con Google',
+  });
+  const email = screen.getByLabelText('Email');
+  // Google aparece antes que el formulario de email.
+  expect(
+    google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: '¿Olvidaste tu contraseña?' }),
+  ).toHaveAttribute('href', '/recuperar-contrasena');
+  expect(
+    screen.getByRole('link', { name: 'Registrá tu taller' }),
+  ).toHaveAttribute('href', '/registro');
+  // El panel ilustrado se puede recorrer con sus indicadores.
+  const showcase = screen.getByRole('complementary', {
+    name: 'Qué podés hacer con Tsgarage',
+  });
+  fireEvent.click(
+    within(showcase).getByRole('button', { name: 'Ver mensaje 2 de 3' }),
+  );
+  expect(
+    within(showcase).getByRole('heading', {
+      name: 'Presupuestos que llegan por WhatsApp',
+    }),
+  ).toBeInTheDocument();
 });
 
 it('informa que faltan credenciales sin quitar la opción de Google', async () => {

@@ -1,0 +1,48 @@
+.settings-nav {
+  display: flex;
+  gap: 4px;
+  margin: 16px 0 20px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--taller-line);
+  border-radius: 10px;
+  background: white;
+  scrollbar-width: none;
+}
+.settings-nav a {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--taller-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* Pasar el mouse no debe parecerse a la pestaña activa: gris suave contra azul lleno. */
+.settings-nav a:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+.settings-nav a[aria-current='page'],
+.settings-nav a[aria-current='page']:hover {
+  color: white;
+  background: var(--taller-primary);
+}
+.settings-nav a:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+/* En celular las cuatro secciones quedan visibles en dos filas, sin desplazamiento oculto. */
+@media (max-width: 599px) {
+  .settings-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .settings-nav a {
+    text-align: center;
+    white-space: normal;
+  }
+}

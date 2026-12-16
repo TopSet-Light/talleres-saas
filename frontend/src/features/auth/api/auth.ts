@@ -68,8 +68,9 @@ export const previewRegistration = (token: string) =>
     method: 'POST',
     body: { token },
   });
+// Registro e invitación inician la sesión al crear la cuenta y responden como el login.
 export const completeRegistration = (token: string, password: string) =>
-  request<Message>('/auth/registration/complete', {
+  request<Me>('/auth/registration/complete', {
     method: 'POST',
     body: { token, password },
   });
@@ -82,4 +83,4 @@ export const acceptInvitation = (body: {
   token: string;
   name: string;
   password: string;
-}) => request<Message>('/invitations/accept', { method: 'POST', body });
+}) => request<Me>('/invitations/accept', { method: 'POST', body });

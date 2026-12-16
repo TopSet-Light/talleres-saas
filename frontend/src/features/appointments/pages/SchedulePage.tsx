@@ -5,27 +5,31 @@ import { toApiError } from '../../../shared/api/http';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { readSchedule, saveSchedule, type Schedule } from '../api/appointments';
-import { AgendaLayout } from '../components/AgendaLayout';
+import { SettingsLayout } from '../../workshop-settings/components/SettingsLayout';
+import '../styles/agenda.css';
 import { weekdays } from '../lib/calendar';
 
 export function SchedulePage() {
   const { result, retry } = useQuery(readSchedule, 'schedule');
   return (
-    <AgendaLayout
-      title="Horarios y cupos"
-      subtitle="Configurá la atención semanal del taller."
-      back="/configuracion"
+    <SettingsLayout
+      section="Horarios y cupos"
+      description="Configurá la atención semanal del taller."
+      className="settings-schedule"
     >
-      {result.status === 'success' ? (
-        <Hours initial={result.data} />
-      ) : result.status === 'loading' ? (
-        <output>Cargando horarios…</output>
-      ) : (
-        <Alert tone="error">
-          {result.message} <button onClick={retry}>Reintentar</button>
-        </Alert>
-      )}
-    </AgendaLayout>
+      {/* Los estilos de Agenda se limitan al contenido: el encabezado queda igual que en las demás pestañas. */}
+      <div className="agenda">
+        {result.status === 'success' ? (
+          <Hours initial={result.data} />
+        ) : result.status === 'loading' ? (
+          <output>Cargando horarios…</output>
+        ) : (
+          <Alert tone="error">
+            {result.message} <button onClick={retry}>Reintentar</button>
+          </Alert>
+        )}
+      </div>
+    </SettingsLayout>
   );
 }
 function Hours({ initial }: Readonly<{ initial: Schedule }>) {
@@ -97,73 +101,77 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
             }}
           />
           <h2>Horario semanal</h2>
-          {weekdays.map((day, i) => {
-            const weekday = i + 1;
-            const ranges = windows.filter((w) => w.weekday === weekday);
-            return (
-              <div className="agenda-hours" key={day}>
-                <strong>{day}</strong>
-                <div>
-                  {ranges.map((range, index) => (
-                    <div className="agenda-window" key={index}>
-                      {(['start', 'end'] as const).map((field) => (
-                        <input
-                          key={field}
+          <div className="agenda-week">
+            {weekdays.map((day, i) => {
+              const weekday = i + 1;
+              const ranges = windows.filter((w) => w.weekday === weekday);
+              return (
+                <div className="agenda-hours" key={day}>
+                  <strong>{day}</strong>
+                  <div>
+                    {ranges.map((range, index) => (
+                      <div className="agenda-window" key={index}>
+                        {(['start', 'end'] as const).map((field) => (
+                          <input
+                            key={field}
+                            aria-label={
+                              (field === 'start' ? 'Inicio' : 'Fin') +
+                              ' ' +
+                              day +
+                              ' ' +
+                              (index + 1)
+                            }
+                            type="text"
+                            maxLength={5}
+                            placeholder="HH:mm"
+                            value={range[field]}
+                            onChange={(e) =>
+                              update(
+                                windows.map((w) =>
+                                  w === range
+                                    ? { ...w, [field]: e.target.value }
+                                    : w,
+                                ),
+                              )
+                            }
+                          />
+                        ))}
+                        <button
+                          type="button"
                           aria-label={
-                            (field === 'start' ? 'Inicio' : 'Fin') +
-                            ' ' +
-                            day +
-                            ' ' +
-                            (index + 1)
+                            'Quitar franja ' + day + ' ' + (index + 1)
                           }
-                          type="text"
-                          maxLength={5}
-                          placeholder="HH:mm"
-                          value={range[field]}
-                          onChange={(e) =>
-                            update(
-                              windows.map((w) =>
-                                w === range
-                                  ? { ...w, [field]: e.target.value }
-                                  : w,
-                              ),
-                            )
+                          onClick={() =>
+                            update(windows.filter((w) => w !== range))
                           }
-                        />
-                      ))}
-                      <button
-                        type="button"
-                        aria-label={'Quitar franja ' + day + ' ' + (index + 1)}
-                        onClick={() =>
-                          update(windows.filter((w) => w !== range))
-                        }
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-label={'Agregar franja ' + day}
+                    onClick={() =>
+                      update([
+                        ...windows,
+                        { weekday, start: '08:00', end: '17:00' },
+                      ])
+                    }
+                  >
+                    {ranges.length ? '+' : 'Cerrado +'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-label={'Agregar franja ' + day}
-                  onClick={() =>
-                    update([
-                      ...windows,
-                      { weekday, start: '08:00', end: '17:00' },
-                    ])
-                  }
-                >
-                  {ranges.length ? '+' : 'Cerrado +'}
-                </button>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
           {error && <Alert tone="error">{error}</Alert>}
           {saved && <Alert tone="success">Horarios guardados.</Alert>}
-          <div className="agenda-row">
-            <Link to="/configuracion" className="button-link">
-              Volver
+          <div className="agenda-row settings-schedule-actions">
+            <Link className="button-link" to="/agenda">
+              Ver agenda
             </Link>
             <button>Guardar horarios</button>
           </div>

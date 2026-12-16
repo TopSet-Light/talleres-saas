@@ -1,5 +1,5 @@
 import { type SubmitEvent, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
 import {
   formatDateTime,
@@ -15,12 +15,12 @@ import {
 } from '../../api/auth';
 import { PASSWORD_HINT } from '../../lib/password';
 import { AuthScreen } from '../../components/AuthScreen';
+import { useSession } from '../../providers/session';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'invalid'; error: ApiError }
-  | { kind: 'ready'; invitation: InvitationPreview }
-  | { kind: 'accepted'; message: string };
+  | { kind: 'ready'; invitation: InvitationPreview };
 
 export function AcceptInvitationPage() {
   const { hash } = useLocation();
@@ -48,6 +48,8 @@ function InvitationForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const { setMe } = useSession();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!token) return;
@@ -84,16 +86,11 @@ function InvitationForm({
     setSubmitting(true);
     setError(null);
     try {
-      setState({
-        kind: 'accepted',
-        message: (
-          await acceptInvitation({
-            token,
-            name: readText('name'),
-            password,
-          })
-        ).message,
-      });
+      // La API inicia la sesión al aceptar: se entra directo al taller.
+      setMe(
+        await acceptInvitation({ token, name: readText('name'), password }),
+      );
+      void navigate('/', { replace: true });
     } catch (error_) {
       const failure = toApiError(error_);
       if (
@@ -155,16 +152,6 @@ function InvitationForm({
     >
       {state.kind === 'loading' && (
         <p aria-busy="true">Revisando la invitación…</p>
-      )}
-      {state.kind === 'accepted' && (
-        <>
-          <Alert tone="success" persistent>
-            {state.message}
-          </Alert>
-          <p>
-            <Link to="/login">Ir a iniciar sesión</Link>
-          </p>
-        </>
       )}
       {state.kind === 'ready' && (
         <>

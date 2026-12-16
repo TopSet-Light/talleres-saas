@@ -1,0 +1,138 @@
+/* Estructura común de Configuración: mismos márgenes, título y pestañas en sus tres pantallas. */
+.workspace-layout main.settings-page {
+  max-width: none;
+  margin: 0;
+  padding: 16px 16px 32px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: break-word;
+}
+.settings-toolbar a {
+  text-decoration: none;
+}
+.settings-toolbar p a {
+  color: inherit;
+}
+.settings-back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.settings-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--taller-primary);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.workspace-layout main.settings-page .settings-heading h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.settings-heading p {
+  margin: 4px 0 0;
+  color: var(--taller-muted);
+}
+.settings-heading-action {
+  flex: none;
+}
+/* Las tarjetas internas ocupan el ancho de la página, sin márgenes propios de otros módulos. */
+.settings-page .work-order-content {
+  margin: 0;
+}
+@media (min-width: 900px) {
+  /* Mismo ancho y márgenes que el resto de las pantallas del espacio de trabajo. */
+  .workspace-layout main.settings-page {
+    padding: 24px 32px 48px;
+  }
+  .settings-mobile-only {
+    display: none;
+  }
+}
+
+/* Horarios y cupos reutiliza las tarjetas de Agenda. La columna de ayuda baja debajo del
+   formulario hasta que hay espacio para leerla sin cortar palabras. */
+.settings-schedule .agenda-columns {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.settings-schedule .agenda-columns > aside {
+  overflow-wrap: normal;
+}
+@media (min-width: 900px) {
+  .settings-schedule .agenda-card.agenda-desktop {
+    display: grid;
+  }
+}
+@media (min-width: 1280px) {
+  .settings-schedule .agenda-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+  }
+}
+.settings-page .settings-back {
+  justify-self: start;
+}
+.settings-schedule .settings-schedule-actions {
+  justify-content: flex-end;
+}
+/* El contenido empieza a la misma distancia de las pestañas en todas las secciones. */
+.settings-page .settings-nav + * {
+  margin-top: 0;
+}
+/* El guardado de cada pestaña queda alineado a la derecha, igual en todas las secciones. */
+.settings-page .ot-save .work-order-actions {
+  justify-content: flex-end;
+}
+/* Los días se muestran como fichas: en PC se reparten en columnas para aprovechar el ancho
+   (lunes a jueves arriba, viernes a domingo abajo en pantallas grandes) y el horario queda
+   pegado al nombre del día. En celular siguen en una lista. */
+.settings-schedule .agenda-week {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 700px) {
+  .settings-schedule .agenda-week {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 12px;
+  }
+  .settings-schedule .agenda-hours {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 60px;
+    padding: 10px 14px;
+    border: 1px solid var(--taller-line);
+    border-radius: 10px;
+    background: #f8fafc;
+  }
+  .settings-schedule .agenda-hours > strong {
+    flex: 0 0 84px;
+    margin-right: 0;
+  }
+  .settings-schedule .agenda-hours button {
+    background: transparent;
+  }
+  .settings-schedule .agenda-window input {
+    width: 76px;
+    background: white;
+  }
+  .settings-schedule .agenda-card > .field {
+    max-width: 240px;
+  }
+}

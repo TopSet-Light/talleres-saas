@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WorkOrderHeader, useOrdersBack } from '../components/WorkOrderHeader';
+import { useOrdersBack } from '../components/WorkOrderHeader';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import {
@@ -12,19 +12,20 @@ import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { WorkOrderMutationError } from '../components/WorkOrderMutationError';
 import { statuses, statusLabels, isClosed } from '../lib/status';
 import { checks } from '../lib/inspection';
+import { SettingsLayout } from '../../workshop-settings/components/SettingsLayout';
 import '../styles/order-settings.css';
 
 export function OrderSettingsPage() {
   const back = useOrdersBack();
   const { result, retry } = useQuery(getOrderSettings, 'order-settings');
   return (
-    <main className="work-order-page ot-settings">
-      <WorkOrderHeader
-        title="Configurar órdenes"
-        back={back ?? { to: '/configuracion', label: 'Volver a configuración' }}
-      >
-        <p>Elegí las etapas y los controles que usa tu taller.</p>
-      </WorkOrderHeader>
+    // Desde el tablero de órdenes se ofrece volver al tablero; desde Configuración, al menú (celular).
+    <SettingsLayout
+      section="Órdenes"
+      description="Elegí las etapas y los controles que usa tu taller."
+      back={back}
+      className="ot-settings"
+    >
       <div className="work-order-content">
         {result.status === 'loading' && (
           <output>Cargando configuración…</output>
@@ -38,7 +39,7 @@ export function OrderSettingsPage() {
           <Settings initial={result.data} reload={retry} />
         )}
       </div>
-    </main>
+    </SettingsLayout>
   );
 }
 

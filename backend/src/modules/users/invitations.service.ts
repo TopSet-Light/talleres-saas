@@ -9,13 +9,16 @@ import type { Invitation } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../../mail/mail.service';
+import { PRODUCT_NAME, renderEmail } from '../../mail/templates';
 import { hashToken, newToken } from '../../common/tokens';
 import { Access } from '../auth/access';
 import {
   isUniqueViolation,
   rejectPasswordEqualToEmail,
+  toMe,
 } from '../auth/auth.service';
 import { PasswordService } from '../auth/password.service';
+import { SessionService } from '../auth/session.service';
 import { AcceptInvitationDto, CreateInvitationDto } from './dto';
 
 export const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
@@ -76,6 +79,7 @@ export class InvitationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
+    private readonly sessions: SessionService,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -142,8 +146,20 @@ export class InvitationsService {
     const link = `${this.config.appUrl}/invitacion#token=${token}`;
     const emailSent = await this.mail.send({
       to: dto.email,
-      subject: `Invitación a ${access.workshopName} · Gestión de talleres`,
-      text: `Hola:\n\n${access.name} te invitó a sumarte a ${access.workshopName} con el rol ${ROLE_NAMES[dto.role]}.\n\nPara aceptar, abrí este enlace dentro de las próximas 72 horas:\n${link}\n\nSi no esperabas esta invitación, ignorá este mensaje.`,
+      subject: `Invitación a ${access.workshopName} · ${PRODUCT_NAME}`,
+      ...renderEmail({
+        title: `Te invitaron a ${access.workshopName}`,
+        greeting: 'Hola:',
+        intro: [
+          `${access.name} te invitó a sumarte a ${access.workshopName} con el rol ${ROLE_NAMES[dto.role]}.`,
+          'Al aceptar vas a elegir tu nombre y tu contraseña, y vas a ingresar directamente al taller.',
+        ],
+        action: { label: 'Aceptar invitación', url: link },
+        notes: [
+          'La invitación vence en 72 horas y sirve una sola vez.',
+          'Si no esperabas esta invitación, ignorá este mensaje.',
+        ],
+      }),
     });
     return { ...toInvitation(invitation), emailSent };
   }
@@ -193,8 +209,9 @@ export class InvitationsService {
     assertPending(invitation, now);
     rejectPasswordEqualToEmail(dto.password, invitation.email);
     const passwordHash = await this.passwords.hash(dto.password);
+    let session: { token: string; expiresAt: Date };
     try {
-      await this.prisma.$transaction(async (tx) => {
+      session = await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: { email: invitation.email, name: dto.name },
         });
@@ -219,6 +236,8 @@ export class InvitationsService {
           data: { usedAt: now, acceptedById: user.id },
         });
         if (used.count !== 1) throw new BadRequestException(INVALID);
+        // La persona eligió su contraseña desde el enlace de su buzón: entra directo al taller.
+        return this.sessions.issue(tx, user.id, now);
       });
     } catch (error) {
       if (isUniqueViolation(error) || error instanceof BadRequestException) {
@@ -232,5 +251,8 @@ export class InvitationsService {
       if (isUniqueViolation(error)) throw new ConflictException(UNAVAILABLE);
       throw error;
     }
+    const access = await this.sessions.resolve(session.token, now);
+    if (!access) throw new BadRequestException(INVALID);
+    return { ...session, me: toMe(access) };
   }
 }

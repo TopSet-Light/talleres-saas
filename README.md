@@ -338,9 +338,11 @@ Implementa AUTH-01 a AUTH-07 (TS-19, TS-20 y TS-21). Las decisiones y la matriz 
 Recorrido local:
 
 1. En **/registro**, cargar el nombre del taller, el del dueño/administrador y el email. No se pide contraseña ni se crea la cuenta todavía.
-2. Abrir el email en la casilla usada para el registro y seguir el enlace. Ahí se elige la contraseña (12 a 128 caracteres) y recién entonces se crean el taller y la cuenta. El enlace vence a las 24 horas; registrarse de nuevo envía otro sin anular los anteriores, hasta 3 por hora por email.
-3. Iniciar sesión en **/login**. En **/empleados**, el dueño invita por email con un rol, cambia roles, desactiva y reactiva accesos y revoca invitaciones pendientes.
-4. La persona invitada abre el enlace del email (**/invitacion**), elige nombre y contraseña, e inicia sesión.
+2. Abrir el email en la casilla usada para el registro y seguir el enlace. Ahí se elige la contraseña (12 a 128 caracteres) y recién entonces se crean el taller y la cuenta. Al confirmarla se inicia la sesión y se entra al inicio, como en el alta con Google. El enlace vence a las 24 horas; registrarse de nuevo envía otro sin anular los anteriores, hasta 3 por hora por email.
+3. En **/empleados** (también desde **Configuración → Equipo y accesos**), el dueño invita por email con un rol, cambia roles, desactiva y reactiva accesos y revoca invitaciones pendientes.
+4. La persona invitada abre el enlace del email (**/invitacion**) y elige nombre y contraseña. Al aceptar se inicia su sesión en el taller.
+
+`POST /api/auth/registration/complete` y `POST /api/invitations/accept` responden `201` con el mismo cuerpo que `POST /api/auth/login` y emiten la cookie de sesión. La recuperación de contraseña no inicia sesión: cierra todas las sesiones abiertas y lleva al ingreso.
 
 | Ruta de la API                                                                         | Acceso                                                                                 |
 | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -377,6 +379,8 @@ Para activar Google en local, crear un cliente OAuth de tipo «Aplicación web»
 ## Configuración del taller
 
 AUTH-07 / CFG (TS-20). Un solo módulo para datos comerciales, logo y numeración; las decisiones están en [docs/decisiones/0002-recuperacion-configuracion-google.md](docs/decisiones/0002-recuperacion-configuracion-google.md).
+
+En la interfaz, **Datos del taller**, **Órdenes**, **Horarios y cupos** y **Equipo y accesos** comparten el encabezado y la navegación de Configuración (`SettingsLayout`), igual en celular y escritorio; cada pestaña aparece solo con su permiso. Los campos aplican los mismos límites que la API y explican el formato esperado (CUIT, prefijos, vigencia).
 
 | Ruta de la API                                                          | Acceso                                  |
 | ----------------------------------------------------------------------- | --------------------------------------- |
@@ -546,7 +550,7 @@ En **Órdenes** podés alternar entre **Tablero** y **Lista**. En móvil, el tab
 
 El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en Tablero como en Lista. Si se desactiva el estado de un filtro guardado, la vista vuelve a Todas. Los indicadores muestran todas las órdenes activas visibles para tu usuario. Al elegir uno se reemplazan los filtros actuales. Una orden activa está atrasada cuando venció su entrega estimada. Los contadores por columna incluyen todas las páginas del resultado filtrado. El tablero y la lista muestran 30 órdenes por página. La vista, la búsqueda, el orden y los filtros se conservan en la URL. **Quitar filtros** también limpia la búsqueda. Podés actualizar manualmente con el botón ↻.
 
-En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes y control general**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Las transiciones omiten las etapas desactivadas. Si se desactiva Listo para entregar, la entrega registra la finalización en ese momento y la liquidación queda disponible al entregar. Se mantienen los permisos de gestión.
+En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Las transiciones omiten las etapas desactivadas. Si se desactiva Listo para entregar, la entrega registra la finalización en ese momento y la liquidación queda disponible al entregar. Se mantienen los permisos de gestión.
 
 Podés agregar, quitar o restablecer controles. Una lista vacía oculta el control general. Cada orden sin revisión usa la plantilla vigente hasta el primer guardado. A partir de entonces conserva sus puntos, incluso si cambian los del taller.
 

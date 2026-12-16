@@ -94,7 +94,14 @@ function Header({
                 to={path}
                 aria-label={label}
                 title={label}
-                className={path === '/ordenes' && orders ? 'active' : undefined}
+                className={
+                  (path === '/ordenes' && orders) ||
+                  // Equipo y accesos es una sección de Configuración.
+                  (path === '/configuracion' &&
+                    /^\/empleados(?:\/|$)/.test(pathname))
+                    ? 'active'
+                    : undefined
+                }
               >
                 <Icon />
                 <span>{label}</span>
@@ -177,7 +184,7 @@ function LayoutContent() {
   const authenticated = state.status === 'authenticated';
   const [collapsed, setCollapsed] = useState(false);
   const customers =
-    /^\/(agenda|configuracion\/(?:horarios|ordenes)|clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
+    /^\/(agenda|configuracion(?:\/(?:horarios|ordenes))?|empleados|clientes|vehiculos|ordenes|presupuestos|productos|liquidaciones|buscar)(?:\/|$)/i.test(
       pathname,
     );
   return (

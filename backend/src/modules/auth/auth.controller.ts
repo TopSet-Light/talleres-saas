@@ -77,10 +77,20 @@ export class AuthController {
 
   @Post('registration/complete')
   @HttpCode(201)
+  @Header('Cache-Control', 'no-store')
   @UseGuards(ThrottlerGuard)
-  async completeRegistration(@Body() dto: CompleteRegistrationDto) {
-    await this.auth.completeRegistration(dto);
-    return { message: 'Registro completo. Ya podés iniciar sesión.' };
+  async completeRegistration(
+    @Body() dto: CompleteRegistrationDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // Completar el registro inicia la sesión, como el alta con Google: devuelve lo mismo que el login.
+    const { token, expiresAt, me } = await this.auth.completeRegistration(dto);
+    res.cookie(
+      SESSION_COOKIE,
+      token,
+      sessionCookieOptions(this.config, expiresAt),
+    );
+    return { ...me, ...(await this.googleAuth.accountOptions(me.user.id)) };
   }
 
   // AUTH-05. Misma respuesta para emails registrados y desconocidos.
