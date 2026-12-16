@@ -105,7 +105,13 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal((await mechanic.get('/billing')).status, 403);
       const panel = await reception.get('/billing');
       assert.equal(panel.status, 200);
-      assert.deepEqual(panel.body, { items: [], hasMore: false });
+      assert.deepEqual(panel.body, {
+        items: [],
+        hasMore: false,
+        total: 0,
+        summary: { pending: '0.00', today: '0.00', ready: 0, paid: 0 },
+      });
+      assert.equal((await reception.get('/billing?limit=99')).status, 400);
     },
   );
 
@@ -165,8 +171,7 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
         (await foreign.get(`/billing?q=${order.number}`)).body.items,
         [],
       );
-      const beforeReady = await owner.post(`${route}/settlement`, settlement);
-      assert.equal(beforeReady.body.code, 'WORK_ORDER_NOT_READY_TO_SETTLE');
+      assert.equal(available.body.items[0].canSettle, true);
 
       const deposit = payment('100000.00', 'TRANSFER');
       const advance = await post(reception, `${route}/payments`, deposit);
@@ -204,6 +209,20 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       );
 
       await ready(owner, route);
+      const hidden = (await reception.get('/billing?method=CASH&limit=10'))
+        .body;
+      assert.equal(hidden.total, 0);
+      assert.deepEqual(hidden.summary, {
+        pending: '0.00',
+        today: '100000.00',
+        ready: 1,
+        paid: 0,
+      });
+      assert.equal((await foreign.get('/billing')).body.summary.today, '0.00');
+      assert.equal(
+        (await reception.get('/billing')).body.items[0].canSettle,
+        true,
+      );
       assert.equal(
         (
           await owner.post(`${route}/settlement`, {
@@ -220,6 +239,15 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(results[0].settlement.number, 'LIQ-0001');
       assert.equal(results[0].settlement.total, '250000.00');
       assert.equal(results[0].balance, '150000.00');
+      const beyond = (await owner.get('/billing?limit=10&page=2')).body;
+      assert.deepEqual(beyond.items, []);
+      assert.equal(beyond.total, 1);
+      assert.deepEqual(beyond.summary, {
+        pending: '150000.00',
+        today: '100000.00',
+        ready: 0,
+        paid: 0,
+      });
       assert.deepEqual(
         results[0].settlement.items
           .map(({ type, quantity, unitPrice, amount }) => [
@@ -304,6 +332,13 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       );
       assert.ok(advancePage.includes('Liquidación pendiente.'));
       assert.ok(!advancePage.includes('LIQ-0001'));
+      // Un anticipo anterior al comienzo del día argentino sigue descontando del saldo.
+      await prisma.$executeRaw`UPDATE cobro_ot SET created_at =
+        date_trunc('day', CURRENT_TIMESTAMP, 'America/Argentina/Buenos_Aires') - interval '1 millisecond'
+        WHERE id = ${advance.payments[0].id}::uuid`;
+      const today = (await reception.get('/billing')).body;
+      assert.equal(today.summary.today, '150000.00');
+      assert.equal(today.items[0].balance, '0.00');
     },
   );
 
@@ -467,6 +502,7 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(pdf.headers.get('cache-control'), 'private, no-store');
       const pages = pdfPages(Buffer.from(await pdf.arrayBuffer()));
       assert.equal(pages.length, 1);
+      assert.ok(!pages[0].includes('Control general del vehículo'));
       const localDate = new Intl.DateTimeFormat('es-AR', {
         dateStyle: 'short',
         timeStyle: 'short',
@@ -475,7 +511,7 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       }).format(new Date(recorded.createdAt));
       for (const expected of [
         'Liquidación y cobro',
-        'Control general del vehículo',
+        'COB-',
         'Detalle de la reparación',
         'Pagos registrados',
         'Saldo pendiente',
@@ -562,6 +598,582 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       } finally {
         await prisma.$executeRaw`ALTER TABLE evento_auditoria DROP CONSTRAINT qa_reject_refund_audit`;
       }
+    },
+  );
+  await t.test(
+    'TS-71 liquida sin ítems y descuenta anticipos sin alterar la OT entregada',
+    async () => {
+      const { route, order } = await orderWithItems(owner, '0000-4781', []);
+      const path = route + '/settlement/manual';
+      const body = { description: 'Trabajo de prueba', total: '150.25' };
+      assert.equal((await owner.get(route + '/billing')).body.canSettle, true);
+      assert.equal((await mechanic.post(path, body)).status, 403);
+      assert.equal((await foreign.post(path, body)).status, 404);
+      await ready(owner, route);
+      assert.equal(
+        (await reception.get('/billing?q=' + order.number)).body.items[0]
+          .canSettle,
+        true,
+      );
+      await post(owner, route + '/payments', payment('50'));
+      assert.equal(
+        (
+          await owner.post(route + '/status', {
+            status: 'DELIVERED',
+            expectedStatus: 'READY_FOR_DELIVERY',
+            expectedStatusVersion: 3,
+          })
+        ).status,
+        200,
+      );
+      for (const invalid of [
+        { description: ' ' },
+        { total: '0' },
+        { total: '-1' },
+        { total: '1.234' },
+      ]) {
+        assert.equal(
+          (await owner.post(path, { ...body, ...invalid })).status,
+          400,
+        );
+      }
+      const [a, b] = await Promise.all([
+        post(owner, path, body),
+        post(reception, path, body),
+      ]);
+      assert.equal(a.settlement.id, b.settlement.id);
+      assert.equal(a.balance, '100.25');
+      assert.equal(a.settlement.manualDescription, body.description);
+      const unexpected = await owner.post(route + '/payments', {
+        ...payment(a.balance),
+        breakdown: {
+          concepts: [
+            {
+              type: 'LABOR',
+              description: 'Otro concepto',
+              quantity: '1',
+              unitPrice: body.total,
+            },
+          ],
+        },
+      });
+      assert.equal(unexpected.status, 400);
+      assert.equal(
+        (await owner.post(path, { ...body, total: '180' })).status,
+        409,
+      );
+      const paid = await post(
+        reception,
+        route + '/payments',
+        payment(a.balance),
+      );
+      assert.equal(paid.balance, '0.00');
+      const receipt = await owner.raw(
+        'GET',
+        route + '/payments/' + paid.payments[0].id + '/receipt',
+      );
+      assert.equal(receipt.status, 200);
+      assert.ok(
+        pdfPages(Buffer.from(await receipt.arrayBuffer()))[0].includes(
+          body.description,
+        ),
+      );
+      const unchanged = (await owner.get(route)).body;
+      assert.equal(unchanged.status, 'DELIVERED');
+      assert.deepEqual(unchanged.items, []);
+      const active = await orderWithItems(owner, '0000-4782', [service]);
+      await ready(owner, active.route);
+      assert.equal(
+        (await owner.post(active.route + '/settlement/manual', body)).status,
+        400,
+      );
+      const quick = active.route + '/settlement/quick';
+      assert.equal((await mechanic.post(quick, { total: '150' })).status, 403);
+      assert.equal((await foreign.post(quick, { total: '150' })).status, 404);
+      assert.equal((await owner.post(quick, { total: '0' })).status, 400);
+      await post(owner, active.route + '/payments', payment('20.00'));
+      const [first, second] = await Promise.all([
+        post(owner, quick, { total: '150.25' }),
+        post(reception, quick, { total: '150.25' }),
+      ]);
+      assert.equal(first.settlement.id, second.settlement.id);
+      assert.equal(first.balance, '130.25');
+      assert.equal(first.payments.length, 1);
+      assert.equal((await owner.get(active.route)).body.items.length, 1);
+      assert.equal((await owner.post(quick, { total: '151' })).status, 409);
+      const readyOrder = await orderWithItems(owner, '0000-4783', []);
+      await ready(owner, readyOrder.route);
+      await post(owner, readyOrder.route + '/payments', payment('200'));
+      const credit = await post(
+        owner,
+        readyOrder.route + '/settlement/manual',
+        body,
+      );
+      assert.equal(credit.credit, '49.75');
+      assert.equal(credit.canRegisterPayment, false);
+    },
+  );
+  await t.test(
+    'TS-71 cobro en ingreso y complementarias independientes del estado, sin alterar comprobantes',
+    async () => {
+      const { route, order, settlement } = await orderWithItems(
+        owner,
+        '0000-4791',
+        [{ ...service, unitPrice: '100000' }],
+      );
+      const path = route + '/settlement/supplements';
+      const extra = {
+        description: 'Trabajo adicional',
+        total: '30000.00',
+        expectedCount: 0,
+        operationId: randomUUID(),
+      };
+      assert.equal((await owner.post(path, extra)).status, 409);
+      await post(reception, route + '/settlement', settlement);
+      const original = await post(
+        reception,
+        route + '/payments',
+        payment('100000'),
+      );
+      assert.equal(original.balance, '0.00');
+      assert.equal((await owner.get(route)).body.status, 'RECEIVED');
+      const receipt = async (id) => {
+        const res = await owner.raw(
+          'GET',
+          route + '/payments/' + id + '/receipt',
+        );
+        return pdfPages(Buffer.from(await res.arrayBuffer())).join(' ');
+      };
+      const first = await receipt(original.payments[0].id);
+      const before = (await owner.get('/billing')).body.summary;
+      assert.equal((await foreign.post(path, extra)).status, 404);
+      assert.equal((await mechanic.post(path, extra)).status, 403);
+      assert.equal(
+        (await owner.post(path, { ...extra, total: '-1' })).status,
+        400,
+      );
+      const [a, b] = await Promise.all([
+        post(owner, path, extra),
+        post(reception, path, extra),
+      ]);
+      assert.equal(a.settlement.supplements.length, 1);
+      assert.equal(
+        a.settlement.supplements[0].number,
+        b.settlement.supplements[0].number,
+      );
+      assert.equal(a.settlement.total, '100000.00');
+      assert.equal(a.total, '130000.00');
+      assert.equal(a.balance, '30000.00');
+      assert.equal(
+        (await owner.post(path, { ...extra, total: '20' })).status,
+        409,
+      );
+      assert.equal(
+        (await owner.post(path, { ...extra, operationId: randomUUID() }))
+          .status,
+        409,
+      );
+      const overview = (
+        await owner.get(
+          '/billing?balance=pending&q=' + a.settlement.supplements[0].number,
+        )
+      ).body;
+      assert.deepEqual(
+        overview.items.map((x) => [x.id, x.balance, x.total]),
+        [[order.id, '30000.00', '130000.00']],
+      );
+      assert.equal(overview.summary.paid, before.paid - 1);
+      assert.equal(
+        Number(overview.summary.pending),
+        Number(before.pending) + 30000,
+      );
+      assert.equal(
+        (await owner.post(route + '/payments', payment('30000.01'))).status,
+        409,
+      );
+      const paid = await post(owner, route + '/payments', payment('30000'));
+      assert.equal(paid.balance, '0.00');
+      assert.equal(await receipt(original.payments[0].id), first);
+      const second = await receipt(paid.payments[0].id);
+      assert.ok(second.includes(extra.description));
+      assert.ok(second.includes('$ 130.000,00'));
+      assert.equal(
+        (await owner.get('/billing')).body.summary.paid,
+        before.paid,
+      );
+      assert.equal(
+        (
+          await owner.post(route + '/status', {
+            status: 'CANCELLED',
+            expectedStatus: 'RECEIVED',
+            expectedStatusVersion: 0,
+            note: 'Cancelación de prueba',
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await owner.post(path, {
+            ...extra,
+            expectedCount: 1,
+            operationId: randomUUID(),
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (await owner.post(route + '/payments', payment('1'))).status,
+        409,
+      );
+    },
+  );
+  await t.test(
+    'TS-71 confirma el primer parcial con su liquidación o revierte ambos',
+    async () => {
+      const { route } = await orderWithItems(owner, '0000-4792', []);
+      const path = route + '/payments';
+      await post(owner, path, payment('20'));
+      const input = {
+        ...payment('30'),
+        manualSettlement: { description: 'Trabajo de prueba', total: '100.00' },
+      };
+      assert.equal((await foreign.post(path, input)).status, 404);
+      assert.equal((await mechanic.post(path, input)).status, 403);
+      for (const bad of [
+        { amount: '80' },
+        { amount: '81' },
+        { manualSettlement: { total: '-10', description: 'Inválido' } },
+      ]) {
+        assert.ok(
+          [400, 409].includes(
+            (await owner.post(path, { ...input, ...bad })).status,
+          ),
+        );
+        const current = (await owner.get(route + '/billing')).body;
+        assert.equal(current.settlement, null);
+        assert.equal(current.totalPaid, '20.00');
+      }
+      const [a, b] = await Promise.all([
+        post(owner, path, input),
+        post(reception, path, input),
+      ]);
+      assert.equal(a.settlement.id, b.settlement.id);
+      assert.equal(b.balance, '50.00');
+      assert.equal(b.payments.length, 2);
+      assert.equal(
+        b.payments.find((x) => x.operationId === input.operationId).type,
+        'PAYMENT',
+      );
+      assert.equal(
+        (await owner.post(path, { ...input, operationId: randomUUID() }))
+          .status,
+        409,
+      );
+      const priced = await orderWithItems(owner, '0000-4793', [service]);
+      const result = await post(reception, priced.route + '/payments', {
+        ...payment('10.50'),
+        settlement: priced.settlement,
+      });
+      assert.equal(result.balance, '149989.50');
+      assert.equal(result.settlement.items.length, 1);
+    },
+  );
+
+  await t.test(
+    'TS-71 · total atómico, folio e inspección histórica por taller',
+    async () => {
+      const { route, order } = await orderWithItems(owner, '0000-4794', []);
+      const save = (version) =>
+        prisma.workOrderInspection.create({
+          data: {
+            workshopId: me.workshop.id,
+            workOrderId: order.id,
+            authorId: me.user.id,
+            version,
+            checks: [
+              {
+                key: 'custom',
+                label: 'Control especial ' + version,
+                result: 'observed',
+                note: 'Revisar junta',
+              },
+              { key: 'lights', result: 'ok', note: '' },
+              {
+                key: 'brakes',
+                result: 'critical',
+                note: 'Revisar antes de circular',
+              },
+              { key: 'coolant', result: 'na', note: '' },
+              { key: 'oil', result: 'pending', note: '' },
+            ],
+            notes: 'Prueba de control',
+          },
+        });
+      await save(1);
+      await post(owner, route + '/payments', {
+        ...payment('10'),
+        mode: 'advance',
+      });
+      const input = {
+        ...payment('90'),
+        mode: 'full',
+        manualSettlement: { description: 'Servicio', total: '100' },
+      };
+      assert.equal(
+        (await owner.post(route + '/payments', { ...input, amount: '89' }))
+          .status,
+        409,
+      );
+      assert.equal((await owner.get(route + '/billing')).body.settlement, null);
+      const [a, b] = await Promise.all([
+        post(owner, route + '/payments', input),
+        post(reception, route + '/payments', input),
+      ]);
+      assert.equal(a.balance, '0.00');
+      assert.equal(a.payments.length, 2);
+      assert.equal(a.payments[0].receiptNumber, b.payments[0].receiptNumber);
+      assert.notEqual(a.payments[0].receiptNumber, a.payments[1].receiptNumber);
+      assert.equal(a.payments[0].hasChecklist, true);
+      assert.equal((await owner.get(route)).body.status, 'RECEIVED');
+      await save(2);
+      const path = route + '/payments/' + a.payments[0].id + '/receipt';
+      const read = async (query) =>
+        pdfPages(
+          Buffer.from(
+            await (await owner.raw('GET', path + query)).arrayBuffer(),
+          ),
+        ).join(' ');
+      assert.doesNotMatch(await read(''), /Control especial/);
+      const text = await read('?checklist=true');
+      assert.match(
+        text,
+        /MOTIVO DEL INGRESO.*Evaluación técnica.*Control especial 1.*Detalle de la reparación/s,
+      );
+      for (const expected of [
+        'Observado',
+        'Revisar junta',
+        'Luces exteriores',
+        'Conforme',
+        'Crítico',
+        'Revisar antes de circular',
+        'No aplica',
+        'Sin revisar',
+        'Observaciones del control',
+        'Prueba de control',
+      ])
+        assert.ok(text.includes(expected), expected);
+      assert.doesNotMatch(text, /Control especial 2/);
+      assert.equal((await foreign.get(path + '?checklist=true')).status, 404);
+    },
+  );
+
+  await t.test(
+    'TS-71 · conceptos financieros, pestañas y saldo reabierto',
+    async () => {
+      const { route, order } = await orderWithItems(owner, '0000-4795', []);
+      const list = async (tab) =>
+        (await owner.get('/billing?tab=' + tab + '&limit=10&q=' + order.number))
+          .body.total;
+      assert.equal(await list('active'), 1);
+      const concept = {
+        type: 'LABOR',
+        description: 'Trabajo especial',
+        code: 'C01',
+        quantity: '1.5',
+        unitPrice: '10.01',
+      };
+      const input = {
+        ...payment('13.52'),
+        workDescription:
+          'Control de prueba.\n'.repeat(130) + 'Prueba final completada.',
+        mode: 'full',
+        settlement: {
+          items: [],
+          concepts: [concept],
+          discount: { type: 'PERCENT', value: '10' },
+        },
+      };
+      assert.equal(
+        (await foreign.post(route + '/payments', input)).status,
+        404,
+      );
+      for (const discount of [
+        { type: 'PERCENT', value: '100.01' },
+        { type: 'AMOUNT', value: '15.03' },
+      ]) {
+        assert.equal(
+          (
+            await owner.post(route + '/payments', {
+              ...input,
+              settlement: { ...input.settlement, discount },
+            })
+          ).status,
+          400,
+        );
+      }
+      const paid = await post(owner, route + '/payments', input);
+      assert.equal(paid.settlement.discount.amount, '1.50');
+      assert.equal(paid.settlement.total, '13.52');
+      assert.equal(paid.settlement.concepts[0].amount, '15.02');
+      assert.equal(
+        (await post(owner, route + '/payments', input)).payments.length,
+        1,
+      );
+      assert.equal(await list('active'), 0);
+      assert.equal(await list('history'), 1);
+      const pdf = await owner.raw(
+        'GET',
+        route + '/payments/' + paid.payments[0].id + '/receipt',
+      );
+      const pages = pdfPages(Buffer.from(await pdf.arrayBuffer()));
+      const contents = pages.join(' ');
+      assert.match(contents, /Trabajo especial.*Descuento 10 %/s);
+      assert.doesNotMatch(contents, /Importe recibido|Total cobrado/);
+      assert.match(
+        contents,
+        /Saldo pendiente.*Importe final.*Descripción del trabajo finalizado/s,
+      );
+      assert.ok(pages.length > 1);
+      assert.match(pages.at(-1), /Prueba final completada/);
+      assert.equal(
+        (
+          await owner.post(route + '/payments', {
+            ...input,
+            workDescription: 'Cambio',
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (
+          await owner.post(route + '/payments', {
+            ...input,
+            workDescription: 'a'.repeat(4001),
+          })
+        ).status,
+        400,
+      );
+      const extra = {
+        operationId: randomUUID(),
+        expectedCount: 0,
+        description: 'Extra',
+        total: '15.02',
+        discount: { type: 'AMOUNT', value: '5' },
+        concepts: [concept],
+      };
+      assert.equal(
+        (
+          await owner.post(route + '/settlement/supplements', {
+            ...extra,
+            total: '20',
+          })
+        ).status,
+        400,
+      );
+      assert.equal(
+        (await post(owner, route + '/settlement/supplements', extra)).balance,
+        '10.02',
+      );
+      assert.equal(await list('active'), 1);
+      assert.equal(await list('history'), 0);
+      assert.equal((await owner.get(route)).body.items.length, 0);
+    },
+  );
+
+  await t.test(
+    'desglose único al cobrar una rápida, independiente del saldo y adicionales',
+    async () => {
+      const { route, order } = await orderWithItems(owner, '0000-4796', []);
+      const path = route + '/payments';
+      const listed = async () =>
+        (await owner.get('/billing?tab=active&limit=10&q=' + order.number)).body
+          .items[0];
+      await post(owner, path, payment('10'));
+      await post(owner, route + '/settlement/quick', { total: '90.00' });
+      const prior = await post(owner, path, {
+        ...payment('20'),
+        mode: 'partial',
+      });
+      assert.equal((await listed()).needsBreakdown, true);
+      const read = async (id) =>
+        pdfPages(
+          Buffer.from(
+            await (
+              await owner.raw('GET', path + '/' + id + '/receipt')
+            ).arrayBuffer(),
+          ),
+        ).join(' ');
+      const old = await read(prior.payments[0].id);
+      assert.match(old, /importe global/);
+      await post(owner, route + '/settlement/supplements', {
+        operationId: randomUUID(),
+        expectedCount: 0,
+        total: '5',
+        description: 'Extra',
+      });
+      const concepts = [
+        {
+          type: 'LABOR',
+          description: 'Trabajo detallado',
+          code: 'M01',
+          quantity: '2',
+          unitPrice: '50',
+        },
+      ];
+      const input = {
+        ...payment('15'),
+        mode: 'partial',
+        breakdown: { concepts, discount: { type: 'PERCENT', value: '10' } },
+      };
+      assert.equal((await foreign.post(path, input)).status, 404);
+      assert.equal((await mechanic.post(path, input)).status, 403);
+      for (const breakdown of [
+        { concepts: [] },
+        ...['10.01', '9.99'].map((value) => ({
+          concepts,
+          discount: { type: 'AMOUNT', value },
+        })),
+      ]) {
+        assert.equal(
+          (await owner.post(path, { ...input, breakdown })).status,
+          400,
+        );
+      }
+      const [first, retry] = await Promise.all([
+        post(owner, path, input),
+        post(owner, path, input),
+      ]);
+      assert.equal(first.payments[0].id, retry.payments[0].id);
+      assert.equal(first.payments.length, 3);
+      assert.equal(first.total, '95.00');
+      assert.equal(first.balance, '50.00');
+      assert.equal(first.settlement.total, '90.00');
+      assert.equal(
+        first.settlement.concepts[0].description,
+        'Trabajo detallado',
+      );
+      assert.ok(!(await listed()).needsBreakdown);
+      assert.equal(
+        (await owner.post(path, { ...input, breakdown: undefined })).status,
+        409,
+      );
+      assert.equal(
+        (await owner.post(path, { ...input, operationId: randomUUID() }))
+          .status,
+        409,
+      );
+      const last = await post(owner, path, { ...payment('50'), mode: 'full' });
+      assert.equal(last.balance, '0.00');
+      assert.equal(await read(prior.payments[0].id), old);
+      for (const row of [first, last]) {
+        const pdf = await read(row.payments[0].id);
+        assert.match(pdf, /Trabajo detallado.*Descuento 10 %/s);
+        assert.doesNotMatch(pdf, /importe global/);
+      }
+      const unchanged = (await owner.get(route)).body;
+      assert.equal(unchanged.status, order.status);
+      assert.deepEqual(unchanged.items, []);
     },
   );
 });

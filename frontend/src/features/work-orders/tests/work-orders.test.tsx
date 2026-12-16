@@ -162,6 +162,40 @@ const adjustmentSession = {
   permissions: [...billingSession.permissions, 'payments.adjust'],
 };
 
+it('TS-71 abre el comprobante de escritorio en otra pestaña con la selección de checklist', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 900px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, billingSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/billing': () =>
+      json(200, {
+        ...settledBilling,
+        payments: [{ ...originalPayment, hasChecklist: true }],
+      }),
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  const link = await screen.findByRole('link', { name: 'Ver comprobante' });
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute(
+    'href',
+    '/api/work-orders/order/payments/payment/receipt?checklist=true',
+  );
+  const toggle = screen.getByRole('switch', { name: /Incluir checklist/ });
+  fireEvent.click(toggle);
+  expect(link).toHaveAttribute(
+    'href',
+    '/api/work-orders/order/payments/payment/receipt',
+  );
+  expect(screen.queryByTitle('Vista previa del comprobante')).toBeNull();
+  fireEvent.click(toggle);
+});
+
 it('lets reception retry and download the original receipt without offering adjustments', async () => {
   const createObjectURL = vi.fn(() => 'blob:payment-receipt');
   const revokeObjectURL = vi.fn();
@@ -195,6 +229,7 @@ it('lets reception retry and download the original receipt without offering adju
   expect(
     await screen.findByRole('link', { name: 'Descargar PDF' }),
   ).toHaveAttribute('download', 'comprobante-payment.pdf');
+  expect(screen.getByTitle('Vista previa del comprobante')).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Devolver cobro' }),
   ).not.toBeInTheDocument();
@@ -420,17 +455,22 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
   expect(
     screen.queryByRole('button', { name: 'Generar liquidación' }),
   ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cobro parcial' }));
   const amount = screen.getByRole('textbox', { name: 'Importe (ARS)' });
   const method = screen.getByRole('combobox', { name: 'Medio de pago' });
   fireEvent.change(amount, { target: { value: '100000,00' } });
   fireEvent.change(method, { target: { value: 'TRANSFER' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar anticipo' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
+  );
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se confirmó el anticipo.',
   );
   expect(amount).toHaveValue('100000,00');
   expect(method).toHaveValue('TRANSFER');
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar anticipo' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
+  );
   const saving = screen.getByRole('button', { name: 'Guardando…' });
   expect(saving).toBeDisabled();
   fireEvent.submit(saving.closest('form')!);
@@ -454,7 +494,7 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
     '2026-12-10T15:10:00Z',
   );
   expect(screen.getByText('Ingresado')).toBeVisible();
-  expect(amount).toHaveValue('');
+  expect(screen.getByLabelText('Importe (ARS)')).toHaveValue('');
 });
 
 it('generates a settlement using active order items and renders the server balance after a partial payment', async () => {
@@ -539,9 +579,7 @@ it('generates a settlement using active order items and renders the server balan
   });
   renderAt('/ordenes/order');
   await openBilling();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Generar liquidación' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Cobro total' }));
   const price = screen.getByRole('textbox', {
     name: 'Precio unitario de Cambio de pastillas',
   });
@@ -554,14 +592,14 @@ it('generates a settlement using active order items and renders the server balan
     { target: { value: '50000' } },
   );
   fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar liquidación' }),
+    screen.getByRole('button', { name: 'Solo liquidar, sin cobrar' }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se pudo confirmar la liquidación.',
   );
   expect(price).toHaveValue('150000');
   fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar liquidación' }),
+    screen.getByRole('button', { name: 'Solo liquidar, sin cobrar' }),
   );
   expect(
     await screen.findByRole('heading', { name: 'Liquidación LIQ-0001' }),
@@ -581,16 +619,19 @@ it('generates a settlement using active order items and renders the server balan
   expect(
     summary.getByText('Saldo pendiente').nextElementSibling,
   ).toHaveTextContent('$ 150.000,00');
+  fireEvent.click(screen.getByRole('button', { name: 'Cobro parcial' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Importe (ARS)' }), {
     target: { value: '50000,01' },
   });
   fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
     target: { value: 'CASH' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar cobro' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
+  );
   expect(await screen.findByText('Cobro · $ 50.000,01')).toBeVisible();
   expect(
-    summary.getByText('Saldo pendiente').nextElementSibling,
+    screen.getByText('Saldo pendiente').nextElementSibling,
   ).toHaveTextContent('$ 99.999,99');
   expect(screen.getByText('Listo para entregar')).toBeVisible();
 });
@@ -2694,4 +2735,66 @@ it('TS-73 · corrige la página vacía y aplica estado y cierre personalizado an
   expect(calls(mock, filtered)).toHaveLength(1);
   expect(screen.queryByRole('button', { name: /Gestionar estado/ })).toBeNull();
   expect(router.state.location.search).toContain('period=custom');
+});
+
+it('TS-71 · comparte el PDF elegido sin modificar la OT ni enviar mensajes', async () => {
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => 'blob:ts71',
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  const pdf = () =>
+    new Response('%PDF-1.7', {
+      headers: { 'Content-Type': 'application/pdf' },
+    });
+  const path = 'GET /api/work-orders/order/payments/payment/receipt';
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, billingSession),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'GET /api/work-orders/order/billing': () =>
+      json(200, {
+        ...settledBilling,
+        contact: {
+          number: 'OT-0042',
+          customer: { name: 'Ana', phone: '3515551234' },
+          vehicle: { brand: 'Fiat', model: 'Cronos', plate: 'AB123CD' },
+        },
+        payments: [
+          {
+            ...originalPayment,
+            receiptNumber: 'COB-000123',
+            hasChecklist: true,
+          },
+        ],
+      }),
+    [path]: pdf,
+    [path + '?checklist=true']: pdf,
+  });
+  renderAt('/ordenes/order');
+  await openBilling();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
+  );
+  const toggle = await screen.findByRole('switch', {
+    name: 'Incluir checklist de la orden en el PDF',
+  });
+  expect(toggle).toBeChecked();
+  await screen.findByRole('link', { name: 'Descargar PDF' });
+  fireEvent.click(toggle);
+  expect(
+    await screen.findByRole('link', { name: 'Descargar PDF' }),
+  ).toHaveAttribute('download', 'comprobante-COB-000123.pdf');
+  expect(calls(mock, path + '?checklist=true')).toHaveLength(1);
+  expect(calls(mock, path)).toHaveLength(1);
+  expect(screen.getByText('Mensaje preparado')).toBeVisible();
+  const link = screen.getByRole('link', { name: 'Abrir WhatsApp' });
+  const url = new URL(link.getAttribute('href')!);
+  expect(url.pathname).toBe('/5493515551234');
+  expect(url.searchParams.get('text')).toContain('completamente abonado');
+  expect(url.searchParams.get('text')).toContain('Fiat Cronos patente AB123CD');
+  expect(calls(mock, 'POST /api/work-orders/order/payments')).toHaveLength(0);
+  fireEvent.click(toggle);
 });

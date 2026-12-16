@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import {
   BackButton,
   type BackDestination,
@@ -10,6 +10,17 @@ import '../styles/status-badge.css';
 
 export function useOrdersBack(): BackDestination | undefined {
   const { state } = useLocation();
+  const { id } = useParams();
+  const billing = state?.billingSearch;
+  if (
+    id &&
+    typeof billing === 'string' &&
+    (!billing || billing.startsWith('?'))
+  )
+    return {
+      to: '/liquidaciones/' + encodeURIComponent(id) + billing,
+      label: 'Volver a la liquidación',
+    };
   const search = state?.board;
   if (typeof search !== 'string' || (search !== '' && !search.startsWith('?')))
     return;

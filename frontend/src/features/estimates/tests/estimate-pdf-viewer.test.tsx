@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { PdfActions } from '../../work-orders/components/WorkOrderPdf';
 import { EstimatePdfViewer } from '../components/EstimatePdfViewer';
 
 const getDocument = vi.hoisted(() => vi.fn());
@@ -74,4 +75,45 @@ test('si el archivo no se puede interpretar ofrece abrir el PDF en otra pestaña
   expect(
     screen.getByRole('link', { name: 'Abrir PDF en otra pestaña' }),
   ).toHaveAttribute('target', '_blank');
+});
+
+test('TS-71 ajusta el comprobante al ancho disponible y permite ampliar y restablecer la vista', async () => {
+  const getPage = vi.fn(async () => ({
+    getViewport: () => ({ width: 595, height: 842 }),
+    render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+  }));
+  getDocument.mockReturnValue({
+    promise: Promise.resolve({ numPages: 2, getPage }),
+    destroy: vi.fn(),
+  });
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => 'blob:recibo',
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  try {
+    render(
+      <PdfActions
+        pdf={new NodeBlob(['%PDF-1.7']) as Blob}
+        filename="recibo.pdf"
+        preview
+      />,
+    );
+    await screen.findByRole('region', { name: 'Vista previa del comprobante' });
+    const box = screen.getByRole('region', { name: 'Páginas del PDF' });
+    Object.defineProperty(box, 'clientWidth', { value: 300 });
+    box.scrollTo = vi.fn();
+    const group = box.firstElementChild as HTMLElement;
+    group.getBoundingClientRect = () => ({ width: 300 }) as DOMRect;
+    expect(screen.getByText('Pág. 1 de 2')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Acercar' }));
+    expect(group.style.width).toBe('150%');
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar al ancho' }));
+    expect(group.style.width).toBe('100%');
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+  }
 });

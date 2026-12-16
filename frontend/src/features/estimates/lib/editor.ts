@@ -144,6 +144,11 @@ export function estimateTotals(items: DraftItem[], form: DraftHeader) {
     (total, { input }) => total + itemAmount(input),
     0n,
   );
+  return discountTotals(subtotal, form);
+}
+
+export type DiscountDraft = Pick<DraftHeader, 'discountType' | 'discountValue'>;
+export function discountTotals(subtotal: bigint, form: DiscountDraft) {
   const value = decimalInput(form.discountValue);
   let discount: EstimateDiscount | null = null;
   let discountAmount = 0n;

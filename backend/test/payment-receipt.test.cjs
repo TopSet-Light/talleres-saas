@@ -136,3 +136,45 @@ test('TS-57 · el texto para documentos más largo admitido se lee completo y ca
     assert.ok(page.includes('CUIT 20-12345678-6'));
   }
 });
+
+test('TS-71 · el folio se repite, la identidad se completa y el control largo es optativo', async () => {
+  const data = payment();
+  data.receiptSequence = 123;
+  Object.assign(data.workOrder.customer, {
+    taxId: '20123456786',
+    phone: '3515551234',
+    address: 'Calle de prueba 45',
+    email: 'prueba@example.test',
+  });
+  Object.assign(data.workOrder.vehicle, { year: 2020, vin: 'VIN123' });
+  data.inspection = {
+    checks: Array.from({ length: 70 }, (_, i) => ({
+      key: String(i),
+      label: 'Punto personalizado ' + i,
+      result: 'observed',
+      note: 'Revisar',
+    })),
+    notes: 'Última observación',
+  };
+  const plain = pdfText(
+    await createPaymentReceipt(workshop(), data, [advance], []),
+  );
+  for (const field of [
+    'DNI/CUIT 20-12345678-6',
+    '3515551234',
+    'prueba@example.test',
+    'Calle de prueba 45',
+    'Toyota Etios 2020',
+    'VIN123',
+    'COB-000123',
+  ])
+    assert.ok(plain.includes(field), field);
+  assert.doesNotMatch(plain, /Punto personalizado/);
+  const pages = pdfPages(
+    await createPaymentReceipt(workshop(), data, [advance], [], true),
+  );
+  assert.ok(pages.length > 1);
+  for (const page of pages) assert.ok(page.includes('COB-000123'));
+  assert.match(pages.join(' '), /Punto personalizado 69/);
+  assert.match(pages.at(-1), /Última observación/);
+});

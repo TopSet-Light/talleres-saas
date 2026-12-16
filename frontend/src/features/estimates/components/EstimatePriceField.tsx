@@ -9,10 +9,16 @@ function displayPrice(value: string, editing: boolean) {
 }
 
 export function EstimatePriceField({
+  label = 'Precio unitario (ARS)',
+  name = 'unitPrice',
+  disabled = false,
   value,
   error,
   onChange,
 }: Readonly<{
+  label?: string;
+  name?: string;
+  disabled?: boolean;
   value: string;
   error?: string;
   onChange: (price: string) => void;
@@ -54,12 +60,13 @@ export function EstimatePriceField({
 
   return (
     <div className="field">
-      <label htmlFor={id}>Precio unitario (ARS)</label>
+      <label htmlFor={id}>{label}</label>
       <div className="estimate-price-input">
         <span aria-hidden="true">$</span>
         <input
           id={id}
-          name="unitPrice"
+          name={name}
+          disabled={disabled}
           required
           inputMode="decimal"
           placeholder="0,00"
