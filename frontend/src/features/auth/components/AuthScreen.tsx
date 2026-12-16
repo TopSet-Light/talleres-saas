@@ -1,3 +1,4 @@
+import { ProductLogo } from '../../../shared/ui/ProductLogo';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AuthShowcase } from './AuthShowcase';
@@ -13,7 +14,7 @@ export function AuthScreen({
   title: string;
   description?: ReactNode;
   badge?: string;
-  variant?: 'access' | 'card' | 'notice';
+  variant?: 'access' | 'login' | 'card' | 'notice';
   tone?: 'info' | 'warning' | 'danger' | 'success';
   children: ReactNode;
 }>) {
@@ -34,13 +35,8 @@ export function AuthScreen({
       <main className="auth-screen auth-screen-notice">
         <header className="auth-identity">
           <Link to="/login" className="taller-brand">
-            <span className="taller-symbol" aria-hidden="true">
-              T
-            </span>
-            <span>
-              Tsgarage{' '}
-              <span className="desktop-brand-label">· Espacio de trabajo</span>
-            </span>
+            <ProductLogo />
+            <span className="desktop-brand-label">Espacio de trabajo</span>
           </Link>
           <span className="mobile-access-label">Acceso</span>
         </header>
@@ -58,13 +54,8 @@ export function AuthScreen({
       <div className="auth-pane">
         <header className="auth-brand">
           <Link to="/login" className="auth-brand-link">
-            <span className="auth-brand-symbol" aria-hidden="true">
-              T
-            </span>
-            <span>
-              <strong>Tsgarage</strong>
-              <small>Gestión de talleres</small>
-            </span>
+            <ProductLogo />
+            <strong>Gestión de talleres</strong>
           </Link>
           {/* En pantallas angostas el panel de la derecha no entra: la frase del sistema
               acompaña a la marca en el encabezado azul. */}
@@ -77,7 +68,7 @@ export function AuthScreen({
           {children}
         </div>
         <footer className="auth-footer">
-          © {new Date().getFullYear()} Tsgarage
+          © {new Date().getFullYear()} TS Garage
         </footer>
       </div>
       <AuthShowcase />

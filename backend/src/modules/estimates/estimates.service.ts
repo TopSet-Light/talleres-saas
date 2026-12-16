@@ -234,79 +234,86 @@ export class EstimatesService {
 
   async list(access: Access, query: ListEstimatesQuery) {
     const limit = query.limit ?? LIST_LIMIT;
-    const contains = (value: string) => ({
-      contains: value,
-      mode: 'insensitive' as const,
-    });
-    const rows = await this.prisma.estimate.findMany({
-      where: {
-        workshopId: access.workshopId,
-        ...(query.status?.length ? { status: { in: query.status } } : {}),
-        ...(query.customerId ? { customerId: query.customerId } : {}),
-        AND: [
-          query.workOrderId
-            ? {
-                OR: [
-                  { sourceWorkOrderId: query.workOrderId },
-                  { workOrderId: query.workOrderId },
-                ],
-              }
-            : {},
-          query.q
-            ? {
-                OR: [
-                  { number: contains(query.q) },
-                  { contactName: contains(query.q) },
-                  { customer: { name: contains(query.q) } },
-                ],
-              }
-            : {},
-        ],
-      },
-      orderBy: [{ updatedAt: 'desc' }, { sequence: 'desc' }],
-      take: limit + 1,
-      select: {
-        id: true,
-        number: true,
-        status: true,
-        customer: { select: { id: true, name: true, phone: true } },
-        contactName: true,
-        vehicle: {
+    const filter = estimateListFilter(access.workshopId, query);
+    // El total y las filas deben corresponder a la misma instantánea, incluso al eliminar.
+    return this.prisma.$transaction(
+      async (tx) => {
+        const [{ total }] = await tx.$queryRaw<{ total: number }[]>`
+        SELECT count(*)::int AS total ${filter}`;
+        const page = Math.min(
+          query.page ?? 1,
+          Math.max(1, Math.ceil(total / limit)),
+        );
+        const offset = (page - 1) * limit;
+        const ids = await tx.$queryRaw<{ id: string }[]>`
+        SELECT p.id ${filter}
+        ORDER BY p.updated_at DESC, p.correlativo DESC LIMIT ${limit} OFFSET ${offset}`;
+        const rows = await tx.estimate.findMany({
+          where: {
+            workshopId: access.workshopId,
+            deletedAt: null,
+            id: { in: ids.map((row) => row.id) },
+          },
+          orderBy: [{ updatedAt: 'desc' }, { sequence: 'desc' }],
           select: {
             id: true,
-            plate: true,
-            brand: true,
-            model: true,
-            year: true,
+            number: true,
+            status: true,
+            customer: { select: { id: true, name: true, phone: true } },
+            contactName: true,
+            vehicle: {
+              select: {
+                id: true,
+                plate: true,
+                brand: true,
+                model: true,
+                year: true,
+              },
+            },
+            ...estimateVehicleFields,
+            total: true,
+            validUntil: true,
+            createdAt: true,
+            updatedAt: true,
+            sentAt: true,
+            sourceWorkOrderId: true,
+            workOrderId: true,
           },
-        },
-        ...estimateVehicleFields,
-        total: true,
-        validUntil: true,
-        createdAt: true,
-        updatedAt: true,
-        sentAt: true,
-        sourceWorkOrderId: true,
-        workOrderId: true,
+        });
+        return {
+          page,
+          total,
+          items: rows.map(({ total, validUntil, ...row }) => ({
+            ...row,
+            total: total.toFixed(2),
+            validUntil: toDateOnly(validUntil),
+          })),
+          truncated: offset + rows.length < total,
+        };
       },
-    });
-    return {
-      items: rows.slice(0, limit).map(({ total, validUntil, ...row }) => ({
-        ...row,
-        total: total.toFixed(2),
-        validUntil: toDateOnly(validUntil),
-      })),
-      truncated: rows.length > limit,
-    };
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async get(access: Access, id: string) {
     const estimate = await this.prisma.estimate.findUnique({
-      where: { workshopId_id: { workshopId: access.workshopId, id } },
+      where: { id, workshopId: access.workshopId, deletedAt: null },
       select: estimateDetails,
     });
     if (!estimate) throw estimateNotFound();
     return toDetail(estimate);
+  }
+
+  async remove(access: Access, id: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const estimate = await this.lock(tx, access, id);
+      if (estimate.status !== 'DRAFT') throw notEditable();
+      await tx.estimate.update({
+        where: { id },
+        data: { deletedAt: new Date(), deletedById: access.userId },
+        select: { id: true },
+      });
+    });
   }
 
   /** Cabecera de un Borrador: destinatario, vehículo, vigencia, textos y descuento. */
@@ -660,7 +667,7 @@ export class EstimatesService {
     const [estimate] = await this.prisma.$transaction(
       [
         this.prisma.estimate.findUnique({
-          where: { workshopId_id: { workshopId: access.workshopId, id } },
+          where: { id, workshopId: access.workshopId, deletedAt: null },
           select: {
             acceptedAt: true,
             acceptedVersion: true,
@@ -698,6 +705,7 @@ export class EstimatesService {
   ) {
     const record = await db.estimateVersion.findUnique({
       where: {
+        estimate: { deletedAt: null },
         workshopId_estimateId_version: {
           workshopId: access.workshopId,
           estimateId,
@@ -725,7 +733,7 @@ export class EstimatesService {
     return this.prisma.$transaction(
       async (tx) => {
         const estimate = await tx.estimate.findUnique({
-          where: { workshopId_id: { workshopId: access.workshopId, id } },
+          where: { id, workshopId: access.workshopId, deletedAt: null },
           select: {
             status: true,
             versions: {
@@ -752,7 +760,7 @@ export class EstimatesService {
     id: string,
   ): Promise<EstimateContent> {
     const estimate = await db.estimate.findUniqueOrThrow({
-      where: { workshopId_id: { workshopId: access.workshopId, id } },
+      where: { id, workshopId: access.workshopId, deletedAt: null },
       select: {
         ...estimateDetails,
         customerId: true,
@@ -970,7 +978,8 @@ export class EstimatesService {
              orden_origen_id AS "sourceWorkOrderId", orden_id AS "workOrderId",
              version_aceptada AS "acceptedVersion", enviado_at AS "sentAt"
       FROM presupuesto
-      WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid FOR UPDATE`;
+      WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid
+        AND eliminado_at IS NULL FOR UPDATE`;
     if (!estimate) throw estimateNotFound();
     return estimate;
   }
@@ -1021,3 +1030,43 @@ const itemNotFound = () =>
     code: 'ITEM_NOT_FOUND',
     message: 'No se encontró la línea en este presupuesto.',
   });
+
+function estimateListFilter(workshopId: string, query: ListEstimatesQuery) {
+  const conditions = [
+    Prisma.sql`p.taller_id = ${workshopId}::uuid AND p.eliminado_at IS NULL`,
+  ];
+  if (query.status?.length)
+    conditions.push(
+      Prisma.sql`p.estado::text IN (${Prisma.join(query.status)})`,
+    );
+  if (query.customerId)
+    conditions.push(Prisma.sql`p.cliente_id = ${query.customerId}::uuid`);
+  if (query.workOrderId)
+    conditions.push(
+      Prisma.sql`(p.orden_origen_id = ${query.workOrderId}::uuid OR p.orden_id = ${query.workOrderId}::uuid)`,
+    );
+  if (query.validity) {
+    const today = todayInArgentina();
+    conditions.push(
+      query.validity === 'expired'
+        ? Prisma.sql`p.valido_hasta < ${today}::date`
+        : Prisma.sql`p.valido_hasta >= ${today}::date`,
+    );
+  }
+  let joins = Prisma.empty;
+  if (query.q) {
+    joins = Prisma.sql`
+      LEFT JOIN cliente c ON c.taller_id=p.taller_id AND c.id=p.cliente_id
+      LEFT JOIN vehiculo v ON v.taller_id=p.taller_id AND v.id=p.vehiculo_id`;
+    const term = query.q.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+    const plate = term.replace(/[\s-]/g, '');
+    conditions.push(Prisma.sql`(
+      strpos(translate(lower(concat_ws(' ', p.numero, c.name, p.contacto_nombre,
+        c.phone, p.contacto_telefono, v.brand, v.model, v.year, v.patente,
+        p.vehiculo_marca, p.vehiculo_modelo, p.vehiculo_anio, p.vehiculo_descripcion,
+        p.vehiculo_patente)), 'áéíóúüñ','aeiouun'), ${term}) > 0
+      ${plate ? Prisma.sql`OR strpos(lower(coalesce(v.patente,p.vehiculo_patente)), ${plate}) > 0` : Prisma.empty}
+    )`);
+  }
+  return Prisma.sql`FROM presupuesto p ${joins} WHERE ${Prisma.join(conditions, ' AND ')}`;
+}

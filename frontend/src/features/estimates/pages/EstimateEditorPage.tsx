@@ -2,6 +2,7 @@ import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../shared/api/http';
+import { useSuccessNotice } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import {
   addEstimateItem,
@@ -37,7 +38,8 @@ import { estimateItemTypes, localDate, pesos } from '../lib/format';
 
 export function EstimateEditorPage({
   initial,
-}: Readonly<{ initial?: Estimate }>) {
+  fromList = false,
+}: Readonly<{ initial?: Estimate; fromList?: boolean }>) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => initialHeader(initial));
   const [rows, setRows] = useState(() => initialItems(initial));
@@ -51,7 +53,8 @@ export function EstimateEditorPage({
   const itemCounter = useRef(0);
   const totals = estimateTotals(rows, form);
   const list = useEstimateList();
-  const back = saved ? estimateUrl(saved.id) : list.to;
+  const notify = useSuccessNotice();
+  const back = saved && !fromList ? estimateUrl(saved.id) : list.to;
   const markSaved = useUnsavedEstimate(
     removedIds.length > 0 ||
       rows.some((row) => row.dirty) ||
@@ -196,6 +199,11 @@ export function EstimateEditorPage({
           : await saveDraft(header);
       if (active.current) {
         markSaved();
+        if (fromList) {
+          notify('Presupuesto guardado.');
+          navigate(list.to, { replace: true });
+          return;
+        }
         navigate(estimateUrl(updated.id), {
           replace: true,
           state: {
@@ -239,7 +247,11 @@ export function EstimateEditorPage({
           ? undefined
           : 'Cotizá para un contacto nuevo o asociá una ficha existente.'
       }
-      back={saved ? { to: back, label: 'Volver al presupuesto' } : undefined}
+      back={
+        saved && !fromList
+          ? { to: back, label: 'Volver al presupuesto' }
+          : undefined
+      }
     >
       <form
         className="estimate-editor"

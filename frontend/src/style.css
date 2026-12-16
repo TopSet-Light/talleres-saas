@@ -250,15 +250,14 @@ a:focus-visible {
   font-weight: 600;
   text-decoration: none;
 }
-.taller-symbol {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 31px;
+.product-logo {
+  display: block;
+  flex: none;
+  width: 68px;
+  height: 44px;
+  object-fit: cover;
+  object-position: center 42%;
   border-radius: 8px;
-  background: var(--taller-primary);
-  color: white;
-  font-weight: 700;
 }
 
 .form-section-title {
@@ -341,9 +340,6 @@ main.home-page {
 .home-mobile-bar .taller-brand {
   overflow-wrap: anywhere;
   min-width: 0;
-}
-.home-mobile-bar .taller-symbol {
-  flex-shrink: 0;
 }
 
 .home-mobile-nav {
@@ -475,10 +471,7 @@ main.home-page {
   margin-top: 3px;
 }
 .mobile-account-brand {
-  display: grid;
-}
-.mobile-account-brand small {
-  font-size: 11px;
+  min-width: 0;
 }
 .home-content {
   display: grid;
@@ -601,22 +594,10 @@ main.home-page {
   .sidebar-collapsed .home-sidebar :is(.sidebar-heading, a) {
     justify-content: center;
   }
-  .home-brand-name {
-    font-size: 19px;
-    line-height: 27px;
-    font-weight: 700;
-    letter-spacing: 0;
-  }
-  .home-sidebar .taller-symbol {
-    width: 36px;
-    height: 37px;
-  }
-  .home-sidebar .taller-brand small {
-    display: block;
-    text-transform: uppercase;
-    font-size: 10px;
-    line-height: 14px;
-    color: #cbd5e1;
+  .home-sidebar .product-logo {
+    width: 104px;
+    height: 68px;
+    border-radius: 12px;
   }
   .home-sidebar-box {
     display: grid;

@@ -1,14 +1,27 @@
 import SearchRounded from '@mui/icons-material/SearchRounded';
-import { useSearchParams } from 'react-router';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import { useState } from 'react';
+import { RecordActions } from '../../../shared/ui/RecordActions';
+import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
+import { toApiError } from '../../../shared/api/http';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
-import { listEstimates, type EstimateSummary } from '../api/estimates';
+import {
+  deleteEstimate,
+  listEstimates,
+  type EstimateSummary,
+} from '../api/estimates';
 import {
   EstimateError,
   EstimateLayout,
   EstimateLink,
   EstimateStatusBadge,
   estimateUrl,
+  useEstimateList,
 } from '../components/EstimateLayout';
 import { dateOnly, localDate, pesos, estimateVehicle } from '../lib/format';
 
@@ -29,14 +42,11 @@ function nameOf(estimate: EstimateSummary) {
   );
 }
 
-function normalizeSearch(value: string) {
-  return value
-    .toLocaleLowerCase('es-AR')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '');
-}
-
 export function EstimatesPage() {
+  const navigate = useNavigate();
+  const list = useEstimateList();
+  const notify = useSuccessNotice();
+  const [target, setTarget] = useState<EstimateSummary>();
   const [params, setParams] = useSearchParams();
   const status =
     filters.find(([value]) => value === params.get('estado'))?.[0] ?? '';
@@ -46,41 +56,88 @@ export function EstimatesPage() {
       ? requestedValidity
       : '';
   const search = params.get('q') ?? '';
-  const query = new URLSearchParams({ limit: '500' });
+  const desktop = useMediaQuery('(min-width: 900px)');
+  const size = params.get('cantidad');
+  const limit = desktop && (size === '25' || size === '50') ? Number(size) : 10;
+  const requestedPage = Number(params.get('pagina'));
+  const page =
+    Number.isInteger(requestedPage) &&
+    requestedPage > 0 &&
+    requestedPage <= 2147483647
+      ? requestedPage
+      : 1;
+  const query = new URLSearchParams({
+    limit: String(limit),
+    page: String(page),
+  });
   if (status) query.set('status', status);
-  const { result, retry } = useQuery(listEstimates, query.toString());
+  if (validity)
+    query.set('validity', validity === 'vigentes' ? 'current' : 'expired');
+  if (search.trim()) query.set('q', search.trim());
+  const { result, retry } = useQuery(
+    listEstimates,
+    query.toString(),
+    search ? 180 : 0,
+  );
   const today = localDate();
-  const term = normalizeSearch(search.trim());
-  const plateTerm = term.replace(/[\s-]/g, '');
-  const rows =
-    result.status === 'success'
-      ? result.data.items.filter((estimate) => {
-          const isExpired = estimate.validUntil < today;
-          if (validity && (validity === 'vencidos') !== isExpired) return false;
-          if (!term) return true;
-          const searchable = normalizeSearch(
-            [estimate.number, nameOf(estimate), estimateVehicle(estimate)]
-              .filter(Boolean)
-              .join(' '),
-          );
-          const plate = (estimate.vehicle?.plate ?? estimate.vehiclePlate)
-            ?.toLowerCase()
-            .replace(/[\s-]/g, '');
-          return (
-            searchable.includes(term) ||
-            Boolean(plateTerm && plate?.includes(plateTerm))
-          );
-        })
-      : [];
+  const rows = result.status === 'success' ? result.data.items : [];
+  const total = result.status === 'success' ? result.data.total : 0;
+  const pages = Math.ceil(total / limit);
+  const visiblePages = Math.min(pages, desktop ? 5 : 3);
+  const start = Math.max(
+    1,
+    Math.min(page - Math.floor(visiblePages / 2), pages - visiblePages + 1),
+  );
 
-  function filter(name: string, value: string) {
+  function actions(estimate: EstimateSummary) {
+    if (estimate.status !== 'DRAFT') return null;
+    return (
+      <RecordActions
+        label={'presupuesto ' + estimate.number}
+        editOpensDialog={false}
+        onEdit={() =>
+          navigate(estimateUrl(estimate.id) + '/editar', {
+            state: { ...list.state, editFromList: true },
+          })
+        }
+        onDelete={() => setTarget(estimate)}
+      />
+    );
+  }
+
+  function updatedParams(name: string, value: string) {
     const next = new URLSearchParams(params);
+    if (name !== 'pagina') next.delete('pagina');
     if (value) next.set(name, value);
     else next.delete(name);
-    setParams(next, { replace: true });
+    return next;
+  }
+
+  function filter(name: string, value: string) {
+    setParams(updatedParams(name, value), { replace: true });
+  }
+
+  function goToPage(number: number) {
+    filter('pagina', number === 1 ? '' : String(number));
+    window.scrollTo?.(0, 0);
   }
 
   const searchText = useSearchDraft(search, (text) => filter('q', text));
+
+  if (result.status === 'success' && result.data.page !== page) {
+    const current = result.data.page;
+    return (
+      <Navigate
+        replace
+        to={{
+          search: updatedParams(
+            'pagina',
+            current === 1 ? '' : String(current),
+          ).toString(),
+        }}
+      />
+    );
+  }
 
   return (
     <EstimateLayout
@@ -99,6 +156,7 @@ export function EstimatesPage() {
           <SearchRounded aria-hidden="true" />
           <input
             type="search"
+            maxLength={160}
             aria-label="Buscar presupuestos"
             placeholder="Número, contacto o patente"
             value={searchText.value}
@@ -133,15 +191,15 @@ export function EstimatesPage() {
       <div className="estimate-results">
         <span role="status">
           {result.status === 'success' &&
-            (rows.length === 1
-              ? '1 presupuesto'
-              : rows.length + ' presupuestos')}
+            (total === 1 ? '1 presupuesto' : total + ' presupuestos')}
         </span>
         {(search || status || validity) && (
           <button
             className="secondary"
             type="button"
-            onClick={() => setParams({}, { replace: true })}
+            onClick={() =>
+              setParams(size ? { cantidad: size } : {}, { replace: true })
+            }
           >
             Limpiar filtros
           </button>
@@ -175,6 +233,7 @@ export function EstimatesPage() {
                 <th className="estimate-price">Total</th>
                 <th>Estado</th>
                 <th>Vencimiento</th>
+                <th className="record-actions-heading">Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -194,15 +253,16 @@ export function EstimatesPage() {
                   <td>
                     <Validity date={estimate.validUntil} today={today} />
                   </td>
+                  <td>{actions(estimate)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <ul className="estimate-cards estimate-mobile">
             {rows.map((estimate) => (
-              <li key={estimate.id}>
+              <li key={estimate.id} className="estimate-panel">
                 <EstimateLink
-                  className="estimate-panel estimate-card"
+                  className="estimate-card"
                   to={estimateUrl(estimate.id)}
                 >
                   <small>{estimate.number}</small>
@@ -219,15 +279,86 @@ export function EstimatesPage() {
                     ›
                   </span>
                 </EstimateLink>
+                {actions(estimate)}
               </li>
             ))}
           </ul>
         </>
       )}
-      {result.status === 'success' && result.data.truncated && (
-        <p className="estimate-muted">
-          Se muestran hasta 500 presupuestos recientes para este estado.
-        </p>
+      {total > 0 && (
+        <footer className="estimate-pagination">
+          <span>
+            Mostrando {(page - 1) * limit + 1}–
+            {(page - 1) * limit + rows.length} de {total}{' '}
+            {total === 1 ? 'presupuesto' : 'presupuestos'}
+          </span>
+          {desktop && (
+            <label>
+              Por página
+              <select
+                value={limit}
+                onChange={(event) =>
+                  filter(
+                    'cantidad',
+                    event.target.value === '10' ? '' : event.target.value,
+                  )
+                }
+              >
+                {[10, 25, 50].map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {pages > 1 && (
+            <nav aria-label="Páginas de presupuestos">
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Página anterior"
+                disabled={page === 1}
+                onClick={() => goToPage(page - 1)}
+              >
+                <ChevronLeftRounded />
+              </button>
+              {Array.from(
+                { length: visiblePages },
+                (_, index) => start + index,
+              ).map((number) => (
+                <button
+                  key={number}
+                  type="button"
+                  className={number === page ? 'primary' : 'secondary'}
+                  aria-label={'Página ' + number}
+                  aria-current={number === page ? 'page' : undefined}
+                  onClick={() => goToPage(number)}
+                >
+                  {number}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Página siguiente"
+                disabled={page === pages}
+                onClick={() => goToPage(page + 1)}
+              >
+                <ChevronRightRounded />
+              </button>
+            </nav>
+          )}
+        </footer>
+      )}
+      {target && (
+        <DeleteDraft
+          estimate={target}
+          onCancel={() => setTarget(undefined)}
+          onDeleted={() => {
+            setTarget(undefined);
+            retry();
+            notify('Presupuesto eliminado.');
+          }}
+        />
       )}
     </EstimateLayout>
   );
@@ -247,5 +378,64 @@ function Validity({ date, today }: Readonly<{ date: string; today: string }>) {
       )}
       {dateOnly(date)}
     </time>
+  );
+}
+
+function DeleteDraft({
+  estimate,
+  onCancel,
+  onDeleted,
+}: Readonly<{
+  estimate: EstimateSummary;
+  onCancel: () => void;
+  onDeleted: () => void;
+}>) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function confirm() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await deleteEstimate(estimate.id);
+      onDeleted();
+    } catch (reason) {
+      setError(toApiError(reason).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      title="Eliminar borrador"
+      busy={busy}
+      onDismiss={onCancel}
+      size="form"
+    >
+      <div className="estimate-fields">
+        <p>
+          ¿Eliminar el presupuesto <strong>{estimate.number}</strong> de{' '}
+          <strong>{nameOf(estimate)}</strong>?
+        </p>
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="estimate-actions">
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="danger"
+            disabled={busy}
+            onClick={() => void confirm()}
+          >
+            {busy ? 'Eliminando…' : 'Eliminar borrador'}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

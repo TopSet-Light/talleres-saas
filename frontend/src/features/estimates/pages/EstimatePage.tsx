@@ -57,7 +57,7 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
         title="Presupuesto"
         section="Cotizaciones / Detalle"
         back={
-          view === 'detail'
+          view === 'detail' || (view === 'edit' && state?.editFromList)
             ? undefined
             : { to: estimateUrl(id), label: 'Volver al presupuesto' }
         }
@@ -78,7 +78,13 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
   if (view === 'versions')
     return <EstimateVersionsPage key={id} estimate={estimate} />;
   if (view === 'edit' && estimate.status === 'DRAFT') {
-    return <EstimateEditorPage key={id} initial={estimate} />;
+    return (
+      <EstimateEditorPage
+        key={id}
+        initial={estimate}
+        fromList={state?.editFromList}
+      />
+    );
   }
   if (
     view === 'revise' &&

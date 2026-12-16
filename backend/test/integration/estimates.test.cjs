@@ -539,6 +539,7 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
       assert.equal(again.body.code, 'ESTIMATE_ALREADY_SENT');
       for (const response of [
         await owner.post(items(estimate.id), part),
+        await owner.delete(url),
         await owner.delete(`${items(estimate.id)}/${sent.items[0].id}`),
         await owner.put(url, {
           customerId: customer.id,
@@ -652,6 +653,72 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
   );
 
   await t.test(
+    'TS-72 · solo el taller puede eliminar su borrador y conserva el correlativo',
+    async () => {
+      const draft = await ok(
+        owner.post(route, { customerId: customer.id }),
+        201,
+      );
+      const url = route + '/' + draft.id;
+      await ok(owner.post(items(draft.id), part), 201);
+      assert.equal((await mechanic.delete(url)).status, 403);
+      assert.equal((await other.delete(url)).status, 404);
+      await ok(reception.delete(url), 204);
+      for (const response of [
+        await owner.get(url),
+        await owner.get(url + '/pdf'),
+        await owner.get(url + '/versions'),
+        await owner.post(url + '/send'),
+        await owner.delete(url),
+        await owner.post(items(draft.id), part),
+      ])
+        assert.equal(response.status, 404);
+      const history = await ok(
+        owner.get('/customers/' + customer.id + '/history'),
+      );
+      assert.ok(!history.estimates.items.some((row) => row.id === draft.id));
+      assert.deepEqual(
+        (await ok(owner.get(route + '?q=' + draft.number))).items,
+        [],
+      );
+      const row = await prisma.estimate.findUniqueOrThrow({
+        where: { id: draft.id },
+        include: { items: true },
+      });
+      assert.ok(row.deletedAt);
+      assert.equal(
+        row.deletedById,
+        (await ok(reception.get('/auth/me'))).user.id,
+      );
+      assert.equal(row.items.length, 1);
+      assert.equal(row.number, draft.number);
+      const next = await ok(owner.post(route, { contact }), 201);
+      assert.notEqual(next.number, draft.number);
+    },
+  );
+
+  await t.test(
+    'TS-72 · envío y eliminación simultáneos no pueden completarse juntos',
+    async () => {
+      const draft = await ok(owner.post(route, { contact }), 201);
+      await ok(owner.post(items(draft.id), part), 201);
+      const url = route + '/' + draft.id;
+      const [sent, deleted] = await Promise.all([
+        owner.post(url + '/send'),
+        reception.delete(url),
+      ]);
+      if (deleted.status === 204) {
+        assert.equal(sent.status, 404);
+        assert.equal((await owner.get(url)).status, 404);
+      } else {
+        assert.equal(sent.status, 200);
+        assert.equal(deleted.status, 409);
+        assert.equal((await ok(owner.get(url))).status, 'SENT');
+      }
+    },
+  );
+
+  await t.test(
     'PostgreSQL protege la copia emitida y los ítems enviados',
     async () => {
       const sent = await prisma.estimate.findFirstOrThrow({
@@ -670,6 +737,46 @@ test('TS-41 · Presupuestos: alta, ítems, importes, envío y PDF en dos tallere
       await assert.rejects(
         prisma.$executeRaw`UPDATE presupuesto SET contacto_nombre = 'X' WHERE id = ${sent.id}::uuid`,
       );
+    },
+  );
+
+  await t.test(
+    'TS-72 · pagina y filtra antes del límite, con más de 500 registros',
+    async () => {
+      await prisma.estimate.createMany({
+        data: Array.from({ length: 501 }, (_, i) => ({
+          workshopId,
+          createdById: me.user.id,
+          sequence: 10000 + i,
+          number: 'PG-' + (10000 + i),
+          contactName: i === 0 ? 'Paginación Única' : 'Paginación',
+          vehiclePlate: i === 0 ? 'XY123ZZ' : null,
+          validUntil: new Date(i === 0 ? '2020-01-01' : todayInArgentina()),
+          updatedAt: new Date('2025-01-01'),
+        })),
+      });
+      const url = route + '?q=paginacion&status=DRAFT&limit=10';
+      const first = await ok(owner.get(url));
+      assert.equal(first.total, 501);
+      assert.equal(first.items.length, 10);
+      assert.equal(first.items[0].number, 'PG-10500');
+      assert.equal(first.truncated, true);
+      const last = await ok(owner.get(url + '&page=99'));
+      assert.equal(last.page, 51);
+      assert.equal(last.truncated, false);
+      assert.deepEqual(
+        last.items.map((row) => row.number),
+        ['PG-10000'],
+      );
+      assert.equal((await ok(owner.get(url + '&validity=current'))).total, 500);
+      assert.equal((await ok(owner.get(url + '&validity=expired'))).total, 1);
+      assert.equal(
+        (await ok(owner.get(route + '?q=xy-123+zz&limit=10'))).items[0].number,
+        'PG-10000',
+      );
+      assert.equal((await ok(other.get(url))).total, 0);
+      for (const query of ['page=0', 'page=1.2', 'validity=invalid'])
+        assert.equal((await owner.get(route + '?' + query)).status, 400);
     },
   );
 });

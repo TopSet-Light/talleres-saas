@@ -674,3 +674,21 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 ### TS-69 · Aviso de conversión a OT
 
 - Pasaron la compilación, ESLint de los archivos modificados y las 206 pruebas del frontend. La prueba de conversión con API simulada verifica el aviso al completar la operación y dos regresos desde la OT sin repetirlo, con el vínculo visible en ambas visitas.
+
+## TS-72 · Acciones de borradores en Presupuestos
+
+- Pasaron el control de tipos del frontend, `pnpm build`, `pnpm lint`, `pnpm test` (208 de frontend y 40 de backend) y `git diff --check`.
+- `pnpm --filter backend test:data` pasó 185 pruebas con PostgreSQL descartable. Se verificaron permisos, aislamiento entre talleres, conservación de número y conceptos, autor de la baja, exclusión del historial y de consultas por OT, desbloqueo de la OT y concurrencia entre envío y eliminación.
+- Chrome con API simulada a 1440, 900, 390 y 320 px. Se comprobó el acceso directo al editor, el regreso con búsqueda, la confirmación y el aviso de eliminación sin abrir la ficha. Sin desbordamiento horizontal. El cesto midió 40 × 40 px en escritorio y 44 × 44 px en móvil.
+- PostgreSQL local pasó de 35 a 36 migraciones mediante `prisma migrate deploy`. Se aplicó únicamente `202612150003_estimate_soft_delete` y `prisma migrate status` confirmó la base al día. Se conservaron los datos y el volumen.
+
+### TS-72 · Paginación de Presupuestos
+
+- Pasaron typecheck, build, lint y las 210 pruebas de frontend y 40 de backend. Se cubrió el regreso desde la ficha y desde edición, el cambio de cantidad y la eliminación del único borrador de la última página.
+- Pasaron 186 pruebas de integración en PostgreSQL descartable. Con 501 presupuestos se verificaron el orden estable, los totales por taller, las vigencias, las búsquedas por nombre y patente y el ajuste de páginas fuera de rango.
+- En Chrome con 248 registros simulados se verificaron la navegación y la ausencia de desbordamiento horizontal a 320, 390, 900 y 1440 px, con selector de cantidad solo en escritorio. Se reconstruyó la imagen local de la API.
+
+### TS-72 · Identidad de TS Garage
+
+- Build de frontend con typecheck, lint y 212 pruebas de frontend aprobadas al repetir la suite. En la primera ejecución falló la búsqueda del enlace «Ver agenda» en Configuración. Pasó sin cambios al repetir.
+- Chrome con API simulada sobre el compilado local a 320, 390 y 1440 px. Se comprobó la carga del logo en ingreso, registro, recuperación, sesión vencida y navegación interna, sin desbordamiento horizontal. El favicon y el enlace de iOS apuntan al PNG compilado. No se probó la instalación en un dispositivo iOS.

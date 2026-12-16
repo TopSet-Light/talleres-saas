@@ -165,6 +165,7 @@ model Membership {
   receptionWorkOrders  WorkOrder[]             @relation("WorkOrderReception")
   createdEstimates     Estimate[]              @relation("EstimateCreatedBy")
   sentEstimates        Estimate[]              @relation("EstimateSentBy")
+  deletedEstimates     Estimate[]              @relation("EstimateDeletedBy")
   acceptedEstimates    Estimate[]              @relation("EstimateAcceptedBy")
   rejectedEstimates    Estimate[]              @relation("EstimateRejectedBy")
   convertedEstimates   Estimate[]              @relation("EstimateConvertedBy")
@@ -746,7 +747,9 @@ model Estimate {
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   sentAt             DateTime?         @map("enviado_at") @db.Timestamptz(3)
+  deletedAt          DateTime?         @map("eliminado_at") @db.Timestamptz(3)
   sentById           String?           @map("enviado_por_id") @db.Uuid
+  deletedById        String?           @map("eliminado_por_id") @db.Uuid
   // TS-42 · PRE-06. La aceptación queda ligada a la copia emitida que vio el cliente.
   acceptedVersion    Int?              @map("version_aceptada")
   acceptedAt         DateTime?         @map("aceptado_at") @db.Timestamptz(3)
@@ -765,6 +768,7 @@ model Estimate {
   vehicle            Vehicle?          @relation(fields: [workshopId, vehicleId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   createdBy          Membership        @relation("EstimateCreatedBy", fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   sentBy             Membership?       @relation("EstimateSentBy", fields: [workshopId, sentById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  deletedBy          Membership?       @relation("EstimateDeletedBy", fields: [workshopId, deletedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   acceptedBy         Membership?       @relation("EstimateAcceptedBy", fields: [workshopId, acceptedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   rejectedBy         Membership?       @relation("EstimateRejectedBy", fields: [workshopId, rejectedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   convertedBy        Membership?       @relation("EstimateConvertedBy", fields: [workshopId, convertedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)

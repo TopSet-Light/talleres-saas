@@ -67,6 +67,7 @@ export function LoginPage() {
 
   return (
     <AuthScreen
+      variant="login"
       title="Ingresá a tu taller"
       description="Entrá con tu cuenta de Google o con tu email."
       badge="Acceso seguro"

@@ -97,9 +97,12 @@ const itemPath = (id: string, itemId: string) =>
   itemsPath(id) + '/' + encodeURIComponent(itemId);
 
 export function listEstimates(filters: string) {
-  return request<{ items: EstimateSummary[]; truncated: boolean }>(
-    base + '?' + filters,
-  );
+  return request<{
+    items: EstimateSummary[];
+    truncated: boolean;
+    page: number;
+    total: number;
+  }>(base + '?' + filters);
 }
 
 export function getEstimate(id: string) {
@@ -108,6 +111,10 @@ export function getEstimate(id: string) {
 
 export function createEstimate(body: EstimateHeader) {
   return request<Estimate>(base, { method: 'POST', body });
+}
+
+export function deleteEstimate(id: string) {
+  return request<void>(estimatePath(id), { method: 'DELETE' });
 }
 
 export function updateEstimate(id: string, body: EstimateUpdate) {

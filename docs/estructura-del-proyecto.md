@@ -139,6 +139,8 @@ En `frontend/src/features/estimates/components/EstimatePdfViewer.tsx`, la vista 
 
 TS-69 comparte el botón de regreso de Órdenes y Presupuestos en `frontend/src/shared/ui/BackButton.tsx`. El listado conserva sus filtros durante la navegación interna mediante el estado de React Router.
 
+TS-72 reutiliza `shared/ui/RecordActions.tsx` y el editor de borradores desde `EstimatesPage.tsx`. La migración `202612150003_estimate_soft_delete` agrega fecha y autor de eliminación a `presupuesto` con una referencia a la pertenencia del mismo taller. El módulo de presupuestos filtra las bajas en lecturas y escrituras. El listado calcula el total y consulta la página en una misma instantánea de PostgreSQL. La búsqueda por destinatario, número o vehículo y los filtros de estado y vigencia se aplican antes de paginar. El conteo de vínculos en `work-orders/work-order-view.ts` excluye esos borradores.
+
 TS-45 conecta las decisiones de presupuestos con la ficha de OT. La conversión reutiliza `IntakeForm` para cargar los datos de ingreso y el alta desde una orden usa `estimates/pages/EstimateFromOrderPage.tsx`.
 
 TS-46 agrega `estimates/pages/EstimateVersionsPage.tsx` para consultar las copias emitidas. Las revisiones reutilizan el editor de presupuestos y guardan cabecera e ítems con el endpoint de emisión de versiones.

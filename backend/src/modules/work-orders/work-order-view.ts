@@ -18,7 +18,7 @@ export const editLinks = {
   settlement: { select: { id: true } },
   _count: {
     select: {
-      sourceEstimates: true,
+      sourceEstimates: { where: { deletedAt: null } },
       payments: true,
       photos: true,
       inspections: true,

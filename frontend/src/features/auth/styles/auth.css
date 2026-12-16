@@ -149,13 +149,6 @@ main.auth-screen {
   .auth-screen-notice .mobile-access-label {
     display: none;
   }
-  .auth-screen-card .taller-symbol,
-  .auth-screen-notice .taller-symbol {
-    width: auto;
-    height: auto;
-    background: none;
-    font-size: 17px;
-  }
 }
 
 @media (min-width: 640px) {
@@ -204,12 +197,6 @@ main.auth-screen {
   .auth-field-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-  }
-  .auth-identity .taller-symbol {
-    width: auto;
-    height: auto;
-    background: none;
-    font-size: 17px;
   }
   .auth-identity .desktop-brand-label {
     margin-left: 0;
@@ -356,27 +343,22 @@ main.auth-screen.auth-split {
   color: #0f172a;
   text-decoration: none;
 }
-.auth-brand-symbol {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  color: white;
-  background: var(--taller-primary);
-  font-size: 17px;
-  font-weight: 700;
-}
-.auth-brand-link > span:last-child {
-  display: grid;
-  line-height: 1.2;
+.auth-brand-link .product-logo {
+  width: 104px;
+  height: 68px;
+  border-radius: 12px;
 }
 .auth-brand-link strong {
   font-size: 16px;
 }
-.auth-brand-link small {
-  color: var(--taller-muted);
-  font-size: 12px;
+.auth-screen-login .auth-brand {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.auth-screen-login .auth-brand-link {
+  flex-direction: column;
+  gap: 6px;
 }
 .auth-split .auth-card {
   align-self: center;
@@ -539,19 +521,9 @@ main.auth-screen.auth-split {
   .auth-brand .auth-brand-link {
     color: white;
   }
-  .auth-brand .auth-brand-symbol {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    color: var(--taller-primary);
-    background: white;
-    font-size: 19px;
-  }
-  .auth-brand .auth-brand-link strong {
-    font-size: 18px;
-  }
-  .auth-brand .auth-brand-link small {
-    color: rgb(255 255 255 / 75%);
+  .auth-brand .product-logo {
+    width: 88px;
+    height: 58px;
   }
   .auth-brand-tagline {
     max-width: 300px;
