@@ -516,6 +516,9 @@ function BillingResults({
                   </Link>
                   {item.settlementNumber && <small>{item.number}</small>}
                   <FinancialStatus item={item} />
+                  {item.needsBreakdown && (
+                    <small className="muted">Sin desglose</small>
+                  )}
                 </td>
                 <td>
                   {item.customerName || 'Sin cliente'}
@@ -543,6 +546,9 @@ function BillingResults({
               <div>
                 <b>{item.settlementNumber ?? item.number}</b>
                 <FinancialStatus item={item} />
+                {item.needsBreakdown && (
+                  <small className="muted">Sin desglose</small>
+                )}
               </div>
               <WorkOrderStatusBadge status={item.status} />
               <strong>{item.customerName || 'Sin cliente'}</strong>

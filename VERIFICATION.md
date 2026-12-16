@@ -750,3 +750,13 @@ Alcance: COB-07 y COB-08 en la ficha de la OT (frontend). Entorno local: Windows
 ### TS-71 · Formato de pesos y cierre del modal
 
 Pasaron las 226 pruebas de frontend, typecheck, build, lint y `git diff --check`. Se verificó el formato de miles al escribir, el pegado de `$60.000,50`, el envío de `60000.50` y la única acción de cierre durante la carga consecutiva en Cobros. Vite mantiene la advertencia de tamaño de archivos.
+
+### TS-71 · Desglose opcional de liquidaciones rápidas
+
+- Pasaron typecheck, lint, build, 227 pruebas de frontend, 43 de backend, 193 con PostgreSQL descartable y `git diff --check`. Vite advierte sobre paquetes de más de 500 kB.
+- Testing Library verificó el bloqueo por diferencias, la eliminación del último concepto y el cobro del saldo con descuento y adicional. La integración cubrió diferencias de un centavo, permisos, aislamiento, reintentos concurrentes, rechazo de un segundo desglose y conservación del texto del PDF anterior.
+- Se aplicó `202612160007_quick_settlement_breakdown` en Compose local. La API respondió 200 en `/api/health` con la base disponible.
+
+### TS-71 · Historial único en el detalle de liquidación
+
+Pasaron las 227 pruebas de frontend, typecheck, lint, build de frontend y `git diff --check`. Se verificó que, al saldar una liquidación con un anticipo previo, el historial precede al detalle y cada movimiento ofrece una sola acción para ver el comprobante y otra para compartirlo por WhatsApp.

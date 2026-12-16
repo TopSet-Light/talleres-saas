@@ -7,6 +7,7 @@ import { PaymentAdjustmentType, PaymentMethod } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsEnum,
   IsIn,
@@ -145,7 +146,23 @@ export class ReceiptOptionsDto {
   checklist?: string;
 }
 
+export class PaymentBreakdownDto extends DiscountedSettlementDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(ESTIMATE_ITEM_LIMIT)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => EstimateItemDto)
+  concepts!: EstimateItemDto[];
+}
+
 export class RegisterPaymentDto {
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => PaymentBreakdownDto)
+  breakdown?: PaymentBreakdownDto;
+
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsString()

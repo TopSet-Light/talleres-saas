@@ -24,6 +24,7 @@ import type {
   CreateSettlementDto,
   ManualSettlementDto,
   QuickSettlementDto,
+  PaymentBreakdownDto,
   SupplementDto,
   ListBillingDto,
   RegisterPaymentDto,
@@ -93,7 +94,30 @@ function sameDiscount(
   );
 }
 
+function snapshotBreakdown(input: PaymentBreakdownDto) {
+  const concepts = snapshotConcepts(input.concepts);
+  const { total, discount } = settlementTotals(
+    conceptsTotal(concepts),
+    input.discount,
+  );
+  return { concepts, discount: discount ?? null, total: total.toFixed(2) };
+}
+
+// Para reimpresiones, payments solo contiene movimientos hasta el folio solicitado.
+function breakdownAt(payments: readonly { breakdown: Prisma.JsonValue }[]) {
+  const saved = payments.find((payment) => payment.breakdown !== null)
+    ?.breakdown as ReturnType<typeof snapshotBreakdown> | undefined;
+  return saved
+    ? {
+        concepts: saved.concepts,
+        discount: saved.discount,
+        manualDescription: null,
+      }
+    : undefined;
+}
+
 const settlementSelect = {
+  quick: true,
   concepts: true,
   discount: true,
   supplements: {
@@ -262,6 +286,7 @@ export class SettlementsService {
     const settlement = await this.findSettlement(tx, key);
     if (settlement) {
       if (
+        settlement.quick !== flatRate ||
         !isDeepStrictEqual(settlement.concepts, concepts) ||
         !sameDiscount(settlement.discount, dto.discount) ||
         settlement.manualDescription !== (manual?.description ?? null) ||
@@ -353,6 +378,7 @@ export class SettlementsService {
         discount,
         concepts,
         manualDescription: manual?.description,
+        quick: flatRate,
         createdById: access.userId,
       },
     });
@@ -449,6 +475,13 @@ export class SettlementsService {
       if (dto.manualSettlement && dto.settlement)
         throw invalidItems('Elegí un solo tipo de liquidación.');
       const initial = dto.manualSettlement ?? dto.settlement;
+      if (dto.breakdown && (initial || dto.mode === 'advance'))
+        throw invalidItems(
+          'El desglose requiere una liquidación rápida existente.',
+        );
+      const breakdown = dto.breakdown
+        ? snapshotBreakdown(dto.breakdown)
+        : undefined;
       const operation = { ...key, operationId: dto.operationId };
       const previous = await tx.workOrderPayment.findUnique({
         where: { workshopId_workOrderId_operationId: operation },
@@ -457,12 +490,14 @@ export class SettlementsService {
           method: true,
           type: true,
           workDescription: true,
+          breakdown: true,
         },
       });
       if (previous) {
         if (
           !previous.amount.equals(amount) ||
           previous.method !== dto.method ||
+          !isDeepStrictEqual(previous.breakdown, breakdown ?? null) ||
           previous.workDescription !== (dto.workDescription || null) ||
           (initial && previous.type !== 'PAYMENT')
         ) {
@@ -499,6 +534,23 @@ export class SettlementsService {
         dto.mode === 'partial' || (!dto.mode && Boolean(initial)),
         dto.mode,
       );
+      if (breakdown) {
+        if (!settlement?.quick)
+          throw invalidItems('Solo se pueden desglosar liquidaciones rápidas.');
+        if (!settlement.total.equals(breakdown.total))
+          throw invalidItems(
+            'Los conceptos menos el descuento deben coincidir con la liquidación original.',
+          );
+        const existing = await tx.workOrderPayment.findFirst({
+          where: { ...key, breakdown: { not: Prisma.DbNull } },
+          select: { id: true },
+        });
+        if (existing)
+          throw conflict(
+            'BREAKDOWN_ALREADY_EXISTS',
+            'La liquidación ya tiene un desglose. Actualizá la ficha.',
+          );
+      }
       // Serializar el correlativo por taller incluso entre dos OT distintas.
       await tx.$queryRaw`SELECT id FROM taller WHERE id = ${key.workshopId}::uuid FOR NO KEY UPDATE`;
       const last = await tx.workOrderPayment.aggregate({
@@ -513,6 +565,7 @@ export class SettlementsService {
       const payment = await tx.workOrderPayment.create({
         data: {
           ...operation,
+          breakdown,
           workDescription: dto.workDescription || null,
           receiptSequence: (last._max.receiptSequence ?? 0) + 1,
           inspectionVersion: inspection?.version,
@@ -610,7 +663,7 @@ export class SettlementsService {
         receiptSequence: { lte: payment.receiptSequence },
       },
       orderBy: { receiptSequence: 'asc' },
-      select: paymentSelect,
+      select: { ...paymentSelect, breakdown: true },
     });
     const adjustments = await this.prisma.workOrderPaymentAdjustment.findMany({
       where: {
@@ -639,8 +692,10 @@ export class SettlementsService {
       logo: await this.settings.readLogoForPdf(access),
     };
     const base = payment.workOrder.settlement;
-    if (base)
+    if (base) {
       base.supplements = base.supplements.slice(0, payment.supplementCount);
+      Object.assign(base, breakdownAt(payments));
+    }
     return createPaymentReceipt(
       workshop,
       payment,
@@ -745,7 +800,11 @@ export class SettlementsService {
   ) {
     const settlement = await tx.settlement.findUnique({
       where: { workshopId_workOrderId: key },
-      select: { total: true, supplements: { select: { amount: true } } },
+      select: {
+        total: true,
+        quick: true,
+        supplements: { select: { amount: true } },
+      },
     });
     const payments = await tx.workOrderPayment.aggregate({
       where: key,
@@ -813,6 +872,7 @@ export class SettlementsService {
       where: key,
       orderBy: { receiptSequence: 'desc' },
       select: {
+        breakdown: true,
         ...paymentSelect,
         inspection: { select: { checks: true, notes: true } },
       },
@@ -845,6 +905,7 @@ export class SettlementsService {
         (balance === undefined || balance.greaterThan(0)),
       settlement: settlement && {
         ...settlement,
+        ...breakdownAt(payments),
         supplements: settlement.supplements.map((s) => ({
           ...s,
           amount: s.amount.toFixed(2),
@@ -860,15 +921,18 @@ export class SettlementsService {
       totalPaid: totalPaid.toFixed(2),
       balance: balance?.toFixed(2) ?? null,
       credit: remainder?.isNegative() ? remainder.abs().toFixed(2) : '0.00',
-      payments: payments.map(({ inspection, receiptSequence, ...payment }) => ({
-        ...payment,
-        receiptNumber: 'COB-' + String(receiptSequence).padStart(6, '0'),
-        hasChecklist: hasChecklist(inspection),
-        amount: payment.amount.toFixed(2),
-        netAmount: payment.amount
-          .plus(adjustmentTotals.get(payment.id) ?? zero)
-          .toFixed(2),
-      })),
+      payments: payments.map(
+        ({ inspection, receiptSequence, breakdown, ...payment }) => ({
+          ...(breakdown ? { includesBreakdown: true } : {}),
+          ...payment,
+          receiptNumber: 'COB-' + String(receiptSequence).padStart(6, '0'),
+          hasChecklist: hasChecklist(inspection),
+          amount: payment.amount.toFixed(2),
+          netAmount: payment.amount
+            .plus(adjustmentTotals.get(payment.id) ?? zero)
+            .toFixed(2),
+        }),
+      ),
       adjustments: adjustments.map((adjustment) => ({
         ...adjustment,
         amount: adjustment.amount.toFixed(2),

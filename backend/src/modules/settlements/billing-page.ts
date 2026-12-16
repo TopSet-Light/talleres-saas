@@ -12,6 +12,7 @@ type Row = {
   status: WorkOrderStatus;
   canSettle: boolean;
   hasPayments: boolean;
+  needsBreakdown: boolean;
   count: number;
   activeCount: number;
   pending: Prisma.Decimal;
@@ -65,6 +66,7 @@ export async function billingPage(
           liq.numero AS "settlementNumber", ${gross} AS total, (${net}) AS "totalPaid",
           ot.estado::text AS status,
           cobros.latest IS NOT NULL AS "hasPayments",
+          (liq.rapida IS TRUE AND NOT COALESCE(cobros.detailed,false)) AS "needsBreakdown",
           liq.id IS NULL AND ot.estado <> 'CANCELLED' AS "canSettle",
           COALESCE(cobros.today,0) + COALESCE(ajustes.today,0) AS daily,
           GREATEST(ot.ingreso_at, liq.created_at, extras.latest, cobros.latest, ajustes.latest) AS latest,
@@ -78,7 +80,7 @@ export async function billingPage(
           FROM liquidacion_complementaria lc WHERE lc.taller_id=ot.taller_id AND lc.orden_id=ot.id
         ) extras ON TRUE
         LEFT JOIN LATERAL (
-          SELECT SUM(importe) AS total, MAX(created_at) AS latest,
+          SELECT SUM(importe) AS total, MAX(created_at) AS latest, bool_or(c.desglose IS NOT NULL) AS detailed,
             SUM(importe) FILTER (WHERE (created_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date = ${today}) AS today
           FROM cobro_ot c WHERE c.taller_id = ot.taller_id AND c.orden_id = ot.id
         ) cobros ON TRUE
@@ -125,6 +127,7 @@ export async function billingPage(
         status,
         canSettle,
         hasPayments,
+        needsBreakdown,
       }) => {
         if (!id) return [];
         const cancelled = status === 'CANCELLED';
@@ -138,6 +141,7 @@ export async function billingPage(
             settlementNumber,
             canSettle,
             hasPayments,
+            ...(needsBreakdown ? { needsBreakdown: true } : {}),
             status,
             cancelled,
             total: total?.toFixed(2) ?? null,

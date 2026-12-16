@@ -53,6 +53,11 @@ export type WorkOrderItem = WorkOrderItemInput & {
 
 export type WorkOrderPaymentMethod = 'CASH' | 'TRANSFER';
 
+export type PaymentBreakdown = {
+  concepts: EstimateItemInput[];
+  discount?: EstimateDiscount;
+};
+
 export type WorkOrderPaymentInput = {
   workDescription?: string;
   mode?: 'full' | 'partial' | 'advance';
@@ -109,6 +114,7 @@ export type WorkOrderBilling = {
   balance: string | null;
   credit: string;
   settlement: {
+    quick?: boolean;
     id: string;
     number: string;
     total: string;
@@ -300,7 +306,7 @@ export function createSupplement(
 
 export function registerWorkOrderPayment(
   id: string,
-  body: WorkOrderPaymentInput,
+  body: WorkOrderPaymentInput & { breakdown?: PaymentBreakdown },
   initial?: SettlementInput,
 ) {
   return request<WorkOrderBilling>(`${resource(id)}/payments`, {

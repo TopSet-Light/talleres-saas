@@ -415,6 +415,7 @@ model StockMovement {
 }
 
 model Settlement {
+  quick Boolean @default(false) @map("rapida")
   discount Json? @map("descuento")
   concepts Json @default("[]") @map("conceptos")
   id          String           @id @default(uuid()) @db.Uuid
@@ -479,6 +480,7 @@ model SettlementItem {
 }
 
 model WorkOrderPayment {
+  breakdown Json? @map("desglose")
   workDescription String? @map("descripcion_trabajo") @db.VarChar(4000)
   receiptSequence Int @map("comprobante")
   inspectionVersion Int? @map("control_version")

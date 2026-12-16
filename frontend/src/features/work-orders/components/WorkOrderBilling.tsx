@@ -35,6 +35,7 @@ import {
   registerWorkOrderPayment,
   type SettlementPrice,
   type SettlementInput,
+  type PaymentBreakdown,
   type WorkOrderBilling,
   type WorkOrderDetail,
   type WorkOrderItem,
@@ -47,7 +48,6 @@ import { FinancialStatus } from './FinancialStatus';
 import { WorkOrderStatusBadge } from './WorkOrderHeader';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
 import { type AdjustmentValues } from './WorkOrderPaymentAdjustment';
-import { PaymentReceipt } from './WorkOrderPdf';
 import { WorkOrderPaymentHistory } from './WorkOrderPaymentHistory';
 
 const itemTypes = { SERVICE: 'Servicio / mano de obra', PART: 'Repuesto' };
@@ -127,7 +127,7 @@ function BillingDetails({
       return null;
     },
   );
-  const [receipt, setReceipt] = useState<string>();
+  const [paymentSaved, setPaymentSaved] = useState(false);
   const historyFirst = intent === '#historial' || intent === '#comprobante';
   const [notice, setNotice] = useState('');
   const [adjustment, setAdjustment] = useState<{
@@ -169,7 +169,7 @@ function BillingDetails({
       } else {
         updated = await createWorkOrderSettlement(order.id, prices);
       }
-      setReceipt(undefined);
+      setPaymentSaved(false);
       setBilling(updated);
       setMode('full');
       setNotice(
@@ -187,6 +187,7 @@ function BillingDetails({
     method: WorkOrderPaymentMethod,
     form: HTMLFormElement,
     initialSettlement?: SettlementInput,
+    breakdown?: PaymentBreakdown,
   ) {
     const workDescription = String(
       new FormData(form).get('workDescription') ?? '',
@@ -199,6 +200,7 @@ function BillingDetails({
       amount,
       workDescription,
       initialSettlement,
+      breakdown,
     ]);
     setNotice('');
     void run(async () => {
@@ -217,6 +219,7 @@ function BillingDetails({
                 : 'advance',
           amount,
           method,
+          ...(breakdown ? { breakdown } : {}),
           ...(workDescription ? { workDescription } : {}),
         },
         initialSettlement,
@@ -224,10 +227,7 @@ function BillingDetails({
       operations.delete(signature);
       form.reset();
       setBilling(updated);
-      setReceipt(
-        updated.payments.find((payment) => payment.operationId === operationId)
-          ?.id,
-      );
+      setPaymentSaved(true);
       if (updated.balance === '0.00') {
         setNotice('Cobro completado. La liquidación quedó saldada.');
       } else
@@ -258,7 +258,7 @@ function BillingDetails({
       operations.delete(signature);
       setBilling(updated);
       setAdjustment(undefined);
-      setReceipt(undefined);
+      setPaymentSaved(false);
       setNotice(
         values.type === 'REFUND'
           ? 'Devolución registrada.'
@@ -270,7 +270,7 @@ function BillingDetails({
   function choose(next: typeof mode) {
     setNotice('');
     clearError();
-    setReceipt(undefined);
+    setPaymentSaved(false);
     setMode(next);
   }
   const canPay =
@@ -337,7 +337,11 @@ function BillingDetails({
             <ul className="work-order-records">
               {settlement.manualDescription && (
                 <li>
-                  <strong>{settlement.manualDescription}</strong>
+                  <strong>
+                    {settlement.quick
+                      ? 'Sin desglose'
+                      : settlement.manualDescription}
+                  </strong>
                   <p>{pesos(settlement.total)}</p>
                 </li>
               )}
@@ -434,7 +438,6 @@ function BillingDetails({
         ))}
     </section>
   );
-  const recorded = billing.payments.find((payment) => payment.id === receipt);
   const history = (
     <WorkOrderPaymentHistory
       billing={billing}
@@ -507,6 +510,10 @@ function BillingDetails({
     </section>
   );
   const editingPayment = collecting && !!mode && !historyFirst;
+  const showHistoryAbove =
+    historyFirst ||
+    paymentSaved ||
+    (!editingPayment && mode !== 'supplement' && billing.payments.length > 0);
   return (
     <>
       {identity && (
@@ -525,41 +532,17 @@ function BillingDetails({
         </header>
       )}
       {!editingPayment && customerCard}
-      {historyFirst && history}
-      {notice && <Alert tone="success">{notice}</Alert>}
-      {notice && (receipt || billing.balance === '0.00') && (
-        <div
-          className="work-order-actions"
-          role="group"
-          aria-label={
-            billing.balance === '0.00'
-              ? 'Liquidación saldada'
-              : 'Cobro registrado'
-          }
-          ref={revealStep}
-        >
-          {recorded && (
-            <div className="charge-result">
-              <strong>{pesos(recorded.amount)}</strong>
-              <span>
-                {[
-                  recorded.receiptNumber,
-                  recorded.method === 'CASH' ? 'Efectivo' : 'Transferencia',
-                  formatArgentinaDateTime(recorded.createdAt),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </div>
-          )}
-          {receipt && <PaymentReceipt billing={billing} paymentId={receipt} />}
-          {listUrl && (
+      {notice && (
+        <div className="work-order-actions" ref={revealStep}>
+          <Alert tone="success">{notice}</Alert>
+          {listUrl && (paymentSaved || billing.balance === '0.00') && (
             <Link className="button-link" to={listUrl}>
               Volver al listado
             </Link>
           )}
         </div>
       )}
+      {showHistoryAbove && history}
       {!adjustment && <WorkOrderMutationError error={error} />}
 
       {collecting && mode ? (
@@ -589,7 +572,7 @@ function BillingDetails({
           {detail}
         </>
       )}
-      {!historyFirst && history}
+      {!showHistoryAbove && history}
     </>
   );
 }
@@ -650,6 +633,7 @@ function useSettlementFields(
   paid: string,
   previousTotal?: string,
   preview = true,
+  breakdownOnly = false,
 ) {
   const [values, setValues] = useState<Record<string, string>>({});
   const lines = items.map((item) => {
@@ -828,7 +812,11 @@ function useSettlementFields(
           <ConceptList
             rows={rows}
             onEdit={setEditing}
-            onRemove={(row) => setRows(rows.filter((r) => r.key !== row.key))}
+            onRemove={(row) => {
+              setRows(rows.filter((r) => r.key !== row.key));
+              if (breakdownOnly && rows.length === 1)
+                setDraft({ discountType: '', discountValue: '' });
+            }}
             showQuantity
           />
           <p className="muted">
@@ -837,7 +825,7 @@ function useSettlementFields(
           </p>
         </div>
       )}
-      {!items.length && !rows.length && (
+      {!breakdownOnly && !items.length && !rows.length && (
         <button
           type="button"
           className="link-button"
@@ -849,19 +837,21 @@ function useSettlementFields(
           {manual ? 'Volver a conceptos' : 'Ingresar un total sin desglose'}
         </button>
       )}
-      <DiscountFields
-        form={draft}
-        setForm={(next) => {
-          setDraft(next);
-          setInvalidItem(undefined);
-        }}
-        error={
-          subtotal !== null &&
-          (draft.discountValue || invalidItem === 'discount')
-            ? discountError || undefined
-            : undefined
-        }
-      />
+      {(!breakdownOnly || rows.length > 0) && (
+        <DiscountFields
+          form={draft}
+          setForm={(next) => {
+            setDraft(next);
+            setInvalidItem(undefined);
+          }}
+          error={
+            subtotal !== null &&
+            (draft.discountValue || invalidItem === 'discount')
+              ? discountError || undefined
+              : undefined
+          }
+        />
+      )}
       {preview && subtotal !== null && totals.discount && (
         <dl className="billing-preview">
           <div>
@@ -953,6 +943,7 @@ function useSettlementFields(
     method,
     setMethod,
     totals,
+    breakdown: { concepts, ...discount },
     hasConcepts: !!rows.length,
     manual,
   };
@@ -1017,7 +1008,7 @@ function SettlementForm({
   );
 }
 
-function savedTotals(billing: WorkOrderBilling) {
+function savedTotals(billing: WorkOrderBilling, draftDiscount = 0n) {
   const settlement = billing.settlement;
   const extras = settlement?.supplements ?? [];
   const total =
@@ -1029,7 +1020,7 @@ function savedTotals(billing: WorkOrderBilling) {
         );
   const discountAmount = extras.reduce(
     (sum, extra) => sum + scaledDecimal(extra.discount?.amount ?? '0', 2),
-    scaledDecimal(settlement?.discount?.amount ?? '0', 2),
+    scaledDecimal(settlement?.discount?.amount ?? '0', 2) + draftDiscount,
   );
   return { subtotal: total + discountAmount, discountAmount, total };
 }
@@ -1057,6 +1048,7 @@ function PaymentForm({
     method: WorkOrderPaymentMethod,
     form: HTMLFormElement,
     initial?: SettlementInput,
+    breakdown?: PaymentBreakdown,
   ) => void;
   onSettle: (initial: SettlementInput) => void;
   onCancel: () => void;
@@ -1070,6 +1062,10 @@ function PaymentForm({
   const [entered, setEntered] = useState('');
   const [description, setDescription] = useState('');
   const [totalChoice, setKnown] = useState<boolean>();
+  const quick =
+    billing.settlement?.quick && !billing.settlement.concepts?.length
+      ? billing.settlement
+      : null;
   const ask = balance === null && canSettle;
   const [changeMethod, setChangeMethod] = useState(false);
   const {
@@ -1083,10 +1079,16 @@ function PaymentForm({
     hasConcepts,
     totals,
     manual,
-  } = useSettlementFields(items, paid, undefined, false);
+    breakdown,
+  } = useSettlementFields(quick ? [] : items, paid, undefined, false, !!quick);
+  const detailing = !!quick && hasConcepts;
+  const difference = quick ? scaledDecimal(quick.total, 2) - totals.total : 0n;
+  const mismatch = detailing && (difference !== 0n || !!totals.error);
   const known = totalChoice ?? hasDraft;
   const combined = ask && (full || known);
-  const summary = combined ? totals : savedTotals(billing);
+  const summary = combined
+    ? totals
+    : savedTotals(billing, detailing && !mismatch ? totals.discountAmount : 0n);
   const limit =
     balance !== null ? scaledDecimal(balance, 2) : combined ? due : null;
   const covered = combined && limit !== null && limit <= 0n;
@@ -1100,7 +1102,7 @@ function PaymentForm({
   const [validation, setValidation] = useState('');
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || mismatch) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const input = combined ? read(data) : undefined;
@@ -1130,9 +1132,10 @@ function PaymentForm({
         'El cobro parcial debe ser menor al saldo. Para saldarlo, elegí Cobro total.',
       );
     else if (!method) {
-      if (combined && hasConcepts) setChangeMethod(true);
+      if ((combined || quick) && hasConcepts) setChangeMethod(true);
       else setValidation('Elegí efectivo o transferencia.');
-    } else onSubmit(amount, method, form, input);
+    } else
+      onSubmit(amount, method, form, input, detailing ? breakdown : undefined);
   }
   const action = covered
     ? 'Confirmar liquidación'
@@ -1207,6 +1210,46 @@ function PaymentForm({
               </fieldset>
             </section>
           )}
+          {quick && (
+            <section className="work-order-panel charge-breakdown">
+              <h2>Desglose opcional</h2>
+              <p className="muted">
+                Podés cobrar sin detallar. Si agregás conceptos, el total con
+                descuento debe ser de <strong>{pesos(quick.total)}</strong>, sin
+                restar pagos ni sumar adicionales. El desglose se guarda al
+                confirmar el cobro.
+              </p>
+              <fieldset disabled={pending} className="work-order-main">
+                {fields}
+              </fieldset>
+              {detailing && (
+                <div aria-live="polite">
+                  <EstimateTotals
+                    subtotal={totals.subtotal}
+                    discount={totals.discountAmount}
+                    total={totals.total}
+                  />
+                  <p
+                    className="breakdown-status"
+                    data-state={
+                      totals.error || difference < 0n
+                        ? 'error'
+                        : difference > 0n
+                          ? 'pending'
+                          : 'matched'
+                    }
+                  >
+                    {totals.error ||
+                      (difference > 0n
+                        ? 'Falta detallar ' + pesos(difference)
+                        : difference < 0n
+                          ? 'Importe excedido en ' + pesos(-difference)
+                          : 'El desglose coincide con la liquidación')}
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
           {!covered && (
             <label className="field work-order-panel">
               <span>Descripción del trabajo finalizado</span>
@@ -1225,7 +1268,7 @@ function PaymentForm({
             </label>
           )}
           {!covered &&
-            (combined && hasConcepts ? (
+            ((combined || quick) && hasConcepts ? (
               <button
                 className="secondary"
                 type="button"
@@ -1258,6 +1301,11 @@ function PaymentForm({
               total={summary.total}
             />
           </div>
+          {mismatch && (
+            <p className="muted">
+              Revisá el desglose antes de confirmar el cobro.
+            </p>
+          )}
           {scaledDecimal(paid, 2) > 0n && (
             <dl className="billing-preview">
               <div>
@@ -1311,6 +1359,7 @@ function PaymentForm({
               <button
                 type="submit"
                 className="work-order-next"
+                disabled={mismatch}
                 aria-label={pending ? 'Guardando…' : action}
               >
                 {pending

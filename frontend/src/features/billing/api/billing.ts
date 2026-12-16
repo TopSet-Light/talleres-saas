@@ -6,6 +6,7 @@ import type {
 } from '../../work-orders/api/work-orders';
 
 export type BillingRow = {
+  needsBreakdown?: boolean;
   status: WorkOrderStatus;
   id: string;
   number: string;

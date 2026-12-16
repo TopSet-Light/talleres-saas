@@ -743,21 +743,6 @@ fieldset.work-order-main.billing-question {
     flex: 1 1 auto;
   }
 }
-.charge-result {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 16px;
-  background: #ecfdf5;
-  color: #065f46;
-  border-radius: 12px;
-}
-.charge-result strong {
-  font-size: 22px;
-}
-.charge-result span {
-  font-size: 13px;
-}
 .charge-summary .estimate-amounts,
 .charge-summary .estimate-amounts dd {
   margin: 0;
@@ -865,7 +850,7 @@ fieldset.work-order-main.billing-question {
   .billing-order-page
     .charge-grid:has(#settlement-heading)
     .charge-detail
-    > section:not(.charge-identity) {
+    > section:not(.charge-identity, .charge-breakdown) {
     order: 1;
   }
   .billing-order-page .charge-identity .billing-state-pair {
@@ -906,4 +891,21 @@ fieldset.work-order-main.billing-question {
 }
 .billing-page .MuiTabs-root {
   min-width: 0;
+}
+
+.breakdown-status {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  background: #ecfdf5;
+  color: #065f46;
+}
+.breakdown-status[data-state='pending'] {
+  background: #fffbeb;
+  color: #92400e;
+}
+.breakdown-status[data-state='error'] {
+  background: #fef2f2;
+  color: #991b1b;
 }

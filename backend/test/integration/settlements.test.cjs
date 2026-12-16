@@ -644,6 +644,20 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(a.settlement.id, b.settlement.id);
       assert.equal(a.balance, '100.25');
       assert.equal(a.settlement.manualDescription, body.description);
+      const unexpected = await owner.post(route + '/payments', {
+        ...payment(a.balance),
+        breakdown: {
+          concepts: [
+            {
+              type: 'LABOR',
+              description: 'Otro concepto',
+              quantity: '1',
+              unitPrice: body.total,
+            },
+          ],
+        },
+      });
+      assert.equal(unexpected.status, 400);
       assert.equal(
         (await owner.post(path, { ...body, total: '180' })).status,
         409,
@@ -1064,6 +1078,102 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(await list('active'), 1);
       assert.equal(await list('history'), 0);
       assert.equal((await owner.get(route)).body.items.length, 0);
+    },
+  );
+
+  await t.test(
+    'desglose único al cobrar una rápida, independiente del saldo y adicionales',
+    async () => {
+      const { route, order } = await orderWithItems(owner, '0000-4796', []);
+      const path = route + '/payments';
+      const listed = async () =>
+        (await owner.get('/billing?tab=active&limit=10&q=' + order.number)).body
+          .items[0];
+      await post(owner, path, payment('10'));
+      await post(owner, route + '/settlement/quick', { total: '90.00' });
+      const prior = await post(owner, path, {
+        ...payment('20'),
+        mode: 'partial',
+      });
+      assert.equal((await listed()).needsBreakdown, true);
+      const read = async (id) =>
+        pdfPages(
+          Buffer.from(
+            await (
+              await owner.raw('GET', path + '/' + id + '/receipt')
+            ).arrayBuffer(),
+          ),
+        ).join(' ');
+      const old = await read(prior.payments[0].id);
+      assert.match(old, /importe global/);
+      await post(owner, route + '/settlement/supplements', {
+        operationId: randomUUID(),
+        expectedCount: 0,
+        total: '5',
+        description: 'Extra',
+      });
+      const concepts = [
+        {
+          type: 'LABOR',
+          description: 'Trabajo detallado',
+          code: 'M01',
+          quantity: '2',
+          unitPrice: '50',
+        },
+      ];
+      const input = {
+        ...payment('15'),
+        mode: 'partial',
+        breakdown: { concepts, discount: { type: 'PERCENT', value: '10' } },
+      };
+      assert.equal((await foreign.post(path, input)).status, 404);
+      assert.equal((await mechanic.post(path, input)).status, 403);
+      for (const breakdown of [
+        { concepts: [] },
+        ...['10.01', '9.99'].map((value) => ({
+          concepts,
+          discount: { type: 'AMOUNT', value },
+        })),
+      ]) {
+        assert.equal(
+          (await owner.post(path, { ...input, breakdown })).status,
+          400,
+        );
+      }
+      const [first, retry] = await Promise.all([
+        post(owner, path, input),
+        post(owner, path, input),
+      ]);
+      assert.equal(first.payments[0].id, retry.payments[0].id);
+      assert.equal(first.payments.length, 3);
+      assert.equal(first.total, '95.00');
+      assert.equal(first.balance, '50.00');
+      assert.equal(first.settlement.total, '90.00');
+      assert.equal(
+        first.settlement.concepts[0].description,
+        'Trabajo detallado',
+      );
+      assert.ok(!(await listed()).needsBreakdown);
+      assert.equal(
+        (await owner.post(path, { ...input, breakdown: undefined })).status,
+        409,
+      );
+      assert.equal(
+        (await owner.post(path, { ...input, operationId: randomUUID() }))
+          .status,
+        409,
+      );
+      const last = await post(owner, path, { ...payment('50'), mode: 'full' });
+      assert.equal(last.balance, '0.00');
+      assert.equal(await read(prior.payments[0].id), old);
+      for (const row of [first, last]) {
+        const pdf = await read(row.payments[0].id);
+        assert.match(pdf, /Trabajo detallado.*Descuento 10 %/s);
+        assert.doesNotMatch(pdf, /importe global/);
+      }
+      const unchanged = (await owner.get(route)).body;
+      assert.equal(unchanged.status, order.status);
+      assert.deepEqual(unchanged.items, []);
     },
   );
 });
