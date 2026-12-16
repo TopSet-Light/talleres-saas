@@ -92,6 +92,7 @@ model Workshop {
   invitations Invitation[]
   settings    WorkshopSettings?
   numbering   DocumentNumbering[]
+  paymentReceiptCounter PaymentReceiptCounter?
   workOrders  WorkOrder[]
   estimates   Estimate[]
   products    Product[]
@@ -477,6 +478,14 @@ model SettlementItem {
   @@id([workshopId, workOrderId, workOrderItemId])
   @@unique([workshopId, workOrderId, position])
   @@map("item_liquidacion")
+}
+
+model PaymentReceiptCounter {
+  workshopId  String   @id @map("taller_id") @db.Uuid
+  lastSequence Int     @map("ultimo_correlativo")
+  workshop    Workshop @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("correlativo_comprobante_cobro")
 }
 
 model WorkOrderPayment {

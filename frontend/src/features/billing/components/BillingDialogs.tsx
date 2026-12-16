@@ -1,15 +1,91 @@
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { EstimatePriceField } from '../../estimates/components/EstimatePriceField';
 import '../../estimates/styles/estimates.css';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
 import { moneyInput } from '../../work-orders/lib/billing';
-import { listBilling, quickSettlement, type BillingRow } from '../api/billing';
+import {
+  listBilling,
+  quickSettlement,
+  resetBilling,
+  type BillingRow,
+} from '../api/billing';
 
 type DialogProps = { close: () => void };
+
+export const resetBillingLabel = 'Restablecer liquidación y cobros';
+
+export function ResetBillingDialog({
+  item,
+  close,
+  done,
+}: Readonly<DialogProps & { item: BillingRow; done: () => void }>) {
+  const [operationId] = useState(() => crypto.randomUUID());
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await resetBilling(item.id, operationId);
+      done();
+    } catch (cause) {
+      setError(toApiError(cause).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={resetBillingLabel}
+      busy={busy}
+      hideCloseButton
+      onDismiss={close}
+    >
+      <form className="billing-dialog" onSubmit={submit}>
+        <p>
+          ¿Estás seguro de que querés restablecer la liquidación y los cobros de{' '}
+          {item.number}?
+        </p>
+        <Alert tone="info">
+          <span className="billing-dialog-info">
+            <InfoOutlined fontSize="small" aria-hidden="true" />
+            <span>
+              Se borrarán todas las liquidaciones, los cobros y sus ajustes de
+              esta orden. La orden de trabajo seguirá disponible.
+            </span>
+          </span>
+        </Alert>
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+        <div className="workspace-modal-actions">
+          <button type="submit" className="danger" disabled={busy}>
+            {busy ? 'Restableciendo…' : 'Confirmar restablecimiento'}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={close}
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 export function NewPaymentDialog({
   close,

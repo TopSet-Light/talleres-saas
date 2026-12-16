@@ -55,6 +55,97 @@ const overview = {
   canRegisterPayment: true,
 };
 
+it('confirma el restablecimiento desde Historial y vuelve a mostrar la misma OT sin cobros', async () => {
+  const action = 'Restablecer liquidación y cobros en OT-0042';
+  const resetPath = 'POST /api/work-orders/order/billing/reset';
+  let attempts = 0;
+  const http = mockApi({
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...owner,
+        permissions: [...reception.permissions, 'payments.adjust'],
+      }),
+    'GET /api/billing?limit=10&tab=history': () =>
+      json(200, {
+        items: [
+          {
+            ...overview,
+            settlementNumber: 'LIQ-0042',
+            total: '100.00',
+            totalPaid: '100.00',
+            balance: '0.00',
+            hasPayments: true,
+            canRegisterPayment: false,
+          },
+        ],
+        total: 1,
+      }),
+    'GET /api/billing?limit=10&tab=active&q=OT-0042': () =>
+      json(200, {
+        items: [{ ...overview, canSettle: true }],
+        total: 1,
+        activeCount: 1,
+      }),
+    [resetPath]: () =>
+      ++attempts === 1
+        ? json(500, { message: 'No se pudo completar el restablecimiento.' })
+        : json(204),
+  });
+  renderAt('/liquidaciones?tab=history');
+  const table = await screen.findByRole('table');
+  fireEvent.click(within(table).getByRole('button', { name: action }));
+  let dialog = screen.getByRole('dialog', {
+    name: 'Restablecer liquidación y cobros',
+  });
+  expect(within(dialog).queryByRole('button', { name: 'Cerrar' })).toBeNull();
+  expect(within(dialog).getByRole('status')).toHaveTextContent(
+    /Se borrarán todas las liquidaciones/,
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls(http, resetPath)).toEqual([]);
+
+  fireEvent.click(within(table).getByRole('button', { name: action }));
+  dialog = screen.getByRole('dialog');
+  const confirm = within(dialog).getByRole('button', {
+    name: 'Confirmar restablecimiento',
+  });
+  fireEvent.click(confirm);
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'No se pudo completar el restablecimiento.',
+  );
+  fireEvent.click(confirm);
+
+  expect(
+    await screen.findByRole('tab', { name: 'Por cobrar (1)' }),
+  ).toHaveAttribute('aria-selected', 'true');
+  const updated = await screen.findByRole('table');
+  expect(within(updated).getByRole('link', { name: 'OT-0042' })).toBeVisible();
+  expect(within(updated).getByText('Sin cobrar')).toBeVisible();
+  expect(within(updated).queryByRole('button', { name: action })).toBeNull();
+  expect(calls(http, resetPath)).toHaveLength(2);
+  const [first, second] = calls(http, resetPath);
+  expect(first).toEqual({ operationId: expect.any(String) });
+  expect(second).toEqual(first);
+});
+
+it('oculta a Recepción el restablecimiento aun cuando la orden tiene un anticipo', async () => {
+  mockApi({
+    'GET /api/auth/me': () => json(200, reception),
+    'GET /api/billing?limit=10&tab=active': () =>
+      json(200, {
+        items: [{ ...overview, totalPaid: '50.00', hasPayments: true }],
+        total: 1,
+      }),
+  });
+  renderAt('/liquidaciones');
+  const table = await screen.findByRole('table');
+  expect(within(table).getByText('Con anticipos')).toBeVisible();
+  expect(
+    within(table).queryByRole('button', { name: /Restablecer/ }),
+  ).toBeNull();
+});
+
 it('TS-71 separa Por cobrar de Historial y conserva el contador al cambiar de pestaña', async () => {
   mockApi({
     'GET /api/auth/me': () => json(200, reception),

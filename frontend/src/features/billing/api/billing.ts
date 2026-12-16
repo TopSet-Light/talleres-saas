@@ -45,3 +45,10 @@ export function quickSettlement(id: string, total: string) {
     { method: 'POST', body: { total } },
   );
 }
+
+export function resetBilling(id: string, operationId: string) {
+  return request<void>(
+    '/work-orders/' + encodeURIComponent(id) + '/billing/reset',
+    { method: 'POST', body: { operationId } },
+  );
+}

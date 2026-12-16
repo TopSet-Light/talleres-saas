@@ -199,6 +199,11 @@ export class RegisterPaymentDto {
   amount!: string;
 }
 
+export class ResetBillingDto {
+  @IsUUID(undefined, { message: 'Enviá un identificador de operación válido.' })
+  operationId!: string;
+}
+
 export class AdjustPaymentDto {
   @IsUUID(undefined, { message: 'Enviá un identificador de operación válido.' })
   operationId!: string;

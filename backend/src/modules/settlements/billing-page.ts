@@ -90,7 +90,12 @@ export async function billingPage(
           FROM ajuste_cobro_ot a WHERE a.taller_id = ot.taller_id AND a.orden_id = ot.id
         ) ajustes ON TRUE
         WHERE ot.taller_id = ${workshopId}::uuid
-          AND (ot.estado <> 'CANCELLED' OR liq.id IS NOT NULL OR cobros.latest IS NOT NULL)
+          AND (ot.estado <> 'CANCELLED' OR liq.id IS NOT NULL OR cobros.latest IS NOT NULL
+            OR EXISTS (
+              SELECT 1 FROM evento_auditoria ea
+              WHERE ea.taller_id = ot.taller_id AND ea.entidad = 'workOrder'
+                AND ea.entidad_id = ot.id AND ea.accion = 'billing.reset'
+            ))
       ), summary AS (
         SELECT COUNT(*) FILTER (WHERE status <> 'CANCELLED' AND (total IS NULL OR total > "totalPaid"))::int AS "activeCount", COUNT(*) FILTER (WHERE matches)::int AS count,
           COALESCE(SUM(GREATEST(total - "totalPaid", 0)),0)::numeric AS pending,

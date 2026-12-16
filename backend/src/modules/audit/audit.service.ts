@@ -9,12 +9,13 @@ import type { ListAuditEventsQuery } from './dto';
  * cuando las implementa: TS-47 y TS-49 los cobros, TS-51 los precios del catálogo.
  */
 export type AuditAction =
+  | 'billing.reset'
   | 'payment.registered'
   | 'payment.corrected'
   | 'payment.refunded'
   | 'product.priceChanged';
 
-export type AuditEntity = 'payment' | 'product';
+export type AuditEntity = 'workOrder' | 'payment' | 'product';
 
 /** Valor anterior y nuevo de cada campo modificado. Los importes viajan como texto decimal. */
 export type AuditChanges = Record<
