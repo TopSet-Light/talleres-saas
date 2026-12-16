@@ -1,3 +1,4 @@
+import { RecordPageDto } from '../../common/record-page';
 import { applyDecorators } from '@nestjs/common';
 import { CustomerType } from '@prisma/client';
 import { Transform } from 'class-transformer';
@@ -111,7 +112,7 @@ export class UpdateCustomerDto extends CustomerFieldsDto {
   phone?: string;
 }
 
-export class ListCustomersDto {
+export class ListCustomersDto extends RecordPageDto {
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @ValidateIf((_, value: unknown) => value !== undefined)
   @IsString({ message: 'Ingresá un término de búsqueda.' })

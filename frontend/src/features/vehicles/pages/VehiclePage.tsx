@@ -1,3 +1,7 @@
+import { useNavigate } from 'react-router';
+import { deleteVehicle } from '../api/vehicles';
+import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
+import { VehicleForm } from './VehicleFormPage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -61,10 +65,17 @@ export function VehiclePage() {
   );
 }
 
-function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
+function VehicleDetail({
+  vehicle: initialVehicle,
+}: Readonly<{ vehicle: Vehicle }>) {
   const me = useMe();
   const { search, state } = useLocation();
   const canWrite = me?.permissions.includes('customers.write') ?? false;
+  const [updated, setUpdated] = useState<Vehicle>();
+  const vehicle = updated ?? initialVehicle;
+  const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
+  const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [archived, setArchived] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -84,9 +95,42 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
 
   return (
     <>
-      {state?.vehicleSaved && (
+      {removing && canWrite && (
+        <ArchiveDialog
+          permanent
+          title="Eliminar vehículo"
+          label={name + ' · ' + plate}
+          message="Esta acción es definitiva y no se puede deshacer."
+          archive={() => deleteVehicle(vehicle.id)}
+          onDismiss={() => setRemoving(false)}
+          onArchived={() =>
+            void navigate('/vehiculos' + search, { replace: true })
+          }
+        />
+      )}
+      {editing && canWrite && (
+        <ProfileFormModal
+          title="Editar vehículo"
+          onDismiss={() => setEditing(false)}
+        >
+          {(controls) => (
+            <VehicleForm
+              vehicle={vehicle}
+              initialCustomerId={vehicle.customerId}
+              modal={{
+                ...controls,
+                onSaved: (saved) => {
+                  setUpdated(saved);
+                  setEditing(false);
+                },
+              }}
+            />
+          )}
+        </ProfileFormModal>
+      )}
+      {(updated || state?.vehicleSaved) && (
         <output className="vehicle-panel">
-          {state.vehicleSaved === 'created'
+          {!updated && state?.vehicleSaved === 'created'
             ? 'Vehículo guardado correctamente.'
             : 'Cambios guardados correctamente.'}
         </output>
@@ -104,12 +148,16 @@ function VehicleDetail({ vehicle }: Readonly<{ vehicle: Vehicle }>) {
           </p>
         </div>
         <ProfileActions
+          remove={
+            canWrite
+              ? { label: 'Eliminar vehículo', onClick: () => setRemoving(true) }
+              : undefined
+          }
           edit={
             canWrite
               ? {
-                  to: `/vehiculos/${vehicle.id}/editar${search}`,
+                  onClick: () => setEditing(true),
                   label: 'Editar vehículo',
-                  state,
                 }
               : undefined
           }

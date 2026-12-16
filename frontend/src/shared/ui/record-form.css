@@ -55,11 +55,27 @@
 }
 
 @media (max-width: 899px) {
-  .record-form:not(.record-form-modal) > .record-form-actions {
-    inset-block-end: max(
-      var(--workspace-mobile-nav-height),
-      var(--form-viewport-bottom, 0px)
+  .record-form:not(.record-form-modal) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-height: max(
+      15rem,
+      calc(
+        var(--form-viewport-height, 100dvh) -
+          var(--workspace-mobile-nav-height) - var(--form-offset-top, 0px) - 8px
+      )
     );
+  }
+  .record-form:not(.record-form-modal) > .record-form-content {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px;
+    box-sizing: border-box;
+  }
+  .record-form:not(.record-form-modal) > .record-form-actions {
+    position: static;
+    flex: none;
   }
 
   .record-form-actions > :is(button, .button-link) {
@@ -72,4 +88,12 @@
   .workspace-modal-docked :is(.record-form-content, .record-form-actions) {
     padding-inline: 24px;
   }
+}
+
+.record-form-actions
+  > :is(button.secondary:enabled, a.button-link):is(:hover, :focus-visible),
+.vehicle-detail-form .vehicle-actions button.secondary:enabled:hover {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #b91c1c;
 }

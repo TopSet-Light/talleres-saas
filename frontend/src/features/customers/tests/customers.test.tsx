@@ -57,7 +57,8 @@ describe('Clientes · TS-27', () => {
     let created = false;
     const fetchMock = mockApi({
       'GET /api/auth/me': () => json(200, me),
-      'GET /api/customers': () => json(200, created ? [saved] : []),
+      'GET /api/customers?page=1&status=active': () =>
+        json(200, { items: created ? [saved] : [], hasNext: false }),
       'POST /api/customers': () => {
         created = true;
         return json(201, saved);
@@ -118,18 +119,21 @@ describe('Clientes · TS-27', () => {
     let attempts = 0;
     const routes: Parameters<typeof mockApi>[0] = {
       'GET /api/auth/me': () => json(200, me),
-      'GET /api/customers': () => json(200, []),
-      'GET /api/customers?q=ausente': () => json(200, []),
-      'GET /api/customers?q=fallo': () =>
+      'GET /api/customers?page=1&status=active': () =>
+        json(200, { items: [], hasNext: false }),
+      'GET /api/customers?page=1&status=active&q=ausente': () =>
+        json(200, { items: [], hasNext: false }),
+      'GET /api/customers?page=1&status=active&q=fallo': () =>
         attempts++ === 0
           ? json(503, { message: 'No disponible.' })
-          : json(200, []),
+          : json(200, { items: [], hasNext: false }),
       [`GET ${path}`]: () => json(200, profile),
       [`GET ${path}/vehicles`]: () => json(200, []),
     };
     for (const q of queries) {
       const query = new URLSearchParams({ q });
-      routes[`GET /api/customers?${query}`] = () => json(200, [profile]);
+      routes[`GET /api/customers?page=1&status=active&${query}`] = () =>
+        json(200, { items: [profile], hasNext: false });
     }
     const fetchMock = mockApi(routes);
     renderAt('/clientes');
@@ -141,7 +145,10 @@ describe('Clientes · TS-27', () => {
         await screen.findByRole('link', { name: profile.name! }),
       ).toBeVisible();
       expect(
-        calls(fetchMock, `GET /api/customers?${new URLSearchParams({ q })}`),
+        calls(
+          fetchMock,
+          `GET /api/customers?page=1&status=active&${new URLSearchParams({ q })}`,
+        ),
       ).toHaveLength(1);
     }
     fireEvent.click(screen.getByRole('link', { name: profile.name! }));
@@ -176,7 +183,8 @@ describe('Clientes · TS-27', () => {
     let reads = 0;
     const fetchMock = mockApi({
       'GET /api/auth/me': () => json(200, me),
-      'GET /api/customers?q=Persona': () => json(200, [current]),
+      'GET /api/customers?page=1&status=active&q=Persona': () =>
+        json(200, { items: [current], hasNext: false }),
       [`GET ${path}`]: () =>
         ++reads === 1
           ? json(503, { message: 'Volvé a intentar.' })
@@ -248,8 +256,12 @@ describe('Clientes · TS-27', () => {
 
     const router = renderAt('/clientes/cliente-a');
     fireEvent.click(
-      await screen.findByRole('link', { name: 'Editar cliente' }),
+      await screen.findByRole('button', { name: 'Editar cliente' }),
     );
+    expect(
+      screen.getByRole('dialog', { name: 'Editar cliente' }),
+    ).toBeVisible();
+    expect(router.state.location.pathname).toBe('/clientes/cliente-a');
     const name = await screen.findByLabelText('Nombre o razón social');
     const email = screen.getByLabelText('Email');
     const type = screen.getByLabelText('Tipo de cliente');
@@ -356,7 +368,7 @@ describe('Clientes · TS-27', () => {
       await screen.findByRole('heading', { name: profile.name! }),
     ).toBeVisible();
     expect(
-      screen.queryByRole('link', { name: 'Editar cliente' }),
+      screen.queryByRole('button', { name: 'Editar cliente' }),
     ).not.toBeInTheDocument();
     await router.navigate('/clientes/cliente-a/editar');
     expect(
@@ -370,7 +382,10 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
   let attempts = 0;
   const fetchMock = mockApi({
     'GET /api/auth/me': () => json(200, me),
-    'GET /api/customers': () => json(200, [current]),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, { items: current.active ? [current] : [], hasNext: false }),
+    'GET /api/customers?page=1&status=archived': () =>
+      json(200, { items: [current], hasNext: false }),
     [`PATCH ${path}/archive`]: () => {
       if (++attempts === 1) return json(503, { message: 'Volvé a intentar.' });
       current = { ...current, active: false };
@@ -405,4 +420,34 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
   expect(
     screen.queryByRole('button', { name: /Archivar cliente/ }),
   ).not.toBeInTheDocument();
+});
+
+it('pages customers and deletes only after explicit confirmation', async () => {
+  const item = { ...profile };
+  let removed = false;
+  const requests = mockApi({
+    'GET /api/auth/me': () => json(200, me),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, { items: [item], hasNext: !removed }),
+    'GET /api/customers?page=2&status=active': () =>
+      json(200, { items: [{ ...item, id: 'second' }], hasNext: false }),
+    'DELETE /api/customers/second': () => {
+      removed = true;
+      return json(204);
+    },
+  });
+  const router = renderAt('/clientes');
+  fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
+  await screen.findByText('Página 2');
+  expect(
+    screen.getByRole('button', { name: /Archivar cliente/ }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Eliminar cliente/ }));
+  expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(0);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar eliminación' }),
+  );
+  await screen.findByText('Cliente eliminado.');
+  expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(1);
+  expect(router.state.location.search).toBe('');
 });

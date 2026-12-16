@@ -5,6 +5,7 @@ import { Modal } from './Modal';
 
 export function ArchiveDialog({
   title,
+  permanent = false,
   label,
   message,
   archive,
@@ -12,6 +13,7 @@ export function ArchiveDialog({
   onArchived,
 }: Readonly<{
   title: string;
+  permanent?: boolean;
   label: string;
   message: string;
   archive: () => Promise<unknown>;
@@ -48,7 +50,13 @@ export function ArchiveDialog({
         disabled={saving}
         onClick={() => void confirm()}
       >
-        {saving ? 'Archivando…' : 'Confirmar archivo'}
+        {permanent
+          ? saving
+            ? 'Eliminando…'
+            : 'Confirmar eliminación'
+          : saving
+            ? 'Archivando…'
+            : 'Confirmar archivo'}
       </button>
     </Modal>
   );

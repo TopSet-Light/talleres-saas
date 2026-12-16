@@ -18,7 +18,7 @@
   color: var(--taller-primary);
 }
 
-.record-actions button.secondary:not(.record-edit) {
+.record-actions button.secondary:not(.record-edit, .record-archive) {
   color: #b42318;
 }
 
@@ -40,6 +40,6 @@
 
 @media (min-width: 900px) {
   .record-actions-heading {
-    width: 116px;
+    width: 160px;
   }
 }

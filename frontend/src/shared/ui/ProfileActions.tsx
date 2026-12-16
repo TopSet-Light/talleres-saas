@@ -1,13 +1,16 @@
+import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
+import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import './profile-actions.css';
 
 export function ProfileActions({
   edit,
   archive,
+  remove,
   children,
 }: Readonly<{
-  edit?: { to: string; label: string; state?: unknown };
+  edit?: { label: string; onClick: () => void };
+  remove?: { label: string; onClick: () => void };
   archive?: { label: string; onClick: () => void };
   children?: ReactNode;
 }>) {
@@ -30,16 +33,21 @@ export function ProfileActions({
     return () => document.removeEventListener('pointerdown', closeOutside);
   }, [open]);
 
-  if (!edit && !archive && !children) return null;
+  if (!edit && !archive && !remove && !children) return null;
   return (
     <div className="profile-actions">
       {edit && (
-        <Link className="button-link primary" to={edit.to} state={edit.state}>
+        <button
+          type="button"
+          className="primary"
+          aria-haspopup="dialog"
+          onClick={edit.onClick}
+        >
           {edit.label}
-        </Link>
+        </button>
       )}
       {children}
-      {archive && (
+      {(archive || remove) && (
         <div
           className="profile-more"
           ref={dropdown}
@@ -66,17 +74,28 @@ export function ProfileActions({
             Más acciones <span aria-hidden="true">▾</span>
           </button>
           <div className="profile-more-panel" id={id} hidden={!open}>
-            <button
-              type="button"
-              className="danger"
-              onClick={() => {
-                setOpen(false);
-                trigger.current?.focus();
-                archive.onClick();
-              }}
-            >
-              {archive.label}
-            </button>
+            {[archive, remove].map(
+              (action) =>
+                action && (
+                  <button
+                    type="button"
+                    key={action.label}
+                    className={action === remove ? 'danger' : 'secondary'}
+                    onClick={() => {
+                      setOpen(false);
+                      trigger.current?.focus();
+                      action.onClick();
+                    }}
+                  >
+                    {action === remove ? (
+                      <DeleteForeverOutlined fontSize="small" />
+                    ) : (
+                      <ArchiveOutlined fontSize="small" />
+                    )}
+                    {action.label}
+                  </button>
+                ),
+            )}
           </div>
         </div>
       )}

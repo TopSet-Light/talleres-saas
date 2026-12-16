@@ -436,7 +436,7 @@ Desde una ficha, el alta o la edición, **Volver a clientes** regresa al listado
 
 Dueño/Administrador y Recepción pueden usar **Nuevo cliente** para registrar un contacto con solo el teléfono en un modal sobre el listado. El lápiz de cada fila abre otro modal con los datos de la ficha. Al guardar, la grilla se actualiza y conserva la búsqueda y el filtro. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
 
-En la ficha, **Editar cliente** está junto al nombre. Para archivar un cliente activo, abrí **Más acciones** y elegí **Archivar cliente**. La ficha pide confirmación antes de guardar el cambio.
+En la ficha, **Editar cliente** abre un modal sobre la ficha y actualiza los datos al guardar. Para archivar un cliente activo, abrí **Más acciones** y elegí **Archivar cliente**. La ficha pide confirmación antes de guardar el cambio.
 
 En los formularios de Clientes y Vehículos, **Guardar** y **Cancelar** quedan visibles al desplazarse por los campos. En móvil, los formularios que se abren desde el listado aparecen como un panel inferior.
 
@@ -476,9 +476,13 @@ Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en m
 
 **Nuevo vehículo** y el lápiz de cada fila abren modales de alta y edición sobre el listado. Los modales de Clientes y Vehículos piden confirmación al cerrar un formulario con cambios sin guardar. Después de guardar se mantienen la búsqueda y el filtro. El vehículo archivado sigue disponible desde **Archivados** o **Todos**, con su titularidad y sus órdenes.
 
-En la ficha del vehículo, **Editar vehículo** está en el encabezado. **Más acciones** permite archivar un vehículo activo con confirmación.
+En la ficha del vehículo, **Editar vehículo** abre un modal en la misma ficha. **Más acciones** permite archivar o eliminar la ficha con confirmación.
 
-**Registrar vehículo** desde la ficha de un cliente mantiene fijo ese titular. Desde el listado o al cambiar el titular, el selector busca clientes activos por nombre o teléfono. Si la patente de un alta ya pertenece a un vehículo activo, el formulario permite buscar esa ficha sin perder el borrador.
+En Clientes y Vehículos el lápiz edita, la caja con flecha archiva y la papelera elimina definitivamente. **Archivar** conserva el historial en **Archivados**. **Eliminar** requiere permiso `customers.write` y solo se permite si no hay vínculos que deban conservarse. Los registros con historial de cambios de titular, órdenes u otros vínculos protegidos devuelven 409. Los endpoints `DELETE /api/customers/:id` y `DELETE /api/vehicles/:id` devuelven 204 al completar y 404 para fichas inexistentes o de otro taller.
+
+Los listados consultan `GET /api/customers?page=1&status=active` y `GET /api/vehicles?page=1&status=active`. Admiten `q` y estados `active`, `archived` o `all`. Con `page` se devuelven hasta 10 registros en `items` y el indicador `hasNext`. Sin página se mantiene la respuesta anterior para los demás módulos.
+
+**Registrar vehículo** desde la ficha de un cliente abre un modal con el titular fijo y actualiza los vehículos asociados al guardar. Desde el listado o al cambiar el titular, el campo de titular permite buscar y seleccionar clientes activos por nombre o teléfono en una lista con esquinas redondeadas. Se puede elegir con flechas y Enter. Si la patente de un alta ya pertenece a un vehículo activo, el formulario permite buscar esa ficha sin perder el borrador.
 
 El historial distingue un error recuperable, una consulta vacía y Órdenes de trabajo pendiente de integración. Cuando hay datos, muestra la fecha de ingreso, el identificador de la orden y el cliente registrado. La confirmación del ingreso, el número visible de OT y la navegación a la orden quedan pendientes de EP-04.
 

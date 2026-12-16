@@ -17,7 +17,7 @@
 
 .profile-more {
   position: relative;
-  min-inline-size: 9rem;
+  min-inline-size: 11rem;
 }
 
 .profile-more-trigger {
@@ -28,10 +28,10 @@
 .profile-more-panel {
   position: absolute;
   inset-block-start: calc(100% + 6px);
-  inset-inline-end: 0;
+  inset-inline-start: 0;
   z-index: 2;
   box-sizing: border-box;
-  inline-size: 100%;
+  inline-size: max(100%, 13rem);
   padding: 4px;
   border: 1px solid var(--taller-line);
   border-radius: 8px;
@@ -40,17 +40,24 @@
 }
 
 .profile-more-panel button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: 100%;
   padding: 6px 8px;
   border-color: transparent;
   text-align: start;
 }
 
-.profile-more-panel button:hover {
+.profile-more-panel button.danger:hover {
   background: #fef2f2;
 }
 
 @media (min-width: 900px) {
+  .profile-more-panel {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
   .profile-heading {
     flex-direction: row;
     align-items: center;

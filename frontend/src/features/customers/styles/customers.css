@@ -220,6 +220,7 @@
 
 .customer-form fieldset,
 .customer-form-row {
+  align-items: start;
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -240,6 +241,8 @@
 }
 
 .customer-form textarea {
+  box-sizing: border-box;
+  height: 44px;
   width: 100%;
   resize: vertical;
   padding: 10px 12px;

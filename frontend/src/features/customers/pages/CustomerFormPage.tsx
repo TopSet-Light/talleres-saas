@@ -311,7 +311,7 @@ export function CustomerForm({
                 <textarea
                   id={`${controlId}-notes`}
                   name="notes"
-                  rows={2}
+                  rows={1}
                   placeholder="Opcional"
                   value={values.notes}
                   aria-invalid={errors.notes ? true : undefined}

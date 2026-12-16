@@ -1,3 +1,4 @@
+import { handleDeleteError } from '../../common/record-page';
 import {
   BadRequestException,
   Inject,
@@ -104,10 +105,16 @@ export class CustomersService {
   }
 
   /** `limit` acota el resultado para la búsqueda global (HIS-01); sin él, lista todo. */
-  list({ workshopId }: Access, query?: string, limit?: number) {
+  list(
+    { workshopId }: Access,
+    query?: string,
+    limit?: number,
+    { skip, active }: { skip?: number; active?: boolean } = {},
+  ) {
     if (!query) {
       return this.prisma.customer.findMany({
-        where: { workshopId },
+        where: { workshopId, active },
+        skip,
         select: summary,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: limit,
@@ -128,9 +135,11 @@ export class CustomersService {
       SELECT id, type, name, phone, dni_cuit AS "taxId", active
       FROM cliente
       WHERE taller_id = ${workshopId}::uuid
-        AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
+        ${active === undefined ? Prisma.empty : Prisma.sql`AND active = ${active}`}
+ AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
       ORDER BY name ASC, id ASC
       ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
+ ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}
     `;
   }
 
@@ -159,6 +168,17 @@ export class CustomersService {
     return this.saveWithDuplicateWarnings(workshopId, (tx) =>
       this.updateProfile(tx, workshopId, id, dto),
     );
+  }
+
+  async remove({ workshopId }: Access, id: string) {
+    try {
+      await this.prisma.customer.delete({
+        where: { workshopId_id: { workshopId, id } },
+        select: { id: true },
+      });
+    } catch (error) {
+      handleDeleteError(error, customerNotFound);
+    }
   }
 
   archive({ workshopId }: Access, id: string) {

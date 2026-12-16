@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { useQuery } from '../../../shared/api/useQuery';
+import { useDirectory } from '../../../shared/ui/DirectoryPager';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
@@ -11,10 +11,10 @@ import {
   type RecordAction,
 } from '../../../shared/ui/RecordActions';
 import { useMe } from '../../auth/providers/session';
-import { listCustomers } from '../../customers/api/customers';
+
 import { CustomerBack } from '../../customers/components/CustomerBack';
 import { customerName } from '../../customers/lib/format';
-import { archiveVehicle, listVehicles, type Vehicle } from '../api/vehicles';
+import { archiveVehicle, deleteVehicle, type Vehicle } from '../api/vehicles';
 import { VehicleQueryError } from '../components/VehicleQueryError';
 import { vehicleMileage, vehicleName, vehiclePlate } from '../lib/format';
 import { VehicleEditor, VehicleForm } from './VehicleFormPage';
@@ -35,12 +35,17 @@ export function VehiclesPage() {
   const [saving, setSaving] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
-  const { result, retry } = useQuery(listVehicles, query.trim(), 250);
-  const { result: customers, retry: retryCustomers } = useQuery(
-    listCustomers,
-    '',
+  const {
+    result,
+    retry,
+    items: vehicles,
+    pager,
+    refresh,
+  } = useDirectory<Vehicle & { customer: { name: string | null } }>(
+    'vehicles',
+    query,
+    filter,
   );
-
   const searchText = useSearchDraft(query, (text) => setFilter('q', text));
 
   useEffect(() => {
@@ -49,23 +54,11 @@ export function VehiclesPage() {
 
   function setFilter(name: string, value: string) {
     const next = new URLSearchParams(params);
+    next.delete('pagina');
     if (value) next.set(name, value);
     else next.delete(name);
     setParams(next, { replace: true });
   }
-
-  function isVehicleVisible(vehicle: Vehicle) {
-    if (filter === 'activos') return vehicle.active;
-    if (filter === 'archivados') return !vehicle.active;
-    return true;
-  }
-  const vehicles =
-    result.status === 'success' ? result.data.filter(isVehicleVisible) : [];
-  const names = new Map(
-    customers.status === 'success'
-      ? customers.data.map((customer) => [customer.id, customerName(customer)])
-      : [],
-  );
 
   const formModal = {
     onPending: setSaving,
@@ -130,16 +123,8 @@ export function VehiclesPage() {
       {result.status === 'success' &&
         (vehicles.length ? (
           <>
-            {customers.status === 'error' && (
-              <VehicleQueryError
-                title="No pudimos cargar los titulares."
-                message={customers.message}
-                retry={retryCustomers}
-              />
-            )}
             <VehicleResults
               vehicles={vehicles}
-              names={names}
               search={search}
               onAction={
                 canWrite
@@ -155,9 +140,7 @@ export function VehiclesPage() {
                 ? 'No encontramos vehículos para esta búsqueda.'
                 : filter === 'archivados'
                   ? 'No hay vehículos archivados.'
-                  : result.data.length
-                    ? 'No hay vehículos activos.'
-                    : 'Todavía no hay vehículos registrados.'}
+                  : 'No hay vehículos activos.'}
             </output>
             {query.trim() && (
               <button
@@ -179,56 +162,80 @@ export function VehiclesPage() {
             )}
           </div>
         ))}
-      {dialog && dialog.kind !== 'archive' && canWrite && (
-        <Modal
-          title={dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'}
-          size="form"
-          dockedForm
-          busy={saving}
-          hasDraft={hasDraft}
-          onDismiss={() => {
-            setHasDraft(false);
-            setDialog(undefined);
-          }}
-        >
-          {(onCancel) =>
-            dialog.kind === 'edit' ? (
-              <VehicleEditor
-                id={dialog.vehicle.id}
-                modal={{ ...formModal, onCancel }}
-              />
-            ) : (
-              <VehicleForm modal={{ ...formModal, onCancel }} />
-            )
-          }
-        </Modal>
-      )}
-      {dialog?.kind === 'archive' && canWrite && (
-        <ArchiveDialog
-          title="Archivar vehículo"
-          label={`${vehicleName(dialog.vehicle)} · ${vehiclePlate(dialog.vehicle.plate)}`}
-          message="La ficha quedará disponible en Archivados, junto con sus órdenes e historial."
-          archive={() => archiveVehicle(dialog.vehicle.id)}
-          onDismiss={() => setDialog(undefined)}
-          onArchived={() => {
-            setDialog(undefined);
-            setNotice({ message: 'Vehículo archivado.' });
-            retry();
-          }}
-        />
-      )}
+      {pager}
+      {dialog &&
+        dialog.kind !== 'archive' &&
+        dialog.kind !== 'delete' &&
+        canWrite && (
+          <Modal
+            title={
+              dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'
+            }
+            size="form"
+            dockedForm
+            busy={saving}
+            hasDraft={hasDraft}
+            onDismiss={() => {
+              setHasDraft(false);
+              setDialog(undefined);
+            }}
+          >
+            {(onCancel) =>
+              dialog.kind === 'edit' ? (
+                <VehicleEditor
+                  id={dialog.vehicle.id}
+                  modal={{ ...formModal, onCancel }}
+                />
+              ) : (
+                <VehicleForm modal={{ ...formModal, onCancel }} />
+              )
+            }
+          </Modal>
+        )}
+      {(dialog?.kind === 'archive' || dialog?.kind === 'delete') &&
+        canWrite && (
+          <ArchiveDialog
+            permanent={dialog.kind === 'delete'}
+            title={
+              dialog.kind === 'delete'
+                ? 'Eliminar vehículo'
+                : 'Archivar vehículo'
+            }
+            label={`${vehicleName(dialog.vehicle)} · ${vehiclePlate(dialog.vehicle.plate)}`}
+            message={
+              dialog.kind === 'delete'
+                ? 'Esta acción es definitiva y no se puede deshacer. Para conservar la ficha, elegí Archivar.'
+                : 'La ficha quedará disponible en Archivados, junto con sus órdenes e historial.'
+            }
+            archive={() =>
+              dialog.kind === 'delete'
+                ? deleteVehicle(dialog.vehicle.id)
+                : archiveVehicle(dialog.vehicle.id)
+            }
+            onDismiss={() => setDialog(undefined)}
+            onArchived={() => {
+              setDialog(undefined);
+              setNotice({
+                message:
+                  dialog.kind === 'delete'
+                    ? 'Vehículo eliminado.'
+                    : 'Vehículo archivado.',
+              });
+              refresh();
+            }}
+          />
+        )}
     </main>
   );
 }
 
 function VehicleResults({
   vehicles,
-  names,
+
   search,
   onAction,
 }: Readonly<{
-  vehicles: Vehicle[];
-  names: Map<string, string>;
+  vehicles: (Vehicle & { customer: { name: string | null } })[];
   search: string;
   onAction?: (kind: RecordAction, vehicle: Vehicle) => void;
 }>) {
@@ -253,7 +260,7 @@ function VehicleResults({
           {vehicles.map((vehicle) => {
             const name = vehicleName(vehicle);
             const plate = vehiclePlate(vehicle.plate);
-            const owner = names.get(vehicle.customerId);
+            const owner = customerName(vehicle.customer);
             return (
               <tr key={vehicle.id}>
                 <td className="vehicle-result-link">
@@ -307,6 +314,7 @@ function VehicleResults({
                     <RecordActions
                       label={`vehículo ${name} · ${plate}`}
                       onEdit={() => onAction('edit', vehicle)}
+                      onDelete={() => onAction('delete', vehicle)}
                       onArchive={
                         vehicle.active
                           ? () => onAction('archive', vehicle)

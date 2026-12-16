@@ -1,6 +1,9 @@
+import { pageOptions, pageResult } from '../../common/record-page';
 import {
   Body,
   Controller,
+  Delete,
+  HttpCode,
   Get,
   Param,
   ParseUUIDPipe,
@@ -29,8 +32,17 @@ export class CustomersController {
   }
 
   @Get()
-  list(@CurrentAccess() access: Access, @Query() query: ListCustomersDto) {
-    return this.customers.list(access, query.q);
+  async list(
+    @CurrentAccess() access: Access,
+    @Query() query: ListCustomersDto,
+  ) {
+    const rows = await this.customers.list(
+      access,
+      query.q,
+      query.page ? 11 : undefined,
+      pageOptions(query),
+    );
+    return query.page ? pageResult(rows) : rows;
   }
 
   @Get(':id')
@@ -46,6 +58,13 @@ export class CustomersController {
     @Body() dto: UpdateCustomerDto,
   ) {
     return this.customers.update(access, id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermission('customers.write')
+  async remove(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    await this.customers.remove(access, id);
   }
 
   @Patch(':id/archive')

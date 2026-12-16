@@ -61,6 +61,14 @@
   padding-inline: 10px;
 }
 
+@media (max-width: 359px) {
+  .record-list-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .record-list-controls > .record-list-create {
+    padding-inline: 8px;
+  }
+}
 @media (min-width: 900px) {
   .record-list-controls {
     grid-template-columns: minmax(0, 26rem) 9.5rem minmax(10rem, 1fr);
@@ -76,4 +84,52 @@
     min-width: 10rem;
     padding-inline: 16px;
   }
+}
+
+/* El selector nativo conserva su comportamiento donde no se admite base-select. */
+@supports (appearance: base-select) {
+  :is(.customer-form-type, .customers-page, .vehicle-page) select,
+  :is(.customer-form-type, .customers-page, .vehicle-page)
+    select::picker(select) {
+    appearance: base-select;
+  }
+
+  :is(.customer-form-type, .customers-page, .vehicle-page) select {
+    align-items: center;
+  }
+
+  :is(.customer-form-type, .customers-page, .vehicle-page)
+    select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--taller-line);
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 6px 18px #0f172a1a;
+  }
+
+  :is(.customer-form-type, .customers-page, .vehicle-page) option {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  :is(.customer-form-type, .customers-page, .vehicle-page)
+    option:is(:checked, :hover, :focus-visible) {
+    color: #1744bf;
+    background: #edf3ff;
+  }
+}
+
+.directory-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.directory-pager button.secondary {
+  min-height: 44px;
+  padding-inline: 10px;
 }

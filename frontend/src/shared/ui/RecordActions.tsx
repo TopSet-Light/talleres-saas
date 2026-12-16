@@ -1,6 +1,7 @@
+import ArchiveOutlined from '@mui/icons-material/ArchiveOutlined';
 import './record-actions.css';
 
-export type RecordAction = 'edit' | 'archive';
+export type RecordAction = 'edit' | 'archive' | 'delete';
 
 export function RecordActions({
   label,
@@ -15,7 +16,6 @@ export function RecordActions({
   onDelete?: () => void;
   editOpensDialog?: boolean;
 }>) {
-  const action = onDelete ? 'Eliminar' : 'Archivar';
   return (
     <div className="record-actions">
       <button
@@ -40,14 +40,26 @@ export function RecordActions({
           <path d="M13.5 6.5 17.5 10.5M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z" />
         </svg>
       </button>
-      {(onArchive || onDelete) && (
+      {onArchive && (
+        <button
+          type="button"
+          className="secondary record-archive"
+          aria-haspopup="dialog"
+          aria-label={`Archivar ${label}`}
+          title="Archivar"
+          onClick={onArchive}
+        >
+          <ArchiveOutlined fontSize="small" />
+        </button>
+      )}
+      {onDelete && (
         <button
           type="button"
           className="secondary"
           aria-haspopup="dialog"
-          aria-label={`${action} ${label}`}
-          title={action}
-          onClick={onDelete ?? onArchive}
+          aria-label={`Eliminar ${label}`}
+          title="Eliminar"
+          onClick={onDelete}
         >
           <svg
             aria-hidden="true"

@@ -3,14 +3,14 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import {
   archiveCustomer,
-  listCustomers,
+  deleteCustomer,
   type Customer,
   type CustomerSummary,
 } from '../api/customers';
 import { CustomerBack } from '../components/CustomerBack';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
-import { useQuery } from '../../../shared/api/useQuery';
+import { useDirectory } from '../../../shared/ui/DirectoryPager';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
@@ -38,7 +38,13 @@ export function CustomersPage() {
   const [saving, setSaving] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
-  const { result, retry } = useQuery(listCustomers, query.trim(), 250);
+  const {
+    result,
+    retry,
+    items: customers,
+    pager,
+    refresh,
+  } = useDirectory<CustomerSummary>('customers', query, status);
   const input = useRef<HTMLInputElement>(null);
   const searchText = useSearchDraft(query, (text) => setFilter('q', text));
 
@@ -48,19 +54,11 @@ export function CustomersPage() {
 
   function setFilter(key: 'q' | 'estado', value: string) {
     const next = new URLSearchParams(params);
+    next.delete('pagina');
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
   }
-
-  const customers =
-    result.status === 'success'
-      ? result.data.filter(({ active }) => {
-          if (status === 'activos') return active;
-          if (status === 'archivados') return !active;
-          return true;
-        })
-      : [];
 
   const cancelTo = `/clientes${search}`;
   const formModal = {
@@ -93,6 +91,7 @@ export function CustomersPage() {
         searchId="buscar-clientes"
         searchRef={input}
         searchLabel={SEARCH_LABEL}
+        placeholder="Nombre, teléfono o DNI/CUIT"
         searchValue={searchText.value}
         onSearchChange={searchText.onChange}
         statusLabel="Estado del cliente"
@@ -139,9 +138,7 @@ export function CustomersPage() {
                 ? 'No encontramos clientes que coincidan con la búsqueda.'
                 : status === 'archivados'
                   ? 'No hay clientes archivados.'
-                  : result.data.length
-                    ? 'No hay clientes activos.'
-                    : 'Todavía no hay clientes registrados.'}
+                  : 'No hay clientes activos.'}
             </output>
             {query.trim() && (
               <>
@@ -169,48 +166,69 @@ export function CustomersPage() {
             )}
           </div>
         ))}
-      {dialog && dialog.kind !== 'archive' && canWrite && (
-        <Modal
-          title={dialog.kind === 'edit' ? 'Editar cliente' : 'Nuevo cliente'}
-          size="form"
-          dockedForm
-          busy={saving}
-          hasDraft={hasDraft}
-          onDismiss={() => {
-            setHasDraft(false);
-            setDialog(undefined);
-          }}
-        >
-          {(onCancel) =>
-            dialog.kind === 'edit' ? (
-              <CustomerEditor
-                id={dialog.customer.id}
-                cancelTo={cancelTo}
-                modal={{ ...formModal, onCancel }}
-              />
-            ) : (
-              <CustomerForm
-                cancelTo={cancelTo}
-                modal={{ ...formModal, onCancel }}
-              />
-            )
-          }
-        </Modal>
-      )}
-      {dialog?.kind === 'archive' && canWrite && (
-        <ArchiveDialog
-          title="Archivar cliente"
-          label={customerName(dialog.customer)}
-          message="La ficha quedará disponible en Archivados, junto con sus vehículos e historial."
-          archive={() => archiveCustomer(dialog.customer.id)}
-          onDismiss={() => setDialog(undefined)}
-          onArchived={() => {
-            setDialog(undefined);
-            setNotice({ message: 'Cliente archivado.' });
-            retry();
-          }}
-        />
-      )}
+      {pager}
+      {dialog &&
+        dialog.kind !== 'archive' &&
+        dialog.kind !== 'delete' &&
+        canWrite && (
+          <Modal
+            title={dialog.kind === 'edit' ? 'Editar cliente' : 'Nuevo cliente'}
+            size="form"
+            dockedForm
+            busy={saving}
+            hasDraft={hasDraft}
+            onDismiss={() => {
+              setHasDraft(false);
+              setDialog(undefined);
+            }}
+          >
+            {(onCancel) =>
+              dialog.kind === 'edit' ? (
+                <CustomerEditor
+                  id={dialog.customer.id}
+                  cancelTo={cancelTo}
+                  modal={{ ...formModal, onCancel }}
+                />
+              ) : (
+                <CustomerForm
+                  cancelTo={cancelTo}
+                  modal={{ ...formModal, onCancel }}
+                />
+              )
+            }
+          </Modal>
+        )}
+      {(dialog?.kind === 'archive' || dialog?.kind === 'delete') &&
+        canWrite && (
+          <ArchiveDialog
+            permanent={dialog.kind === 'delete'}
+            title={
+              dialog.kind === 'delete' ? 'Eliminar cliente' : 'Archivar cliente'
+            }
+            label={customerName(dialog.customer)}
+            message={
+              dialog.kind === 'delete'
+                ? 'Esta acción es definitiva y no se puede deshacer. Para conservar la ficha, elegí Archivar.'
+                : 'La ficha quedará disponible en Archivados, junto con sus vehículos e historial.'
+            }
+            archive={() =>
+              dialog.kind === 'delete'
+                ? deleteCustomer(dialog.customer.id)
+                : archiveCustomer(dialog.customer.id)
+            }
+            onDismiss={() => setDialog(undefined)}
+            onArchived={() => {
+              setDialog(undefined);
+              setNotice({
+                message:
+                  dialog.kind === 'delete'
+                    ? 'Cliente eliminado.'
+                    : 'Cliente archivado.',
+              });
+              refresh();
+            }}
+          />
+        )}
     </main>
   );
 }
@@ -269,6 +287,7 @@ function CustomerResults({
                     <RecordActions
                       label={`cliente ${customerName(customer)}`}
                       onEdit={() => onAction('edit', customer)}
+                      onDelete={() => onAction('delete', customer)}
                       onArchive={
                         customer.active
                           ? () => onAction('archive', customer)

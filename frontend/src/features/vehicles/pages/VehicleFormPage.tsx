@@ -188,6 +188,21 @@ export function VehicleForm({
     }
   }
 
+  function updateDraft(element: HTMLFormElement, owner: string) {
+    const data = new FormData(element);
+    const initial = {
+      plate: vehicle?.plate ? vehiclePlate(vehicle.plate) : '',
+      brand: vehicle?.brand ?? '',
+      model: vehicle?.model ?? '',
+      year: String(vehicle?.year ?? ''),
+      vin: vehicle?.vin ?? '',
+      mileage: String(vehicle?.mileage ?? ''),
+    };
+    modal?.onDraftChange(
+      owner !== initialCustomerId ||
+        Object.entries(initial).some(([key, value]) => data.get(key) !== value),
+    );
+  }
   const Container = modal ? 'div' : 'main';
   return (
     <Container className={modal ? 'record-form-shell' : 'vehicle-page'}>
@@ -236,22 +251,7 @@ export function VehicleForm({
             target.name
           ) {
             if (target.name === 'plate') setDuplicatePlate('');
-            const data = new FormData(event.currentTarget);
-            const initial = {
-              plate: vehicle?.plate ? vehiclePlate(vehicle.plate) : '',
-              brand: vehicle?.brand ?? '',
-              model: vehicle?.model ?? '',
-              year: String(vehicle?.year ?? ''),
-              vin: vehicle?.vin ?? '',
-              mileage: String(vehicle?.mileage ?? ''),
-            };
-            modal?.onDraftChange(
-              (data.get('customerId') ?? initialCustomerId) !==
-                initialCustomerId ||
-                Object.entries(initial).some(
-                  ([key, value]) => data.get(key) !== value,
-                ),
-            );
+            updateDraft(event.currentTarget, customerId);
           }
         }}
         noValidate
@@ -265,7 +265,15 @@ export function VehicleForm({
               ) : (
                 <VehicleOwnerSelect
                   value={customerId}
-                  onChange={setCustomerId}
+                  onChange={(id) => {
+                    setCustomerId(id);
+                    if (form.current) updateDraft(form.current, id);
+                    if (id)
+                      setFields((previous) => ({
+                        ...previous,
+                        customerId: '',
+                      }));
+                  }}
                   error={fields.customerId}
                 />
               )}

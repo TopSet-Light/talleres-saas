@@ -1,3 +1,9 @@
+import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
+import { useNavigate } from 'react-router';
+import { deleteCustomer } from '../api/customers';
+import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
+import { CustomerForm } from './CustomerFormPage';
+import { VehicleForm } from '../../vehicles/pages/VehicleFormPage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
@@ -56,7 +62,11 @@ function CustomerDetail({
 }>) {
   const me = useMe();
   const { search } = useLocation();
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState(notice);
   const [customer, setCustomer] = useState(profile);
+  const navigate = useNavigate();
+  const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [archiveSuccess, setArchiveSuccess] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -85,7 +95,42 @@ function CustomerDetail({
 
   return (
     <>
-      {notice && !archiveSuccess && <Alert tone="success">{notice}</Alert>}
+      {message && !archiveSuccess && <Alert tone="success">{message}</Alert>}
+      {removing && canWrite && (
+        <ArchiveDialog
+          permanent
+          title="Eliminar cliente"
+          label={customerName(customer)}
+          message="Esta acción es definitiva y no se puede deshacer."
+          archive={() => deleteCustomer(customer.id)}
+          onDismiss={() => setRemoving(false)}
+          onArchived={() =>
+            void navigate('/clientes' + search, { replace: true })
+          }
+        />
+      )}
+      {editing && canWrite && (
+        <ProfileFormModal
+          title="Editar cliente"
+          onDismiss={() => setEditing(false)}
+        >
+          {(controls) => (
+            <CustomerForm
+              customer={customer}
+              cancelTo={`/clientes/${customer.id}`}
+              modal={{
+                ...controls,
+                onSaved: (saved, reviewing) => {
+                  setCustomer(saved);
+                  setMessage('Cambios guardados correctamente.');
+                  controls.onDraftChange(false);
+                  if (!reviewing) setEditing(false);
+                },
+              }}
+            />
+          )}
+        </ProfileFormModal>
+      )}
       <div className="customer-detail">
         <header className="customer-heading profile-heading">
           <div>
@@ -103,8 +148,16 @@ function CustomerDetail({
           </div>
           {canWrite && (
             <ProfileActions
+              remove={
+                canWrite
+                  ? {
+                      label: 'Eliminar cliente',
+                      onClick: () => setRemoving(true),
+                    }
+                  : undefined
+              }
               edit={{
-                to: `/clientes/${customer.id}/editar${search}`,
+                onClick: () => setEditing(true),
                 label: 'Editar cliente',
               }}
               archive={
@@ -184,6 +237,7 @@ function CustomerVehicles({
   const me = useMe();
   const { result, retry } = useQuery(listCustomerVehicles, id);
   const { hash, search } = useLocation();
+  const [registering, setRegistering] = useState(false);
   const source = { sourceCustomerId: id, customerSearch: search };
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -244,13 +298,33 @@ function CustomerVehicles({
         ))}
       {active && me?.permissions.includes('customers.write') && (
         <div>
-          <Link
-            className="button-link"
-            to={`/vehiculos/nuevo?cliente=${encodeURIComponent(id)}`}
-            state={source}
+          <button
+            type="button"
+            className="secondary"
+            aria-haspopup="dialog"
+            onClick={() => setRegistering(true)}
           >
             + Registrar vehículo
-          </Link>
+          </button>
+          {registering && (
+            <ProfileFormModal
+              title="Nuevo vehículo"
+              onDismiss={() => setRegistering(false)}
+            >
+              {(controls) => (
+                <VehicleForm
+                  initialCustomerId={id}
+                  modal={{
+                    ...controls,
+                    onSaved: () => {
+                      setRegistering(false);
+                      retry();
+                    },
+                  }}
+                />
+              )}
+            </ProfileFormModal>
+          )}
         </div>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { handleDeleteError } from '../../common/record-page';
 import {
   BadRequestException,
   ConflictException,
@@ -133,13 +134,18 @@ export class VehiclesService {
     { workshopId }: Access,
     query?: string,
     limit?: number,
-    { byModel = false } = {},
+    {
+      byModel = false,
+      skip,
+      active,
+    }: { byModel?: boolean; skip?: number; active?: boolean } = {},
   ) {
     const plate = query && normalizePlate(query);
     const words = byModel && query ? query.split(/\s+/).filter(Boolean) : [];
     return this.prisma.vehicle.findMany({
       where: {
         workshopId,
+        active,
         OR: query
           ? [
               ...(plate ? [{ plate: { contains: literalSearch(plate) } }] : []),
@@ -169,7 +175,13 @@ export class VehiclesService {
             ]
           : undefined,
       },
-      select: vehicleProfile,
+      skip,
+      select: {
+        ...vehicleProfile,
+        ...(skip !== undefined
+          ? { customer: { select: { name: true, phone: true } } }
+          : {}),
+      },
       orderBy: [{ active: 'desc' }, { plate: 'asc' }, { id: 'asc' }],
       take: limit,
     });
@@ -194,6 +206,17 @@ export class VehiclesService {
         ? { manualMileage: dto.mileage, manualMileageAt: new Date() }
         : {}),
     });
+  }
+
+  async remove({ workshopId }: Access, id: string) {
+    try {
+      await this.prisma.vehicle.delete({
+        where: { workshopId_id: { workshopId, id } },
+        select: { id: true },
+      });
+    } catch (error) {
+      handleDeleteError(error, vehicleNotFound);
+    }
   }
 
   archive({ workshopId }: Access, id: string) {

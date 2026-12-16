@@ -98,7 +98,7 @@ it('muestra movimientos, categoría vacía y módulo aún no disponible en una f
   renderAt(`/clientes/${id}`);
   expect(await screen.findByText('Cliente archivado')).toBeVisible();
   expect(
-    screen.queryByRole('link', { name: /Registrar vehículo/ }),
+    screen.queryByRole('button', { name: /Registrar vehículo/ }),
   ).not.toBeInTheDocument();
   expect(
     await historySection().findByText('OT-0042 · Fiat Cronos'),
@@ -244,7 +244,7 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
   renderAt(`/clientes/${id}`);
   const more = await screen.findByRole('button', { name: 'Más acciones' });
   expect(more.closest('header')).toContainElement(
-    screen.getByRole('link', { name: 'Editar cliente' }),
+    screen.getByRole('button', { name: 'Editar cliente' }),
   );
   expect(
     screen.queryByRole('button', { name: 'Archivar cliente' }),
@@ -275,7 +275,7 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
   expect(screen.getByText('Archivado', { exact: true })).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Más acciones' }),
-  ).not.toBeInTheDocument();
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Archivar cliente' }),
   ).not.toBeInTheDocument();
