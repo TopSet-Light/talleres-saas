@@ -15,7 +15,10 @@ import {
   listCustomerVehicles,
   type Customer,
 } from '../api/customers';
-import { CustomerBack } from '../components/CustomerBack';
+import {
+  BackButton,
+  type BackDestination,
+} from '../../../shared/ui/BackButton';
 import { CustomerHistory } from '../components/CustomerHistory';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
@@ -28,6 +31,7 @@ export function CustomerPage() {
   const { id = '' } = useParams();
   const { search, state } = useLocation();
   const { result, retry } = useQuery(getCustomer, id);
+  const back = { to: `/clientes${search}`, label: 'Volver a clientes' };
   let notice: string | undefined;
   if (state?.customerSaved === 'created') {
     notice = 'Cliente guardado correctamente.';
@@ -37,7 +41,11 @@ export function CustomerPage() {
 
   return (
     <main className="customers-page">
-      <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
+      {result.status !== 'success' && (
+        <div className="heading-with-back">
+          <BackButton {...back} />
+        </div>
+      )}
       {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
         <CustomerQueryError
@@ -47,7 +55,12 @@ export function CustomerPage() {
         />
       )}
       {result.status === 'success' && (
-        <CustomerDetail key={id} profile={result.data} notice={notice} />
+        <CustomerDetail
+          key={id}
+          profile={result.data}
+          notice={notice}
+          back={back}
+        />
       )}
     </main>
   );
@@ -56,8 +69,10 @@ export function CustomerPage() {
 function CustomerDetail({
   profile,
   notice,
+  back,
 }: Readonly<{
   profile: Customer;
+  back: BackDestination;
   notice?: string;
 }>) {
   const me = useMe();
@@ -126,8 +141,13 @@ function CustomerDetail({
       <div className="customer-detail">
         <header className="customer-heading profile-heading">
           <div>
-            <p className="customer-eyebrow">Clientes / Ficha</p>
-            <h1>{customerName(customer)}</h1>
+            <div className="heading-with-back">
+              <BackButton {...back} />
+              <div>
+                <p className="customer-eyebrow">Clientes / Ficha</p>
+                <h1>{customerName(customer)}</h1>
+              </div>
+            </div>
             <p>
               {CUSTOMER_TYPE_LABEL[customer.type]} ·{' '}
               <span className="customer-desktop">{customer.phone}</span>

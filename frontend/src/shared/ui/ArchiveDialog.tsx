@@ -64,14 +64,6 @@ export function ArchiveDialog({
       <div className="workspace-modal-actions">
         <button
           type="button"
-          className="secondary"
-          disabled={saving}
-          onClick={onDismiss}
-        >
-          Cancelar
-        </button>
-        <button
-          type="button"
           className="danger"
           disabled={saving}
           onClick={() => void confirm()}
@@ -83,6 +75,14 @@ export function ArchiveDialog({
             : saving
               ? 'Archivando…'
               : 'Confirmar archivo'}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={saving}
+          onClick={onDismiss}
+        >
+          Cancelar
         </button>
       </div>
     </Modal>

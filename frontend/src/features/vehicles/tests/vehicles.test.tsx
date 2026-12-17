@@ -421,6 +421,11 @@ describe('TS-31 · Vehículos', () => {
   });
 
   it('busca por patente o VIN, distingue los estados y conserva la búsqueda al abrir una ficha', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 900px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     let attempts = 0;
     mockApi({
       ...session,
@@ -439,6 +444,9 @@ describe('TS-31 · Vehículos', () => {
     const search = await screen.findByRole('searchbox', {
       name: 'Buscar patente o VIN',
     });
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', { name: /Volver/ }),
+    ).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'AB 123' } });
     expect(screen.getByText('Buscando vehículos…')).toBeVisible();
     expect(
@@ -458,9 +466,15 @@ describe('TS-31 · Vehículos', () => {
     expect(
       await screen.findByText(/El historial estará disponible/),
     ).toBeVisible();
+    const back = within(screen.getByRole('main')).getByRole('link', {
+      name: 'Volver a vehículos',
+    });
+    expect(back).toHaveAttribute('href', '/vehiculos?q=testvin');
+    expect(back).toHaveClass('back-button');
+    fireEvent.click(back);
     expect(
-      within(screen.getByRole('main')).getByRole('link', { name: 'Vehículos' }),
-    ).toHaveAttribute('href', '/vehiculos?q=testvin');
+      await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
+    ).toHaveValue('testvin');
     fireEvent.click(screen.getByRole('link', { name: 'Buscar patente o VIN' }));
     expect(
       await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
@@ -684,6 +698,9 @@ describe('TS-31 · Vehículos', () => {
     });
     const router = renderAt(`/vehiculos/${vehicle.id}/editar`);
     const input = await screen.findByLabelText('Kilometraje');
+    expect(
+      screen.getByRole('link', { name: 'Volver al vehículo' }),
+    ).toHaveAttribute('href', `/vehiculos/${vehicle.id}`);
     expect(input).toHaveValue('68420');
     const save = screen.getByRole('button', { name: 'Guardar cambios' });
     fireEvent.change(input, { target: { value: '-1' } });

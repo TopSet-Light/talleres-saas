@@ -472,7 +472,7 @@ La comparación usa el teléfono completo por sus dígitos, el DNI/CUIT completo
 
 ## Pantallas de Vehículos (TS-31 y TS-33)
 
-Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en móvil. La ficha también se abre desde los vehículos asociados al cliente. Recepción y Dueño pueden crear y editar vehículos. Mecánica puede consultar. Para el alta alcanza con elegir un titular y el formulario señala los errores junto a los campos.
+Entrá por **Vehículos** en la navegación de escritorio o desde **Menú** en móvil. Desde la ficha, **Volver a vehículos** conserva la búsqueda, los filtros y la página del listado. Si abriste el vehículo desde la ficha de un cliente, **Volver al cliente** te lleva a sus vehículos asociados. Recepción y Dueño pueden crear y editar vehículos. Mecánica puede consultar. Para el alta alcanza con elegir un titular y el formulario señala los errores junto a los campos.
 
 **Nuevo vehículo** y el lápiz de cada fila abren modales de alta y edición sobre el listado. Los modales de Clientes y Vehículos piden confirmación al cerrar un formulario con cambios sin guardar. Después de guardar se mantienen la búsqueda y el filtro. El vehículo archivado sigue disponible desde **Archivados** o **Todos**, con su titularidad y sus órdenes.
 

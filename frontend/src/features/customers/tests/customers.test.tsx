@@ -155,11 +155,11 @@ describe('Clientes · TS-27', () => {
     expect(
       await screen.findByRole('heading', { name: profile.name! }),
     ).toBeVisible();
-    fireEvent.click(
-      within(screen.getByRole('main')).getByRole('link', {
-        name: 'Volver a clientes',
-      }),
-    );
+    const back = within(screen.getByRole('main')).getByRole('link', {
+      name: 'Volver a clientes',
+    });
+    expect(back).toHaveClass('back-button');
+    fireEvent.click(back);
     expect(await screen.findByRole('searchbox')).toHaveValue(queries.at(-1));
 
     fireEvent.change(screen.getByRole('searchbox'), {
@@ -403,6 +403,10 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
     }),
   );
   expect(calls(fetchMock, `PATCH ${path}/archive`)).toEqual([]);
+  expect(dialog.getAllByRole('button')).toEqual([
+    dialog.getByRole('button', { name: 'Confirmar archivo' }),
+    dialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent(
     'Volvé a intentar.',
@@ -485,6 +489,10 @@ it('pages customers and deletes only after explicit confirmation', async () => {
   expect(dialog.getByRole('status')).toHaveTextContent(
     'Esta acción es definitiva',
   );
+  expect(dialog.getAllByRole('button')).toEqual([
+    dialog.getByRole('button', { name: 'Confirmar eliminación' }),
+    dialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(remove);

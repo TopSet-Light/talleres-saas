@@ -24,7 +24,7 @@
   overflow-wrap: anywhere;
 }
 
-.vehicle-heading h1 + p {
+.vehicle-heading .heading-with-back + p {
   margin-top: 4px;
   color: var(--taller-muted);
   overflow-wrap: anywhere;

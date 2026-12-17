@@ -10,7 +10,10 @@ import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
 import { ProfileActions } from '../../../shared/ui/ProfileActions';
 import { useMe } from '../../auth/providers/session';
 import { listCustomers } from '../../customers/api/customers';
-import { CustomerBack } from '../../customers/components/CustomerBack';
+import {
+  BackButton,
+  type BackDestination,
+} from '../../../shared/ui/BackButton';
 import { customerName } from '../../customers/lib/format';
 import {
   archiveVehicle,
@@ -39,17 +42,20 @@ export function VehiclePage() {
   const { search, state } = useLocation();
   const { result, retry } = useQuery(getVehicle, id);
   const sourceCustomerId = state?.sourceCustomerId as string | undefined;
-  const back = sourceCustomerId
-    ? `/clientes/${encodeURIComponent(sourceCustomerId)}${state?.customerSearch ?? ''}#vehiculos`
-    : `/vehiculos${search}`;
+  const back: BackDestination = sourceCustomerId
+    ? {
+        to: `/clientes/${encodeURIComponent(sourceCustomerId)}${state?.customerSearch ?? ''}#vehiculos`,
+        label: 'Volver al cliente',
+      }
+    : { to: `/vehiculos${search}`, label: 'Volver a vehículos' };
 
   return (
     <main className="vehicle-page">
-      <div className={sourceCustomerId ? undefined : 'vehicle-mobile'}>
-        <CustomerBack to={back}>
-          {sourceCustomerId ? 'Volver al cliente' : 'Vehículos'}
-        </CustomerBack>
-      </div>
+      {result.status !== 'success' && (
+        <div className="heading-with-back">
+          <BackButton {...back} />
+        </div>
+      )}
       {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
         <VehicleQueryError
@@ -59,7 +65,7 @@ export function VehiclePage() {
         />
       )}
       {result.status === 'success' && (
-        <VehicleDetail key={id} vehicle={result.data} />
+        <VehicleDetail key={id} vehicle={result.data} back={back} />
       )}
     </main>
   );
@@ -67,7 +73,8 @@ export function VehiclePage() {
 
 function VehicleDetail({
   vehicle: initialVehicle,
-}: Readonly<{ vehicle: Vehicle }>) {
+  back,
+}: Readonly<{ vehicle: Vehicle; back: BackDestination }>) {
   const me = useMe();
   const { search, state } = useLocation();
   const canWrite = me?.permissions.includes('customers.write') ?? false;
@@ -137,11 +144,16 @@ function VehicleDetail({
       )}
       <header className="vehicle-heading profile-heading">
         <div>
-          <p className="vehicle-eyebrow">Vehículos / Ficha</p>
-          <h1 ref={heading} tabIndex={-1}>
-            {name}
-            <span className="vehicle-desktop"> · {plate}</span>
-          </h1>
+          <div className="heading-with-back">
+            <BackButton {...back} />
+            <div>
+              <p className="vehicle-eyebrow">Vehículos / Ficha</p>
+              <h1 ref={heading} tabIndex={-1}>
+                {name}
+                <span className="vehicle-desktop"> · {plate}</span>
+              </h1>
+            </div>
+          </div>
           <p>
             <span className="vehicle-mobile">{plate} · </span>
             {facts.filter(Boolean).join(' · ')}

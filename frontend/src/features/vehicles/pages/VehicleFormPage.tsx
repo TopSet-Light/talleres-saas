@@ -10,7 +10,7 @@ import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
-import { CustomerBack } from '../../customers/components/CustomerBack';
+import { BackButton } from '../../../shared/ui/BackButton';
 import {
   createVehicle,
   getVehicle,
@@ -70,9 +70,13 @@ export function VehicleEditor({
   return (
     <Container className={modal ? undefined : 'vehicle-page'}>
       {!modal && (
-        <Link to={`/vehiculos/${id}${search}`} state={state}>
-          Volver al vehículo
-        </Link>
+        <div className="heading-with-back">
+          <BackButton
+            to={`/vehiculos/${id}${search}`}
+            state={state}
+            label="Volver al vehículo"
+          />
+        </div>
       )}
       {result.status === 'loading' ? (
         <output>Cargando ficha…</output>
@@ -208,19 +212,25 @@ export function VehicleForm({
     <Container className={modal ? 'record-form-shell' : 'vehicle-page'}>
       {!modal && (
         <>
-          <div className="vehicle-mobile">
-            <CustomerBack to={cancel} state={state}>
-              {(() => {
-                if (vehicle) return 'Vehículo';
-                if (sourceCustomerId) return 'Cliente';
-                return 'Vehículos';
-              })()}
-            </CustomerBack>
-          </div>
           <header className="vehicle-heading">
             <div>
-              <p className="vehicle-eyebrow">Gestión / Formulario</p>
-              <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
+              <div className="heading-with-back">
+                <BackButton
+                  to={cancel}
+                  state={state}
+                  label={
+                    vehicle
+                      ? 'Volver al vehículo'
+                      : sourceCustomerId
+                        ? 'Volver al cliente'
+                        : 'Volver a vehículos'
+                  }
+                />
+                <div>
+                  <p className="vehicle-eyebrow">Gestión / Formulario</p>
+                  <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
+                </div>
+              </div>
               {vehicle ? (
                 <p>
                   {vehicleName(vehicle)} · {vehiclePlate(vehicle.plate)}

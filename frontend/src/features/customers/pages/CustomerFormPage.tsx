@@ -15,7 +15,7 @@ import {
   CustomerNameField,
   CustomerPhoneField,
 } from '../components/CustomerContactFields';
-import { CustomerBack } from '../components/CustomerBack';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { CustomerDuplicateReview } from '../components/CustomerDuplicateReview';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -377,7 +377,9 @@ export function NewCustomerPage() {
   const back = `/clientes${search}`;
   return (
     <main className="customers-page">
-      <CustomerBack to={back}>Volver a clientes</CustomerBack>
+      <div className="heading-with-back">
+        <BackButton to={back} label="Volver a clientes" />
+      </div>
       <CustomerForm cancelTo={back} />
     </main>
   );
@@ -389,7 +391,9 @@ export function EditCustomerPage() {
   const detail = `/clientes/${id}${search}`;
   return (
     <main className="customers-page">
-      <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
+      <div className="heading-with-back">
+        <BackButton to={`/clientes${search}`} label="Volver a clientes" />
+      </div>
       <CustomerEditor id={id} cancelTo={detail} />
     </main>
   );
