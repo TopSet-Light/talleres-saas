@@ -10,7 +10,7 @@ import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
-import { CustomerBack } from '../../customers/components/CustomerBack';
+import { BackButton } from '../../../shared/ui/BackButton';
 import {
   createVehicle,
   getVehicle,
@@ -70,9 +70,13 @@ export function VehicleEditor({
   return (
     <Container className={modal ? undefined : 'vehicle-page'}>
       {!modal && (
-        <Link to={`/vehiculos/${id}${search}`} state={state}>
-          Volver al vehículo
-        </Link>
+        <div className="heading-with-back">
+          <BackButton
+            to={`/vehiculos/${id}${search}`}
+            state={state}
+            label="Volver al vehículo"
+          />
+        </div>
       )}
       {result.status === 'loading' ? (
         <output>Cargando ficha…</output>
@@ -188,24 +192,45 @@ export function VehicleForm({
     }
   }
 
+  function updateDraft(element: HTMLFormElement, owner: string) {
+    const data = new FormData(element);
+    const initial = {
+      plate: vehicle?.plate ? vehiclePlate(vehicle.plate) : '',
+      brand: vehicle?.brand ?? '',
+      model: vehicle?.model ?? '',
+      year: String(vehicle?.year ?? ''),
+      vin: vehicle?.vin ?? '',
+      mileage: String(vehicle?.mileage ?? ''),
+    };
+    modal?.onDraftChange(
+      owner !== initialCustomerId ||
+        Object.entries(initial).some(([key, value]) => data.get(key) !== value),
+    );
+  }
   const Container = modal ? 'div' : 'main';
   return (
     <Container className={modal ? 'record-form-shell' : 'vehicle-page'}>
       {!modal && (
         <>
-          <div className="vehicle-mobile">
-            <CustomerBack to={cancel} state={state}>
-              {(() => {
-                if (vehicle) return 'Vehículo';
-                if (sourceCustomerId) return 'Cliente';
-                return 'Vehículos';
-              })()}
-            </CustomerBack>
-          </div>
           <header className="vehicle-heading">
             <div>
-              <p className="vehicle-eyebrow">Gestión / Formulario</p>
-              <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
+              <div className="heading-with-back">
+                <BackButton
+                  to={cancel}
+                  state={state}
+                  label={
+                    vehicle
+                      ? 'Volver al vehículo'
+                      : sourceCustomerId
+                        ? 'Volver al cliente'
+                        : 'Volver a vehículos'
+                  }
+                />
+                <div>
+                  <p className="vehicle-eyebrow">Gestión / Formulario</p>
+                  <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
+                </div>
+              </div>
               {vehicle ? (
                 <p>
                   {vehicleName(vehicle)} · {vehiclePlate(vehicle.plate)}
@@ -236,22 +261,7 @@ export function VehicleForm({
             target.name
           ) {
             if (target.name === 'plate') setDuplicatePlate('');
-            const data = new FormData(event.currentTarget);
-            const initial = {
-              plate: vehicle?.plate ? vehiclePlate(vehicle.plate) : '',
-              brand: vehicle?.brand ?? '',
-              model: vehicle?.model ?? '',
-              year: String(vehicle?.year ?? ''),
-              vin: vehicle?.vin ?? '',
-              mileage: String(vehicle?.mileage ?? ''),
-            };
-            modal?.onDraftChange(
-              (data.get('customerId') ?? initialCustomerId) !==
-                initialCustomerId ||
-                Object.entries(initial).some(
-                  ([key, value]) => data.get(key) !== value,
-                ),
-            );
+            updateDraft(event.currentTarget, customerId);
           }
         }}
         noValidate
@@ -265,7 +275,15 @@ export function VehicleForm({
               ) : (
                 <VehicleOwnerSelect
                   value={customerId}
-                  onChange={setCustomerId}
+                  onChange={(id) => {
+                    setCustomerId(id);
+                    if (form.current) updateDraft(form.current, id);
+                    if (id)
+                      setFields((previous) => ({
+                        ...previous,
+                        customerId: '',
+                      }));
+                  }}
                   error={fields.customerId}
                 />
               )}

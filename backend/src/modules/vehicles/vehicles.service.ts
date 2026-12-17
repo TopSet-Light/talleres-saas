@@ -1,4 +1,9 @@
 import {
+  handleDeleteError,
+  readRecordPage,
+  recordStatus,
+} from '../../common/record-page';
+import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -12,7 +17,11 @@ import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
 import { MAX_MILEAGE, normalizePlate } from './dto';
-import type { CreateVehicleDto, UpdateVehicleDto } from './dto';
+import type {
+  CreateVehicleDto,
+  ListVehiclesDto,
+  UpdateVehicleDto,
+} from './dto';
 import { vehicleProfile } from './vehicle-profile';
 
 export const VEHICLE_HISTORY_READER = Symbol('VEHICLE_HISTORY_READER');
@@ -37,6 +46,48 @@ type VehicleIntake = {
   vehicleId: string;
   mileage: number;
 };
+
+function vehicleFilter(
+  workshopId: string,
+  query?: string,
+  active?: boolean,
+  byModel = false,
+): Prisma.VehicleWhereInput {
+  const plate = query && normalizePlate(query);
+  const words = byModel && query ? query.split(/\s+/).filter(Boolean) : [];
+  return {
+    workshopId,
+    active,
+    OR: query
+      ? [
+          ...(plate ? [{ plate: { contains: literalSearch(plate) } }] : []),
+          { vin: { contains: literalSearch(query), mode: 'insensitive' } },
+          ...(words.length
+            ? [
+                {
+                  AND: words.map((word) => ({
+                    OR: [
+                      {
+                        brand: {
+                          contains: literalSearch(word),
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                      {
+                        model: {
+                          contains: literalSearch(word),
+                          mode: 'insensitive' as const,
+                        },
+                      },
+                    ],
+                  })),
+                },
+              ]
+            : []),
+        ]
+      : undefined,
+  };
+}
 
 function vehicleNotFound() {
   return new NotFoundException({
@@ -133,46 +184,36 @@ export class VehiclesService {
     { workshopId }: Access,
     query?: string,
     limit?: number,
-    { byModel = false } = {},
+    {
+      byModel = false,
+      skip,
+      active,
+    }: { byModel?: boolean; skip?: number; active?: boolean } = {},
+    db: Prisma.TransactionClient = this.prisma,
   ) {
-    const plate = query && normalizePlate(query);
-    const words = byModel && query ? query.split(/\s+/).filter(Boolean) : [];
-    return this.prisma.vehicle.findMany({
-      where: {
-        workshopId,
-        OR: query
-          ? [
-              ...(plate ? [{ plate: { contains: literalSearch(plate) } }] : []),
-              { vin: { contains: literalSearch(query), mode: 'insensitive' } },
-              ...(words.length
-                ? [
-                    {
-                      AND: words.map((word) => ({
-                        OR: [
-                          {
-                            brand: {
-                              contains: literalSearch(word),
-                              mode: 'insensitive' as const,
-                            },
-                          },
-                          {
-                            model: {
-                              contains: literalSearch(word),
-                              mode: 'insensitive' as const,
-                            },
-                          },
-                        ],
-                      })),
-                    },
-                  ]
-                : []),
-            ]
-          : undefined,
+    return db.vehicle.findMany({
+      where: vehicleFilter(workshopId, query, active, byModel),
+      skip,
+      select: {
+        ...vehicleProfile,
+        ...(skip !== undefined
+          ? { customer: { select: { name: true, phone: true } } }
+          : {}),
       },
-      select: vehicleProfile,
       orderBy: [{ active: 'desc' }, { plate: 'asc' }, { id: 'asc' }],
       take: limit,
     });
+  }
+
+  listPage(access: Access, dto: ListVehiclesDto) {
+    const active = recordStatus(dto.status);
+    const where = vehicleFilter(access.workshopId, dto.q, active);
+    return readRecordPage(
+      this.prisma,
+      dto,
+      (db) => db.vehicle.count({ where }),
+      (db, skip, take) => this.list(access, dto.q, take, { skip, active }, db),
+    );
   }
 
   async get({ workshopId }: Access, id: string) {
@@ -194,6 +235,17 @@ export class VehiclesService {
         ? { manualMileage: dto.mileage, manualMileageAt: new Date() }
         : {}),
     });
+  }
+
+  async remove({ workshopId }: Access, id: string) {
+    try {
+      await this.prisma.vehicle.delete({
+        where: { workshopId_id: { workshopId, id } },
+        select: { id: true },
+      });
+    } catch (error) {
+      handleDeleteError(error, vehicleNotFound);
+    }
   }
 
   archive({ workshopId }: Access, id: string) {

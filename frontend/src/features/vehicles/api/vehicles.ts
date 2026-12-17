@@ -116,3 +116,9 @@ export function addVehiclePhoto(id: string, photo: File) {
 export function vehiclePhotoUrl(id: string, photoId: string) {
   return `/api${vehiclePath(id)}/photos/${encodeURIComponent(photoId)}`;
 }
+
+export function deleteVehicle(id: string) {
+  return request<void>('/vehicles/' + encodeURIComponent(id), {
+    method: 'DELETE',
+  });
+}

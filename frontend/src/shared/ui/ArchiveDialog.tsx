@@ -1,22 +1,27 @@
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { useRef, useState } from 'react';
 import { toApiError } from '../api/http';
 import { Alert } from './Alert';
 import { Modal } from './Modal';
 
 export function ArchiveDialog({
-  title,
+  record,
+  permanent = false,
   label,
   message,
   archive,
   onDismiss,
   onArchived,
+  errorPrefix,
 }: Readonly<{
-  title: string;
+  record: 'cliente' | 'vehículo';
+  permanent?: boolean;
   label: string;
   message: string;
   archive: () => Promise<unknown>;
   onDismiss: () => void;
   onArchived: () => void;
+  errorPrefix?: string;
 }>) {
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -38,18 +43,48 @@ export function ArchiveDialog({
   }
 
   return (
-    <Modal title={title} busy={saving} onDismiss={onDismiss}>
-      <strong>{label}</strong>
-      <p>{message}</p>
-      {error && <Alert tone="error">{error}</Alert>}
-      <button
-        type="button"
-        className="danger"
-        disabled={saving}
-        onClick={() => void confirm()}
-      >
-        {saving ? 'Archivando…' : 'Confirmar archivo'}
-      </button>
+    <Modal
+      title={`¿Estás seguro que deseás ${permanent ? 'eliminar' : 'archivar'} el ${record} ${label}?`}
+      busy={saving}
+      hideCloseButton
+      onDismiss={onDismiss}
+    >
+      <Alert tone="info">
+        <div className="workspace-modal-info">
+          <InfoOutlined fontSize="small" aria-hidden="true" />
+          <span>{message}</span>
+        </div>
+      </Alert>
+      {error && (
+        <Alert tone="error" persistent>
+          {errorPrefix}
+          {error}
+        </Alert>
+      )}
+      <div className="workspace-modal-actions">
+        <button
+          type="button"
+          className="danger"
+          disabled={saving}
+          onClick={() => void confirm()}
+        >
+          {permanent
+            ? saving
+              ? 'Eliminando…'
+              : 'Confirmar eliminación'
+            : saving
+              ? 'Archivando…'
+              : 'Confirmar archivo'}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={saving}
+          onClick={onDismiss}
+        >
+          Cancelar
+        </button>
+      </div>
     </Modal>
   );
 }

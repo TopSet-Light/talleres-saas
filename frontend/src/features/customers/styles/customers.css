@@ -46,19 +46,10 @@
   line-height: 34px;
 }
 
-.customer-heading h1 + p {
+.customer-heading h1 + p,
+.customer-heading .heading-with-back + p {
   margin-top: 4px;
   color: var(--taller-muted);
-}
-
-.customer-back {
-  justify-self: start;
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  min-height: 22px;
-  font-weight: 600;
-  text-decoration: none;
 }
 
 .customer-eyebrow,
@@ -220,6 +211,7 @@
 
 .customer-form fieldset,
 .customer-form-row {
+  align-items: start;
   display: grid;
   gap: 10px;
   min-width: 0;
@@ -240,6 +232,8 @@
 }
 
 .customer-form textarea {
+  box-sizing: border-box;
+  height: 44px;
   width: 100%;
   resize: vertical;
   padding: 10px 12px;
@@ -357,7 +351,6 @@
     gap: 22px;
   }
 
-  .customer-list-page .customer-back,
   .customers-page :is(.customer-mobile, .customer-chevron) {
     display: none;
   }

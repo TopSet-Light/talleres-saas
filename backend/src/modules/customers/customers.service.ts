@@ -1,4 +1,9 @@
 import {
+  handleDeleteError,
+  readRecordPage,
+  recordStatus,
+} from '../../common/record-page';
+import {
   BadRequestException,
   Inject,
   Injectable,
@@ -9,7 +14,11 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { vehicleProfile } from '../vehicles/vehicle-profile';
-import type { CreateCustomerDto, UpdateCustomerDto } from './dto';
+import type {
+  CreateCustomerDto,
+  ListCustomersDto,
+  UpdateCustomerDto,
+} from './dto';
 
 const profile = {
   id: true,
@@ -70,6 +79,27 @@ const fold = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .normalize('NFC');
 
+function customerSearchFilter(
+  workshopId: string,
+  query: string,
+  active?: boolean,
+) {
+  // Escapar los comodines de LIKE para buscar el texto literalmente.
+  const namePattern = `%${fold(query).replace(/[\\%_]/g, '\\$&')}%`;
+  const digits = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
+  const numberPattern = `%${digits}%`;
+  // También encuentra teléfonos y documentos guardados con formato en registros previos.
+  const numberFilter = digits
+    ? Prisma.sql`OR regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${numberPattern}
+                 OR regexp_replace(dni_cuit, '[^0-9]', '', 'g') LIKE ${numberPattern}`
+    : Prisma.empty;
+  return Prisma.sql`
+    taller_id = ${workshopId}::uuid
+    ${active === undefined ? Prisma.empty : Prisma.sql`AND active = ${active}`}
+    AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
+  `;
+}
+
 function customerNotFound() {
   return new NotFoundException({
     statusCode: 404,
@@ -104,34 +134,52 @@ export class CustomersService {
   }
 
   /** `limit` acota el resultado para la búsqueda global (HIS-01); sin él, lista todo. */
-  list({ workshopId }: Access, query?: string, limit?: number) {
+  list(
+    { workshopId }: Access,
+    query?: string,
+    limit?: number,
+    { skip, active }: { skip?: number; active?: boolean } = {},
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     if (!query) {
-      return this.prisma.customer.findMany({
-        where: { workshopId },
+      return db.customer.findMany({
+        where: { workshopId, active },
+        skip,
         select: summary,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: limit,
       });
     }
 
-    // Escapar los comodines de LIKE para buscar el texto literalmente.
-    const namePattern = `%${fold(query).replace(/[\\%_]/g, '\\$&')}%`;
-    const digits = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
-    const numberPattern = `%${digits}%`;
-    // También encuentra teléfonos y documentos guardados con formato en registros previos.
-    const numberFilter = digits
-      ? Prisma.sql`OR regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${numberPattern}
-                   OR regexp_replace(dni_cuit, '[^0-9]', '', 'g') LIKE ${numberPattern}`
-      : Prisma.empty;
-
-    return this.prisma.$queryRaw<CustomerSummary[]>`
+    return db.$queryRaw<CustomerSummary[]>`
       SELECT id, type, name, phone, dni_cuit AS "taxId", active
       FROM cliente
-      WHERE taller_id = ${workshopId}::uuid
-        AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
+      WHERE ${customerSearchFilter(workshopId, query, active)}
       ORDER BY name ASC, id ASC
       ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
+      ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}
     `;
+  }
+
+  listPage(access: Access, dto: ListCustomersDto) {
+    const active = recordStatus(dto.status);
+    const { q } = dto;
+    return readRecordPage(
+      this.prisma,
+      dto,
+      async (db) => {
+        if (!q)
+          return db.customer.count({
+            where: { workshopId: access.workshopId, active },
+          });
+        const [result] = await db.$queryRaw<{ total: number }[]>`
+          SELECT COUNT(*)::integer AS total FROM cliente
+          WHERE ${customerSearchFilter(access.workshopId, q, active)}
+        `;
+        return result.total;
+      },
+      (db, skip, take) => this.list(access, q, take, { skip, active }, db),
+    );
   }
 
   async get(
@@ -159,6 +207,17 @@ export class CustomersService {
     return this.saveWithDuplicateWarnings(workshopId, (tx) =>
       this.updateProfile(tx, workshopId, id, dto),
     );
+  }
+
+  async remove({ workshopId }: Access, id: string) {
+    try {
+      await this.prisma.customer.delete({
+        where: { workshopId_id: { workshopId, id } },
+        select: { id: true },
+      });
+    } catch (error) {
+      handleDeleteError(error, customerNotFound);
+    }
   }
 
   archive({ workshopId }: Access, id: string) {

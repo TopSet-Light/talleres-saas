@@ -5,6 +5,7 @@ export function RecordListControls({
   searchId,
   searchRef,
   searchLabel,
+  placeholder = searchLabel,
   searchValue,
   onSearchChange,
   statusLabel,
@@ -15,6 +16,7 @@ export function RecordListControls({
   searchId: string;
   searchRef: Ref<HTMLInputElement>;
   searchLabel: string;
+  placeholder?: string;
   searchValue: string;
   onSearchChange: (value: string) => void;
   statusLabel: string;
@@ -33,7 +35,7 @@ export function RecordListControls({
           type="search"
           value={searchValue}
           maxLength={160}
-          placeholder={searchLabel}
+          placeholder={placeholder}
           autoComplete="off"
           onChange={(event) => onSearchChange(event.target.value)}
         />

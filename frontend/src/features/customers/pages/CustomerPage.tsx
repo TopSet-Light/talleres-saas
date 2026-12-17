@@ -1,15 +1,24 @@
+import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
+import { useNavigate } from 'react-router';
+import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
+import { CustomerForm } from './CustomerFormPage';
+import { VehicleForm } from '../../vehicles/pages/VehicleFormPage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { Alert } from '../../../shared/ui/Alert';
 import { ProfileActions } from '../../../shared/ui/ProfileActions';
 import {
+  archiveCustomer,
+  deleteCustomer,
   getCustomer,
   listCustomerVehicles,
   type Customer,
 } from '../api/customers';
-import { CustomerArchiveConfirmation } from '../components/CustomerArchiveConfirmation';
-import { CustomerBack } from '../components/CustomerBack';
+import {
+  BackButton,
+  type BackDestination,
+} from '../../../shared/ui/BackButton';
 import { CustomerHistory } from '../components/CustomerHistory';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
@@ -22,6 +31,7 @@ export function CustomerPage() {
   const { id = '' } = useParams();
   const { search, state } = useLocation();
   const { result, retry } = useQuery(getCustomer, id);
+  const back = { to: `/clientes${search}`, label: 'Volver a clientes' };
   let notice: string | undefined;
   if (state?.customerSaved === 'created') {
     notice = 'Cliente guardado correctamente.';
@@ -31,7 +41,11 @@ export function CustomerPage() {
 
   return (
     <main className="customers-page">
-      <CustomerBack to={`/clientes${search}`}>Volver a clientes</CustomerBack>
+      {result.status !== 'success' && (
+        <div className="heading-with-back">
+          <BackButton {...back} />
+        </div>
+      )}
       {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
         <CustomerQueryError
@@ -41,7 +55,12 @@ export function CustomerPage() {
         />
       )}
       {result.status === 'success' && (
-        <CustomerDetail key={id} profile={result.data} notice={notice} />
+        <CustomerDetail
+          key={id}
+          profile={result.data}
+          notice={notice}
+          back={back}
+        />
       )}
     </main>
   );
@@ -50,49 +69,85 @@ export function CustomerPage() {
 function CustomerDetail({
   profile,
   notice,
+  back,
 }: Readonly<{
   profile: Customer;
+  back: BackDestination;
   notice?: string;
 }>) {
   const me = useMe();
   const { search } = useLocation();
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState(notice);
   const [customer, setCustomer] = useState(profile);
+  const navigate = useNavigate();
+  const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [archiveSuccess, setArchiveSuccess] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const restoreFocus = useRef(false);
   const canWrite = me?.permissions.includes('customers.write');
-
-  useEffect(() => {
-    if (confirming || !restoreFocus.current) return;
-    restoreFocus.current = false;
-    heading.current?.focus();
-  }, [confirming]);
-
-  if (confirming && canWrite) {
-    return (
-      <CustomerArchiveConfirmation
-        customer={customer}
-        onCancel={() => setConfirming(false)}
-        onArchived={(archived) => {
-          setCustomer(archived);
-          setConfirming(false);
-          setArchiveSuccess(true);
-        }}
-      />
-    );
-  }
 
   return (
     <>
-      {notice && !archiveSuccess && <Alert tone="success">{notice}</Alert>}
+      {message && !archiveSuccess && <Alert tone="success">{message}</Alert>}
+      {confirming && canWrite && customer.active && (
+        <ArchiveDialog
+          record="cliente"
+          label={customerName(customer)}
+          message="La ficha quedará archivada y seguirá disponible para consulta, junto con sus vehículos e historial."
+          errorPrefix="No se pudo archivar el cliente. "
+          archive={async () => setCustomer(await archiveCustomer(customer.id))}
+          onDismiss={() => setConfirming(false)}
+          onArchived={() => {
+            setConfirming(false);
+            setArchiveSuccess(true);
+          }}
+        />
+      )}
+      {removing && canWrite && (
+        <ArchiveDialog
+          permanent
+          record="cliente"
+          label={customerName(customer)}
+          message="Esta acción es definitiva y no se puede deshacer."
+          archive={() => deleteCustomer(customer.id)}
+          onDismiss={() => setRemoving(false)}
+          onArchived={() =>
+            void navigate('/clientes' + search, { replace: true })
+          }
+        />
+      )}
+      {editing && canWrite && (
+        <ProfileFormModal
+          title="Editar cliente"
+          onDismiss={() => setEditing(false)}
+        >
+          {(controls) => (
+            <CustomerForm
+              customer={customer}
+              cancelTo={`/clientes/${customer.id}`}
+              modal={{
+                ...controls,
+                onSaved: (saved, reviewing) => {
+                  setCustomer(saved);
+                  setMessage('Cambios guardados correctamente.');
+                  controls.onDraftChange(false);
+                  if (!reviewing) setEditing(false);
+                },
+              }}
+            />
+          )}
+        </ProfileFormModal>
+      )}
       <div className="customer-detail">
         <header className="customer-heading profile-heading">
           <div>
-            <p className="customer-eyebrow">Clientes / Ficha</p>
-            <h1 ref={heading} tabIndex={-1}>
-              {customerName(customer)}
-            </h1>
+            <div className="heading-with-back">
+              <BackButton {...back} />
+              <div>
+                <p className="customer-eyebrow">Clientes / Ficha</p>
+                <h1>{customerName(customer)}</h1>
+              </div>
+            </div>
             <p>
               {CUSTOMER_TYPE_LABEL[customer.type]} ·{' '}
               <span className="customer-desktop">{customer.phone}</span>
@@ -103,18 +158,23 @@ function CustomerDetail({
           </div>
           {canWrite && (
             <ProfileActions
+              remove={
+                canWrite
+                  ? {
+                      label: 'Eliminar cliente',
+                      onClick: () => setRemoving(true),
+                    }
+                  : undefined
+              }
               edit={{
-                to: `/clientes/${customer.id}/editar${search}`,
+                onClick: () => setEditing(true),
                 label: 'Editar cliente',
               }}
               archive={
                 customer.active
                   ? {
                       label: 'Archivar cliente',
-                      onClick: () => {
-                        restoreFocus.current = true;
-                        setConfirming(true);
-                      },
+                      onClick: () => setConfirming(true),
                     }
                   : undefined
               }
@@ -184,6 +244,7 @@ function CustomerVehicles({
   const me = useMe();
   const { result, retry } = useQuery(listCustomerVehicles, id);
   const { hash, search } = useLocation();
+  const [registering, setRegistering] = useState(false);
   const source = { sourceCustomerId: id, customerSearch: search };
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -244,13 +305,33 @@ function CustomerVehicles({
         ))}
       {active && me?.permissions.includes('customers.write') && (
         <div>
-          <Link
-            className="button-link"
-            to={`/vehiculos/nuevo?cliente=${encodeURIComponent(id)}`}
-            state={source}
+          <button
+            type="button"
+            className="secondary"
+            aria-haspopup="dialog"
+            onClick={() => setRegistering(true)}
           >
             + Registrar vehículo
-          </Link>
+          </button>
+          {registering && (
+            <ProfileFormModal
+              title="Nuevo vehículo"
+              onDismiss={() => setRegistering(false)}
+            >
+              {(controls) => (
+                <VehicleForm
+                  initialCustomerId={id}
+                  modal={{
+                    ...controls,
+                    onSaved: () => {
+                      setRegistering(false);
+                      retry();
+                    },
+                  }}
+                />
+              )}
+            </ProfileFormModal>
+          )}
         </div>
       )}
     </section>

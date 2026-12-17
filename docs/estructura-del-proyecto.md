@@ -85,7 +85,7 @@ TS-32 mantiene las observaciones, los períodos de titularidad y las rutas de fo
 
 TS-31 agrega `frontend/src/features/vehicles/` con las pantallas de listado, ficha, alta, edición y lectura de kilometraje de la visita. La ruta `/vehiculos` se integra con la navegación y la ficha de Clientes. El hook de consultas que usaba Clientes se comparte en `src/shared/api/useQuery.ts`.
 
-Los listados de Clientes y Vehículos reutilizan `shared/ui/Modal.tsx` para abrir los formularios de alta y edición y confirmar el archivado. Los formularios también se comparten con las rutas de alta y edición directa. La API archiva el vehículo con su campo `active`.
+Los listados de Clientes y Vehículos usan `shared/ui/DirectoryPager.tsx` para conectar `RecordPagination`, que también usa Presupuestos, con el contrato de paginación de `backend/src/common/record-page.ts`. La migración `202612160008_vehicle_delete` retira la titularidad inicial al eliminar un vehículo sin historial vinculado. Las fichas usan `shared/ui/ProfileFormModal.tsx` para editar y registrar vehículos sin perder el contexto. Los listados de Clientes y Vehículos reutilizan `shared/ui/Modal.tsx` para abrir los formularios de alta y edición y confirmar el archivado. Los formularios también se comparten con las rutas de alta y edición directa. La API archiva el vehículo con su campo `active`.
 
 TS-33 incorpora las secciones de observaciones, fotos y titularidad en `frontend/src/features/vehicles/components/`. El alta y el cambio de titular comparten el selector de clientes. Las miniaturas se cargan desde la ruta privada de la API con la sesión del navegador.
 

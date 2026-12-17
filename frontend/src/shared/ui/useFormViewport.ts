@@ -10,6 +10,13 @@ export function useFormViewport(
     if (!enabled || !element || !viewport) return;
 
     const updateViewport = () => {
+      if (element.tagName === 'FORM') {
+        const top = Math.max(
+          0,
+          element.getBoundingClientRect().top - viewport.offsetTop,
+        );
+        element.style.setProperty('--form-offset-top', top + 'px');
+      }
       const bottom = Math.max(
         0,
         window.innerHeight - viewport.height - viewport.offsetTop,

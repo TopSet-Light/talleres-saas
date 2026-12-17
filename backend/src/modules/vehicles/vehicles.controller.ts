@@ -1,6 +1,9 @@
+import { recordStatus } from '../../common/record-page';
 import {
   Body,
   Controller,
+  Delete,
+  HttpCode,
   Get,
   Header,
   Param,
@@ -47,8 +50,12 @@ export class VehiclesController {
   }
 
   @Get()
-  list(@CurrentAccess() access: Access, @Query() query: ListVehiclesDto) {
-    return this.vehicles.list(access, query.q);
+  async list(@CurrentAccess() access: Access, @Query() query: ListVehiclesDto) {
+    return query.page
+      ? this.vehicles.listPage(access, query)
+      : this.vehicles.list(access, query.q, undefined, {
+          active: recordStatus(query.status),
+        });
   }
 
   @Get(':id')
@@ -69,6 +76,13 @@ export class VehiclesController {
   @Get(':id/history')
   getHistory(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
     return this.vehicles.getHistory(access, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermission('customers.write')
+  async remove(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    await this.vehicles.remove(access, id);
   }
 
   @Patch(':id/archive')

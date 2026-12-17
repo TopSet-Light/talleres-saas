@@ -732,3 +732,88 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
     },
   );
 });
+
+test('pages both directories by tenant and safely deletes only unlinked records', async (t) => {
+  const api = await startApi();
+  t.after(() => api.app.close());
+  const { browser: a } = await registerOwner(api, {
+    workshopName: 'Directory A',
+    ownerName: 'Owner A',
+    email: 'directory-a@example.test',
+  });
+  const { browser: b } = await registerOwner(api, {
+    workshopName: 'Directory B',
+    ownerName: 'Owner B',
+    email: 'directory-b@example.test',
+  });
+  const ids = [];
+  for (let i = 0; i < 11; i++) {
+    const { body: client } = await a.post('/customers', {
+      phone: '11100000' + String(i).padStart(2, '0'),
+      name: 'Demo ' + i,
+    });
+    const { body: car } = await a.post('/vehicles', {
+      customerId: client.id,
+      plate: 'AB' + String(i).padStart(3, '0') + 'CD',
+    });
+    ids.push([client.id, car.id]);
+  }
+  for (const resource of ['customers', 'vehicles']) {
+    const route = '/' + resource + '?status=active&page=';
+    const first = await a.get(route + '1'),
+      second = await a.get(route + '2');
+    assert.equal(first.body.total, 11);
+    assert.equal(second.body.total, 11);
+    assert.equal(second.body.page, 2);
+    const large = await a.get(route + '2&limit=25');
+    assert.equal(large.body.page, 1);
+    assert.equal(large.body.items.length, 11);
+    assert.equal(large.body.total, 11);
+    assert.equal((await a.get(route + '1&limit=100')).status, 400);
+    assert.equal(first.body.items.length, 10);
+    assert.equal(first.body.hasNext, true);
+    assert.equal(second.body.items.length, 1);
+    assert.equal(second.body.hasNext, false);
+    assert.equal(
+      new Set(
+        [...first.body.items, ...second.body.items].map((item) => item.id),
+      ).size,
+      11,
+    );
+    assert.equal((await b.get(route + '1')).body.total, 0);
+    const filter = resource === 'customers' ? 'Demo%2010' : 'AB010CD';
+    const filtered = await a.get(route + '1&q=' + filter);
+    assert.equal(filtered.body.total, 1);
+    assert.equal(filtered.body.items.length, 1);
+    assert.equal((await a.get(route + '0')).status, 400);
+  }
+  const [client, car] = ids[0];
+  const transferred = '/vehicles/' + ids[1][1];
+  assert.equal(
+    (await a.put(transferred + '/ownership', { customerId: ids[2][0] })).status,
+    200,
+  );
+  const history = await a.get(transferred + '/ownership');
+  assert.equal(history.body.length, 2);
+  assert.equal((await a.delete(transferred)).status, 409);
+  assert.deepEqual(
+    (await a.get(transferred + '/ownership')).body,
+    history.body,
+  );
+  assert.equal(
+    (await a.get('/vehicles?page=1&status=active&q=AB000CD')).body.items[0]
+      .customer.name,
+    'Demo 0',
+  );
+  assert.equal((await b.delete('/customers/' + client)).status, 404);
+  assert.equal((await b.delete('/vehicles/' + car)).status, 404);
+  assert.equal((await a.delete('/customers/' + client)).status, 409);
+  await a.patch('/customers/' + client + '/archive');
+  assert.equal(
+    (await a.get('/customers?q=Demo&status=archived&page=1')).body.items.length,
+    1,
+  );
+  assert.equal((await a.delete('/vehicles/' + car)).status, 204);
+  assert.equal((await a.delete('/customers/' + client)).status, 204);
+  assert.equal((await a.delete('/vehicles/' + car)).status, 404);
+});

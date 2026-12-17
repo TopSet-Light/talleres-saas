@@ -62,6 +62,14 @@ type CustomerChanges = Pick<
   'type' | 'name' | 'phone' | 'taxId' | 'email' | 'address' | 'notes'
 >;
 
+export function searchActiveCustomers(query: string) {
+  const params = new URLSearchParams({ page: '1', status: 'active' });
+  if (query) params.set('q', query);
+  return request<{ items: CustomerSummary[]; hasNext: boolean }>(
+    '/customers?' + params,
+  );
+}
+
 export function listCustomers(query: string) {
   const search = query ? `?${new URLSearchParams({ q: query })}` : '';
   return request<CustomerSummary[]>(`/customers${search}`);
@@ -97,5 +105,11 @@ export function updateCustomer(id: string, body: Partial<CustomerChanges>) {
   return request<SavedCustomer>(`/customers/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body,
+  });
+}
+
+export function deleteCustomer(id: string) {
+  return request<void>('/customers/' + encodeURIComponent(id), {
+    method: 'DELETE',
   });
 }

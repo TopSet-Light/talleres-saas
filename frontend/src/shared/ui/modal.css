@@ -94,3 +94,18 @@ html:has(.workspace-modal[open]) {
     padding: 20px 24px;
   }
 }
+
+.workspace-modal-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workspace-modal-info svg {
+  flex: none;
+}
+
+.workspace-modal-body > .alert-info:has(.workspace-modal-info) {
+  margin-top: 0;
+  margin-bottom: 24px;
+}

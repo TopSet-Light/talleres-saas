@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,8 @@ const session = {
   'GET /api/auth/me': () => json(200, reception),
   [`GET ${customerPath}`]: () => json(200, customer),
   'GET /api/customers': () => json(200, [customer]),
+  'GET /api/customers?page=1&status=active': () =>
+    json(200, { items: [customer], hasNext: false }),
   [`GET ${notesPath}`]: () => json(200, { notes: null }),
   [`GET ${photosPath}`]: () => json(200, []),
   [`GET ${ownershipPath}`]: () => json(200, []),
@@ -67,7 +70,8 @@ describe('TS-33 vehicle evidence and ownership', () => {
       ...session,
       [`GET ${vehiclePath}`]: () => json(200, vehicle),
       [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
-      'GET /api/vehicles': () => json(200, [vehicle]),
+      'GET /api/vehicles?page=1&status=active': () =>
+        json(200, { items: [{ ...vehicle, customer }], hasNext: false }),
       [`GET ${notesPath}`]: () => json(200, { notes }),
       [`PUT ${notesPath}`]: (body) => {
         notes = (body as { notes: string }).notes;
@@ -169,6 +173,8 @@ describe('TS-33 vehicle evidence and ownership', () => {
     let attempts = 0;
     const fetchMock = mockApi({
       ...session,
+      'GET /api/customers?page=1&status=active': () =>
+        json(200, { items: [customer, next], hasNext: false }),
       'GET /api/customers': () => json(200, [customer, next]),
       [`GET /api/customers/${next.id}`]: () => json(200, next),
       [`GET ${customerPath}/vehicles`]: () =>
@@ -208,10 +214,12 @@ describe('TS-33 vehicle evidence and ownership', () => {
     fireEvent.click(
       await within(ownership).findByRole('button', { name: 'Cambiar titular' }),
     );
-    await within(ownership).findByRole('option', { name: /Titular nuevo/ });
-    fireEvent.change(within(ownership).getByLabelText('Nuevo titular'), {
-      target: { value: next.id },
-    });
+    fireEvent.focus(
+      within(ownership).getByRole('combobox', { name: 'Nuevo titular' }),
+    );
+    fireEvent.click(
+      await within(ownership).findByRole('option', { name: /Titular nuevo/ }),
+    );
     expect(within(ownership).getByText('Titular actual:')).toHaveTextContent(
       customer.name,
     );
@@ -305,7 +313,16 @@ describe('TS-31 · Vehículos', () => {
     let current: Vehicle | undefined;
     const fetchMock = mockApi({
       ...session,
-      'GET /api/vehicles': () => json(200, current ? [current] : []),
+      'GET /api/vehicles?page=1&status=active': () =>
+        json(200, {
+          items: (current?.active ? [current] : []).map((item) => ({
+            ...item,
+            customer,
+          })),
+          hasNext: false,
+        }),
+      'GET /api/vehicles?page=1&status=archived': () =>
+        json(200, { items: [{ ...current, customer }], hasNext: false }),
       'POST /api/vehicles': () => {
         current = vehicle;
         return json(201, current);
@@ -336,12 +353,11 @@ describe('TS-31 · Vehículos', () => {
     ).toHaveFocus();
     fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
     expect(dialog.getByLabelText('Modelo')).toHaveValue('Borrador');
+    fireEvent.focus(dialog.getByRole('combobox', { name: 'Titular' }));
     const ownerOption = await dialog.findByRole('option', {
       name: /Titular de prueba/,
     });
-    fireEvent.change(dialog.getByLabelText('Titular'), {
-      target: { value: (ownerOption as HTMLOptionElement).value },
-    });
+    fireEvent.click(ownerOption);
     fireEvent.click(dialog.getByRole('button', { name: 'Guardar vehículo' }));
     expect(
       await screen.findByText('Vehículo guardado correctamente.'),
@@ -358,7 +374,9 @@ describe('TS-31 · Vehículos', () => {
       }),
     );
     const confirmation = within(
-      screen.getByRole('dialog', { name: 'Archivar vehículo' }),
+      screen.getByRole('dialog', {
+        name: /¿Estás seguro que deseás archivar el vehículo /,
+      }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
     fireEvent.click(
@@ -403,15 +421,22 @@ describe('TS-31 · Vehículos', () => {
   });
 
   it('busca por patente o VIN, distingue los estados y conserva la búsqueda al abrir una ficha', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 900px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
     let attempts = 0;
     mockApi({
       ...session,
-      'GET /api/vehicles': () => json(200, [vehicle]),
-      'GET /api/vehicles?q=AB+123': () => json(200, []),
-      'GET /api/vehicles?q=testvin': () =>
+      'GET /api/vehicles?page=1&status=active': () =>
+        json(200, { items: [{ ...vehicle, customer }], hasNext: false }),
+      'GET /api/vehicles?page=1&status=active&q=AB+123': () =>
+        json(200, { items: [], hasNext: false }),
+      'GET /api/vehicles?page=1&status=active&q=testvin': () =>
         attempts++ === 0
           ? json(503, { message: 'Volvé a intentar.' })
-          : json(200, [vehicle]),
+          : json(200, { items: [{ ...vehicle, customer }], hasNext: false }),
       [`GET ${vehiclePath}`]: () => json(200, vehicle),
       [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
     });
@@ -419,6 +444,9 @@ describe('TS-31 · Vehículos', () => {
     const search = await screen.findByRole('searchbox', {
       name: 'Buscar patente o VIN',
     });
+    expect(
+      within(screen.getByRole('main')).queryByRole('link', { name: /Volver/ }),
+    ).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'AB 123' } });
     expect(screen.getByText('Buscando vehículos…')).toBeVisible();
     expect(
@@ -438,9 +466,15 @@ describe('TS-31 · Vehículos', () => {
     expect(
       await screen.findByText(/El historial estará disponible/),
     ).toBeVisible();
+    const back = within(screen.getByRole('main')).getByRole('link', {
+      name: 'Volver a vehículos',
+    });
+    expect(back).toHaveAttribute('href', '/vehiculos?q=testvin');
+    expect(back).toHaveClass('back-button');
+    fireEvent.click(back);
     expect(
-      within(screen.getByRole('main')).getByRole('link', { name: 'Vehículos' }),
-    ).toHaveAttribute('href', '/vehiculos?q=testvin');
+      await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
+    ).toHaveValue('testvin');
     fireEvent.click(screen.getByRole('link', { name: 'Buscar patente o VIN' }));
     expect(
       await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
@@ -448,6 +482,25 @@ describe('TS-31 · Vehículos', () => {
     expect(
       screen.getByRole('searchbox', { name: 'Buscar patente o VIN' }),
     ).toHaveValue('testvin');
+  });
+
+  it('clears the owner when a new search replaces a keyboard selection', async () => {
+    const requests = mockApi({
+      ...session,
+      'GET /api/customers?page=1&status=active&q=Otra': () =>
+        json(200, { items: [], hasNext: false }),
+    });
+    renderAt('/vehiculos/nuevo');
+    const owner = await screen.findByRole('combobox', { name: 'Titular' });
+    fireEvent.focus(owner);
+    await screen.findByRole('option', { name: /Titular de prueba/ });
+    fireEvent.keyDown(owner, { key: 'ArrowDown' });
+    fireEvent.keyDown(owner, { key: 'Enter' });
+    expect(owner).toHaveValue(customer.name + ' · ' + customer.phone);
+    fireEvent.change(owner, { target: { value: 'Otra' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar vehículo' }));
+    expect(owner).toHaveAttribute('aria-invalid', 'true');
+    expect(calls(requests, 'POST /api/vehicles')).toHaveLength(0);
   });
 
   it('muestra la patente duplicada en el campo y permite guardar solo con titular', async () => {
@@ -462,16 +515,19 @@ describe('TS-31 · Vehículos', () => {
     };
     const fetchMock = mockApi({
       ...session,
-      'GET /api/customers?q=1100000001': () =>
-        json(200, [
-          customer,
-          {
-            ...customer,
-            id: 'archived',
-            active: false,
-            name: 'Cliente archivado',
-          },
-        ]),
+      'GET /api/customers?page=1&status=active&q=1100000001': () =>
+        json(200, {
+          hasNext: false,
+          items: [
+            customer,
+            {
+              ...customer,
+              id: 'archived',
+              active: false,
+              name: 'Cliente archivado',
+            },
+          ],
+        }),
       'POST /api/vehicles': (body) =>
         (body as { plate: string }).plate
           ? json(409, {
@@ -492,23 +548,15 @@ describe('TS-31 · Vehículos', () => {
       'Elegí un cliente del taller.',
     );
     expect(calls(fetchMock, 'POST /api/vehicles')).toHaveLength(0);
-    await screen.findByRole('option', { name: /Titular de prueba/ });
-    fireEvent.change(
-      screen.getByRole('searchbox', {
-        name: 'Buscar cliente por nombre o teléfono',
-      }),
-      {
-        target: { value: customer.phone },
-      },
-    );
+    const owner = screen.getByRole('combobox', { name: 'Titular' });
+    fireEvent.focus(owner);
+    fireEvent.change(owner, { target: { value: customer.phone } });
     await screen.findByRole('option', { name: /Titular de prueba/ });
     expect(
       screen.queryByRole('option', { name: /Cliente archivado/ }),
     ).not.toBeInTheDocument();
     const plate = screen.getByLabelText('Patente');
-    fireEvent.change(screen.getByLabelText('Titular'), {
-      target: { value: customer.id },
-    });
+    fireEvent.click(screen.getByRole('option', { name: /Titular de prueba/ }));
     fireEvent.change(plate, { target: { value: 'ab 123-cd' } });
     fireEvent.click(save);
     await screen.findByText('Ya hay un vehículo activo con esa patente.');
@@ -519,7 +567,7 @@ describe('TS-31 · Vehículos', () => {
     expect(
       screen.getByRole('link', { name: /Buscar vehículo existente/ }),
     ).toHaveAttribute('href', '/vehiculos?q=AB123CD&estado=activos');
-    expect(screen.getByLabelText('Titular')).toHaveValue(customer.id);
+    expect(owner).toHaveValue(customer.name + ' · ' + customer.phone);
     fireEvent.change(plate, { target: { value: '' } });
     fireEvent.click(save);
     expect(
@@ -545,6 +593,72 @@ describe('TS-31 · Vehículos', () => {
         mileage: null,
       },
     ]);
+  });
+
+  it('registers a vehicle without leaving the customer profile', async () => {
+    let saved = false;
+    const requests = mockApi({
+      ...session,
+      [`GET ${customerPath}/vehicles`]: () => json(200, saved ? [vehicle] : []),
+      [`GET ${customerPath}/history`]: () =>
+        json(200, {
+          workOrders: unavailable,
+          estimates: unavailable,
+          payments: unavailable,
+        }),
+      'POST /api/vehicles': () => {
+        saved = true;
+        return json(201, vehicle);
+      },
+    });
+    const router = renderAt('/clientes/' + customer.id + '?q=test');
+    const trigger = await screen.findByRole('button', {
+      name: /Registrar vehículo/,
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Nuevo vehículo' }),
+    );
+    expect(await dialog.findByDisplayValue(customer.name)).toHaveAttribute(
+      'readonly',
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Guardar vehículo' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: /Fiat Cronos/ }),
+    ).toBeVisible();
+    expect(router.state.location.search).toBe('?q=test');
+    expect(calls(requests, 'POST /api/vehicles')).toEqual([
+      expect.objectContaining({ customerId: customer.id }),
+    ]);
+  });
+
+  it('updates mileage in a dialog on the vehicle profile', async () => {
+    mockApi({
+      ...session,
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+      [`PATCH ${vehiclePath}`]: () => json(200, { ...vehicle, mileage: 72000 }),
+    });
+    const router = renderAt('/vehiculos/' + vehicle.id);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Editar vehículo' }),
+    );
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Editar vehículo' }),
+    );
+    fireEvent.change(dialog.getByLabelText('Kilometraje'), {
+      target: { value: '72000' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+    expect(await screen.findByText(/72.000 km/)).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/vehiculos/' + vehicle.id);
   });
 
   it('keeps the customer fixed when registering a vehicle from the customer profile', async () => {
@@ -584,6 +698,9 @@ describe('TS-31 · Vehículos', () => {
     });
     const router = renderAt(`/vehiculos/${vehicle.id}/editar`);
     const input = await screen.findByLabelText('Kilometraje');
+    expect(
+      screen.getByRole('link', { name: 'Volver al vehículo' }),
+    ).toHaveAttribute('href', `/vehiculos/${vehicle.id}`);
     expect(input).toHaveValue('68420');
     const save = screen.getByRole('button', { name: 'Guardar cambios' });
     fireEvent.change(input, { target: { value: '-1' } });
@@ -728,10 +845,12 @@ describe('TS-31 · Vehículos', () => {
     renderAt(`/vehiculos/${vehicle.id}`);
     const more = await screen.findByRole('button', { name: 'Más acciones' });
     expect(more.closest('header')).toContainElement(
-      screen.getByRole('link', { name: 'Editar vehículo' }),
+      screen.getByRole('button', { name: 'Editar vehículo' }),
     );
     expect(
-      screen.queryByRole('button', { name: 'Archivar vehículo' }),
+      screen.queryByRole('button', {
+        name: /¿Estás seguro que deseás archivar el vehículo /,
+      }),
     ).not.toBeInTheDocument();
     fireEvent.click(more);
     let action = screen.getByRole('button', { name: 'Archivar vehículo' });
@@ -742,18 +861,22 @@ describe('TS-31 · Vehículos', () => {
     action = screen.getByRole('button', { name: 'Archivar vehículo' });
     fireEvent.click(action);
     const dialog = within(
-      screen.getByRole('dialog', { name: 'Archivar vehículo' }),
+      screen.getByRole('dialog', {
+        name: /¿Estás seguro que deseás archivar el vehículo /,
+      }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
     fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
     expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Más acciones' }),
-    ).not.toBeInTheDocument();
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Nuevo ingreso' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Editar vehículo' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Editar vehículo' }),
+    ).toBeVisible();
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(1);
   });
 
@@ -774,7 +897,7 @@ describe('TS-31 · Vehículos', () => {
       await screen.findByRole('heading', { name: /Fiat Cronos/ }),
     ).toBeVisible();
     expect(
-      screen.queryByRole('link', { name: 'Editar vehículo' }),
+      screen.queryByRole('button', { name: 'Editar vehículo' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Más acciones' }),
@@ -794,5 +917,74 @@ describe('TS-31 · Vehículos', () => {
         await screen.findByRole('heading', { name: 'Acceso denegado' }),
       ).toBeVisible();
     }
+  });
+});
+
+it('pages vehicles and deletes only after explicit confirmation', async () => {
+  const item = { ...vehicle, customer };
+  const firstPage = Array.from({ length: 10 }, (_, index) => ({
+    ...item,
+    id: String(index),
+  }));
+  let removed = false;
+  const requests = mockApi({
+    ...session,
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: firstPage, total: removed ? 10 : 11, page: 1 }),
+    'GET /api/vehicles?page=2&status=active': () =>
+      json(
+        200,
+        removed
+          ? { items: firstPage, total: 10, page: 1 }
+          : { items: [{ ...item, id: 'second' }], total: 11, page: 2 },
+      ),
+    'DELETE /api/vehicles/second': () => {
+      removed = true;
+      return json(204);
+    },
+  });
+  const router = renderAt('/vehiculos');
+  expect(
+    await screen.findByRole('link', { name: 'Volver al menú' }),
+  ).toHaveAttribute('href', '/mas');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Página siguiente' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Página 2' }),
+  ).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByText('Mostrando 11–11 de 11 vehículos')).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: /Archivar vehículo/ }),
+  ).toBeVisible();
+  const remove = screen.getByRole('button', { name: /Eliminar vehículo/ });
+  fireEvent.mouseOver(remove);
+  expect(
+    await screen.findByRole('tooltip', { name: 'Eliminar' }),
+  ).toBeVisible();
+  fireEvent.click(remove);
+  const dialog = within(
+    screen.getByRole('dialog', {
+      name: /¿Estás seguro que deseás eliminar el vehículo /,
+    }),
+  );
+  expect(dialog.getByRole('status')).toHaveTextContent(
+    'Esta acción es definitiva',
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(remove);
+  expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(0);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Confirmar eliminación' }),
+  );
+  await screen.findByText('Vehículo eliminado.');
+  expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(1);
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('');
+    expect(
+      calls(requests, 'GET /api/vehicles?page=1&status=active'),
+    ).toHaveLength(2);
+    expect(screen.getByText('Mostrando 1–10 de 10 vehículos')).toBeVisible();
   });
 });

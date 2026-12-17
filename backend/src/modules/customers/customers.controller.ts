@@ -1,6 +1,9 @@
+import { recordStatus } from '../../common/record-page';
 import {
   Body,
   Controller,
+  Delete,
+  HttpCode,
   Get,
   Param,
   ParseUUIDPipe,
@@ -29,8 +32,15 @@ export class CustomersController {
   }
 
   @Get()
-  list(@CurrentAccess() access: Access, @Query() query: ListCustomersDto) {
-    return this.customers.list(access, query.q);
+  async list(
+    @CurrentAccess() access: Access,
+    @Query() query: ListCustomersDto,
+  ) {
+    return query.page
+      ? this.customers.listPage(access, query)
+      : this.customers.list(access, query.q, undefined, {
+          active: recordStatus(query.status),
+        });
   }
 
   @Get(':id')
@@ -46,6 +56,13 @@ export class CustomersController {
     @Body() dto: UpdateCustomerDto,
   ) {
     return this.customers.update(access, id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @RequirePermission('customers.write')
+  async remove(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    await this.customers.remove(access, id);
   }
 
   @Patch(':id/archive')
