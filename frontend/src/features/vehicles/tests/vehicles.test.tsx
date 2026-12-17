@@ -980,6 +980,11 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
   );
   await screen.findByText('Vehículo eliminado.');
   expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(1);
-  await waitFor(() => expect(router.state.location.search).toBe(''));
-  expect(await screen.findByText(/Mostrando 1–10 de 10/)).toBeVisible();
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('');
+    expect(
+      calls(requests, 'GET /api/vehicles?page=1&status=active'),
+    ).toHaveLength(2);
+    expect(screen.getByText('Mostrando 1–10 de 10 vehículos')).toBeVisible();
+  });
 });

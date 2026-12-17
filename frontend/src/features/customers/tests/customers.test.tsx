@@ -502,11 +502,16 @@ it('pages customers and deletes only after explicit confirmation', async () => {
   );
   await screen.findByText('Cliente eliminado.');
   expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(1);
-  await waitFor(() => expect(router.state.location.search).toBe(''));
-  expect(await screen.findByText(/Mostrando 1–10 de 10/)).toBeVisible();
-  expect(
-    screen.queryByRole('button', { name: 'Página siguiente' }),
-  ).not.toBeInTheDocument();
+  await waitFor(() => {
+    expect(router.state.location.search).toBe('');
+    expect(
+      calls(requests, 'GET /api/customers?page=1&status=active'),
+    ).toHaveLength(2);
+    expect(screen.getByText('Mostrando 1–10 de 10 clientes')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Página siguiente' }),
+    ).not.toBeInTheDocument();
+  });
   fireEvent.change(screen.getByRole('combobox', { name: 'Por página' }), {
     target: { value: '25' },
   });
