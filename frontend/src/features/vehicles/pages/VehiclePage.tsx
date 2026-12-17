@@ -98,7 +98,7 @@ function VehicleDetail({
       {removing && canWrite && (
         <ArchiveDialog
           permanent
-          title="Eliminar vehículo"
+          record="vehículo"
           label={name + ' · ' + plate}
           message="Esta acción es definitiva y no se puede deshacer."
           archive={() => deleteVehicle(vehicle.id)}
@@ -183,7 +183,7 @@ function VehicleDetail({
       {archived && <Alert tone="success">Vehículo archivado.</Alert>}
       {confirming && canWrite && active && (
         <ArchiveDialog
-          title="Archivar vehículo"
+          record="vehículo"
           label={`${name} · ${plate}`}
           message="La ficha quedará disponible en Archivados, junto con sus órdenes e historial."
           archive={() => archiveVehicle(vehicle.id)}

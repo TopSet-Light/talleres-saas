@@ -7,7 +7,7 @@ import {
   type Customer,
   type CustomerSummary,
 } from '../api/customers';
-import { CustomerBack } from '../components/CustomerBack';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { CustomerQueryError } from '../components/CustomerQueryError';
 import { CustomerStatus } from '../components/CustomerStatus';
 import { useDirectory } from '../../../shared/ui/DirectoryPager';
@@ -43,7 +43,7 @@ export function CustomersPage() {
     retry,
     items: customers,
     pager,
-    refresh,
+    desktop,
   } = useDirectory<CustomerSummary>('customers', query, status);
   const input = useRef<HTMLInputElement>(null);
   const searchText = useSearchDraft(query, (text) => setFilter('q', text));
@@ -80,11 +80,13 @@ export function CustomersPage() {
 
   return (
     <main className="customers-page customer-list-page">
-      <CustomerBack to="/mas">Menú</CustomerBack>
       <header className="customer-heading">
-        <div>
-          <p className="customer-eyebrow">Contactos</p>
-          <h1>Clientes</h1>
+        <div className={desktop ? undefined : 'heading-with-back'}>
+          {!desktop && <BackButton to="/mas" label="Volver al menú" />}
+          <div>
+            <p className="customer-eyebrow">Contactos</p>
+            <h1>Clientes</h1>
+          </div>
         </div>
       </header>
       <RecordListControls
@@ -202,9 +204,7 @@ export function CustomersPage() {
         canWrite && (
           <ArchiveDialog
             permanent={dialog.kind === 'delete'}
-            title={
-              dialog.kind === 'delete' ? 'Eliminar cliente' : 'Archivar cliente'
-            }
+            record="cliente"
             label={customerName(dialog.customer)}
             message={
               dialog.kind === 'delete'
@@ -225,7 +225,7 @@ export function CustomersPage() {
                     ? 'Cliente eliminado.'
                     : 'Cliente archivado.',
               });
-              refresh();
+              retry();
             }}
           />
         )}
@@ -285,6 +285,7 @@ function CustomerResults({
                 {onAction && (
                   <td className="record-actions-cell">
                     <RecordActions
+                      iconOnly
                       label={`cliente ${customerName(customer)}`}
                       onEdit={() => onAction('edit', customer)}
                       onDelete={() => onAction('delete', customer)}

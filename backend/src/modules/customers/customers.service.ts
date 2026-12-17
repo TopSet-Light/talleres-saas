@@ -1,4 +1,8 @@
-import { handleDeleteError } from '../../common/record-page';
+import {
+  handleDeleteError,
+  readRecordPage,
+  recordStatus,
+} from '../../common/record-page';
 import {
   BadRequestException,
   Inject,
@@ -10,7 +14,11 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { vehicleProfile } from '../vehicles/vehicle-profile';
-import type { CreateCustomerDto, UpdateCustomerDto } from './dto';
+import type {
+  CreateCustomerDto,
+  ListCustomersDto,
+  UpdateCustomerDto,
+} from './dto';
 
 const profile = {
   id: true,
@@ -71,6 +79,27 @@ const fold = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .normalize('NFC');
 
+function customerSearchFilter(
+  workshopId: string,
+  query: string,
+  active?: boolean,
+) {
+  // Escapar los comodines de LIKE para buscar el texto literalmente.
+  const namePattern = `%${fold(query).replace(/[\\%_]/g, '\\$&')}%`;
+  const digits = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
+  const numberPattern = `%${digits}%`;
+  // También encuentra teléfonos y documentos guardados con formato en registros previos.
+  const numberFilter = digits
+    ? Prisma.sql`OR regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${numberPattern}
+                 OR regexp_replace(dni_cuit, '[^0-9]', '', 'g') LIKE ${numberPattern}`
+    : Prisma.empty;
+  return Prisma.sql`
+    taller_id = ${workshopId}::uuid
+    ${active === undefined ? Prisma.empty : Prisma.sql`AND active = ${active}`}
+    AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
+  `;
+}
+
 function customerNotFound() {
   return new NotFoundException({
     statusCode: 404,
@@ -110,9 +139,10 @@ export class CustomersService {
     query?: string,
     limit?: number,
     { skip, active }: { skip?: number; active?: boolean } = {},
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     if (!query) {
-      return this.prisma.customer.findMany({
+      return db.customer.findMany({
         where: { workshopId, active },
         skip,
         select: summary,
@@ -121,26 +151,35 @@ export class CustomersService {
       });
     }
 
-    // Escapar los comodines de LIKE para buscar el texto literalmente.
-    const namePattern = `%${fold(query).replace(/[\\%_]/g, '\\$&')}%`;
-    const digits = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
-    const numberPattern = `%${digits}%`;
-    // También encuentra teléfonos y documentos guardados con formato en registros previos.
-    const numberFilter = digits
-      ? Prisma.sql`OR regexp_replace(phone, '[^0-9]', '', 'g') LIKE ${numberPattern}
-                   OR regexp_replace(dni_cuit, '[^0-9]', '', 'g') LIKE ${numberPattern}`
-      : Prisma.empty;
-
-    return this.prisma.$queryRaw<CustomerSummary[]>`
+    return db.$queryRaw<CustomerSummary[]>`
       SELECT id, type, name, phone, dni_cuit AS "taxId", active
       FROM cliente
-      WHERE taller_id = ${workshopId}::uuid
-        ${active === undefined ? Prisma.empty : Prisma.sql`AND active = ${active}`}
- AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
+      WHERE ${customerSearchFilter(workshopId, query, active)}
       ORDER BY name ASC, id ASC
       ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
- ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}
+      ${skip ? Prisma.sql`OFFSET ${skip}` : Prisma.empty}
     `;
+  }
+
+  listPage(access: Access, dto: ListCustomersDto) {
+    const active = recordStatus(dto.status);
+    const { q } = dto;
+    return readRecordPage(
+      this.prisma,
+      dto,
+      async (db) => {
+        if (!q)
+          return db.customer.count({
+            where: { workshopId: access.workshopId, active },
+          });
+        const [result] = await db.$queryRaw<{ total: number }[]>`
+          SELECT COUNT(*)::integer AS total FROM cliente
+          WHERE ${customerSearchFilter(access.workshopId, q, active)}
+        `;
+        return result.total;
+      },
+      (db, skip, take) => this.list(access, q, take, { skip, active }, db),
+    );
   }
 
   async get(

@@ -1,4 +1,4 @@
-import { pageOptions, pageResult } from '../../common/record-page';
+import { recordStatus } from '../../common/record-page';
 import {
   Body,
   Controller,
@@ -36,13 +36,11 @@ export class CustomersController {
     @CurrentAccess() access: Access,
     @Query() query: ListCustomersDto,
   ) {
-    const rows = await this.customers.list(
-      access,
-      query.q,
-      query.page ? 11 : undefined,
-      pageOptions(query),
-    );
-    return query.page ? pageResult(rows) : rows;
+    return query.page
+      ? this.customers.listPage(access, query)
+      : this.customers.list(access, query.q, undefined, {
+          active: recordStatus(query.status),
+        });
   }
 
   @Get(':id')

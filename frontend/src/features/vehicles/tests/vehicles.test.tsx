@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -373,7 +374,9 @@ describe('TS-31 · Vehículos', () => {
       }),
     );
     const confirmation = within(
-      screen.getByRole('dialog', { name: 'Archivar vehículo' }),
+      screen.getByRole('dialog', {
+        name: /¿Estás seguro que deseás archivar el vehículo /,
+      }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
     fireEvent.click(
@@ -828,7 +831,9 @@ describe('TS-31 · Vehículos', () => {
       screen.getByRole('button', { name: 'Editar vehículo' }),
     );
     expect(
-      screen.queryByRole('button', { name: 'Archivar vehículo' }),
+      screen.queryByRole('button', {
+        name: /¿Estás seguro que deseás archivar el vehículo /,
+      }),
     ).not.toBeInTheDocument();
     fireEvent.click(more);
     let action = screen.getByRole('button', { name: 'Archivar vehículo' });
@@ -839,7 +844,9 @@ describe('TS-31 · Vehículos', () => {
     action = screen.getByRole('button', { name: 'Archivar vehículo' });
     fireEvent.click(action);
     const dialog = within(
-      screen.getByRole('dialog', { name: 'Archivar vehículo' }),
+      screen.getByRole('dialog', {
+        name: /¿Estás seguro que deseás archivar el vehículo /,
+      }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
     fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
@@ -898,30 +905,64 @@ describe('TS-31 · Vehículos', () => {
 
 it('pages vehicles and deletes only after explicit confirmation', async () => {
   const item = { ...vehicle, customer };
+  const firstPage = Array.from({ length: 10 }, (_, index) => ({
+    ...item,
+    id: String(index),
+  }));
   let removed = false;
   const requests = mockApi({
     ...session,
     'GET /api/vehicles?page=1&status=active': () =>
-      json(200, { items: [item], hasNext: !removed }),
+      json(200, { items: firstPage, total: removed ? 10 : 11, page: 1 }),
     'GET /api/vehicles?page=2&status=active': () =>
-      json(200, { items: [{ ...item, id: 'second' }], hasNext: false }),
+      json(
+        200,
+        removed
+          ? { items: firstPage, total: 10, page: 1 }
+          : { items: [{ ...item, id: 'second' }], total: 11, page: 2 },
+      ),
     'DELETE /api/vehicles/second': () => {
       removed = true;
       return json(204);
     },
   });
   const router = renderAt('/vehiculos');
-  fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
-  await screen.findByText('Página 2');
+  expect(
+    await screen.findByRole('link', { name: 'Volver al menú' }),
+  ).toHaveAttribute('href', '/mas');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Página siguiente' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Página 2' }),
+  ).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByText('Mostrando 11–11 de 11 vehículos')).toBeVisible();
   expect(
     screen.getByRole('button', { name: /Archivar vehículo/ }),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /Eliminar vehículo/ }));
+  const remove = screen.getByRole('button', { name: /Eliminar vehículo/ });
+  fireEvent.mouseOver(remove);
+  expect(
+    await screen.findByRole('tooltip', { name: 'Eliminar' }),
+  ).toBeVisible();
+  fireEvent.click(remove);
+  const dialog = within(
+    screen.getByRole('dialog', {
+      name: /¿Estás seguro que deseás eliminar el vehículo /,
+    }),
+  );
+  expect(dialog.getByRole('status')).toHaveTextContent(
+    'Esta acción es definitiva',
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(remove);
   expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(0);
   fireEvent.click(
     screen.getByRole('button', { name: 'Confirmar eliminación' }),
   );
   await screen.findByText('Vehículo eliminado.');
   expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(1);
-  expect(router.state.location.search).toBe('');
+  await waitFor(() => expect(router.state.location.search).toBe(''));
+  expect(await screen.findByText(/Mostrando 1–10 de 10/)).toBeVisible();
 });

@@ -762,6 +762,14 @@ test('pages both directories by tenant and safely deletes only unlinked records'
     const route = '/' + resource + '?status=active&page=';
     const first = await a.get(route + '1'),
       second = await a.get(route + '2');
+    assert.equal(first.body.total, 11);
+    assert.equal(second.body.total, 11);
+    assert.equal(second.body.page, 2);
+    const large = await a.get(route + '2&limit=25');
+    assert.equal(large.body.page, 1);
+    assert.equal(large.body.items.length, 11);
+    assert.equal(large.body.total, 11);
+    assert.equal((await a.get(route + '1&limit=100')).status, 400);
     assert.equal(first.body.items.length, 10);
     assert.equal(first.body.hasNext, true);
     assert.equal(second.body.items.length, 1);
@@ -772,7 +780,11 @@ test('pages both directories by tenant and safely deletes only unlinked records'
       ).size,
       11,
     );
-    assert.equal((await b.get(route + '1')).body.items.length, 0);
+    assert.equal((await b.get(route + '1')).body.total, 0);
+    const filter = resource === 'customers' ? 'Demo%2010' : 'AB010CD';
+    const filtered = await a.get(route + '1&q=' + filter);
+    assert.equal(filtered.body.total, 1);
+    assert.equal(filtered.body.items.length, 1);
     assert.equal((await a.get(route + '0')).status, 400);
   }
   const [client, car] = ids[0];

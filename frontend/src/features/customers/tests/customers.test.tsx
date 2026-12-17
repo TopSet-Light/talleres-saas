@@ -398,7 +398,9 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
   });
   fireEvent.click(archive);
   const dialog = within(
-    screen.getByRole('dialog', { name: 'Archivar cliente' }),
+    screen.getByRole('dialog', {
+      name: /¿Estás seguro que deseás archivar el cliente /,
+    }),
   );
   expect(calls(fetchMock, `PATCH ${path}/archive`)).toEqual([]);
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
@@ -423,31 +425,87 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
 });
 
 it('pages customers and deletes only after explicit confirmation', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 900px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   const item = { ...profile };
+  const firstPage = Array.from({ length: 10 }, (_, index) => ({
+    ...item,
+    id: String(index),
+  }));
   let removed = false;
   const requests = mockApi({
     'GET /api/auth/me': () => json(200, me),
     'GET /api/customers?page=1&status=active': () =>
-      json(200, { items: [item], hasNext: !removed }),
+      json(200, { items: firstPage, total: removed ? 10 : 11, page: 1 }),
     'GET /api/customers?page=2&status=active': () =>
-      json(200, { items: [{ ...item, id: 'second' }], hasNext: false }),
+      json(
+        200,
+        removed
+          ? { items: firstPage, total: 10, page: 1 }
+          : { items: [{ ...item, id: 'second' }], total: 11, page: 2 },
+      ),
+    'GET /api/customers?page=1&status=active&limit=25': () =>
+      json(200, { items: firstPage, total: 10, page: 1 }),
     'DELETE /api/customers/second': () => {
       removed = true;
       return json(204);
     },
   });
   const router = renderAt('/clientes');
-  fireEvent.click(await screen.findByRole('button', { name: 'Siguiente' }));
-  await screen.findByText('Página 2');
+  expect(
+    await screen.findByRole('combobox', { name: 'Por página' }),
+  ).toHaveValue('10');
+  expect(
+    screen.queryByRole('link', { name: /Volver a(l menú| inicio)/ }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Página siguiente' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Página 2' }),
+  ).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByText('Mostrando 11–11 de 11 clientes')).toBeVisible();
   expect(
     screen.getByRole('button', { name: /Archivar cliente/ }),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: /Eliminar cliente/ }));
+  const remove = screen.getByRole('button', { name: /Eliminar cliente/ });
+  fireEvent.mouseOver(remove);
+  expect(
+    await screen.findByRole('tooltip', { name: 'Eliminar' }),
+  ).toBeVisible();
+  fireEvent.click(remove);
+  const dialog = within(
+    screen.getByRole('dialog', {
+      name: /¿Estás seguro que deseás eliminar el cliente /,
+    }),
+  );
+  expect(dialog.getByRole('status')).toHaveTextContent(
+    'Esta acción es definitiva',
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  fireEvent.click(remove);
   expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(0);
   fireEvent.click(
     screen.getByRole('button', { name: 'Confirmar eliminación' }),
   );
   await screen.findByText('Cliente eliminado.');
   expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(1);
-  expect(router.state.location.search).toBe('');
+  await waitFor(() => expect(router.state.location.search).toBe(''));
+  expect(await screen.findByText(/Mostrando 1–10 de 10/)).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Página siguiente' }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Por página' }), {
+    target: { value: '25' },
+  });
+  expect(
+    await screen.findByRole('combobox', { name: 'Por página' }),
+  ).toHaveValue('25');
+  expect(
+    calls(requests, 'GET /api/customers?page=1&status=active&limit=25'),
+  ).toHaveLength(1);
 });

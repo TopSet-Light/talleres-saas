@@ -146,6 +146,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612160006_receipt_work_description',
             '202612160007_quick_settlement_breakdown',
             '202612160008_payment_receipt_counter',
+            '202612160008_vehicle_delete',
           ],
         );
       },
@@ -772,7 +773,15 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
           prisma.$executeRaw`UPDATE vehiculo SET cliente_id = ${ids.customerB}::uuid WHERE id = ${id}::uuid`,
         );
         await rejects(prisma.customer.delete({ where: { id: ids.customerA } }));
+        const nextOwner = await prisma.customer.create({
+          data: { workshopId: ids.workshopA, phone: '1110000789' },
+        });
+        await prisma.$executeRaw`UPDATE vehiculo SET cliente_id = ${nextOwner.id}::uuid WHERE id = ${id}::uuid`;
         await rejects(prisma.vehicle.delete({ where: { id } }));
+        assert.equal(
+          await prisma.vehicleOwnership.count({ where: { vehicleId: id } }),
+          2,
+        );
         await rejects(prisma.workshop.delete({ where: { id: ids.workshopA } }));
       },
     );

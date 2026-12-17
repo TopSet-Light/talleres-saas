@@ -254,7 +254,7 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
     fireEvent.click(screen.getByRole('button', { name: 'Archivar cliente' }));
   }
   openArchive();
-  fireEvent.click(screen.getByRole('button', { name: 'Volver a la ficha' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(calls(fetchMock, `PATCH ${path}/archive`)).toHaveLength(0);
   expect(screen.getByText('Activo', { exact: true })).toBeVisible();
 
@@ -263,7 +263,7 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se pudo archivar el cliente.',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Volver a la ficha' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(screen.getByText('Activo', { exact: true })).toBeVisible();
   openArchive();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }));

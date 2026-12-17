@@ -55,17 +55,6 @@
   gap: 8px;
 }
 
-.customers-page button.customer-danger {
-  border-color: #fee2e2;
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.customers-page button.customer-danger:hover:not(:disabled) {
-  border-color: #fecaca;
-  background: #fecaca;
-}
-
 .customer-archive-success .alert-success {
   max-width: 732px;
   padding: 13px 16px;

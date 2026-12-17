@@ -120,16 +120,3 @@
     background: #edf3ff;
   }
 }
-
-.directory-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 14px;
-}
-.directory-pager button.secondary {
-  min-height: 44px;
-  padding-inline: 10px;
-}

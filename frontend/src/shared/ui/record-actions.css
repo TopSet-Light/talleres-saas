@@ -43,3 +43,18 @@
     width: 160px;
   }
 }
+
+.record-actions-icons button.secondary,
+.record-actions-icons button.secondary:hover {
+  border: 0;
+  background: transparent;
+}
+
+.record-actions-icons button.secondary:hover {
+  color: var(--taller-ink);
+}
+
+.record-actions-icons button.secondary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

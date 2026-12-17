@@ -12,7 +12,7 @@ import {
 } from '../../../shared/ui/RecordActions';
 import { useMe } from '../../auth/providers/session';
 
-import { CustomerBack } from '../../customers/components/CustomerBack';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { customerName } from '../../customers/lib/format';
 import { archiveVehicle, deleteVehicle, type Vehicle } from '../api/vehicles';
 import { VehicleQueryError } from '../components/VehicleQueryError';
@@ -40,7 +40,7 @@ export function VehiclesPage() {
     retry,
     items: vehicles,
     pager,
-    refresh,
+    desktop,
   } = useDirectory<Vehicle & { customer: { name: string | null } }>(
     'vehicles',
     query,
@@ -79,13 +79,13 @@ export function VehiclesPage() {
 
   return (
     <main className="vehicle-page">
-      <div className="vehicle-mobile">
-        <CustomerBack to="/mas">Menú</CustomerBack>
-      </div>
       <header className="vehicle-heading">
-        <div>
-          <p className="vehicle-eyebrow">Fichas e historial</p>
-          <h1>Vehículos</h1>
+        <div className={desktop ? undefined : 'heading-with-back'}>
+          {!desktop && <BackButton to="/mas" label="Volver al menú" />}
+          <div>
+            <p className="vehicle-eyebrow">Fichas e historial</p>
+            <h1>Vehículos</h1>
+          </div>
         </div>
       </header>
       <RecordListControls
@@ -196,11 +196,7 @@ export function VehiclesPage() {
         canWrite && (
           <ArchiveDialog
             permanent={dialog.kind === 'delete'}
-            title={
-              dialog.kind === 'delete'
-                ? 'Eliminar vehículo'
-                : 'Archivar vehículo'
-            }
+            record="vehículo"
             label={`${vehicleName(dialog.vehicle)} · ${vehiclePlate(dialog.vehicle.plate)}`}
             message={
               dialog.kind === 'delete'
@@ -221,7 +217,7 @@ export function VehiclesPage() {
                     ? 'Vehículo eliminado.'
                     : 'Vehículo archivado.',
               });
-              refresh();
+              retry();
             }}
           />
         )}
@@ -312,6 +308,7 @@ function VehicleResults({
                 {onAction && (
                   <td className="record-actions-cell">
                     <RecordActions
+                      iconOnly
                       label={`vehículo ${name} · ${plate}`}
                       onEdit={() => onAction('edit', vehicle)}
                       onDelete={() => onAction('delete', vehicle)}

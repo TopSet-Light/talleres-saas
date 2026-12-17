@@ -1,6 +1,5 @@
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
 import { useNavigate } from 'react-router';
-import { deleteCustomer } from '../api/customers';
 import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
 import { CustomerForm } from './CustomerFormPage';
 import { VehicleForm } from '../../vehicles/pages/VehicleFormPage';
@@ -10,11 +9,12 @@ import { useMe } from '../../auth/providers/session';
 import { Alert } from '../../../shared/ui/Alert';
 import { ProfileActions } from '../../../shared/ui/ProfileActions';
 import {
+  archiveCustomer,
+  deleteCustomer,
   getCustomer,
   listCustomerVehicles,
   type Customer,
 } from '../api/customers';
-import { CustomerArchiveConfirmation } from '../components/CustomerArchiveConfirmation';
 import { CustomerBack } from '../components/CustomerBack';
 import { CustomerHistory } from '../components/CustomerHistory';
 import { CustomerQueryError } from '../components/CustomerQueryError';
@@ -69,37 +69,29 @@ function CustomerDetail({
   const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [archiveSuccess, setArchiveSuccess] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const restoreFocus = useRef(false);
   const canWrite = me?.permissions.includes('customers.write');
-
-  useEffect(() => {
-    if (confirming || !restoreFocus.current) return;
-    restoreFocus.current = false;
-    heading.current?.focus();
-  }, [confirming]);
-
-  if (confirming && canWrite) {
-    return (
-      <CustomerArchiveConfirmation
-        customer={customer}
-        onCancel={() => setConfirming(false)}
-        onArchived={(archived) => {
-          setCustomer(archived);
-          setConfirming(false);
-          setArchiveSuccess(true);
-        }}
-      />
-    );
-  }
 
   return (
     <>
       {message && !archiveSuccess && <Alert tone="success">{message}</Alert>}
+      {confirming && canWrite && customer.active && (
+        <ArchiveDialog
+          record="cliente"
+          label={customerName(customer)}
+          message="La ficha quedará archivada y seguirá disponible para consulta, junto con sus vehículos e historial."
+          errorPrefix="No se pudo archivar el cliente. "
+          archive={async () => setCustomer(await archiveCustomer(customer.id))}
+          onDismiss={() => setConfirming(false)}
+          onArchived={() => {
+            setConfirming(false);
+            setArchiveSuccess(true);
+          }}
+        />
+      )}
       {removing && canWrite && (
         <ArchiveDialog
           permanent
-          title="Eliminar cliente"
+          record="cliente"
           label={customerName(customer)}
           message="Esta acción es definitiva y no se puede deshacer."
           archive={() => deleteCustomer(customer.id)}
@@ -135,9 +127,7 @@ function CustomerDetail({
         <header className="customer-heading profile-heading">
           <div>
             <p className="customer-eyebrow">Clientes / Ficha</p>
-            <h1 ref={heading} tabIndex={-1}>
-              {customerName(customer)}
-            </h1>
+            <h1>{customerName(customer)}</h1>
             <p>
               {CUSTOMER_TYPE_LABEL[customer.type]} ·{' '}
               <span className="customer-desktop">{customer.phone}</span>
@@ -164,10 +154,7 @@ function CustomerDetail({
                 customer.active
                   ? {
                       label: 'Archivar cliente',
-                      onClick: () => {
-                        restoreFocus.current = true;
-                        setConfirming(true);
-                      },
+                      onClick: () => setConfirming(true),
                     }
                   : undefined
               }
