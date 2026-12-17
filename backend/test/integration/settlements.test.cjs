@@ -1176,4 +1176,130 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.deepEqual(unchanged.items, []);
     },
   );
+
+  await t.test(
+    'restablece toda la liquidación y los cobros sin modificar la OT',
+    async () => {
+      const { route, order, settlement } = await orderWithItems(
+        owner,
+        '0000-4797',
+        [{ ...service, unitPrice: '100' }],
+      );
+      const foreignOrder = await orderWithItems(foreign, '0000-4798', []);
+      const foreignBilling = await post(
+        foreign,
+        foreignOrder.route + '/payments',
+        payment('5'),
+      );
+      const before = (await owner.get(route)).body;
+      await post(owner, route + '/payments', payment('10'));
+      const initial = await post(owner, route + '/settlement', settlement);
+      await post(owner, route + '/settlement/supplements', {
+        operationId: randomUUID(),
+        expectedCount: 0,
+        total: '20',
+        description: 'Adicional de prueba',
+      });
+      const {
+        payments: [latest],
+      } = await post(owner, route + '/payments', payment('110'));
+      const receipt = route + '/payments/' + latest.id + '/receipt';
+      await post(owner, route + '/payments/' + latest.id + '/adjustments', {
+        operationId: randomUUID(),
+        type: 'REFUND',
+        amount: '1',
+        reason: 'Error de prueba',
+      });
+      const path = route + '/billing/reset';
+      const input = { operationId: randomUUID() };
+      const dashboardBefore = (await owner.get('/billing')).body.summary;
+      assert.equal((await new Browser(api).post(path, input)).status, 401);
+      assert.equal((await reception.post(path, input)).status, 403);
+      assert.equal((await foreign.post(path, input)).status, 404);
+      assert.equal((await owner.post(path, {})).status, 400);
+
+      await prisma.$executeRaw`ALTER TABLE evento_auditoria ADD CONSTRAINT qa_billing_reset CHECK (accion <> 'billing.reset')`;
+      try {
+        assert.equal((await owner.post(path, input)).status, 500);
+        const restored = (await owner.get(route + '/billing')).body;
+        assert.equal(restored.settlement.items.length, 1);
+        assert.equal(restored.settlement.supplements.length, 1);
+        assert.equal(restored.payments.length, 2);
+        assert.equal(restored.adjustments.length, 1);
+      } finally {
+        await prisma.$executeRaw`ALTER TABLE evento_auditoria DROP CONSTRAINT qa_billing_reset`;
+      }
+
+      const results = await Promise.all([
+        owner.post(path, input),
+        owner.post(path, input),
+      ]);
+      for (const result of results)
+        assert.equal(result.status, 204, result.text);
+      const cleared = (await owner.get(route + '/billing')).body;
+      assert.equal(cleared.settlement, null);
+      assert.equal(cleared.total, null);
+      assert.equal(cleared.balance, null);
+      assert.equal(cleared.totalPaid, '0.00');
+      assert.deepEqual(cleared.payments, []);
+      assert.deepEqual(cleared.adjustments, []);
+      assert.deepEqual((await owner.get(route)).body, before);
+      assert.equal((await owner.get(receipt)).status, 404);
+      const panel = (await owner.get('/billing?tab=active&q=' + order.number))
+        .body;
+      assert.equal(panel.items[0].id, order.id);
+      assert.equal(panel.items[0].canSettle, true);
+      assert.equal(
+        Number(panel.summary.today),
+        Number(dashboardBefore.today) - 119,
+      );
+      assert.deepEqual(
+        (await foreign.get(foreignOrder.route + '/billing')).body,
+        foreignBilling,
+      );
+      const audit = await prisma.auditEvent.findMany({
+        where: { entityId: order.id, action: 'billing.reset' },
+      });
+      assert.equal(audit.length, 1);
+      assert.equal(audit[0].userId, me.user.id);
+      assert.deepEqual(audit[0].changes.changes.payments, { from: 2, to: 0 });
+
+      const renewed = await post(owner, route + '/settlement', settlement);
+      assert.notEqual(renewed.settlement.number, initial.settlement.number);
+      const {
+        payments: [newPayment],
+      } = await post(owner, route + '/payments', payment('100'));
+      assert.ok(newPayment.receiptNumber > latest.receiptNumber);
+      assert.equal((await owner.post(path, input)).status, 204);
+      const current = (await owner.get(route + '/billing')).body;
+      assert.equal(current.settlement.id, renewed.settlement.id);
+      assert.equal(current.payments[0].id, newPayment.id);
+    },
+  );
+
+  await t.test(
+    'mantiene en Historial una OT cancelada con un anticipo restablecido',
+    async () => {
+      const { route, order } = await orderWithItems(owner, '0000-4799', []);
+      await post(owner, route + '/payments', payment('10'));
+      const cancelled = await owner.post(route + '/status', {
+        status: 'CANCELLED',
+        expectedStatus: 'RECEIVED',
+        expectedStatusVersion: 0,
+        note: 'Cancelación de prueba',
+      });
+      assert.equal(cancelled.status, 200, cancelled.text);
+      const reset = await owner.post(route + '/billing/reset', {
+        operationId: randomUUID(),
+      });
+      assert.equal(reset.status, 204, reset.text);
+      const { body } = await owner.get(
+        '/billing?tab=history&q=' + order.number,
+      );
+      assert.equal(body.items[0].id, order.id);
+      assert.equal(body.items[0].status, 'CANCELLED');
+      assert.equal(body.items[0].hasPayments, false);
+      assert.equal(body.items[0].canSettle, false);
+    },
+  );
 });

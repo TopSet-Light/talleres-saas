@@ -230,6 +230,44 @@ export class SettlementsService {
     );
   }
 
+  resetBilling(access: Access, workOrderId: string, operationId: string) {
+    const key = { workshopId: access.workshopId, workOrderId };
+    return this.prisma.$transaction(async (tx) => {
+      await lockWorkOrder(tx, access, workOrderId);
+      const event = {
+        action: 'billing.reset',
+        entityType: 'workOrder',
+        entityId: workOrderId,
+        reference: operationId,
+      } as const;
+      const previous = await tx.auditEvent.findFirst({
+        where: { workshopId: key.workshopId, ...event },
+        select: { id: true },
+      });
+      if (previous) return;
+
+      const adjustments = await tx.workOrderPaymentAdjustment.deleteMany({
+        where: key,
+      });
+      const payments = await tx.workOrderPayment.deleteMany({ where: key });
+      const items = await tx.settlementItem.deleteMany({ where: key });
+      const supplements = await tx.settlementSupplement.deleteMany({
+        where: key,
+      });
+      const settlement = await tx.settlement.deleteMany({ where: key });
+      await this.audit.record(tx, access, {
+        ...event,
+        changes: {
+          adjustments: { from: adjustments.count, to: 0 },
+          payments: { from: payments.count, to: 0 },
+          settlementItems: { from: items.count, to: 0 },
+          supplements: { from: supplements.count, to: 0 },
+          settlement: { from: settlement.count, to: 0 },
+        },
+      });
+    });
+  }
+
   create(
     access: Access,
     workOrderId: string,
@@ -551,11 +589,11 @@ export class SettlementsService {
             'La liquidación ya tiene un desglose. Actualizá la ficha.',
           );
       }
-      // Serializar el correlativo por taller incluso entre dos OT distintas.
-      await tx.$queryRaw`SELECT id FROM taller WHERE id = ${key.workshopId}::uuid FOR NO KEY UPDATE`;
-      const last = await tx.workOrderPayment.aggregate({
+      const { lastSequence } = await tx.paymentReceiptCounter.upsert({
         where: { workshopId: key.workshopId },
-        _max: { receiptSequence: true },
+        create: { workshopId: key.workshopId, lastSequence: 1 },
+        update: { lastSequence: { increment: 1 } },
+        select: { lastSequence: true },
       });
       const inspection = await tx.workOrderInspection.findFirst({
         where: key,
@@ -567,7 +605,7 @@ export class SettlementsService {
           ...operation,
           breakdown,
           workDescription: dto.workDescription || null,
-          receiptSequence: (last._max.receiptSequence ?? 0) + 1,
+          receiptSequence: lastSequence,
           inspectionVersion: inspection?.version,
           createdAt: new Date(),
           amount,
@@ -594,13 +632,45 @@ export class SettlementsService {
     paymentId: string,
     includeChecklist = false,
   ) {
-    const payment = await this.prisma.workOrderPayment.findUnique({
+    const key = { workshopId: access.workshopId, workOrderId };
+    const { payment, payments, adjustments } = await this.prisma.$transaction(
+      (tx) => this.paymentReceiptSnapshot(tx, key, paymentId),
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+    // CFG-03: el comprobante se arma con los datos comerciales vigentes del taller de la sesión.
+    const { name, settings } = payment.workOrder.workshop;
+    const workshop = {
+      name,
+      taxId: settings?.taxId ?? null,
+      address: settings?.address ?? null,
+      locality: settings?.locality ?? null,
+      phone: settings?.contactPhone ?? null,
+      email: settings?.contactEmail ?? null,
+      footer: settings?.documentFooter ?? null,
+      logo: await this.settings.readLogoForPdf(access),
+    };
+    const base = payment.workOrder.settlement;
+    if (base) {
+      base.supplements = base.supplements.slice(0, payment.supplementCount);
+      Object.assign(base, breakdownAt(payments));
+    }
+    return createPaymentReceipt(
+      workshop,
+      payment,
+      payments,
+      adjustments,
+      includeChecklist,
+    );
+  }
+
+  private async paymentReceiptSnapshot(
+    tx: Tx,
+    key: OrderKey,
+    paymentId: string,
+  ) {
+    const payment = await tx.workOrderPayment.findUnique({
       where: {
-        workshopId_workOrderId_id: {
-          workshopId: access.workshopId,
-          workOrderId,
-          id: paymentId,
-        },
+        workshopId_workOrderId_id: { ...key, id: paymentId },
       },
       select: {
         ...paymentSelect,
@@ -656,8 +726,7 @@ export class SettlementsService {
       },
     });
     if (!payment) throw paymentNotFound();
-    const key = { workshopId: access.workshopId, workOrderId };
-    const payments = await this.prisma.workOrderPayment.findMany({
+    const payments = await tx.workOrderPayment.findMany({
       where: {
         ...key,
         receiptSequence: { lte: payment.receiptSequence },
@@ -665,7 +734,7 @@ export class SettlementsService {
       orderBy: { receiptSequence: 'asc' },
       select: { ...paymentSelect, breakdown: true },
     });
-    const adjustments = await this.prisma.workOrderPaymentAdjustment.findMany({
+    const adjustments = await tx.workOrderPaymentAdjustment.findMany({
       where: {
         ...key,
         // Los ajustes posteriores al comprobante pertenecen al historial de cobros.
@@ -679,30 +748,7 @@ export class SettlementsService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: adjustmentSelect,
     });
-    // CFG-03: el comprobante se arma con los datos comerciales vigentes del taller de la sesión.
-    const { name, settings } = payment.workOrder.workshop;
-    const workshop = {
-      name,
-      taxId: settings?.taxId ?? null,
-      address: settings?.address ?? null,
-      locality: settings?.locality ?? null,
-      phone: settings?.contactPhone ?? null,
-      email: settings?.contactEmail ?? null,
-      footer: settings?.documentFooter ?? null,
-      logo: await this.settings.readLogoForPdf(access),
-    };
-    const base = payment.workOrder.settlement;
-    if (base) {
-      base.supplements = base.supplements.slice(0, payment.supplementCount);
-      Object.assign(base, breakdownAt(payments));
-    }
-    return createPaymentReceipt(
-      workshop,
-      payment,
-      payments,
-      adjustments,
-      includeChecklist,
-    );
+    return { payment, payments, adjustments };
   }
 
   adjustPayment(

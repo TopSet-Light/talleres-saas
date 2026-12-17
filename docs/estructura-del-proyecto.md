@@ -181,6 +181,8 @@ TS-60 agrega `frontend/src/features/search/` con **Buscar en el taller** y los f
 
 Las carpetas que aparecen a continuación y no están en el repositorio son **propuestas**. Crear únicamente las necesarias para la historia en curso.
 
+El restablecimiento de liquidaciones y cobros comparte el bloqueo de la OT en `SettlementsService`. El evento `billing.reset` conserva el autor y las cantidades eliminadas, y permite reconocer reintentos. La migración `202612160008_payment_receipt_counter` guarda el último folio en `correlativo_comprobante_cobro` por taller para conservar la secuencia aunque se borren cobros.
+
 ## Frontend
 
 TS-68 comparte los módulos, permisos e íconos MUI entre el sidebar y Menú en `frontend/src/app/layouts/navigation.ts`. El proveedor de `shared/ui/Alert.tsx` se monta en `AppLayout`. Usá `Alert` para el resultado de la pantalla y `useSuccessNotice` para confirmaciones que deben continuar tras cerrar un modal o cambiar de ruta.

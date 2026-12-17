@@ -264,6 +264,14 @@
   color: #475569;
   font-size: 14px;
 }
+.billing-dialog-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.billing-dialog-info svg {
+  flex-shrink: 0;
+}
 .billing-dialog .field-error {
   color: #b91c1c;
 }
@@ -384,6 +392,12 @@
   .billing-table th:last-child {
     text-align: center;
   }
+  .billing-table .billing-actions {
+    flex-wrap: nowrap;
+  }
+  .billing-table .billing-icon {
+    flex-shrink: 0;
+  }
   .billing-table td:first-child a {
     font-weight: 700;
     color: var(--taller-primary);
@@ -448,7 +462,7 @@
   width: 18%;
 }
 .billing-table th:last-child {
-  width: 144px;
+  width: 192px;
 }
 .billing-table th:nth-child(2) {
   width: 19%;

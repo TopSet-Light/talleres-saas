@@ -15,10 +15,10 @@ export class ListAuditEventsQuery {
   before?: string;
 
   @IsOptional()
-  @IsIn(['payment', 'product'], {
+  @IsIn(['workOrder', 'payment', 'product'], {
     message: 'Elegí un tipo de registro válido.',
   })
-  entityType?: 'payment' | 'product';
+  entityType?: 'workOrder' | 'payment' | 'product';
 
   @IsOptional()
   @IsUUID(undefined, { message: 'Ingresá un registro válido.' })

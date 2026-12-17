@@ -1020,6 +1020,12 @@ En **Registrar cobro** podés cobrar directamente o usar **+ Agregar concepto**.
 
 Usá **Guardar y agregar otro** para cargar varios conceptos de corrido y **Guardar concepto** para terminar. **Cerrar** permite salir del alta sin agregar el concepto actual. En **Agregar concepto** podés elegir en el desplegable el medio de pago para todo el movimiento y cambiarlo antes de confirmar. Para anticipos, importes manuales u órdenes que no requieren conceptos nuevos se elige junto al detalle. **Ver detalle** abre la ficha con sus movimientos y ajustes. Dentro de cada movimiento, **Ver comprobante** abre el PDF en otra pestaña en escritorio y muestra la vista previa en móvil.
 
+#### Restablecer liquidación y cobros
+
+En **Liquidaciones y cobros**, Dueño/Administrador puede usar la flecha circular en **Acciones** de una orden con liquidación o cobros. El aviso del diálogo explica qué se va a borrar y **Cancelar** permite salir. Al confirmar, se eliminan la liquidación inicial, sus complementarias, los cobros, sus ajustes y los comprobantes asociados. La orden conserva sus datos operativos y el listado vuelve a mostrarla sin liquidación ni cobros. Las órdenes canceladas siguen visibles en **Historial**.
+
+`POST /api/work-orders/:id/billing/reset` requiere `payments.adjust` y recibe `{ "operationId": "<UUID>" }`. Devuelve 204 y registra el borrado en auditoría en la misma transacción. Repetir el mismo identificador para la misma orden evita aplicar otra vez la operación. Los folios emitidos siguen consumidos. Aplicá la migración `202612160008_payment_receipt_counter` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
+
 #### PDF y envío del comprobante
 
 **Descripción del trabajo finalizado** admite hasta 4000 caracteres opcionales al registrar el pago (`workDescription`). Se conserva con ese movimiento y aparece al final del PDF después del checklist, si se incluye. Si se deja en blanco, se omite la sección. **Importe final** es el cobrado neto acumulado hasta ese comprobante. **Saldo pendiente** indica cuánto falta pagar o queda por definir si es un anticipo sin liquidación. El importe y medio de cada movimiento se detallan en **Pagos registrados**.

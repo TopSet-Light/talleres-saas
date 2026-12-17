@@ -1,6 +1,8 @@
 import {
   NewPaymentDialog,
   QuickSettlementDialog,
+  ResetBillingDialog,
+  resetBillingLabel,
 } from '../components/BillingDialogs';
 import { Alert } from '../../../shared/ui/Alert';
 import Tooltip from '@mui/material/Tooltip';
@@ -8,6 +10,7 @@ import NoteAddRounded from '@mui/icons-material/NoteAddRounded';
 import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
 import PlaylistAddRounded from '@mui/icons-material/PlaylistAddRounded';
 import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
+import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { lazy, Suspense, useRef, useState } from 'react';
@@ -156,6 +159,7 @@ export function BillingPage() {
   const canPay = useMe()?.permissions.includes('payments.register');
   const [newPayment, setNewPayment] = useState(false);
   const [quick, setQuick] = useState<BillingRow>();
+  const [reset, setReset] = useState<BillingRow>();
   const [notice, setNotice] = useState('');
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
@@ -249,6 +253,29 @@ export function BillingPage() {
           done={(message) => {
             setQuick(undefined);
             setNotice(message);
+            retry();
+          }}
+        />
+      )}
+      {reset && (
+        <ResetBillingDialog
+          item={reset}
+          close={() => setReset(undefined)}
+          done={() => {
+            setReset(undefined);
+            setNotice(
+              'Se restablecieron la liquidación y los cobros de ' +
+                reset.number +
+                '.',
+            );
+            setParams(
+              {
+                q: reset.number,
+                ...(reset.cancelled ? { tab: 'history' } : {}),
+                ...(limit === 10 ? {} : { cantidad: String(limit) }),
+              },
+              { replace: true },
+            );
             retry();
           }}
         />
@@ -374,6 +401,10 @@ export function BillingPage() {
                 setNotice('');
                 setQuick(item);
               }}
+              onReset={(item) => {
+                setNotice('');
+                setReset(item);
+              }}
             />
           ) : (
             <div className="billing-empty">
@@ -409,15 +440,19 @@ export function BillingPage() {
   );
 }
 
-type QuickAction = { onQuick: (item: BillingRow) => void };
+type BillingActions = {
+  onQuick: (item: BillingRow) => void;
+  onReset: (item: BillingRow) => void;
+};
 function Actions({
   item,
   url,
   onQuick,
-}: Readonly<QuickAction & { item: BillingRow; url: string }>) {
+  onReset,
+}: Readonly<BillingActions & { item: BillingRow; url: string }>) {
+  const permissions = useMe()?.permissions;
   const allowed =
-    useMe()?.permissions.includes('payments.register') &&
-    item.canRegisterPayment;
+    permissions?.includes('payments.register') && item.canRegisterPayment;
   function action(
     label: string,
     hash: string,
@@ -468,6 +503,24 @@ function Actions({
       {item.total !== null &&
         !item.cancelled &&
         action('Agregar adicional', '#complementaria', PlaylistAddRounded)}
+      {permissions?.includes('payments.adjust') &&
+        (item.settlementNumber !== null || item.hasPayments) && (
+          <Tooltip
+            title={resetBillingLabel}
+            describeChild
+            arrow
+            placement="top"
+          >
+            <button
+              type="button"
+              className="billing-icon"
+              aria-label={resetBillingLabel + ' en ' + item.number}
+              onClick={() => onReset(item)}
+            >
+              <RestartAltRounded aria-hidden="true" fontSize="small" />
+            </button>
+          </Tooltip>
+        )}
     </div>
   );
 }
@@ -476,7 +529,8 @@ function BillingResults({
   items,
   search,
   onQuick,
-}: Readonly<QuickAction & { items: BillingRow[]; search: string }>) {
+  onReset,
+}: Readonly<BillingActions & { items: BillingRow[]; search: string }>) {
   const detail = (item: BillingRow) =>
     '/liquidaciones/' + encodeURIComponent(item.id) + search;
   const money = (item: BillingRow) =>
@@ -532,7 +586,12 @@ function BillingResults({
                   </td>
                 ))}
                 <td>
-                  <Actions item={item} url={detail(item)} onQuick={onQuick} />
+                  <Actions
+                    item={item}
+                    url={detail(item)}
+                    onQuick={onQuick}
+                    onReset={onReset}
+                  />
                 </td>
               </tr>
             ))}
@@ -568,7 +627,12 @@ function BillingResults({
                 ))}
               </dl>
             </Link>
-            <Actions item={item} url={detail(item)} onQuick={onQuick} />
+            <Actions
+              item={item}
+              url={detail(item)}
+              onQuick={onQuick}
+              onReset={onReset}
+            />
           </li>
         ))}
       </ul>
