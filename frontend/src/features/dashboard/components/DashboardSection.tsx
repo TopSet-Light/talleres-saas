@@ -56,10 +56,13 @@ export function DashboardSection<T>({
 
 export function DashboardList<T extends { id: string }>({
   items,
+  total = items.length,
   empty,
   children,
 }: Readonly<{
   items: T[];
+  /** Total de registros cuando la API devuelve solo una parte. */
+  total?: number;
   empty: string;
   children: (item: T) => ReactNode;
 }>) {
@@ -79,9 +82,14 @@ export function DashboardList<T extends { id: string }>({
       {list(items.slice(0, 5))}
       {items.length > 5 && (
         <details className="dashboard-more">
-          <summary>Ver más</summary>
+          <summary>Ver {items.length - 5} más</summary>
           {list(items.slice(5))}
         </details>
+      )}
+      {total > items.length && (
+        <p className="dashboard-list-note">
+          Se muestran {items.length} de {total}.
+        </p>
       )}
     </>
   );

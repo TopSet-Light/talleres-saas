@@ -30,7 +30,13 @@ const indicators = {
 };
 
 const noItems = () => json(200, { items: [] });
-const noBalances = () => json(200, { items: [], hasMore: false });
+const noBalances = () =>
+  json(200, {
+    items: [],
+    hasMore: false,
+    total: 0,
+    summary: { pending: '0.00', today: '0.00', ready: 0, paid: 0 },
+  });
 const emptyIndicators = () =>
   json(200, {
     vehiclesInWorkshop: 0,
@@ -82,7 +88,7 @@ it('muestra los seis indicadores y abre los pendientes en sus módulos', async (
           },
         ],
       }),
-    'GET /api/dashboard/pending-balances?page=1': () =>
+    'GET /api/dashboard/pending-balances': () =>
       json(200, {
         items: [
           {
@@ -91,13 +97,16 @@ it('muestra los seis indicadores y abre los pendientes en sus módulos', async (
             customerName: 'Eva Ruiz',
             balance: '125000.25',
           },
+          ...Array.from({ length: 5 }, (_, index) => ({
+            id: `ot-3${index}`,
+            number: `OT-003${index}`,
+            customerName: `Cliente ${index}`,
+            balance: '1000.00',
+          })),
         ],
         hasMore: true,
-      }),
-    'GET /api/dashboard/pending-balances?page=2': () =>
-      json(200, {
-        items: [{ id: 'ot-40', number: 'OT-0040', balance: '24999.75' }],
-        hasMore: false,
+        total: 40,
+        summary: { pending: '150000.00', today: '0.00', ready: 0, paid: 0 },
       }),
     'GET /api/dashboard/low-stock': () =>
       json(200, {
@@ -155,8 +164,14 @@ it('muestra los seis indicadores y abre los pendientes en sus módulos', async (
       name: /FR-021.*Existencia: 1,5 unidades · Mínimo: 2 unidades/,
     }),
   ).toHaveAttribute('href', '/productos/pastillas');
+  const balances = section('Saldos pendientes en ARS');
+  expect(balances.getAllByRole('link', { name: /^OT-00/ })).toHaveLength(6);
+  expect(balances.getByText('Ver 1 más')).toBeInTheDocument();
+  expect(balances.getByText('Se muestran 6 de 40.')).toBeVisible();
   expect(
-    calls(fetchMock, 'GET /api/dashboard/pending-balances?page=2'),
+    fetchMock.mock.calls.filter(([url]) =>
+      url.startsWith('/api/dashboard/pending-balances'),
+    ),
   ).toHaveLength(1);
 });
 
@@ -169,7 +184,7 @@ it('distingue carga, errores y vacíos y reintenta solo la consulta afectada', a
   const fetchMock = mockApi({
     'GET /api/auth/me': () => json(200, reception),
     'GET /api/dashboard/indicators': emptyIndicators,
-    'GET /api/dashboard/pending-balances?page=1': noBalances,
+    'GET /api/dashboard/pending-balances': noBalances,
     'GET /api/dashboard/pending-deliveries': () =>
       attempts++ === 0 ? pending : noItems(),
     'GET /api/dashboard/pending-estimates': noItems,

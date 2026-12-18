@@ -200,6 +200,18 @@
   font-weight: 700;
 }
 
+.dashboard-sections {
+  display: grid;
+  gap: 14px;
+}
+
+.dashboard-list-note {
+  margin: 0;
+  color: var(--taller-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
 .dashboard-more summary {
   width: fit-content;
   color: var(--taller-primary);
@@ -357,14 +369,81 @@
     display: none;
   }
 
+  .dashboard-sections {
+    gap: 22px;
+  }
+
+  /* Filas tipo tabla: separadores y hover para seguir la línea hasta el importe. */
+  .dashboard-list {
+    gap: 0;
+  }
+
+  .dashboard-list > li + li {
+    border-top: 1px solid var(--taller-line);
+  }
+
+  .dashboard-row {
+    padding: 10px 8px;
+    border-radius: 6px;
+  }
+
+  .dashboard-row:hover {
+    background: #f8fafc;
+  }
+
+  .dashboard-row-detail {
+    color: #0f172a;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .dashboard-more summary {
+    margin-top: 8px;
+    padding-inline: 8px;
+  }
+
+  .dashboard-more[open] .dashboard-list {
+    margin-top: 6px;
+    border-top: 1px solid var(--taller-line);
+  }
+
+  .dashboard-list-note {
+    padding-inline: 8px;
+  }
+
+  /* Cada estado con su número al lado, en tarjetas compactas. */
   .dashboard-statuses {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 24px;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px;
+  }
+
+  .dashboard-statuses > div {
+    padding: 10px 12px;
+    border: 1px solid var(--taller-line);
+    border-radius: 10px;
+  }
+
+  .dashboard-statuses dd {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
   }
 
   .dashboard-message,
   .dashboard-statuses {
     padding: 0;
     border: 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .dashboard-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .dashboard-sections > #entregas-pendientes,
+  .dashboard-sections > :only-child {
+    grid-column: 1 / -1;
   }
 }

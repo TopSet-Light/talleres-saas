@@ -115,147 +115,154 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
         )}
       </div>
 
-      {deliveriesKey && (
-        <DashboardSection
-          {...deliveries}
-          id="entregas-pendientes"
-          title="Prioridades de hoy"
-          subtitle="Entregas pendientes"
-          link={{ to: '/ordenes', label: 'Ver órdenes' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay vehículos listos para entregar."
-            >
-              {(order) => (
-                <DashboardRow
-                  to={`/ordenes/${order.id}`}
-                  reference={order.number}
-                  title={vehicleName(order.vehicle)}
-                  description={[
-                    vehiclePlate(order.vehicle.plate),
-                    order.estimatedDeliveryAt &&
-                      `Entrega estimada: ${formatArgentinaDateTime(order.estimatedDeliveryAt)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  detail={<WorkOrderStatusBadge status={order.status} />}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+      <div className="dashboard-sections">
+        {deliveriesKey && (
+          <DashboardSection
+            {...deliveries}
+            id="entregas-pendientes"
+            title="Prioridades de hoy"
+            subtitle="Entregas pendientes"
+            link={{ to: '/ordenes', label: 'Ver órdenes' }}
+          >
+            {({ items }) => (
+              <DashboardList
+                items={items}
+                empty="No hay vehículos listos para entregar."
+              >
+                {(order) => (
+                  <DashboardRow
+                    to={`/ordenes/${order.id}`}
+                    reference={order.number}
+                    title={vehicleName(order.vehicle)}
+                    description={[
+                      vehiclePlate(order.vehicle.plate),
+                      order.estimatedDeliveryAt &&
+                        `Entrega estimada: ${formatArgentinaDateTime(order.estimatedDeliveryAt)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    detail={<WorkOrderStatusBadge status={order.status} />}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
 
-      {estimatesKey && (
-        <DashboardSection
-          {...estimates}
-          id="presupuestos-pendientes"
-          title="Presupuestos sin respuesta"
-          link={{ to: '/presupuestos?estado=SENT', label: 'Ver presupuestos' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay presupuestos pendientes de respuesta."
-            >
-              {(estimate) => (
-                <DashboardRow
-                  to={`/presupuestos/${estimate.id}`}
-                  reference={estimate.number}
-                  title={
-                    estimate.customer?.name ??
-                    estimate.contactName ??
-                    'Contacto sin nombre'
-                  }
-                  description={
-                    estimate.vehicle
-                      ? vehicleName(estimate.vehicle)
-                      : estimate.vehicleDescription
-                  }
-                  detail={`Vigencia: ${dateOnly(estimate.validUntil)}`}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+        {estimatesKey && (
+          <DashboardSection
+            {...estimates}
+            id="presupuestos-pendientes"
+            title="Presupuestos sin respuesta"
+            link={{
+              to: '/presupuestos?estado=SENT',
+              label: 'Ver presupuestos',
+            }}
+          >
+            {({ items }) => (
+              <DashboardList
+                items={items}
+                empty="No hay presupuestos pendientes de respuesta."
+              >
+                {(estimate) => (
+                  <DashboardRow
+                    to={`/presupuestos/${estimate.id}`}
+                    reference={estimate.number}
+                    title={
+                      estimate.customer?.name ??
+                      estimate.contactName ??
+                      'Contacto sin nombre'
+                    }
+                    description={
+                      estimate.vehicle
+                        ? vehicleName(estimate.vehicle)
+                        : estimate.vehicleDescription
+                    }
+                    detail={`Vigencia: ${dateOnly(estimate.validUntil)}`}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
 
-      {ordersKey && (
-        <DashboardSection
-          {...indicators}
-          id="estados-ot"
-          title="Órdenes por estado"
-        >
-          {({ workOrdersByStatus }) => (
-            <dl className="dashboard-statuses">
-              {workOrdersByStatus.map(({ status, count }) => (
-                <div key={status}>
-                  <dt>
-                    <WorkOrderStatusBadge status={status} />
-                  </dt>
-                  <dd>{count}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </DashboardSection>
-      )}
+        {ordersKey && (
+          <DashboardSection
+            {...indicators}
+            id="estados-ot"
+            title="Órdenes por estado"
+          >
+            {({ workOrdersByStatus }) => (
+              <dl className="dashboard-statuses">
+                {workOrdersByStatus.map(({ status, count }) => (
+                  <div key={status}>
+                    <dt>
+                      <WorkOrderStatusBadge status={status} />
+                    </dt>
+                    <dd>{count}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </DashboardSection>
+        )}
 
-      {balancesKey && (
-        <DashboardSection
-          {...balances}
-          id="saldos-pendientes"
-          title="Saldos pendientes en ARS"
-          link={{ to: '/liquidaciones?balance=pending', label: 'Ver cobros' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay liquidaciones con saldo pendiente."
-            >
-              {(order) => (
-                <DashboardRow
-                  to={`/liquidaciones/${order.id}`}
-                  reference={order.number}
-                  title={
-                    order.customerName ??
-                    order.settlementNumber ??
-                    'Liquidación'
-                  }
-                  detail={<strong>{pesos(order.balance)}</strong>}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+        {balancesKey && (
+          <DashboardSection
+            {...balances}
+            id="saldos-pendientes"
+            title="Saldos pendientes en ARS"
+            link={{ to: '/liquidaciones?balance=pending', label: 'Ver cobros' }}
+          >
+            {({ items, count }) => (
+              <DashboardList
+                items={items}
+                total={count}
+                empty="No hay liquidaciones con saldo pendiente."
+              >
+                {(order) => (
+                  <DashboardRow
+                    to={`/liquidaciones/${order.id}`}
+                    reference={order.number}
+                    title={
+                      order.customerName ??
+                      order.settlementNumber ??
+                      'Liquidación'
+                    }
+                    description={order.vehicle}
+                    detail={<strong>{pesos(order.balance)}</strong>}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
 
-      {stockKey && (
-        <DashboardSection
-          {...stock}
-          id="alertas-stock"
-          title="Alertas de stock mínimo"
-          link={{ to: '/productos?stock=bajo', label: 'Ver productos' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay productos en stock mínimo."
-            >
-              {(product) => (
-                <DashboardRow
-                  to={`/productos/${product.id}`}
-                  reference={product.code}
-                  title={product.name}
-                  description={`Existencia: ${units(product.currentStock)} · Mínimo: ${units(product.minimumStock)}`}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+        {stockKey && (
+          <DashboardSection
+            {...stock}
+            id="alertas-stock"
+            title="Alertas de stock mínimo"
+            link={{ to: '/productos?stock=bajo', label: 'Ver productos' }}
+          >
+            {({ items }) => (
+              <DashboardList
+                items={items}
+                empty="No hay productos en stock mínimo."
+              >
+                {(product) => (
+                  <DashboardRow
+                    to={`/productos/${product.id}`}
+                    reference={product.code}
+                    title={product.name}
+                    description={`Existencia: ${units(product.currentStock)} · Mínimo: ${units(product.minimumStock)}`}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
+      </div>
     </>
   );
 }

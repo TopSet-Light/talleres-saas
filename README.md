@@ -1106,13 +1106,13 @@ Para reponer unidades, elegí **Registrar devolución** en la línea de catálog
 
 EP-08, DASH-01 a DASH-06. Las consultas son de solo lectura y usan el taller de la sesión. Sin sesión devuelven 401 y con un rol sin permiso, 403.
 
-| Método y ruta                           | Permiso             | Resultado                                                                                                   |
-| --------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GET /api/dashboard/indicators`         | `workOrders.read`   | `{ vehiclesInWorkshop, workOrdersByStatus }`, con un `{ status, count }` por estado de OT.                  |
-| `GET /api/dashboard/pending-deliveries` | `workOrders.manage` | `{ items }` con las OT listas para entregar, de la finalización más antigua a la más reciente.              |
-| `GET /api/dashboard/pending-balances`   | `pricing.manage`    | `{ items, hasMore }`, como en `GET /api/billing?balance=pending`. Acepta `page` (1 a 10000, por defecto 1). |
-| `GET /api/dashboard/pending-estimates`  | `estimates.manage`  | `{ items }` con presupuestos enviados sin respuesta, del envío más antiguo al más reciente.                 |
-| `GET /api/dashboard/low-stock`          | `products.read`     | `{ items }` con `id`, `code`, `name`, `currentStock` y `minimumStock`, ordenados por nombre y código.       |
+| Método y ruta                           | Permiso             | Resultado                                                                                                                   |
+| --------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/dashboard/indicators`         | `workOrders.read`   | `{ vehiclesInWorkshop, workOrdersByStatus }`, con un `{ status, count }` por estado de OT.                                  |
+| `GET /api/dashboard/pending-deliveries` | `workOrders.manage` | `{ items }` con las OT listas para entregar, de la finalización más antigua a la más reciente.                              |
+| `GET /api/dashboard/pending-balances`   | `pricing.manage`    | `{ items, hasMore, total, summary }`, como en `GET /api/billing?balance=pending`. Acepta `page` (1 a 10000, por defecto 1). |
+| `GET /api/dashboard/pending-estimates`  | `estimates.manage`  | `{ items }` con presupuestos enviados sin respuesta, del envío más antiguo al más reciente.                                 |
+| `GET /api/dashboard/low-stock`          | `products.read`     | `{ items }` con `id`, `code`, `name`, `currentStock` y `minimumStock`, ordenados por nombre y código.                       |
 
 - **Indicadores.** Cuentan una sola vez cada vehículo con alguna OT visible en `RECEIVED`, `IN_DIAGNOSIS`, `AWAITING_APPROVAL`, `IN_REPAIR`, `IN_TESTING` o `READY_FOR_DELIVERY`. El agrupamiento cuenta cada OT visible en su estado actual, incluidas las entregadas y canceladas. Mecánico ve sus OT asignadas y las que están sin asignar. Los estados sin OT devuelven `count: 0`.
 - **Entregas.** Solo se listan OT en `READY_FOR_DELIVERY`. Cada fila trae `id`, `number`, `status`, `finishedAt`, `estimatedDeliveryAt` y `vehicle { id, plate, brand, model }`.
@@ -1124,9 +1124,9 @@ Las consultas de pendientes y alertas devuelven `items: []` cuando no hay coinci
 
 ### Indicadores y prioridades en Inicio
 
-Inicio muestra las tarjetas y las listas según los permisos de la sesión. Recepción puede abrir una OT lista para entregar desde **Prioridades de hoy** y una cotización desde **Presupuestos sin respuesta**. La tarjeta **Saldo pendiente** suma los saldos de todas las páginas en ARS. En **Alertas de stock mínimo**, cada fila indica la existencia y el mínimo y abre la ficha del producto.
+Inicio muestra las tarjetas y las listas según los permisos de la sesión. Recepción puede abrir una OT lista para entregar desde **Prioridades de hoy** y una cotización desde **Presupuestos sin respuesta**. La tarjeta **Saldo pendiente** muestra en ARS el total que calcula la API (`summary.pending`) sobre todas las liquidaciones con saldo, con una sola consulta. **Saldos pendientes en ARS** lista la primera página: cinco filas con el vehículo, **Ver N más** para el resto y la nota «Se muestran X de N» cuando hay más saldos que los cargados (TS-74). En **Alertas de stock mínimo**, cada fila indica la existencia y el mínimo y abre la ficha del producto.
 
-Las consultas cargan por separado. Si falla una, su sección ofrece **Reintentar** y las demás siguen disponibles. Móvil usa dos columnas para las seis tarjetas y una columna para las listas.
+Las consultas cargan por separado. Si falla una, su sección ofrece **Reintentar** y las demás siguen disponibles. Móvil usa dos columnas para las seis tarjetas y una columna para las listas. En escritorio, las listas se leen como tabla con separadores, **Órdenes por estado** muestra cada estado con su cantidad en tarjetas compactas y, desde 1200 px, las secciones se ordenan en dos columnas con **Prioridades de hoy** a todo el ancho.
 
 ## Historial, búsqueda y auditoría (TS-59 y TS-60)
 
