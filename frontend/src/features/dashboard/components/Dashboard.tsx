@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import { useQuery, type QueryResult } from '../../../shared/api/useQuery';
-import { formatArgentinaDateTime } from '../../../shared/lib/format';
+import { listAppointments } from '../../appointments/api/appointments';
+import { today } from '../../appointments/lib/calendar';
 import type { Me } from '../../auth/api/auth';
 import { dateOnly, pesos } from '../../estimates/lib/format';
 import { units } from '../../products/lib/stock';
-import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import { vehicleName } from '../../vehicles/lib/format';
 import { WorkOrderStatusBadge } from '../../work-orders/components/WorkOrderHeader';
 import { isClosed } from '../../work-orders/lib/status';
 import {
@@ -19,7 +20,14 @@ import {
   DashboardRow,
   DashboardSection,
 } from './DashboardSection';
+import { TodaySection } from './TodaySection';
 import '../styles/dashboard.css';
+
+// La clave incluye el día: al cambiar de fecha se vuelven a pedir los turnos.
+const getTodayAppointments = (key: string) => {
+  const day = key.slice(key.lastIndexOf('|') + 1);
+  return listAppointments(`from=${day}&to=${day}`);
+};
 
 function valueOf<T>(
   result: QueryResult<T>,
@@ -44,11 +52,15 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
   const balancesKey = allowed('pricing.manage');
   const estimatesKey = allowed('estimates.manage');
   const stockKey = allowed('products.read');
+  const appointmentsKey = me.permissions.includes('appointments.manage')
+    ? `${sessionKey}|${today()}`
+    : null;
   const indicators = useQuery(getIndicators, ordersKey);
   const deliveries = useQuery(getPendingDeliveries, deliveriesKey);
   const balances = useQuery(getPendingBalances, balancesKey);
   const estimates = useQuery(getPendingEstimates, estimatesKey);
   const stock = useQuery(getLowStockAlerts, stockKey);
+  const appointments = useQuery(getTodayAppointments, appointmentsKey);
 
   return (
     <>
@@ -62,7 +74,7 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
           </Link>
         )}
         {deliveriesKey && (
-          <a className="home-indicator" href="#entregas-pendientes">
+          <a className="home-indicator" href="#para-atender-hoy">
             <span>Listos para entregar</span>
             <strong>
               {valueOf(deliveries.result, (data) => data.items.length)}
@@ -116,37 +128,12 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
       </div>
 
       <div className="dashboard-sections">
-        {deliveriesKey && (
-          <DashboardSection
-            {...deliveries}
-            id="entregas-pendientes"
-            title="Prioridades de hoy"
-            subtitle="Entregas pendientes"
-            link={{ to: '/ordenes', label: 'Ver órdenes' }}
-          >
-            {({ items }) => (
-              <DashboardList
-                items={items}
-                empty="No hay vehículos listos para entregar."
-              >
-                {(order) => (
-                  <DashboardRow
-                    to={`/ordenes/${order.id}`}
-                    reference={order.number}
-                    title={vehicleName(order.vehicle)}
-                    description={[
-                      vehiclePlate(order.vehicle.plate),
-                      order.estimatedDeliveryAt &&
-                        `Entrega estimada: ${formatArgentinaDateTime(order.estimatedDeliveryAt)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    detail={<WorkOrderStatusBadge status={order.status} />}
-                  />
-                )}
-              </DashboardList>
-            )}
-          </DashboardSection>
+        {(deliveriesKey || appointmentsKey) && (
+          <TodaySection
+            appointments={appointmentsKey ? appointments : null}
+            deliveries={deliveriesKey ? deliveries : null}
+            estimates={estimatesKey ? estimates : null}
+          />
         )}
 
         {estimatesKey && (

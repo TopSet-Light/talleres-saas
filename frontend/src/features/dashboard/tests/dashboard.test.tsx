@@ -132,7 +132,7 @@ it('muestra los seis indicadores y abre los pendientes en sus módulos', async (
   ).toBeInTheDocument();
   expect(
     indicatorCards().getByRole('link', { name: /Listos para entregar.*1/ }),
-  ).toHaveAttribute('href', '#entregas-pendientes');
+  ).toHaveAttribute('href', '#para-atender-hoy');
   expect(
     indicatorCards().getByRole('link', {
       name: /Presupuestos sin respuesta.*1/,
@@ -145,7 +145,7 @@ it('muestra los seis indicadores y abre los pendientes en sus módulos', async (
     section('Órdenes por estado').getByText('Entregado').closest('div'),
   ).toHaveTextContent('Entregado4');
   expect(
-    section('Prioridades de hoy').getByRole('link', {
+    section('Para atender hoy').getByRole('link', {
       name: /OT-0042.*Fiat Cronos.*AB 123 CD/,
     }),
   ).toHaveAttribute('href', '/ordenes/ot-42');
@@ -196,7 +196,7 @@ it('distingue carga, errores y vacíos y reintenta solo la consulta afectada', a
   ).toBeVisible();
   failFirst(json(503, { message: 'No se pudieron consultar las entregas.' }));
   expect(
-    await section('Prioridades de hoy').findByRole('alert'),
+    await section('Para atender hoy').findByRole('alert'),
   ).toHaveTextContent('No se pudieron consultar las entregas.');
   expect(
     screen.getByText('No hay presupuestos pendientes de respuesta.'),
@@ -206,10 +206,12 @@ it('distingue carga, errores y vacíos y reintenta solo la consulta afectada', a
     screen.getByText('No hay liquidaciones con saldo pendiente.'),
   ).toBeVisible();
   fireEvent.click(
-    section('Prioridades de hoy').getByRole('button', { name: 'Reintentar' }),
+    section('Para atender hoy').getByRole('button', { name: 'Reintentar' }),
   );
   expect(
-    await screen.findByText('No hay vehículos listos para entregar.'),
+    await screen.findByText(
+      'No hay turnos, entregas ni presupuestos que venzan hoy.',
+    ),
   ).toBeVisible();
   expect(
     indicatorCards().getByRole('link', { name: /Listos para entregar.*0/ }),
@@ -246,7 +248,7 @@ it('para Mecánico solo consulta los indicadores de OT y las alertas de stock', 
     screen.queryByRole('region', { name: 'Presupuestos sin respuesta' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('region', { name: 'Prioridades de hoy' }),
+    screen.queryByRole('region', { name: 'Para atender hoy' }),
   ).not.toBeInTheDocument();
   expect(
     fetchMock.mock.calls
@@ -254,4 +256,107 @@ it('para Mecánico solo consulta los indicadores de OT y las alertas de stock', 
       .filter((url) => url.startsWith('/api/dashboard/'))
       .sort(),
   ).toEqual(['/api/dashboard/indicators', '/api/dashboard/low-stock']);
+});
+
+it('reúne turnos, entregas y presupuestos que vencen hoy, ordenados por hora', async () => {
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(new Date());
+  const vehicle = {
+    id: 'car',
+    plate: 'AB123CD',
+    brand: 'Fiat',
+    model: 'Cronos',
+  };
+  const appointment = (id: string, start: string, status: string) => ({
+    id,
+    date: day,
+    start,
+    end: '23:59',
+    reason: 'Service',
+    status,
+    contactName: `Contacto ${id}`,
+    contactPhone: null,
+    vehicleDescription: 'Ford Ka',
+    customer: null,
+    vehicle: null,
+    workOrderId: null,
+  });
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...reception,
+        permissions: [...reception.permissions, 'appointments.manage'],
+      }),
+    'GET /api/dashboard/indicators': emptyIndicators,
+    'GET /api/dashboard/pending-balances': noBalances,
+    'GET /api/dashboard/low-stock': noItems,
+    [`GET /api/appointments?from=${day}&to=${day}`]: () =>
+      json(200, [
+        appointment('t2', '11:00', 'SCHEDULED'),
+        appointment('t1', '09:30', 'RECEIVED'),
+        appointment('t3', '10:00', 'CANCELLED'),
+      ]),
+    'GET /api/dashboard/pending-deliveries': () =>
+      json(200, {
+        items: [
+          {
+            id: 'ot-hoy',
+            number: 'OT-0050',
+            status: 'READY_FOR_DELIVERY',
+            estimatedDeliveryAt: `${day}T23:59:00-03:00`,
+            vehicle,
+          },
+          {
+            id: 'ot-atrasada',
+            number: 'OT-0049',
+            status: 'READY_FOR_DELIVERY',
+            estimatedDeliveryAt: new Date(
+              Date.now() - 2 * 86400000,
+            ).toISOString(),
+            vehicle,
+          },
+        ],
+      }),
+    'GET /api/dashboard/pending-estimates': () =>
+      json(200, {
+        items: [
+          {
+            id: 'pre-hoy',
+            number: 'PRE-0020',
+            contactName: 'Ana',
+            validUntil: day,
+          },
+          {
+            id: 'pre-luego',
+            number: 'PRE-0021',
+            contactName: 'Luis',
+            validUntil: '2999-01-01',
+          },
+        ],
+      }),
+  });
+  renderAt('/');
+  await screen.findByRole('link', { name: /Turno · Contacto t1/ });
+  const today = section('Para atender hoy');
+  expect(
+    today
+      .getAllByRole('link', { name: /^(?!Ver)/ })
+      .map((row) => row.textContent),
+  ).toEqual([
+    expect.stringMatching(/Entregar OT-0049.*Entrega atrasada/),
+    expect.stringMatching(/^09:30.*Turno · Contacto t1.*Ingresado/),
+    expect.stringMatching(/^11:00.*Turno · Contacto t2.*Agendado/),
+    expect.stringMatching(/^23:59.*Entregar OT-0050.*Listo para entregar/),
+    expect.stringMatching(/PRE-0020 · Ana.*Vence hoy/),
+  ]);
+  expect(today.queryByText(/Contacto t3/)).not.toBeInTheDocument();
+  expect(today.queryByText(/PRE-0021/)).not.toBeInTheDocument();
+  expect(today.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(
+    'href',
+    '/agenda',
+  );
+  expect(
+    calls(fetchMock, `GET /api/appointments?from=${day}&to=${day}`),
+  ).toHaveLength(1);
 });

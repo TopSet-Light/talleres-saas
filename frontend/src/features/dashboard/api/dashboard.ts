@@ -11,7 +11,7 @@ type Indicators = {
   workOrdersByStatus: { status: WorkOrderStatus; count: number }[];
 };
 
-type PendingDelivery = {
+export type PendingDelivery = {
   id: string;
   number: string;
   status: 'READY_FOR_DELIVERY';
@@ -19,7 +19,7 @@ type PendingDelivery = {
   vehicle: DashboardVehicle;
 };
 
-type PendingEstimate = {
+export type PendingEstimate = {
   id: string;
   number: string;
   validUntil: string;
