@@ -200,6 +200,45 @@
   font-weight: 700;
 }
 
+.dashboard-sections {
+  display: grid;
+  gap: 14px;
+}
+
+.dashboard-list-note {
+  margin: 0;
+  color: var(--taller-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.dashboard-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dashboard-badge[data-tone='info'] {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.dashboard-badge[data-tone='success'] {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.dashboard-badge[data-tone='danger'] {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 .dashboard-more summary {
   width: fit-content;
   color: var(--taller-primary);
@@ -262,8 +301,7 @@
     order: 3;
   }
 
-  #entregas-pendientes .dashboard-section-heading p,
-  #entregas-pendientes .dashboard-section-heading > a {
+  #para-atender-hoy .dashboard-section-heading p {
     display: none;
   }
 }
@@ -357,14 +395,81 @@
     display: none;
   }
 
+  .dashboard-sections {
+    gap: 22px;
+  }
+
+  /* Filas tipo tabla: separadores y hover para seguir la línea hasta el importe. */
+  .dashboard-list {
+    gap: 0;
+  }
+
+  .dashboard-list > li + li {
+    border-top: 1px solid var(--taller-line);
+  }
+
+  .dashboard-row {
+    padding: 10px 8px;
+    border-radius: 6px;
+  }
+
+  .dashboard-row:hover {
+    background: #f8fafc;
+  }
+
+  .dashboard-row-detail {
+    color: #0f172a;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .dashboard-more summary {
+    margin-top: 8px;
+    padding-inline: 8px;
+  }
+
+  .dashboard-more[open] .dashboard-list {
+    margin-top: 6px;
+    border-top: 1px solid var(--taller-line);
+  }
+
+  .dashboard-list-note {
+    padding-inline: 8px;
+  }
+
+  /* Cada estado con su número al lado, en tarjetas compactas. */
   .dashboard-statuses {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 24px;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px;
+  }
+
+  .dashboard-statuses > div {
+    padding: 10px 12px;
+    border: 1px solid var(--taller-line);
+    border-radius: 10px;
+  }
+
+  .dashboard-statuses dd {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
   }
 
   .dashboard-message,
   .dashboard-statuses {
     padding: 0;
     border: 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .dashboard-sections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .dashboard-sections > #para-atender-hoy,
+  .dashboard-sections > :only-child {
+    grid-column: 1 / -1;
   }
 }

@@ -413,4 +413,29 @@ test('TS-55 · Dashboard con PostgreSQL y dos talleres', async (t) => {
       );
     },
   );
+
+  await t.test(
+    'TS-74 · oculta las etapas que el taller quitó en Configuración',
+    async () => {
+      const settings = await expect(other.get('/work-orders/settings'));
+      await expect(
+        other.put('/work-orders/settings', {
+          version: settings.version,
+          disabled: ['IN_TESTING'],
+          labels: settings.points.map(({ label }) => label),
+        }),
+      );
+      const statuses = async (browser) =>
+        (await expect(dashboard(browser, 'indicators'))).workOrdersByStatus.map(
+          ({ status }) => status,
+        );
+      const all = countsByStatus().map(({ status }) => status);
+      assert.deepEqual(
+        await statuses(other),
+        all.filter((status) => status !== 'IN_TESTING'),
+      );
+      // La configuración es por taller: el otro taller conserva todas las etapas.
+      assert.deepEqual(await statuses(reception), all);
+    },
+  );
 });
