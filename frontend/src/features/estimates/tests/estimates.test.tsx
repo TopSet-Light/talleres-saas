@@ -173,17 +173,77 @@ test('avisa al descartar cambios y conserva la edición si se cancela la salida'
   });
   const router = renderAt(estimateUrl + '/editar');
   await screen.findByRole('heading', { name: 'Editar presupuesto' });
-  const confirm = vi
-    .spyOn(window, 'confirm')
-    .mockReturnValueOnce(false)
-    .mockReturnValueOnce(true);
   fill(screen, 'Nombre', 'Nuevo contacto');
   fireEvent.click(screen.getByRole('link', { name: 'Cancelar' }));
-  expect(confirm).toHaveBeenCalledOnce();
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  expect(dialog.getAllByRole('button')).toEqual([
+    dialog.getByRole('button', { name: 'Seguir editando' }),
+    dialog.getByRole('button', { name: 'Descartar cambios' }),
+    dialog.getByRole('button', { name: 'Guardar cambios' }),
+  ]);
+  fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByLabelText('Nombre')).toHaveValue('Nuevo contacto');
   fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar cambios' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(router.state.location.pathname).toBe(estimateUrl);
+});
+
+test('guarda desde el modal y continúa al destino solicitado solo si el guardado tiene éxito', async () => {
+  const data = draft();
+  let fail = true;
+  const mock = mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, { items: [data], page: 1, total: 1, truncated: false }),
+    ['GET ' + estimatePath]: () => json(200, data),
+    ['PUT ' + estimatePath]: () =>
+      fail ? apiError('No pudimos guardar.') : json(200, data),
+  });
+  const router = renderAt(estimateUrl + '/editar');
+  await screen.findByRole('heading', { name: 'Editar presupuesto' });
+  fill(screen, 'Nombre', 'Nuevo contacto');
+  const leave = () => {
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('link', {
+        name: 'Presupuestos',
+      }),
+    );
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+  };
+  leave();
+  expect(await screen.findByText('No pudimos guardar.')).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(router.state.location.pathname).toBe(estimateUrl + '/editar');
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Nuevo contacto');
+  fail = false;
+  leave();
+  await screen.findByRole('table');
+  expect(router.state.location.pathname).toBe('/presupuestos');
+  expect(calls(mock, 'PUT ' + estimatePath)).toHaveLength(2);
+});
+
+test('si faltan campos obligatorios vuelve al editor al intentar guardar desde el modal', async () => {
+  const mock = mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, draft()),
+  });
+  const router = renderAt(estimateUrl + '/editar');
+  await screen.findByRole('heading', { name: 'Editar presupuesto' });
+  fill(screen, 'Nombre', '');
+  fill(screen, 'Vigencia', '');
+  fireEvent.click(screen.getByRole('link', { name: 'Cancelar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  expect(screen.getByText('Revisá los campos del presupuesto.')).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(router.state.location.pathname).toBe(estimateUrl + '/editar');
+  expect(calls(mock, 'PUT ' + estimatePath)).toHaveLength(0);
 });
 
 test('formatea el precio en pesos al escribir, pegar y volver a editar', async () => {
@@ -231,6 +291,23 @@ test('permite seguir editando un concepto antes de descartarlo', async () => {
   fireEvent.click(dialog.getByRole('button', { name: 'Descartar cambios' }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test.each(['/presupuestos/nuevo', estimateUrl + '/editar'])(
+  'abre Agregar concepto en un modal inferior en %s',
+  async (path) => {
+    mockApi({
+      'GET /api/auth/me': session,
+      ['GET ' + estimatePath]: () => json(200, draft()),
+    });
+    renderAt(path);
+    fireEvent.click(
+      await screen.findByRole('button', { name: '+ Agregar concepto' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Agregar concepto' }),
+    ).toHaveClass('workspace-modal-docked');
+  },
+);
 
 test('filtra rechazados vencidos, cuenta resultados y limpia los filtros', async () => {
   const data = { ...draft(), validUntil: '2020-01-01', status: 'REJECTED' };
@@ -525,9 +602,10 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
   expect(screen.getByLabelText('Teléfono')).toHaveValue('0351 15 555 0123');
   const link = new URL(whatsapp.getAttribute('href')!);
   expect(link.origin + link.pathname).toBe('https://wa.me/5493515550123');
-  expect(link.searchParams.get('text')).toContain(
-    'Hola, Ana. Te compartimos el presupuesto PRE-0001',
-  );
+  const message =
+    'Hola, Ana. Te compartimos el presupuesto de Taller ficticio Norte por $ 1.000,00. Es válido hasta el 20/12/2099.';
+  expect(link.searchParams.get('text')).toBe(message);
+  expect(screen.getByText(message)).toBeVisible();
   const pdf = within(screen.getByRole('group', { name: 'Acciones del PDF' }));
   expect(pdf.getByRole('link', { name: 'Ver PDF' })).toHaveAttribute(
     'href',
@@ -593,7 +671,9 @@ test('comparte el PDF de la versión emitida junto con el mensaje y conserva el 
   expect(screen.queryByRole('alert')).toBeNull();
   expect(share).toHaveBeenCalledTimes(2);
   const [{ files, text }] = share.mock.calls[1];
-  expect(text).toContain('Hola, Ana. Te compartimos el presupuesto PRE-0001');
+  expect(text).toBe(
+    'Hola, Ana. Te compartimos el presupuesto de Taller ficticio Norte por $ 0,00. Es válido hasta el 20/12/2099.',
+  );
   expect(files).toHaveLength(1);
   const file = files?.[0];
   expect(file?.name).toBe('presupuesto-PRE-0001-v2.pdf');
@@ -755,11 +835,24 @@ test('TS-72 · solo los borradores tienen acciones y eliminar desde la tarjeta r
     screen.getAllByRole('button', { name: /Editar presupuesto/ }),
   ).toHaveLength(2);
   fireEvent.click(buttons[0]);
-  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  const desktopDialog = within(
+    screen.getByRole('dialog', { name: 'Eliminar borrador' }),
+  );
+  expect(desktopDialog.getAllByRole('button')).toEqual([
+    desktopDialog.getByRole('button', { name: 'Eliminar borrador' }),
+    desktopDialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
+  fireEvent.click(desktopDialog.getByRole('button', { name: 'Cancelar' }));
   expect(removed).toBe(false);
   fireEvent.click(buttons[1]);
   const dialog = screen.getByRole('dialog', { name: 'Eliminar borrador' });
-  expect(dialog).toHaveTextContent('PRE-0001 de Ana Pérez');
+  expect(dialog).toHaveTextContent(
+    '¿Estás seguro que deseás eliminar el presupuesto PRE-0001 de Ana Pérez?',
+  );
+  expect(within(dialog).getAllByRole('button')).toEqual([
+    within(dialog).getByRole('button', { name: 'Eliminar borrador' }),
+    within(dialog).getByRole('button', { name: 'Cancelar' }),
+  ]);
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Eliminar borrador' }),
   );

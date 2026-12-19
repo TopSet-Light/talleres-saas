@@ -18,12 +18,14 @@ export function EstimateItemDialog({
   initial,
   children,
   canAddAnother = false,
+  dockedForm = false,
   showCancel = true,
   onSave,
   onClose,
 }: Readonly<{
   children?: ReactNode;
   canAddAnother?: boolean;
+  dockedForm?: boolean;
   showCancel?: boolean;
   initial?: EstimateItemInput;
   onSave: (input: EstimateItemInput, data: FormData, keepOpen: boolean) => void;
@@ -70,6 +72,7 @@ export function EstimateItemDialog({
       busy={false}
       hasDraft={JSON.stringify(item) !== JSON.stringify(initial ?? emptyItem)}
       size="form"
+      dockedForm={dockedForm}
       onDismiss={onClose}
     >
       {(requestDismiss) => (

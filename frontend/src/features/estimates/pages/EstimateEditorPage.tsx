@@ -1,6 +1,6 @@
 import { ConceptList } from '../components/ConceptList';
 import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../shared/api/http';
 import { useSuccessNotice } from '../../../shared/ui/Alert';
@@ -17,6 +17,7 @@ import {
 } from '../api/estimates';
 import { EstimateContactFields } from '../components/EstimateContactFields';
 import { EstimateItemDialog } from '../components/EstimateItemDialog';
+import { UnsavedEstimateDialog } from '../components/UnsavedEstimateDialog';
 import {
   EstimateError,
   EstimateLayout,
@@ -39,6 +40,7 @@ export function EstimateEditorPage({
   fromList = false,
 }: Readonly<{ initial?: Estimate; fromList?: boolean }>) {
   const navigate = useNavigate();
+  const formId = useId();
   const [form, setForm] = useState(() => initialHeader(initial));
   const [rows, setRows] = useState(() => initialItems(initial));
   const [removedIds, setRemovedIds] = useState<string[]>([]);
@@ -53,7 +55,7 @@ export function EstimateEditorPage({
   const list = useEstimateList();
   const notify = useSuccessNotice();
   const back = saved && !fromList ? estimateUrl(saved.id) : list.to;
-  const markSaved = useUnsavedEstimate(
+  const { blocker, markSaved } = useUnsavedEstimate(
     removedIds.length > 0 ||
       rows.some((row) => row.dirty) ||
       JSON.stringify(form) !== JSON.stringify(initialHeader(saved)),
@@ -133,16 +135,16 @@ export function EstimateEditorPage({
     });
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting.current) return;
+  function validate() {
     if (form.recipient === 'customer' && !form.customer) {
-      setError(
-        new ApiError(400, 'Seleccioná un cliente para continuar.', undefined, {
+      return new ApiError(
+        400,
+        'Seleccioná un cliente para continuar.',
+        undefined,
+        {
           customerId: 'Buscá y seleccioná al cliente.',
-        }),
+        },
       );
-      return;
     }
     if (
       form.vehicleMode === 'text' &&
@@ -150,33 +152,36 @@ export function EstimateEditorPage({
       (!/^\d{4}$/.test(form.vehicleYear) || Number(form.vehicleYear) < 1886)
     ) {
       const message = 'Ingresá un año entre 1886 y 9999.';
-      setError(new ApiError(400, message, undefined, { vehicleYear: message }));
-      return;
+      return new ApiError(400, message, undefined, { vehicleYear: message });
     }
     if (revision && (!form.validUntil || form.validUntil < localDate())) {
-      setError(
-        new ApiError(
-          400,
-          'Actualizá el vencimiento para emitir la versión.',
-          undefined,
-          {
-            validUntil: 'Ingresá una fecha de hoy o posterior.',
-          },
-        ),
+      return new ApiError(
+        400,
+        'Actualizá el vencimiento para emitir la versión.',
+        undefined,
+        {
+          validUntil: 'Ingresá una fecha de hoy o posterior.',
+        },
       );
-      return;
     }
     if (revision && rows.length === 0) {
-      setError(
-        new ApiError(
-          400,
-          'Agregá al menos un concepto para emitir la versión.',
-        ),
+      return new ApiError(
+        400,
+        'Agregá al menos un concepto para emitir la versión.',
       );
-      return;
     }
     if (totals.error || totals.subtotalError) {
-      setError(new ApiError(400, totals.subtotalError || totals.error));
+      return new ApiError(400, totals.subtotalError || totals.error);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+    const validation = validate();
+    if (validation) {
+      setError(validation);
+      blocker.reset?.();
       return;
     }
 
@@ -196,7 +201,10 @@ export function EstimateEditorPage({
             })
           : await saveDraft(header);
       if (active.current) {
-        markSaved();
+        if (markSaved()) {
+          notify(revision ? 'Nueva versión emitida.' : 'Presupuesto guardado.');
+          return;
+        }
         if (fromList) {
           notify('Presupuesto guardado.');
           navigate(list.to, { replace: true });
@@ -217,6 +225,7 @@ export function EstimateEditorPage({
       }
     } catch (reason) {
       setError(toApiError(reason));
+      blocker.reset?.();
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -252,8 +261,14 @@ export function EstimateEditorPage({
       }
     >
       <form
+        id={formId}
         className="estimate-editor"
         onSubmit={(event) => void submit(event)}
+        onInvalid={() => {
+          if (blocker.state !== 'blocked') return;
+          setError(new ApiError(400, 'Revisá los campos del presupuesto.'));
+          blocker.reset();
+        }}
         aria-busy={busy}
       >
         {error && (
@@ -340,9 +355,18 @@ export function EstimateEditorPage({
       </form>
       {itemDialog && (
         <EstimateItemDialog
+          dockedForm
           initial={itemDialog === 'new' ? undefined : itemDialog.input}
           onSave={saveItem}
           onClose={() => setItemDialog(null)}
+        />
+      )}
+      {blocker.state === 'blocked' && (
+        <UnsavedEstimateDialog
+          busy={busy}
+          formId={formId}
+          onKeepEditing={blocker.reset}
+          onDiscard={blocker.proceed}
         />
       )}
     </EstimateLayout>
