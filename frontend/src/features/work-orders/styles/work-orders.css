@@ -211,8 +211,8 @@ fieldset.work-order-main {
 }
 .workspace-home .home-intake-link {
   color: white;
-  background: var(--taller-primary);
-  border-color: var(--taller-primary);
+  background: var(--taller-ink);
+  border-color: var(--taller-ink);
 }
 .work-order-board-tools,
 .work-order-detail-tools,

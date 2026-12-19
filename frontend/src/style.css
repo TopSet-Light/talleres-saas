@@ -200,14 +200,18 @@ button.link-button {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* «Tu taller, a fondo»: noche y celeste del logo, como en las pantallas de acceso. */
 :root {
   font-family: Inter, system-ui, sans-serif;
-  color: #0f172a;
-  background: #f8fafc;
-  --taller-line: #e2e8f0;
-  --taller-primary: #1d4ed8;
-  --taller-muted: #475569;
-  --workspace-nav-bg: #0f172a;
+  color: #0b1225;
+  background: #eef2f7;
+  --taller-ink: #0b1225;
+  --taller-sky: #4f9ef9;
+  --taller-line: #dbe3ec;
+  /* Acento para enlaces, marcas y selecciones: celeste legible sobre blanco. */
+  --taller-primary: #1f6fd1;
+  --taller-muted: #4b5a73;
+  --workspace-nav-bg: #0b1225;
   --mobile-nav-offset: calc(12px + env(safe-area-inset-bottom));
   --mobile-nav-size: 60px;
   --workspace-mobile-nav-height: calc(
@@ -230,8 +234,9 @@ select,
   border-radius: 8px;
 }
 button {
-  border-color: var(--taller-primary);
-  background: var(--taller-primary);
+  border-color: var(--taller-ink);
+  background: var(--taller-ink);
+  font-weight: 700;
 }
 button:disabled {
   cursor: not-allowed;
@@ -239,18 +244,18 @@ button:disabled {
 button.secondary,
 .button-link {
   background: white;
-  color: #0f172a;
-  border-color: var(--taller-line);
+  color: var(--taller-ink);
+  border-color: #cfd8e3;
 }
 input,
 select {
-  border-color: var(--taller-line);
+  border-color: #cfd8e3;
 }
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline-color: #60a5fa;
+  outline-color: var(--taller-sky);
 }
 
 .button-link {
@@ -298,8 +303,8 @@ a:focus-visible {
   gap: 10px;
 }
 .button-link.primary {
-  background: var(--taller-primary);
-  border-color: var(--taller-primary);
+  background: var(--taller-ink);
+  border-color: var(--taller-ink);
   color: white;
 }
 .workspace-content {
@@ -311,6 +316,8 @@ a:focus-visible {
 }
 .workspace-layout main h1 {
   font-size: clamp(25px, 4vw, 32px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
 }
 .workspace-layout .eyebrow {
   color: var(--taller-muted);
@@ -354,9 +361,25 @@ main.home-page {
   gap: 12px;
   padding: 12px 14px;
   min-height: 56px;
-  background: #0f172a;
+  background: var(--taller-ink);
   color: white;
   font-size: 14px;
+}
+/* Franja inclinada del login, a la derecha de la barra. */
+.home-mobile-bar {
+  position: relative;
+  overflow: hidden;
+}
+.home-mobile-bar::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: -26px;
+  width: 44px;
+  height: calc(100% + 16px);
+  background: var(--taller-sky);
+  transform: skewX(-24deg);
+  pointer-events: none;
 }
 .home-mobile-bar .taller-brand {
   overflow-wrap: anywhere;
@@ -399,6 +422,8 @@ main.home-page {
   text-decoration: none;
 }
 .mobile-nav-icon {
+  position: relative;
+  isolation: isolate;
   display: grid;
   place-items: center;
   width: 48px;
@@ -412,7 +437,18 @@ main.home-page {
   color: white;
 }
 .home-mobile-nav .active .mobile-nav-icon {
-  background: var(--taller-primary);
+  color: var(--taller-ink);
+}
+/* El activo se marca con el paralelogramo celeste del login. */
+.home-mobile-nav .active .mobile-nav-icon::before,
+.home-desktop-nav a.active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--taller-sky);
+  transform: skewX(-14deg);
 }
 @media (prefers-reduced-motion: no-preference) {
   .home-mobile-nav a,
@@ -452,21 +488,21 @@ main.home-page {
   border-radius: 8px;
   text-decoration: none;
   font-weight: 600;
-  border-color: #713746;
-  background: #382331;
+  border-color: #5b2a38;
+  background: transparent;
   color: #fca5a5;
 }
 
 .workspace-logout:hover {
   border-color: #9f4b59;
-  background: #4b2937;
+  background: #2a1726;
 }
 
 .home-sidebar-account {
   display: grid;
   gap: 6px;
   font-size: 13px;
-  border-top: 1px solid #334155;
+  border-top: 1px solid #1f2b47;
   padding-top: 12px;
 }
 .home-sidebar-account a {
@@ -520,11 +556,24 @@ main.home-page {
   text-transform: uppercase;
 }
 .workspace-home .home-mobile-intake {
+  position: relative;
+  overflow: hidden;
   margin: 0;
   padding: 14px 16px;
-  background: var(--taller-primary);
+  background: var(--taller-ink);
   color: white;
   border: 0;
+}
+.workspace-home .home-mobile-intake::after {
+  content: '';
+  position: absolute;
+  top: -20px;
+  right: -34px;
+  width: 64px;
+  height: calc(100% + 40px);
+  background: var(--taller-sky);
+  transform: skewX(-24deg);
+  pointer-events: none;
 }
 .home-mobile-intake small,
 .home-desktop-nav small {
@@ -589,14 +638,15 @@ main.home-page {
   .sidebar-heading button:hover,
   .home-desktop-nav a:not(.active):hover,
   .workspace-profile:hover {
-    background: #1e293b;
+    background: #16213b;
   }
   .home-desktop-nav small {
     padding: 0 10px 6px;
     text-transform: uppercase;
     font-size: 10px;
     letter-spacing: 1.3px;
-    color: #94a3b8;
+    font-weight: 800;
+    color: #8a97ad;
   }
   .home-sidebar-account {
     margin-top: auto;
@@ -615,22 +665,26 @@ main.home-page {
   .sidebar-collapsed .home-sidebar :is(.sidebar-heading, a) {
     justify-content: center;
   }
+  /* El fondo del logo es el mismo azul noche: se muestra entero, sin recorte. */
   .home-sidebar .product-logo {
-    width: 104px;
-    height: 68px;
-    border-radius: 12px;
+    width: 140px;
+    height: 104px;
+    margin: -10px 0 -14px -14px;
+    object-fit: contain;
+    border-radius: 0;
   }
   .home-sidebar-box {
     display: grid;
     gap: 5px;
     padding: 12px;
-    border-radius: 8px;
-    background: #334155;
+    border-radius: 10px;
+    border: 1px solid #1f2b47;
+    background: transparent;
     overflow-wrap: anywhere;
     font-size: 13px;
   }
   .home-sidebar-box div {
-    color: #e2e8f0;
+    color: #a9b6cc;
     font-size: 11px;
   }
   .home-desktop-nav {
@@ -638,6 +692,8 @@ main.home-page {
     gap: 4px;
   }
   .home-desktop-nav a {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -649,8 +705,8 @@ main.home-page {
     font-size: 13px;
   }
   .home-desktop-nav a.active {
-    background: var(--taller-primary);
-    color: white;
+    color: var(--taller-ink);
+    font-weight: 700;
   }
   .home-toolbar {
     display: flex;
