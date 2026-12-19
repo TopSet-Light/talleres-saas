@@ -463,6 +463,7 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
   fireEvent.click(
     screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cobro' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se confirmó el anticipo.',
   );
@@ -471,6 +472,7 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
   fireEvent.click(
     screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cobro' }));
   const saving = screen.getByRole('button', { name: 'Guardando…' });
   expect(saving).toBeDisabled();
   fireEvent.submit(saving.closest('form')!);
@@ -629,6 +631,7 @@ it('generates a settlement using active order items and renders the server balan
   fireEvent.click(
     screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cobro' }));
   expect(await screen.findByText('Cobro · $ 50.000,01')).toBeVisible();
   expect(
     screen.getByText('Saldo pendiente').nextElementSibling,
@@ -2737,64 +2740,146 @@ it('TS-73 · corrige la página vacía y aplica estado y cierre personalizado an
   expect(router.state.location.search).toContain('period=custom');
 });
 
-it('TS-71 · comparte el PDF elegido sin modificar la OT ni enviar mensajes', async () => {
-  vi.stubGlobal(
-    'URL',
-    Object.assign(class extends URL {}, {
-      createObjectURL: () => 'blob:ts71',
-      revokeObjectURL: vi.fn(),
-    }),
-  );
-  const pdf = () =>
-    new Response('%PDF-1.7', {
-      headers: { 'Content-Type': 'application/pdf' },
-    });
-  const path = 'GET /api/work-orders/order/payments/payment/receipt';
-  const mock = mockApi({
-    ...endpoints,
-    'GET /api/auth/me': () => json(200, billingSession),
-    'GET /api/work-orders/order': () => json(200, detail),
-    'GET /api/work-orders/order/billing': () =>
-      json(200, {
-        ...settledBilling,
-        contact: {
-          number: 'OT-0042',
-          customer: { name: 'Ana', phone: '3515551234' },
-          vehicle: { brand: 'Fiat', model: 'Cronos', plate: 'AB123CD' },
-        },
-        payments: [
-          {
-            ...originalPayment,
-            receiptNumber: 'COB-000123',
-            hasChecklist: true,
-          },
-        ],
+it.each([
+  { desktop: true, nativeShare: false },
+  { desktop: false, nativeShare: true },
+  { desktop: false, nativeShare: false },
+])(
+  'TS-71 · comparte el PDF elegido (escritorio $desktop, compartir nativo $nativeShare)',
+  async ({ desktop, nativeShare }) => {
+    localStorage.removeItem(
+      'receipt.checklist.' +
+        billingSession.workshop.id +
+        '.' +
+        billingSession.user.id,
+    );
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: desktop && query === '(min-width: 900px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const share = vi
+      .fn<(data: ShareData) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, {
+        share: { value: nativeShare ? share : undefined },
+        canShare: { value: nativeShare ? () => true : undefined },
       }),
-    [path]: pdf,
-    [path + '?checklist=true']: pdf,
-  });
-  renderAt('/ordenes/order');
-  await openBilling();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
-  );
-  const toggle = await screen.findByRole('switch', {
-    name: 'Incluir checklist de la orden en el PDF',
-  });
-  expect(toggle).toBeChecked();
-  await screen.findByRole('link', { name: 'Descargar PDF' });
-  fireEvent.click(toggle);
-  expect(
-    await screen.findByRole('link', { name: 'Descargar PDF' }),
-  ).toHaveAttribute('download', 'comprobante-COB-000123.pdf');
-  expect(calls(mock, path + '?checklist=true')).toHaveLength(1);
-  expect(calls(mock, path)).toHaveLength(1);
-  expect(screen.getByText('Mensaje preparado')).toBeVisible();
-  const link = screen.getByRole('link', { name: 'Abrir WhatsApp' });
-  const url = new URL(link.getAttribute('href')!);
-  expect(url.pathname).toBe('/5493515551234');
-  expect(url.searchParams.get('text')).toContain('completamente abonado');
-  expect(url.searchParams.get('text')).toContain('Fiat Cronos patente AB123CD');
-  expect(calls(mock, 'POST /api/work-orders/order/payments')).toHaveLength(0);
-  fireEvent.click(toggle);
-});
+    );
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends URL {}, {
+        createObjectURL: () => 'blob:ts71',
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const pdf = () =>
+      new Response('%PDF-1.7', {
+        headers: { 'Content-Type': 'application/pdf' },
+      });
+    const path = 'GET /api/work-orders/order/payments/payment/receipt';
+    const mock = mockApi({
+      ...endpoints,
+      'GET /api/auth/me': () => json(200, billingSession),
+      'GET /api/work-orders/order': () => json(200, detail),
+      'GET /api/work-orders/order/billing': () =>
+        json(200, {
+          ...settledBilling,
+          contact: {
+            number: 'OT-0042',
+            receivedAt: '2026-12-09T01:30:00.000Z',
+            customer: { name: 'Ana', phone: '3515551234' },
+            vehicle: { brand: 'Fiat', model: 'Cronos', plate: 'AB123CD' },
+          },
+          payments: [
+            {
+              ...originalPayment,
+              receiptNumber: 'COB-000123',
+              hasChecklist: true,
+            },
+          ],
+        }),
+      [path]: pdf,
+      [path + '?checklist=true']: pdf,
+    });
+    renderAt('/ordenes/order');
+    await openBilling();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
+    );
+    const toggle = await screen.findByRole('switch', {
+      name: 'Incluir checklist de la orden en el PDF',
+    });
+    expect(toggle).toBeChecked();
+    await screen.findByRole('link', { name: 'Descargar PDF' });
+    fireEvent.click(toggle);
+    expect(
+      await screen.findByRole('link', { name: 'Descargar PDF' }),
+    ).toHaveAttribute('download', 'comprobante-COB-000123.pdf');
+    expect(calls(mock, path + '?checklist=true')).toHaveLength(1);
+    expect(calls(mock, path)).toHaveLength(1);
+    expect(screen.getByText('Mensaje preparado')).toBeVisible();
+    const prepared = screen.getByText(/ingresó a nuestro taller/).textContent;
+    expect(prepared).toContain(
+      'Tu Fiat Cronos patente AB123CD ingresó a nuestro taller el 08/12/2026.',
+    );
+    expect(prepared).not.toContain('OT-0042');
+    expect(prepared).not.toContain('COB-000123');
+    if (desktop) {
+      expect(
+        screen.getByRole('link', { name: 'Abrir para imprimir' }),
+      ).toHaveAttribute('target', '_blank');
+      const link = screen.getByRole('link', { name: 'Abrir WhatsApp' });
+      const url = new URL(link.getAttribute('href')!);
+      expect(url.pathname).toBe('/5493515551234');
+      expect(url.searchParams.get('text')).toBe(prepared);
+      expect(url.searchParams.get('text')).toContain('completamente abonado');
+      expect(url.searchParams.get('text')).toContain(
+        'Fiat Cronos patente AB123CD',
+      );
+      expect(screen.getByLabelText(/Teléfono para WhatsApp/)).toHaveValue(
+        '3515551234',
+      );
+      expect(
+        screen.getByText(
+          /En escritorio, descargá el PDF y adjuntalo manualmente en WhatsApp/,
+        ),
+      ).toBeVisible();
+    } else {
+      expect(
+        screen.queryByRole('link', { name: 'Abrir para imprimir' }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Ver PDF' }));
+      expect(screen.getByTitle('Vista previa del comprobante')).toBeVisible();
+      expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
+      expect(screen.queryByLabelText(/Teléfono para WhatsApp/)).toBeNull();
+      expect(screen.queryByText(/En escritorio, descargá el PDF/)).toBeNull();
+      if (nativeShare) {
+        fireEvent.click(screen.getByRole('button', { name: 'Compartir PDF' }));
+        expect(share).toHaveBeenCalledWith({
+          files: [
+            expect.objectContaining({
+              name: 'comprobante-COB-000123.pdf',
+              type: 'application/pdf',
+            }),
+          ],
+          text: prepared,
+        });
+        expect(share.mock.calls[0][0].text).toContain(
+          'Fiat Cronos patente AB123CD',
+        );
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'Compartir PDF' }),
+        ).toBeNull();
+        expect(
+          screen.getByText('Descargá el PDF para compartirlo manualmente.'),
+        ).toBeVisible();
+      }
+    }
+    expect(calls(mock, 'POST /api/work-orders/order/payments')).toHaveLength(0);
+    fireEvent.click(toggle);
+  },
+);

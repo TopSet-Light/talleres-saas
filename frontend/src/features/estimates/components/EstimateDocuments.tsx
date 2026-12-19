@@ -54,9 +54,7 @@ function estimateWhatsapp(estimate: Estimate, workshop: string) {
     phone: estimatePhone(estimate),
     message:
       greeting +
-      ' Te compartimos el presupuesto ' +
-      estimate.number +
-      ' de ' +
+      ' Te compartimos el presupuesto de ' +
       workshop +
       ' por ' +
       pesos(estimate.total) +

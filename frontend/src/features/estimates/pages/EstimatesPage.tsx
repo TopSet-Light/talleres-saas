@@ -346,24 +346,18 @@ function DeleteDraft({
     <Modal
       title="Eliminar borrador"
       busy={busy}
+      hideCloseButton
       onDismiss={onCancel}
       size="form"
     >
       <div className="estimate-fields">
         <p>
-          ¿Eliminar el presupuesto <strong>{estimate.number}</strong> de{' '}
+          ¿Estás seguro que deseás eliminar el presupuesto{' '}
+          <strong>{estimate.number}</strong> de{' '}
           <strong>{nameOf(estimate)}</strong>?
         </p>
         {error && <Alert tone="error">{error}</Alert>}
         <div className="estimate-actions">
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancelar
-          </button>
           <button
             type="button"
             className="danger"
@@ -371,6 +365,14 @@ function DeleteDraft({
             onClick={() => void confirm()}
           >
             {busy ? 'Eliminando…' : 'Eliminar borrador'}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            Cancelar
           </button>
         </div>
       </div>

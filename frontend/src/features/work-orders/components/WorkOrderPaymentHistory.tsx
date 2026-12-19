@@ -82,7 +82,7 @@ export function WorkOrderPaymentHistory({
                     {formatArgentinaDateTime(payment.createdAt)}
                   </time>
                 </p>
-                <div className="work-order-actions">
+                <div className="work-order-actions payment-history-actions">
                   <PaymentReceipt
                     initiallyOpen={
                       openLatest && billing.payments[0].id === payment.id

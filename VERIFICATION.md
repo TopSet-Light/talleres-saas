@@ -775,3 +775,13 @@ Pasaron las 227 pruebas de frontend, typecheck, lint, build de frontend y `git d
 - Las pruebas con viewport simulado comprueban los cálculos y no reproducen el teclado nativo de iOS.
 - En el segundo video de un iPhone físico se confirmó que desapareció el zoom automático y se observó que Notas y Dirección podían quedar fuera del área visible hasta ingresar el primer carácter. Se agregó el desplazamiento del campo enfocado al cambiar la altura del viewport o pasar a otro campo con el teclado abierto. Pasaron las 34 pruebas específicas del viewport, Clientes y Vehículos, typecheck y lint de los archivos modificados.
 - El usuario confirmó en una prueba posterior en su iPhone físico que el desplazamiento al seleccionar el campo funciona correctamente.
+
+### TS-77 · Liquidaciones y cobros
+
+- Pasaron la compilación de frontend y backend, 245 pruebas de frontend, 43 de backend y 197 de integración con PostgreSQL descartable. La prueba HTTP de salud del backend requirió repetir la ejecución con acceso al puerto local.
+- Testing Library verificó los modales inferiores, la confirmación previa al cobro, la cancelación sin registrar pagos y el envío del comprobante mediante el selector nativo en móvil. También comprobó la descarga alternativa, el aviso de adjunto manual en escritorio y la fecha de ingreso en hora argentina en el mensaje, sin folios de OT ni de cobro.
+- La integración verificó que `contact.receivedAt` coincide con la fecha de ingreso registrada en la OT. Las pruebas de persistencia se ejecutaron en PostgreSQL descartable, sin usar datos del entorno de desarrollo.
+- La apertura de WhatsApp en un dispositivo físico queda pendiente de comprobación para esta revisión.
+- El ajuste posterior para móvil incorpora **Ver PDF** con el visor compartido de PDF.js y dispone las acciones de comprobantes y ajustes de cobro a ancho completo. Pasaron la compilación, lint y las 245 pruebas de frontend, incluidas la apertura del visor, el zoom, el ajuste al ancho y la descarga.
+- La selección del checklist desde **Registrar cobro** conserva la preferencia al abrir el comprobante en escritorio y móvil. Pasaron la compilación, lint y las 247 pruebas de frontend, incluidos los casos con un control revisado, con observaciones y sin checklist disponible.
+- Verificación final de la rama: compilación de frontend, lint, 247 pruebas de frontend y `git diff --check` aprobados. Se comprobó la selección en las tarjetas de **Nuevo cobro**, su modal inferior en móvil y el orden de las acciones de carga consecutiva de conceptos.

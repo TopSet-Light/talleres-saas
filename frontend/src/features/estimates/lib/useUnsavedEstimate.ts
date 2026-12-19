@@ -3,14 +3,7 @@ import { useBlocker } from 'react-router';
 
 export function useUnsavedEstimate(dirty: boolean, busy: boolean) {
   const saved = useRef(false);
-  useBlocker(() => {
-    if (saved.current) return false;
-    return (
-      busy ||
-      (dirty &&
-        !window.confirm('¿Salir sin guardar los cambios del presupuesto?'))
-    );
-  });
+  const blocker = useBlocker(() => !saved.current && (dirty || busy));
 
   useEffect(() => {
     if (!dirty && !busy) return;
@@ -23,7 +16,14 @@ export function useUnsavedEstimate(dirty: boolean, busy: boolean) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, busy]);
 
-  return () => {
+  function markSaved() {
     saved.current = true;
-  };
+    if (blocker.state === 'blocked') {
+      blocker.proceed();
+      return true;
+    }
+    return false;
+  }
+
+  return { blocker, markSaved };
 }

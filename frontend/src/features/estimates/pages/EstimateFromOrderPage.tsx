@@ -1,6 +1,6 @@
 import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { recommendations } from '../../work-orders/lib/inspection';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -21,6 +21,7 @@ import {
   estimateUrl,
 } from '../components/EstimateLayout';
 import { vehicleLabel } from '../lib/format';
+import { UnsavedEstimateDialog } from '../components/UnsavedEstimateDialog';
 
 export function EstimateFromOrderPage() {
   const { orderId = '' } = useParams();
@@ -59,6 +60,7 @@ function EstimateFromOrderForm({
   order,
 }: Readonly<{ order: WorkOrderDetail }>) {
   const navigate = useNavigate();
+  const formId = useId();
   const customer = useQuery(getCustomer, order.customerId);
   const vehicle = useQuery(getVehicle, order.vehicleId);
   const [message, setMessage] = useState('');
@@ -82,7 +84,7 @@ function EstimateFromOrderForm({
   const suggestions = recommendations(order.inspection);
   const [notes, setNotes] = useState(baseNotes);
 
-  const markSaved = useUnsavedEstimate(notes !== baseNotes, busy);
+  const { blocker, markSaved } = useUnsavedEstimate(notes !== baseNotes, busy);
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -95,13 +97,14 @@ function EstimateFromOrderForm({
         order.id,
         notes === baseNotes ? undefined : notes,
       );
-      markSaved();
+      if (markSaved()) return;
       await navigate(estimateUrl(draft.id), {
         replace: true,
         state: { savedEstimateId: draft.id },
       });
     } catch (cause) {
       setMessage(toApiError(cause).message);
+      blocker.reset?.();
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -117,6 +120,7 @@ function EstimateFromOrderForm({
     >
       <div className="estimate-grid">
         <form
+          id={formId}
           className="estimate-panel estimate-origin"
           aria-busy={busy}
           onSubmit={(event) => void create(event)}
@@ -220,6 +224,14 @@ function EstimateFromOrderForm({
           </div>
         </form>
       </div>
+      {blocker.state === 'blocked' && (
+        <UnsavedEstimateDialog
+          busy={busy}
+          formId={formId}
+          onKeepEditing={blocker.reset}
+          onDiscard={blocker.proceed}
+        />
+      )}
     </EstimateLayout>
   );
 }

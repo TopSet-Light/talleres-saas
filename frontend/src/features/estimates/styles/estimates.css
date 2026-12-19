@@ -523,6 +523,15 @@ fieldset.estimate-fields {
 }
 
 @media (max-width: 899px) {
+  .estimate-editor .field:has(> input[type='date']) {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .estimate-editor input[type='date'] {
+    display: block;
+    max-width: 100%;
+    appearance: none;
+  }
   .estimate-heading .estimate-actions > .button-link {
     width: 100%;
     justify-content: center;

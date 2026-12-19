@@ -1,4 +1,5 @@
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import { EstimatePriceField } from '../../estimates/components/EstimatePriceField';
 import '../../estimates/styles/estimates.css';
 import { useState, type FormEvent } from 'react';
@@ -9,6 +10,7 @@ import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
 import { moneyInput } from '../../work-orders/lib/billing';
+import { FinancialStatus } from '../../work-orders/components/FinancialStatus';
 import {
   listBilling,
   quickSettlement,
@@ -102,7 +104,7 @@ export function NewPaymentDialog({
     text ? 200 : 0,
   );
   return (
-    <Modal title="Nuevo cobro" busy={false} onDismiss={close}>
+    <Modal title="Nuevo cobro" busy={false} dockedForm onDismiss={close}>
       <div className="billing-dialog">
         <label className="field">
           Elegí una orden por cobrar
@@ -135,28 +137,65 @@ export function NewPaymentDialog({
                   : 'No hay órdenes por cobrar.'}
               </p>
             )}
-            {result.data.items.map((row) => (
-              <Link
-                key={row.id}
-                className="billing-pick"
-                to={
-                  '/liquidaciones/' +
-                  encodeURIComponent(row.id) +
-                  search +
-                  '#registrar-cobro'
-                }
-              >
-                <strong>
-                  {row.number} · {row.customerName || 'Sin cliente'}
-                </strong>
-                <span>{row.vehicle}</span>
-                <span>
-                  {row.balance === null
-                    ? 'Sin liquidar'
-                    : 'Saldo ' + pesos(row.balance)}
-                </span>
-              </Link>
-            ))}
+            {!!result.data.items.length && (
+              <ul className="billing-picks" aria-label="Órdenes por cobrar">
+                {result.data.items.map((row) => (
+                  <li key={row.id}>
+                    <Link
+                      className="billing-pick"
+                      to={
+                        '/liquidaciones/' +
+                        encodeURIComponent(row.id) +
+                        search +
+                        '#registrar-cobro'
+                      }
+                    >
+                      <div className="billing-pick-heading">
+                        <span className="billing-pick-reference">
+                          {[row.number, row.settlementNumber]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        <FinancialStatus item={row} />
+                      </div>
+                      <div className="billing-pick-identity">
+                        <strong>{row.customerName || 'Sin cliente'}</strong>
+                        <span>{row.vehicle || 'Vehículo sin datos'}</span>
+                      </div>
+                      <div className="billing-pick-footer">
+                        <div className="billing-pick-balance">
+                          <span>
+                            {row.balance === null
+                              ? 'Total del trabajo'
+                              : 'Saldo a cobrar'}
+                          </span>
+                          <strong>
+                            {row.balance === null
+                              ? 'Por definir'
+                              : pesos(row.balance)}
+                          </strong>
+                          {row.totalPaid !== '0.00' && (
+                            <span>
+                              {row.balance === null
+                                ? 'Anticipos'
+                                : 'Ya cobrado'}{' '}
+                              · {pesos(row.totalPaid)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="billing-pick-action">
+                          Registrar cobro{' '}
+                          <ChevronRightRounded
+                            fontSize="small"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             {result.data.total > 10 && (
               <div className="workspace-modal-actions">
                 <button
@@ -227,6 +266,7 @@ export function QuickSettlementDialog({
       title="Agregar liquidación"
       busy={busy}
       hasDraft={!!amount}
+      dockedForm
       onDismiss={close}
     >
       {(dismiss) => (
