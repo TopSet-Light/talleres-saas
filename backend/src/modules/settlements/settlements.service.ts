@@ -910,6 +910,7 @@ export class SettlementsService {
       },
       select: {
         number: true,
+        receivedAt: true,
         customer: { select: { name: true, phone: true } },
         vehicle: { select: { brand: true, model: true, plate: true } },
       },

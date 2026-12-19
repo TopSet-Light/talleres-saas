@@ -4,10 +4,14 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import WhatsApp from '@mui/icons-material/WhatsApp';
 import { whatsappLink, whatsappNumber } from '../../estimates/lib/whatsapp';
 import '../../billing/styles/billing.css';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { useMe } from '../../auth/providers/session';
+import {
+  ReceiptChecklistSwitch,
+  useReceiptChecklist,
+} from './ReceiptChecklist';
 import { getEstimatePdf, listEstimates } from '../../estimates/api/estimates';
 import { estimateStatuses, pesos } from '../../estimates/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
@@ -171,8 +175,17 @@ export function PdfActions({
   pdf,
   filename,
   preview = false,
-}: Readonly<{ pdf: Blob; filename: string; preview?: boolean }>) {
+  mobilePreview = false,
+}: Readonly<{
+  pdf: Blob;
+  filename: string;
+  preview?: boolean;
+  mobilePreview?: boolean;
+}>) {
   const [objectUrl, setObjectUrl] = useState<{ pdf: Blob; href: string }>();
+  const [showPreview, setShowPreview] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const previewVisible = preview || (mobilePreview && showPreview);
 
   useLayoutEffect(() => {
     const href = URL.createObjectURL(pdf);
@@ -184,8 +197,12 @@ export function PdfActions({
 
   return (
     <div className="work-order-actions">
-      {preview && (
-        <div className="receipt-preview" title="Vista previa del comprobante">
+      {previewVisible && (
+        <div
+          ref={previewRef}
+          className="receipt-preview"
+          title="Vista previa del comprobante"
+        >
           <EstimatePdfViewer
             pdf={pdf}
             href={objectUrl.href}
@@ -194,20 +211,42 @@ export function PdfActions({
           />
         </div>
       )}
-      <a
-        href={objectUrl.href}
-        className="button-link primary"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Abrir para imprimir
-      </a>
+      {mobilePreview ? (
+        <button
+          type="button"
+          aria-expanded={previewVisible}
+          onClick={() => {
+            setShowPreview(true);
+            requestAnimationFrame(() =>
+              previewRef.current?.scrollIntoView?.({ block: 'start' }),
+            );
+          }}
+        >
+          Ver PDF
+        </button>
+      ) : (
+        <a
+          href={objectUrl.href}
+          className="button-link primary"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Abrir para imprimir
+        </a>
+      )}
       <a href={objectUrl.href} className="button-link" download={filename}>
         Descargar PDF
       </a>
     </div>
   );
 }
+
+const receiptDate = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: 'America/Argentina/Buenos_Aires',
+});
 
 export function receiptMessage(
   billing: WorkOrderBilling,
@@ -233,13 +272,13 @@ export function receiptMessage(
       (car ? ' de tu vehículo ' + car : '') +
       '.',
     '',
-    [
-      contact?.number,
-      payment.receiptNumber,
-      formatArgentinaDateTime(payment.createdAt),
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    contact?.receivedAt
+      ? 'Tu ' +
+        (car || 'vehículo') +
+        ' ingresó a nuestro taller el ' +
+        receiptDate.format(new Date(contact.receivedAt)) +
+        '.'
+      : '',
     (advance ? 'Anticipo recibido: ' : 'Importe abonado: ') +
       pesos(payment.amount),
     payment.netAmount && payment.netAmount !== payment.amount
@@ -260,14 +299,6 @@ export function receiptMessage(
     .replace(/\n{3,}/g, '\n\n');
 }
 
-function preference(key: string) {
-  try {
-    return localStorage.getItem(key) !== '0';
-  } catch {
-    return true;
-  }
-}
-
 export function PaymentReceipt({
   billing,
   paymentId,
@@ -280,8 +311,7 @@ export function PaymentReceipt({
   embedded?: boolean;
 }>) {
   const me = useMe();
-  const key = 'receipt.checklist.' + me?.workshop.id + '.' + me?.user.id;
-  const [include, setInclude] = useState(() => preference(key));
+  const { include, setInclude } = useReceiptChecklist();
   const desktop = useMediaQuery('(min-width: 900px)');
   const [open, setOpen] = useState(initiallyOpen && (!desktop || embedded));
   const [sharing, setSharing] = useState(false);
@@ -292,36 +322,12 @@ export function PaymentReceipt({
 
   const recipient = whatsappNumber(manualPhone);
   const checked = !!payment?.hasChecklist && include;
-  useEffect(() => {
-    function sync() {
-      setInclude(preference(key));
-    }
-    window.addEventListener('receipt-preference', sync);
-    return () => window.removeEventListener('receipt-preference', sync);
-  }, [key]);
   if (!payment) return null;
   const message = receiptMessage(billing, payment, me?.workshop.name ?? '');
   return (
     <div className="receipt-tools">
       {payment.hasChecklist && (open || desktop) && (
-        <label className="checklist-switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={checked}
-            onChange={(e) => {
-              const enabled = e.target.checked;
-              setInclude(enabled);
-              try {
-                localStorage.setItem(key, enabled ? '1' : '0');
-                window.dispatchEvent(new Event('receipt-preference'));
-              } catch {
-                /* La selección sigue disponible sin almacenamiento. */
-              }
-            }}
-          />
-          Incluir checklist de la orden en el PDF
-        </label>
+        <ReceiptChecklistSwitch checked={checked} onChange={setInclude} />
       )}
       {!embedded && !open && desktop && (
         <a
@@ -363,7 +369,7 @@ export function PaymentReceipt({
               <p>{message}</p>
             </div>
           )}
-          {billing.contact && (
+          {desktop && billing.contact && (
             <label className="field">
               <span>Teléfono para WhatsApp</span>
               <input
@@ -384,6 +390,7 @@ export function PaymentReceipt({
             include={checked}
             phone={recipient}
             message={message}
+            desktop={desktop}
             preview={!desktop && !embedded && !sharing}
           />
           {!embedded && (
@@ -410,6 +417,7 @@ function ReceiptDocument({
   include,
   phone,
   message,
+  desktop,
   preview,
 }: Readonly<{
   orderId: string;
@@ -417,6 +425,7 @@ function ReceiptDocument({
   include: boolean;
   phone: string | null;
   message: string;
+  desktop: boolean;
   preview: boolean;
 }>) {
   const [failure, setFailure] = useState(false);
@@ -440,28 +449,36 @@ function ReceiptDocument({
     files: [new File([result.data], filename, { type: 'application/pdf' })],
     text: message,
   };
+  const canShare =
+    typeof navigator.share === 'function' && navigator.canShare?.(data);
   return (
     <>
-      <PdfActions pdf={result.data} filename={filename} preview={preview} />
-      {phone ? (
-        <>
-          <p className="muted">
-            Descargá el PDF y adjuntalo en WhatsApp. El mensaje se abrirá listo
-            para revisar.
-          </p>
-          <a
-            className="button-link whatsapp-link"
-            href={whatsappLink(phone, message)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <WhatsApp aria-hidden="true" fontSize="small" /> Abrir WhatsApp
-          </a>
-        </>
-      ) : (
+      <PdfActions
+        pdf={result.data}
+        filename={filename}
+        preview={preview}
+        mobilePreview={!desktop}
+      />
+      {desktop && (
+        <p className="muted">
+          En escritorio, descargá el PDF y adjuntalo manualmente en WhatsApp. El
+          mensaje se abrirá listo para revisar.
+        </p>
+      )}
+      {desktop && phone && (
+        <a
+          className="button-link whatsapp-link"
+          href={whatsappLink(phone, message)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <WhatsApp aria-hidden="true" fontSize="small" /> Abrir WhatsApp
+        </a>
+      )}
+      {desktop && !phone && (
         <p>Ingresá un número válido con código de área para abrir WhatsApp.</p>
       )}
-      {typeof navigator.share === 'function' && navigator.canShare?.(data) && (
+      {canShare && (
         <button
           type="button"
           onClick={async () => {
@@ -478,6 +495,9 @@ function ReceiptDocument({
         >
           Compartir PDF
         </button>
+      )}
+      {!desktop && !canShare && (
+        <p className="muted">Descargá el PDF para compartirlo manualmente.</p>
       )}
       {failure && (
         <p role="alert">

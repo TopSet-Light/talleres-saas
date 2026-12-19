@@ -44,6 +44,15 @@ export const emptyChecks = (
     result: 'pending',
     note: '',
   }));
+export function hasChecklist(record?: Inspection | null) {
+  return Boolean(
+    record &&
+    (record.notes.trim() ||
+      record.checks.some(
+        (check) => check.result !== 'pending' || check.note?.trim(),
+      )),
+  );
+}
 export function recommendations(record?: Inspection | null) {
   return (
     record?.checks

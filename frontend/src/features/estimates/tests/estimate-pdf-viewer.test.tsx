@@ -98,10 +98,21 @@ test('TS-71 ajusta el comprobante al ancho disponible y permite ampliar y restab
       <PdfActions
         pdf={new NodeBlob(['%PDF-1.7']) as Blob}
         filename="recibo.pdf"
-        preview
+        mobilePreview
       />,
     );
+    const view = screen.getByRole('button', { name: 'Ver PDF' });
+    expect(view).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('link', { name: 'Abrir para imprimir' }),
+    ).toBeNull();
+    fireEvent.click(view);
+    expect(view).toHaveAttribute('aria-expanded', 'true');
     await screen.findByRole('region', { name: 'Vista previa del comprobante' });
+    expect(screen.getByRole('link', { name: 'Descargar PDF' })).toHaveAttribute(
+      'download',
+      'recibo.pdf',
+    );
     const box = screen.getByRole('region', { name: 'Páginas del PDF' });
     Object.defineProperty(box, 'clientWidth', { value: 300 });
     box.scrollTo = vi.fn();

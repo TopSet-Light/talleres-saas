@@ -145,6 +145,7 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
       assert.equal(empty.body.settlement, null);
       assert.deepEqual(empty.body.payments, []);
       assert.equal(empty.body.balance, null);
+      assert.equal(empty.body.contact.receivedAt, order.receivedAt);
       const available = await reception.get(
         `/billing?q=${order.number}&balance=unsettled`,
       );

@@ -98,6 +98,7 @@ export type SettlementPrice = { workOrderItemId: string; unitPrice: string };
 export type WorkOrderBilling = {
   contact?: {
     number: string;
+    receivedAt?: string;
     customer: { name: string | null; phone: string };
     vehicle: {
       brand: string | null;

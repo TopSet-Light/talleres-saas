@@ -1,3 +1,4 @@
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { EstimateTotals } from '../../estimates/components/EstimateLayout';
 import { DiscountFields } from '../../estimates/components/DiscountFields';
 import { Modal } from '../../../shared/ui/Modal';
@@ -44,6 +45,11 @@ import {
 } from '../api/work-orders';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { moneyInput } from '../lib/billing';
+import { hasChecklist } from '../lib/inspection';
+import {
+  ReceiptChecklistSwitch,
+  useReceiptChecklist,
+} from './ReceiptChecklist';
 import { FinancialStatus } from './FinancialStatus';
 import { WorkOrderStatusBadge } from './WorkOrderHeader';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
@@ -535,11 +541,6 @@ function BillingDetails({
       {notice && (
         <div className="work-order-actions" ref={revealStep}>
           <Alert tone="success">{notice}</Alert>
-          {listUrl && (paymentSaved || billing.balance === '0.00') && (
-            <Link className="button-link" to={listUrl}>
-              Volver al listado
-            </Link>
-          )}
         </div>
       )}
       {showHistoryAbove && history}
@@ -555,6 +556,7 @@ function BillingDetails({
           billing={billing}
           full={mode === 'full'}
           items={activeItems}
+          hasChecklist={hasChecklist(order.inspection)}
           pending={billingLocked}
           onSubmit={pay}
           onSettle={settle}
@@ -905,6 +907,7 @@ function useSettlementFields(
   );
   const dialog = editing && (
     <EstimateItemDialog
+      dockedForm
       initial={editing === 'new' ? undefined : editing.input}
       showCancel={editing !== 'new'}
       canAddAnother={editing === 'new' && rows.length + 1 < MAX_ESTIMATE_ITEMS}
@@ -1029,6 +1032,7 @@ function PaymentForm({
   billing,
   full,
   items,
+  hasChecklist,
   pending,
   onSubmit,
   onSettle,
@@ -1042,6 +1046,7 @@ function PaymentForm({
   billing: WorkOrderBilling;
   full: boolean;
   items: WorkOrderItem[];
+  hasChecklist: boolean;
   pending: boolean;
   onSubmit: (
     amount: string,
@@ -1059,6 +1064,7 @@ function PaymentForm({
   modes: ReactNode;
 }>) {
   const { balance, totalPaid: paid, canSettle } = billing;
+  const { include, setInclude } = useReceiptChecklist();
   const [entered, setEntered] = useState('');
   const [description, setDescription] = useState('');
   const [totalChoice, setKnown] = useState<boolean>();
@@ -1100,9 +1106,14 @@ function PaymentForm({
   const remaining =
     limit !== null && amount !== null ? limit - scaledDecimal(amount, 2) : null;
   const [validation, setValidation] = useState('');
+  const [confirmation, setConfirmation] = useState<{
+    amount: string;
+    method: WorkOrderPaymentMethod;
+    confirm: () => void;
+  }>();
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || mismatch) return;
+    if (pending || mismatch || confirmation) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const input = combined ? read(data) : undefined;
@@ -1134,8 +1145,20 @@ function PaymentForm({
     else if (!method) {
       if ((combined || quick) && hasConcepts) setChangeMethod(true);
       else setValidation('Elegí efectivo o transferencia.');
-    } else
-      onSubmit(amount, method, form, input, detailing ? breakdown : undefined);
+    } else {
+      setConfirmation({
+        amount,
+        method,
+        confirm: () =>
+          onSubmit(
+            amount,
+            method,
+            form,
+            input,
+            detailing ? breakdown : undefined,
+          ),
+      });
+    }
   }
   const action = covered
     ? 'Confirmar liquidación'
@@ -1213,12 +1236,18 @@ function PaymentForm({
           {quick && (
             <section className="work-order-panel charge-breakdown">
               <h2>Desglose opcional</h2>
-              <p className="muted">
-                Podés cobrar sin detallar. Si agregás conceptos, el total con
-                descuento debe ser de <strong>{pesos(quick.total)}</strong>, sin
-                restar pagos ni sumar adicionales. El desglose se guarda al
-                confirmar el cobro.
-              </p>
+              <Alert tone="info">
+                <div className="billing-dialog-info">
+                  <InfoOutlined fontSize="small" aria-hidden="true" />
+                  <p>
+                    Podés cobrar sin detallar. Si agregás conceptos, el total
+                    con descuento debe ser de{' '}
+                    <strong>{pesos(quick.total)}</strong>, sin restar pagos ni
+                    sumar adicionales. El desglose se guarda al confirmar el
+                    cobro.
+                  </p>
+                </div>
+              </Alert>
               <fieldset disabled={pending} className="work-order-main">
                 {fields}
               </fieldset>
@@ -1266,6 +1295,15 @@ function PaymentForm({
                 Opcional. Se incluye al final del comprobante de este cobro.
               </span>
             </label>
+          )}
+          {!covered && hasChecklist && (
+            <div className="work-order-panel">
+              <ReceiptChecklistSwitch
+                checked={include}
+                onChange={setInclude}
+                disabled={pending}
+              />
+            </div>
           )}
           {!covered &&
             ((combined || quick) && hasConcepts ? (
@@ -1394,6 +1432,48 @@ function PaymentForm({
           </fieldset>
         </section>
       </form>
+      {confirmation && (
+        <Modal
+          title="Confirmar cobro"
+          busy={pending}
+          hideCloseButton
+          onDismiss={() => setConfirmation(undefined)}
+        >
+          <p>¿Confirmás que querés registrar este cobro?</p>
+          <dl className="billing-preview">
+            <div>
+              <dt>Importe</dt>
+              <dd>{pesos(confirmation.amount)}</dd>
+            </div>
+            <div>
+              <dt>Medio de pago</dt>
+              <dd>
+                {confirmation.method === 'CASH' ? 'Efectivo' : 'Transferencia'}
+              </dd>
+            </div>
+          </dl>
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setConfirmation(undefined);
+                confirmation.confirm();
+              }}
+            >
+              Confirmar cobro
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={() => setConfirmation(undefined)}
+            >
+              Cancelar
+            </button>
+          </div>
+        </Modal>
+      )}
       {changeMethod && (
         <Modal
           title="Elegí el medio de pago"

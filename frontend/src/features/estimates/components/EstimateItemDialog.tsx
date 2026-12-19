@@ -134,12 +134,12 @@ export function EstimateItemDialog({
           </div>
           {children}
           <div className="estimate-actions">
-            <button type="submit">Guardar concepto</button>
             {canAddAnother && (
               <button type="submit" name="another" className="secondary">
                 Guardar y agregar otro
               </button>
             )}
+            <button type="submit">Guardar concepto</button>
             {showCancel && (
               <button
                 type="button"
