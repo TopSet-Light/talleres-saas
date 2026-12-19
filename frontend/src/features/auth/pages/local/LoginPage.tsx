@@ -70,7 +70,6 @@ export function LoginPage() {
       variant="login"
       title="Ingresá a tu taller"
       description="Entrá con tu cuenta de Google o con tu email."
-      badge="Acceso seguro"
     >
       <GoogleFeedback search={location.search} />
       {error && <Alert tone="error">{error.message}</Alert>}

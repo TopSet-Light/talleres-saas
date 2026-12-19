@@ -1,7 +1,6 @@
 import { ProductLogo } from '../../../shared/ui/ProductLogo';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { AuthShowcase } from './AuthShowcase';
 
 export function AuthScreen({
   title,
@@ -47,31 +46,34 @@ export function AuthScreen({
       </main>
     );
 
-  // Ingreso, registro y recuperación: formulario a la izquierda y, en pantallas anchas,
-  // un panel con lo que ofrece el sistema a la derecha.
+  // Ingreso, registro y recuperación: la marca con el titular y, al lado (o debajo en
+  // celular), el formulario en una tarjeta. La etiqueta queda solo en los avisos.
   return (
     <main className={`auth-screen auth-split auth-screen-${variant}`}>
-      <div className="auth-pane">
-        <header className="auth-brand">
-          <Link to="/login" className="auth-brand-link">
-            <ProductLogo />
-            <strong>Gestión de talleres</strong>
-          </Link>
-          {/* En pantallas angostas el panel de la derecha no entra: la frase del sistema
-              acompaña a la marca en el encabezado azul. */}
-          <p className="auth-brand-tagline">
-            Tu taller ordenado: órdenes, presupuestos, agenda y cobros.
-          </p>
-        </header>
-        <div className="auth-card">
-          {heading}
-          {children}
+      <header className="auth-hero">
+        <Link to="/login" className="auth-brand-link">
+          <ProductLogo />
+        </Link>
+        <p className="auth-hero-title">
+          Tu taller,
+          <br />
+          <span>a fondo.</span>
+        </p>
+        <p className="auth-hero-text">
+          Órdenes, presupuestos, agenda, stock y cobros. Todo el taller en una
+          sola pantalla.
+        </p>
+      </header>
+      <div className="auth-card">
+        <div className="auth-heading">
+          <h1>{title}</h1>
+          {description && <p className="muted">{description}</p>}
         </div>
-        <footer className="auth-footer">
-          © {new Date().getFullYear()} TS Garage
-        </footer>
+        {children}
       </div>
-      <AuthShowcase />
+      <footer className="auth-footer">
+        © {new Date().getFullYear()} TS Garage
+      </footer>
     </main>
   );
 }
