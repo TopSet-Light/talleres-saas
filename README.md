@@ -116,6 +116,10 @@ README.md
 
 El código de las aplicaciones va en su `src/`; las migraciones están en `backend/prisma/migrations/`. El punto 07 impide relaciones cruzadas en la base; desde el 08, la API resuelve taller y rol desde la sesión y cada módulo de negocio debe filtrar por ese taller. No se ejecuta ninguna migración para comprobar `SELECT 1`. No se crea `infra/` sin archivos que lo justifiquen.
 
+## Formularios en dispositivos móviles
+
+Los campos de edición y búsqueda usan un tamaño de fuente mínimo de 16 px en móviles para evitar el zoom automático de iOS al recibir foco. Los modales centrados e inferiores se ajustan al área visible cuando se abre el teclado virtual, y los formularios de clientes y vehículos de pantalla completa también usan esa medida. Al reducirse el área visible o cambiar de campo con el teclado abierto, se desplaza el campo seleccionado hasta que quede visible antes de escribir. El usuario puede ampliar manualmente la página.
+
 ## Agenda y turnos en el frontend (TS-64)
 
 Dueño y Recepción acceden a **Agenda** desde el menú lateral o desde **Menú** en móvil. `/agenda` muestra la semana en escritorio y los turnos del día seleccionado en móvil. Las flechas cambian de semana y **Hoy** vuelve a la fecha de Argentina. El parámetro `fecha` usa el formato AAAA-MM-DD.

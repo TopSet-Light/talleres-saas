@@ -6,7 +6,7 @@ html:has(.workspace-modal[open]) {
   box-sizing: border-box;
   width: min(560px, calc(100% - 24px));
   max-width: none;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(var(--form-viewport-height, 100dvh) - 24px);
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -72,6 +72,14 @@ html:has(.workspace-modal[open]) {
   flex-direction: column;
   padding: 0;
   overflow: hidden;
+}
+
+@media (max-width: 899px), (hover: none) and (pointer: coarse) {
+  .workspace-modal[open] {
+    position: fixed;
+    inset-block: var(--form-viewport-top, 0px) var(--form-viewport-bottom, 0px);
+    margin-block: auto;
+  }
 }
 
 @media (max-width: 899px) {

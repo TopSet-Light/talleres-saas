@@ -53,7 +53,7 @@ export function Modal({
     else previousFocus.current?.focus();
   }, [confirming]);
 
-  useFormViewport(dialog, Boolean(dockedForm));
+  useFormViewport(dialog, true);
 
   function requestDismiss() {
     if (busy) return;
