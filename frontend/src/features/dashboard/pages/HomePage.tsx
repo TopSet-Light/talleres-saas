@@ -29,7 +29,7 @@ export function HomePage() {
       <div className="home-toolbar">
         <p>{me.workshop.name} / Inicio</p>
         <form role="search" onSubmit={search}>
-          <label className="home-search">
+          <label className="home-search" data-tour="search">
             <span aria-hidden="true">⌕</span>
             <input
               type="search"
@@ -55,6 +55,7 @@ export function HomePage() {
             <Link
               className="button-link home-desktop-intake home-intake-link"
               to="/ordenes/nueva"
+              data-tour="intake"
             >
               + Nuevo ingreso
             </Link>
@@ -65,6 +66,7 @@ export function HomePage() {
           <section
             className="home-mobile-intake"
             aria-labelledby="home-intake-title"
+            data-tour="intake-mobile"
           >
             <small>Recepción</small>
             <h2 id="home-intake-title">Registrá un ingreso</h2>
