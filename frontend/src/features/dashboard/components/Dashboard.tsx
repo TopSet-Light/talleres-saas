@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
 import { useQuery, type QueryResult } from '../../../shared/api/useQuery';
-import { formatArgentinaDateTime } from '../../../shared/lib/format';
+import { listAppointments } from '../../appointments/api/appointments';
+import { today } from '../../appointments/lib/calendar';
 import type { Me } from '../../auth/api/auth';
 import { dateOnly, pesos } from '../../estimates/lib/format';
 import { units } from '../../products/lib/stock';
-import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import { vehicleName } from '../../vehicles/lib/format';
 import { WorkOrderStatusBadge } from '../../work-orders/components/WorkOrderHeader';
 import { isClosed } from '../../work-orders/lib/status';
 import {
@@ -19,7 +20,14 @@ import {
   DashboardRow,
   DashboardSection,
 } from './DashboardSection';
+import { TodaySection } from './TodaySection';
 import '../styles/dashboard.css';
+
+// La clave incluye el día: al cambiar de fecha se vuelven a pedir los turnos.
+const getTodayAppointments = (key: string) => {
+  const day = key.slice(key.lastIndexOf('|') + 1);
+  return listAppointments(`from=${day}&to=${day}`);
+};
 
 function valueOf<T>(
   result: QueryResult<T>,
@@ -44,11 +52,15 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
   const balancesKey = allowed('pricing.manage');
   const estimatesKey = allowed('estimates.manage');
   const stockKey = allowed('products.read');
+  const appointmentsKey = me.permissions.includes('appointments.manage')
+    ? `${sessionKey}|${today()}`
+    : null;
   const indicators = useQuery(getIndicators, ordersKey);
   const deliveries = useQuery(getPendingDeliveries, deliveriesKey);
   const balances = useQuery(getPendingBalances, balancesKey);
   const estimates = useQuery(getPendingEstimates, estimatesKey);
   const stock = useQuery(getLowStockAlerts, stockKey);
+  const appointments = useQuery(getTodayAppointments, appointmentsKey);
 
   return (
     <>
@@ -62,7 +74,7 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
           </Link>
         )}
         {deliveriesKey && (
-          <a className="home-indicator" href="#entregas-pendientes">
+          <a className="home-indicator" href="#para-atender-hoy">
             <span>Listos para entregar</span>
             <strong>
               {valueOf(deliveries.result, (data) => data.items.length)}
@@ -115,147 +127,129 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
         )}
       </div>
 
-      {deliveriesKey && (
-        <DashboardSection
-          {...deliveries}
-          id="entregas-pendientes"
-          title="Prioridades de hoy"
-          subtitle="Entregas pendientes"
-          link={{ to: '/ordenes', label: 'Ver órdenes' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay vehículos listos para entregar."
-            >
-              {(order) => (
-                <DashboardRow
-                  to={`/ordenes/${order.id}`}
-                  reference={order.number}
-                  title={vehicleName(order.vehicle)}
-                  description={[
-                    vehiclePlate(order.vehicle.plate),
-                    order.estimatedDeliveryAt &&
-                      `Entrega estimada: ${formatArgentinaDateTime(order.estimatedDeliveryAt)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  detail={<WorkOrderStatusBadge status={order.status} />}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+      <div className="dashboard-sections">
+        {(deliveriesKey || appointmentsKey) && (
+          <TodaySection
+            appointments={appointmentsKey ? appointments : null}
+            deliveries={deliveriesKey ? deliveries : null}
+            estimates={estimatesKey ? estimates : null}
+          />
+        )}
 
-      {estimatesKey && (
-        <DashboardSection
-          {...estimates}
-          id="presupuestos-pendientes"
-          title="Presupuestos sin respuesta"
-          link={{ to: '/presupuestos?estado=SENT', label: 'Ver presupuestos' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay presupuestos pendientes de respuesta."
-            >
-              {(estimate) => (
-                <DashboardRow
-                  to={`/presupuestos/${estimate.id}`}
-                  reference={estimate.number}
-                  title={
-                    estimate.customer?.name ??
-                    estimate.contactName ??
-                    'Contacto sin nombre'
-                  }
-                  description={
-                    estimate.vehicle
-                      ? vehicleName(estimate.vehicle)
-                      : estimate.vehicleDescription
-                  }
-                  detail={`Vigencia: ${dateOnly(estimate.validUntil)}`}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+        {estimatesKey && (
+          <DashboardSection
+            {...estimates}
+            id="presupuestos-pendientes"
+            title="Presupuestos sin respuesta"
+            link={{
+              to: '/presupuestos?estado=SENT',
+              label: 'Ver presupuestos',
+            }}
+          >
+            {({ items }) => (
+              <DashboardList
+                items={items}
+                empty="No hay presupuestos pendientes de respuesta."
+              >
+                {(estimate) => (
+                  <DashboardRow
+                    to={`/presupuestos/${estimate.id}`}
+                    reference={estimate.number}
+                    title={
+                      estimate.customer?.name ??
+                      estimate.contactName ??
+                      'Contacto sin nombre'
+                    }
+                    description={
+                      estimate.vehicle
+                        ? vehicleName(estimate.vehicle)
+                        : estimate.vehicleDescription
+                    }
+                    detail={`Vigencia: ${dateOnly(estimate.validUntil)}`}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
 
-      {ordersKey && (
-        <DashboardSection
-          {...indicators}
-          id="estados-ot"
-          title="Órdenes por estado"
-        >
-          {({ workOrdersByStatus }) => (
-            <dl className="dashboard-statuses">
-              {workOrdersByStatus.map(({ status, count }) => (
-                <div key={status}>
-                  <dt>
-                    <WorkOrderStatusBadge status={status} />
-                  </dt>
-                  <dd>{count}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </DashboardSection>
-      )}
+        {ordersKey && (
+          <DashboardSection
+            {...indicators}
+            id="estados-ot"
+            title="Órdenes por estado"
+          >
+            {({ workOrdersByStatus }) => (
+              <dl className="dashboard-statuses">
+                {workOrdersByStatus.map(({ status, count }) => (
+                  <div key={status}>
+                    <dt>
+                      <WorkOrderStatusBadge status={status} />
+                    </dt>
+                    <dd>{count}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </DashboardSection>
+        )}
 
-      {balancesKey && (
-        <DashboardSection
-          {...balances}
-          id="saldos-pendientes"
-          title="Saldos pendientes en ARS"
-          link={{ to: '/liquidaciones?balance=pending', label: 'Ver cobros' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay liquidaciones con saldo pendiente."
-            >
-              {(order) => (
-                <DashboardRow
-                  to={`/liquidaciones/${order.id}`}
-                  reference={order.number}
-                  title={
-                    order.customerName ??
-                    order.settlementNumber ??
-                    'Liquidación'
-                  }
-                  detail={<strong>{pesos(order.balance)}</strong>}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+        {balancesKey && (
+          <DashboardSection
+            {...balances}
+            id="saldos-pendientes"
+            title="Saldos pendientes en ARS"
+            link={{ to: '/liquidaciones?balance=pending', label: 'Ver cobros' }}
+          >
+            {({ items, count }) => (
+              <DashboardList
+                items={items}
+                total={count}
+                empty="No hay liquidaciones con saldo pendiente."
+              >
+                {(order) => (
+                  <DashboardRow
+                    to={`/liquidaciones/${order.id}`}
+                    reference={order.number}
+                    title={
+                      order.customerName ??
+                      order.settlementNumber ??
+                      'Liquidación'
+                    }
+                    description={order.vehicle}
+                    detail={<strong>{pesos(order.balance)}</strong>}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
 
-      {stockKey && (
-        <DashboardSection
-          {...stock}
-          id="alertas-stock"
-          title="Alertas de stock mínimo"
-          link={{ to: '/productos?stock=bajo', label: 'Ver productos' }}
-        >
-          {({ items }) => (
-            <DashboardList
-              items={items}
-              empty="No hay productos en stock mínimo."
-            >
-              {(product) => (
-                <DashboardRow
-                  to={`/productos/${product.id}`}
-                  reference={product.code}
-                  title={product.name}
-                  description={`Existencia: ${units(product.currentStock)} · Mínimo: ${units(product.minimumStock)}`}
-                />
-              )}
-            </DashboardList>
-          )}
-        </DashboardSection>
-      )}
+        {stockKey && (
+          <DashboardSection
+            {...stock}
+            id="alertas-stock"
+            title="Alertas de stock mínimo"
+            link={{ to: '/productos?stock=bajo', label: 'Ver productos' }}
+          >
+            {({ items }) => (
+              <DashboardList
+                items={items}
+                empty="No hay productos en stock mínimo."
+              >
+                {(product) => (
+                  <DashboardRow
+                    to={`/productos/${product.id}`}
+                    reference={product.code}
+                    title={product.name}
+                    description={`Existencia: ${units(product.currentStock)} · Mínimo: ${units(product.minimumStock)}`}
+                  />
+                )}
+              </DashboardList>
+            )}
+          </DashboardSection>
+        )}
+      </div>
     </>
   );
 }

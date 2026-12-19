@@ -9,6 +9,7 @@ import {
 } from '../estimates/estimate-view';
 import { ProductsService } from '../products/products.service';
 import { SettlementsService } from '../settlements/settlements.service';
+import { settingsFrom } from '../work-orders/inspection';
 import { ACTIVE_STATUSES } from '../work-orders/status';
 import { visibleTo } from '../work-orders/work-order-view';
 
@@ -37,29 +38,38 @@ export class DashboardService {
       where: visibleOrders,
       _count: { _all: true },
     });
-    const [vehiclesInWorkshop, groups] = await this.prisma.$transaction(
-      [
-        this.prisma.vehicle.count({
-          where: {
-            workshopId: access.workshopId,
-            workOrders: {
-              some: { ...visibleOrders, status: { in: [...ACTIVE_STATUSES] } },
+    const [vehiclesInWorkshop, groups, workshop] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.vehicle.count({
+            where: {
+              workshopId: access.workshopId,
+              workOrders: {
+                some: {
+                  ...visibleOrders,
+                  status: { in: [...ACTIVE_STATUSES] },
+                },
+              },
             },
-          },
-        }),
-        workOrdersByStatus,
-      ],
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+          }),
+          workOrdersByStatus,
+          this.prisma.workshop.findUniqueOrThrow({
+            where: { id: access.workshopId },
+            select: { orderSettings: true },
+          }),
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
     const counts = new Map(
       groups.map(({ status, _count }) => [status, _count._all]),
     );
+    // Las etapas que el taller quitó en Configuración no se muestran; no pueden tener OT.
+    const { disabled } = settingsFrom(workshop.orderSettings);
     return {
       vehiclesInWorkshop,
-      workOrdersByStatus: Object.values(WorkOrderStatus).map((status) => ({
-        status,
-        count: counts.get(status) ?? 0,
-      })),
+      workOrdersByStatus: Object.values(WorkOrderStatus)
+        .filter((status) => !disabled.includes(status))
+        .map((status) => ({ status, count: counts.get(status) ?? 0 })),
     };
   }
 
