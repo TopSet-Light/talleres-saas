@@ -17,6 +17,8 @@ import LogoutRounded from '@mui/icons-material/LogoutRounded';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import { NoticeProvider } from '../../shared/ui/Alert';
 import { modules } from './navigation';
+import { OnboardingProvider } from '../../features/onboarding/components/OnboardingProvider';
+import { TourButton } from '../../features/onboarding/components/TourButton';
 
 const mobileLinks = [
   { path: '/', label: 'Inicio', icon: HomeFilledIcon },
@@ -47,6 +49,7 @@ function Header({
           <ProductLogo />
           <span className="mobile-account-brand">{me.workshop.name}</span>
         </Link>
+        <TourButton variant="mobile" />
       </header>
       <aside className="home-sidebar">
         <div className="sidebar-heading">
@@ -84,6 +87,7 @@ function Header({
               <NavLink
                 key={path}
                 to={path}
+                data-tour={`nav${path.replaceAll('/', '-')}`}
                 aria-label={label}
                 title={label}
                 className={
@@ -101,6 +105,7 @@ function Header({
             ))}
         </nav>
         <div className="home-sidebar-account">
+          <TourButton variant="sidebar" />
           <Link
             className="workspace-profile"
             to="/perfil"
@@ -139,7 +144,12 @@ function Header({
             !me.permissions.includes('workOrders.read')
           )
             return (
-              <button key={path} type="button" disabled>
+              <button
+                key={path}
+                type="button"
+                data-tour={`mobile${path.replaceAll('/', '-')}`}
+                disabled
+              >
                 {content}
               </button>
             );
@@ -149,6 +159,7 @@ function Header({
             <NavLink
               key={path}
               to={path}
+              data-tour={`mobile${path.replaceAll('/', '-')}`}
               className={selected ? 'active' : undefined}
             >
               {content}
@@ -180,29 +191,31 @@ function LayoutContent() {
       pathname,
     );
   return (
-    <div
-      className={
-        authenticated
-          ? `workspace-layout workspace-home${collapsed ? ' sidebar-collapsed' : ''}${customers ? ' workspace-customers' : ''}${pathname === '/' ? ' workspace-dashboard' : ''}`
-          : undefined
-      }
-    >
-      {authenticated && (
-        <Header
-          collapsed={collapsed}
-          onToggle={() => setCollapsed((value) => !value)}
-        />
-      )}
-      <div className="workspace-content">
-        {authenticated &&
-          pathname === '/' &&
-          new URLSearchParams(search).has('google') && (
-            <div className="account-feedback">
-              <GoogleFeedback search={search} />
-            </div>
-          )}
-        <Outlet />
+    <OnboardingProvider>
+      <div
+        className={
+          authenticated
+            ? `workspace-layout workspace-home${collapsed ? ' sidebar-collapsed' : ''}${customers ? ' workspace-customers' : ''}${pathname === '/' ? ' workspace-dashboard' : ''}`
+            : undefined
+        }
+      >
+        {authenticated && (
+          <Header
+            collapsed={collapsed}
+            onToggle={() => setCollapsed((value) => !value)}
+          />
+        )}
+        <div className="workspace-content">
+          {authenticated &&
+            pathname === '/' &&
+            new URLSearchParams(search).has('google') && (
+              <div className="account-feedback">
+                <GoogleFeedback search={search} />
+              </div>
+            )}
+          <Outlet />
+        </div>
       </div>
-    </div>
+    </OnboardingProvider>
   );
 }

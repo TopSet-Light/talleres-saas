@@ -325,6 +325,16 @@ En escritorio, el botón junto al logo de TS Garage contrae la barra lateral y d
 
 Los avisos de éxito y error usan Snackbar y Alert de Material UI. Aparecen abajo a la izquierda en escritorio y arriba al centro en móvil. Se pueden cerrar manualmente y desaparecen a los 5 y 8 segundos respectivamente. Las acciones de reintento siguen disponibles en la pantalla y las validaciones de campo quedan junto al dato a corregir.
 
+## Recorrido guiado de bienvenida
+
+La primera vez que un usuario entra a Inicio en un navegador, una bienvenida ofrece **Empezar recorrido** o **Ahora no**. El recorrido resalta cada elemento con un foco sobre la pantalla y una tarjeta con el paso, **Anterior**, **Siguiente** y **Saltear recorrido**. También avanza con las flechas del teclado y se cierra con Escape.
+
+Los pasos dependen de los permisos de la sesión: un Mecánico ve el tablero, la búsqueda y la ayuda; el Dueño recorre además Agenda, Clientes, Presupuestos, Liquidaciones, Productos y Configuración. En móvil los módulos se presentan en un solo paso sobre **Menú**.
+
+Al elegir **Ahora no**, una tarjeta señala el botón de ayuda. El botón **Recorrido guiado** (barra lateral) o el ícono **?** (encabezado móvil) vuelve a abrirlo desde cualquier pantalla y lleva a Inicio. La respuesta se guarda en `localStorage` por taller y usuario (`onboarding.v1.<taller>.<usuario>`), sin datos en la API: en otro navegador o dispositivo se vuelve a ofrecer. Cambiar la versión de la clave en `features/onboarding/lib/storage.ts` lo vuelve a ofrecer a todos.
+
+El código está en `frontend/src/features/onboarding/`. Los destinos se marcan con el atributo `data-tour` y los textos de cada paso viven en `lib/steps.ts`.
+
 ## Acceso y usuarios
 
 La referencia de TS-21 es [Acceso y cuenta · escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=55-373) y [Cuenta, acceso y administración · móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=31-303). El alta con Google está diseñada para [escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=102-336) y [móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=104-147).
