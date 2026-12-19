@@ -410,7 +410,9 @@ it('el ingreso ofrece Google primero, recuperar la contraseña junto al campo y 
   const email = screen.getByLabelText('Email');
   const logo = screen.getByRole('img', { name: 'TS Garage' });
   expect(logo.closest('a')).toHaveAttribute('href', '/login');
-  expect(logo.nextElementSibling).toHaveTextContent('Gestión de talleres');
+  // La marca acompaña al titular; la tarjeta no repite la etiqueta «Acceso seguro».
+  expect(screen.getByText('a fondo.')).toBeInTheDocument();
+  expect(screen.queryByText('Acceso seguro')).not.toBeInTheDocument();
   // Google aparece antes que el formulario de email.
   expect(
     google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -421,18 +423,8 @@ it('el ingreso ofrece Google primero, recuperar la contraseña junto al campo y 
   expect(
     screen.getByRole('link', { name: 'Registrá tu taller' }),
   ).toHaveAttribute('href', '/registro');
-  // El panel ilustrado se puede recorrer con sus indicadores.
-  const showcase = screen.getByRole('complementary', {
-    name: 'Qué podés hacer con Tsgarage',
-  });
-  fireEvent.click(
-    within(showcase).getByRole('button', { name: 'Ver mensaje 2 de 3' }),
-  );
-  expect(
-    within(showcase).getByRole('heading', {
-      name: 'Presupuestos que llegan por WhatsApp',
-    }),
-  ).toBeInTheDocument();
+  // El fondo no tiene carrusel ni controles que se muevan solos.
+  expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
 });
 
 it('informa que faltan credenciales sin quitar la opción de Google', async () => {
