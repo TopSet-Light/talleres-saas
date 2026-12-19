@@ -767,3 +767,11 @@ Pasaron las 227 pruebas de frontend, typecheck, lint, build de frontend y `git d
 - Las pruebas cubren la confirmación y cancelación en el listado, el reintento de un error, el aislamiento entre talleres, la reversión ante un error de auditoría, la vigencia de la OT y la conservación de los correlativos. Una OT cancelada que se restablece sigue apareciendo en Historial.
 - La migración `202612160008_payment_receipt_counter` se aplicó en PostgreSQL descartable y en Compose local. Prisma confirmó que el esquema está al día. La API reinició con la ruta de restablecimiento y tanto `/api/health` como `/liquidaciones` respondieron HTTP 200. La verificación local solo consultó el estado de la aplicación.
 - Para el ajuste visual, pasaron la compilación, lint y las 229 pruebas de frontend. En Chromium con datos ficticios se comprobó la fila de cuatro acciones a 1280 y 1440 px, y el aviso con ícono de información y una sola opción para cancelar en escritorio y a 390 px.
+
+### Formularios y teclado virtual en iOS
+
+- Pasaron typecheck, compilación de frontend y `git diff --check`. Vite mantiene la advertencia de tamaño de archivos.
+- Pasaron 238 de 239 pruebas de frontend en la ejecución final, incluidas las nuevas pruebas del viewport de modales centrados e inferiores, apertura y cierre del teclado simulado, zoom manual y desplazamiento al campo enfocado. La prueba de compartir un PDF de Presupuestos falló con `[object Blob]`; se reprodujo el mismo fallo en una copia de `origin/main` anterior al cambio, en el mismo entorno.
+- Las pruebas con viewport simulado comprueban los cálculos y no reproducen el teclado nativo de iOS.
+- En el segundo video de un iPhone físico se confirmó que desapareció el zoom automático y se observó que Notas y Dirección podían quedar fuera del área visible hasta ingresar el primer carácter. Se agregó el desplazamiento del campo enfocado al cambiar la altura del viewport o pasar a otro campo con el teclado abierto. Pasaron las 34 pruebas específicas del viewport, Clientes y Vehículos, typecheck y lint de los archivos modificados.
+- El usuario confirmó en una prueba posterior en su iPhone físico que el desplazamiento al seleccionar el campo funciona correctamente.
