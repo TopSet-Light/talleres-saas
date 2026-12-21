@@ -334,7 +334,7 @@ html:has(.workspace-modal[open]) {
 
   .workspace-modal-body > .workspace-modal-actions:last-child > *,
   .workspace-modal-body > form > .workspace-modal-actions:last-child > * {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
@@ -345,7 +345,10 @@ html:has(.workspace-modal[open]) {
     > form
     > .workspace-modal-actions:last-child
     > :last-child:not(:first-child) {
-    flex-grow: 1.6;
+    /* La acción principal ocupa lo que necesita su texto, sin partirse. */
+    flex: 1.6 1 auto;
+    padding-inline: 14px;
+    white-space: nowrap;
   }
 
   /* Con tres botones, la acción principal pasa a una fila propia. */
