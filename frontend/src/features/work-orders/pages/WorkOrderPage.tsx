@@ -528,10 +528,8 @@ function WorkOrderDetails({
             <WorkOrderSummaryCards
               order={order}
               canReadBilling={canReadBilling}
-              canOpenPdf={canOpenPdf}
               onOpenBilling={() => showSection('billing')}
               onOpenItems={() => showSection('items')}
-              onOpenPdf={() => showSection('pdf')}
             />
             <section className="work-order-panel work-order-activity">
               <h2 className="work-order-eyebrow">Actividad de la orden</h2>
