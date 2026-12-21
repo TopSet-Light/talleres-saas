@@ -1691,9 +1691,7 @@ it('conserva el identificador de operación al reintentar un repuesto y permite 
   fireEvent.click(
     screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
   );
-  fireEvent.change(screen.getByLabelText('Tipo'), {
-    target: { value: 'PART' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Repuesto' }));
   fireEvent.change(screen.getByLabelText('Descripción'), {
     target: { value: 'Aceite' },
   });
@@ -2050,9 +2048,7 @@ it('busca un repuesto, conserva el consumo rechazado y reutiliza el UUID despué
   fireEvent.click(
     screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
   );
-  fireEvent.change(screen.getByLabelText('Tipo'), {
-    target: { value: 'PART' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Repuesto' }));
   fireEvent.change(
     screen.getByRole('searchbox', { name: 'Repuesto del catálogo' }),
     { target: { value: 'FR-021' } },

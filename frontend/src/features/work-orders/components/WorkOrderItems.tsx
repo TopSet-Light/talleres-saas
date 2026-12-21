@@ -235,38 +235,37 @@ export function WorkOrderItems({
             }}
           >
             <fieldset className="work-order-main" disabled={pending}>
-              <label className="field">
-                <span>Tipo</span>
-                <select
-                  name="type"
-                  value={type}
-                  onChange={(event) => {
-                    setType(event.target.value === 'PART' ? 'PART' : 'SERVICE');
+              <ItemChoice
+                legend="Tipo"
+                name="type"
+                value={type}
+                options={[
+                  ['SERVICE', 'Servicio'],
+                  ['PART', 'Repuesto'],
+                ]}
+                onChange={(next) => {
+                  setType(next === 'PART' ? 'PART' : 'SERVICE');
+                  setAllowNegative(false);
+                  setCatalogError('');
+                  clearError();
+                }}
+              />
+              {type === 'PART' && canUseCatalog && (
+                <ItemChoice
+                  legend="Origen del repuesto"
+                  name="source"
+                  value={source}
+                  options={[
+                    ['catalog', 'Del catálogo'],
+                    ['manual', 'Carga libre'],
+                  ]}
+                  onChange={(next) => {
+                    setSource(next);
                     setAllowNegative(false);
                     setCatalogError('');
                     clearError();
                   }}
-                >
-                  <option value="SERVICE">Servicio</option>
-                  <option value="PART">Repuesto</option>
-                </select>
-              </label>
-              {type === 'PART' && canUseCatalog && (
-                <label className="field">
-                  <span>Origen del repuesto</span>
-                  <select
-                    value={source}
-                    onChange={(event) => {
-                      setSource(event.target.value);
-                      setAllowNegative(false);
-                      setCatalogError('');
-                      clearError();
-                    }}
-                  >
-                    <option value="catalog">Catálogo</option>
-                    <option value="manual">Carga libre</option>
-                  </select>
-                </label>
+                />
               )}
               {fromCatalog ? (
                 <RecordLookup
@@ -350,5 +349,41 @@ export function WorkOrderItems({
         </Modal>
       )}
     </section>
+  );
+}
+
+/* Dos opciones como botones, según el tablero «Orden · Agregar servicio o
+   repuesto» del artifact. Son radios para que funcionen con teclado. */
+function ItemChoice({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+}: Readonly<{
+  legend: string;
+  name: string;
+  value: string;
+  options: ReadonlyArray<readonly [string, string]>;
+  onChange: (value: string) => void;
+}>) {
+  return (
+    <fieldset className="ot-choice">
+      <legend>{legend}</legend>
+      <div>
+        {options.map(([optionValue, label]) => (
+          <label key={optionValue}>
+            <input
+              type="radio"
+              name={name}
+              value={optionValue}
+              checked={value === optionValue}
+              onChange={() => onChange(optionValue)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

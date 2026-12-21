@@ -400,6 +400,69 @@
   }
 }
 
+/* Selector de dos opciones del popup «Agregar servicio o repuesto». */
+.ot-choice {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ot-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ot-choice > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef2f7;
+}
+
+.ot-choice label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ot-choice label:has(input:checked) {
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+}
+
+.ot-choice label:has(input:focus-visible) {
+  outline: 2px solid #4f9ef9;
+  outline-offset: 2px;
+}
+
+.ot-choice input:disabled,
+.ot-choice label:has(input:disabled) {
+  cursor: not-allowed;
+}
+
 @media (min-width: 900px) {
   .ot-hero {
     margin: 24px 32px 20px;
