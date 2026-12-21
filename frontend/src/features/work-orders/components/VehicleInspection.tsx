@@ -73,7 +73,7 @@ export function VehicleInspection({
           );
       }}
     >
-      <div className="ot-progress">
+      <div className="ot-inspection-head">
         <h3>Control general del vehículo</h3>
         <strong>
           {reviewed}/{items.length} revisados
