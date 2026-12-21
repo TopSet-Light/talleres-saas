@@ -803,3 +803,9 @@ Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --
 ### TS-78 · Selectores de Liquidaciones y cobros
 
 Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificaron los desplegables de saldo, medio de pago, fecha, tipo de concepto, descuento y sentido de corrección, incluida la selección por toque o clic. En escritorio se comprobó también la paginación.
+
+## TEC-09 · Backup externo de PostgreSQL — 21 de diciembre de 2026
+
+- TS-66: `bash scripts/backups/test-backups.sh` aprobado. Verifica con herramientas sustituidas la subida del dump, la ausencia de subida si falla el dump o la comprobación del índice, el fallo de subida y la alerta al sumar 8 GB de objetos entre dos buckets. También verifica errores de consulta y la inclusión del bucket de backups en el control. El cifrado previo con age se postergó por decisión del usuario.
+- `docker compose --env-file .env.example -f docker-compose.prod.yml config --quiet` aprobado con valores de aplicación y correo ficticios. No se imprimió la configuración interpolada.
+- Pendiente la construcción de la imagen de backup y la restauración con PostgreSQL real: el daemon local de Docker no se encontraba disponible. No se accedió a producción ni se usaron credenciales reales de R2. También quedan pendientes la configuración de R2, las tareas de Coolify, su ejecución efectiva y la entrega del correo de prueba.
