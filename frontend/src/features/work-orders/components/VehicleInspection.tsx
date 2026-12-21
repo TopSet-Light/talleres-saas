@@ -53,7 +53,7 @@ export function VehicleInspection({
   if (!items.length) return null;
   return (
     <form
-      className="ot-inspection"
+      className="work-order-panel ot-card ot-inspection"
       aria-label="Control general del vehículo"
       onSubmit={(e) => {
         e.preventDefault();
@@ -73,8 +73,8 @@ export function VehicleInspection({
           );
       }}
     >
-      <div className="ot-progress">
-        <h3>Control general del vehículo</h3>
+      <div className="ot-inspection-head">
+        <h2>Control general del vehículo</h2>
         <strong>
           {reviewed}/{items.length} revisados
         </strong>

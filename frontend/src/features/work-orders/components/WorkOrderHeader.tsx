@@ -34,14 +34,20 @@ export function useOrdersBack(): BackDestination | undefined {
 export function WorkOrderHeader({
   title,
   back,
+  className,
   children,
 }: Readonly<{
   title: ReactNode;
   back?: BackDestination;
+  className?: string;
   children?: ReactNode;
 }>) {
   return (
-    <header className="work-order-heading">
+    <header
+      className={
+        className ? `work-order-heading ${className}` : 'work-order-heading'
+      }
+    >
       {back ? (
         <div className="heading-with-back">
           <BackButton {...back} />
