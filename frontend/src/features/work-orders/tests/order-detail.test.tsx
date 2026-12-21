@@ -183,7 +183,10 @@ it('muestra patente, avance, trabajos y cobro de la orden', async () => {
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cobrar saldo' }));
   expect(
-    await screen.findByRole('heading', { name: 'Liquidación y cobros' }),
+    await screen.findByRole('heading', {
+      level: 1,
+      name: /^Liquidación y cobros · OT-/,
+    }),
   ).toBeInTheDocument();
 });
 
