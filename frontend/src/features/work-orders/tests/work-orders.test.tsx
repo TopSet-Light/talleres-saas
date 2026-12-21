@@ -495,7 +495,11 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
     'datetime',
     '2026-12-10T15:10:00Z',
   );
-  expect(screen.getByText('Ingresado')).toBeVisible();
+  expect(
+    within(screen.getByText('Estado operativo').parentElement!).getByText(
+      'Ingresado',
+    ),
+  ).toBeVisible();
   expect(screen.getByLabelText('Importe (ARS)')).toHaveValue('');
 });
 
@@ -636,7 +640,11 @@ it('generates a settlement using active order items and renders the server balan
   expect(
     screen.getByText('Saldo pendiente').nextElementSibling,
   ).toHaveTextContent('$ 99.999,99');
-  expect(screen.getByText('Listo para entregar')).toBeVisible();
+  expect(
+    within(screen.getByText('Estado operativo').parentElement!).getByText(
+      'Listo para entregar',
+    ),
+  ).toBeVisible();
 });
 
 it('does not expose billing or request financial data without the pricing permission', async () => {

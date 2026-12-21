@@ -13,6 +13,7 @@ import { getCustomer } from '../../customers/api/customers';
 import { customerName } from '../../customers/lib/format';
 import { getVehicle } from '../../vehicles/api/vehicles';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import {
   vehicleMileage,
   vehicleName,
@@ -25,11 +26,7 @@ import {
   type WorkOrderItem,
   type WorkOrderPhoto,
 } from '../api/work-orders';
-import {
-  WorkOrderStatusBadge,
-  WorkOrderHeader,
-  useOrdersBack,
-} from '../components/WorkOrderHeader';
+import { WorkOrderHeader, useOrdersBack } from '../components/WorkOrderHeader';
 import { WorkOrderDiagnosis } from '../components/WorkOrderDiagnosis';
 import { OrderEditor } from '../components/OrderEditor';
 import { WorkOrderMechanic } from '../components/WorkOrderMechanic';
@@ -38,8 +35,11 @@ import { WorkOrderHistory } from '../components/WorkOrderHistory';
 import { WorkOrderStatusActions } from '../components/WorkOrderStatusForm';
 import { WorkOrderReceptionPanel } from '../components/WorkOrderReceptionPanel';
 import { WorkOrderPdf } from '../components/WorkOrderPdf';
+import { WorkOrderProgress } from '../components/WorkOrderProgress';
+import { WorkOrderSummaryCards } from '../components/WorkOrderSummaryCards';
 import { isClosed, statusLabels } from '../lib/status';
 import '../styles/work-orders.css';
+import '../styles/order-detail.css';
 
 const WorkOrderBillingPanel = lazy(async () => ({
   default: (await import('../components/WorkOrderBilling'))
@@ -120,6 +120,7 @@ function WorkOrderDetails({
   const open = !isClosed(order.status);
   const canEstimate = has('estimates.manage');
   const canReadBilling = has('pricing.manage');
+  const sectionTitle = tabs[section];
   const originalEstimateUrl =
     canEstimate && order.estimate
       ? '/presupuestos/' + encodeURIComponent(order.estimate.id)
@@ -135,6 +136,21 @@ function WorkOrderDetails({
   const vehicleUrl = `/vehiculos/${encodeURIComponent(order.vehicleId)}`;
   const customerUrl = `/clientes/${encodeURIComponent(order.customerId)}`;
   const title = car ? `${order.number} · ${vehicleName(car)}` : order.number;
+  const canOpenPdf = canEstimate || canReadBilling;
+  const heading =
+    section === 'summary' ? (
+      <>
+        <span className="ot-hero-number">{order.number}</span>
+        {car && (
+          <>
+            <span className="ot-hero-separator"> · </span>
+            <span className="ot-hero-vehicle">{vehicleName(car)}</span>
+          </>
+        )}
+      </>
+    ) : (
+      sectionTitle
+    );
 
   function saved(updated: WorkOrderDetail, message: string) {
     setOrder(updated);
@@ -182,11 +198,11 @@ function WorkOrderDetails({
     setSection(next);
   }
 
-  const sectionTitle = tabs[section];
   return (
     <main className="work-order-page">
       <WorkOrderHeader
-        title={section === 'summary' ? title : sectionTitle}
+        className="ot-hero"
+        title={heading}
         back={
           back ??
           (originalEstimateUrl
@@ -194,15 +210,15 @@ function WorkOrderDetails({
             : ordersBack)
         }
       >
-        <p>
-          {[
-            section !== 'summary' && title,
-            car && vehiclePlate(car.plate),
-            client,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        <div className="ot-hero-identity">
+          {car && <VehiclePlate plate={car.plate} className="ot-hero-plate" />}
+          <p>
+            {[section !== 'summary' && title, car?.year, client]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <WorkOrderProgress status={order.status} />
         {open && has('workOrders.open') && (
           <button
             className="secondary ot-edit-button"
@@ -273,9 +289,7 @@ function WorkOrderDetails({
         <nav className="work-order-switch" aria-label="Secciones de la orden">
           {(Object.keys(tabs) as (keyof typeof tabs)[])
             .filter((tab) =>
-              tab === 'pdf'
-                ? canEstimate || canReadBilling
-                : tab !== 'billing' || canReadBilling,
+              tab === 'pdf' ? canOpenPdf : tab !== 'billing' || canReadBilling,
             )
             .map((tab) => (
               <button
@@ -396,7 +410,6 @@ function WorkOrderDetails({
             <section className="work-order-panel">
               <div className="work-order-status-heading">
                 <h2 className="work-order-eyebrow">Estado operativo</h2>
-                <WorkOrderStatusBadge status={order.status} />
               </div>
               <div className="work-order-issue">
                 <h3>Descripción del problema</h3>
@@ -503,6 +516,14 @@ function WorkOrderDetails({
                   />
                 )}
             </section>
+            <WorkOrderSummaryCards
+              order={order}
+              canReadBilling={canReadBilling}
+              canOpenPdf={canOpenPdf}
+              onOpenBilling={() => showSection('billing')}
+              onOpenItems={() => showSection('items')}
+              onOpenPdf={() => showSection('pdf')}
+            />
             <section className="work-order-panel work-order-activity">
               <h2 className="work-order-eyebrow">Actividad de la orden</h2>
               <p>
