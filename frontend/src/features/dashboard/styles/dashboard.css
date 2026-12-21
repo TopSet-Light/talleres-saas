@@ -1,24 +1,89 @@
+/* Inicio · «Tu taller, a fondo». En celular: panel azul noche con la fecha y el
+   ingreso, indicadores con la barrita celeste y listas compactas en una sola tarjeta
+   con la patente a la izquierda. En PC: las mismas piezas en paneles blancos. */
+
 .workspace-dashboard {
   background: #f6f8fa;
 }
 
 .workspace-dashboard .home-content {
+  gap: 20px;
   padding-inline: 16px;
 }
 
-.workspace-dashboard .home-mobile-intake {
-  border-radius: 12px;
+/* Encabezado: en celular es el panel azul noche, con una franja inclinada. */
+.workspace-dashboard .home-heading {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  overflow: hidden;
+  padding: 20px 16px 16px;
+  border-radius: 14px;
+  background: var(--taller-ink);
+  color: white;
 }
 
-.workspace-dashboard .home-mobile-intake button {
-  background: white;
-  color: #0f172a;
+.workspace-dashboard .home-heading::after {
+  content: '';
+  position: absolute;
+  top: -20px;
+  right: -28px;
+  width: 56px;
+  height: calc(100% + 40px);
+  background: var(--taller-sky);
+  opacity: 0.9;
+  transform: skewX(-24deg);
+  pointer-events: none;
 }
 
+.workspace-dashboard .home-heading > * {
+  position: relative;
+  z-index: 1;
+}
+
+.workspace-dashboard .home-date {
+  color: #b6c3da;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.workspace-dashboard .home-heading h1 {
+  margin: 4px 0 0;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.home-mobile-intake-button {
+  width: calc(100% - 24px);
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--taller-sky);
+  color: var(--taller-ink);
+  font-weight: 700;
+}
+
+.home-mobile-intake-button:hover {
+  background: #74b3fb;
+}
+
+/* Indicadores: dos columnas; el saldo ocupa el ancho porque su cifra es larga. */
 .home-indicators {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 10px;
+  grid-auto-flow: row dense;
+  gap: 10px;
+}
+
+/* Según los permisos cambia cuántos indicadores hay: si el último quedaría solo en
+   su fila, ocupa el ancho. Con el saldo (que ya ocupa una fila), cuenta al revés. */
+.home-indicators:has(> .dashboard-balance-metric)
+  > .home-indicator:last-child:nth-child(even),
+.home-indicators:not(:has(> .dashboard-balance-metric))
+  > .home-indicator:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .home-indicators:empty {
@@ -26,50 +91,67 @@
 }
 
 .home-indicator {
+  position: relative;
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: center;
+  flex-direction: column;
   gap: 4px;
-  min-height: 77px;
-  padding: 12px;
+  min-height: 84px;
+  padding: 18px 14px 12px;
   border: 1px solid var(--taller-line);
-  border-radius: 9px;
+  border-radius: 12px;
   background: white;
   color: inherit;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 
+/* Firma: la barrita inclinada del login, arriba a la izquierda. */
+.home-indicator::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  width: 28px;
+  height: 4px;
+  background: var(--taller-sky);
+  transform: skewX(-24deg);
+}
+
 .home-indicator > span {
   color: var(--taller-muted);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
 }
 
 .home-indicator strong {
-  font-size: 22px;
-  line-height: 1.4;
+  color: var(--taller-ink);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
-.dashboard-balance-metric strong {
-  font-size: 17px;
+.dashboard-balance-metric {
+  grid-column: 1 / -1;
 }
 
 .home-indicator .dashboard-metric-state {
+  color: var(--taller-muted);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0;
 }
 
-.home-indicator:hover,
-.dashboard-row:hover {
+.home-indicator:hover {
   border-color: var(--taller-primary);
 }
 
+/* Secciones */
 .workspace-dashboard .dashboard-section {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -82,7 +164,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .dashboard-section-heading h2,
@@ -91,16 +173,26 @@
 }
 
 .dashboard-section-heading h2 {
-  color: var(--taller-muted);
-  font-size: 12px;
-  line-height: 17px;
-  text-transform: uppercase;
+  color: var(--taller-ink);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
 }
 
 .dashboard-section-heading p {
-  margin-top: 3px;
   color: var(--taller-muted);
   font-size: 12px;
+}
+
+/* En celular el enlace de la sección es texto, con la altura de un toque cómodo. */
+.dashboard-section-heading .button-link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--taller-primary);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .dashboard-section .alert {
@@ -111,62 +203,81 @@
   margin: 0 0 10px;
 }
 
+/* Listas, mensajes y estados: una tarjeta blanca; las filas se separan con líneas. */
 .dashboard-message,
-.dashboard-statuses {
-  display: block;
+.dashboard-statuses,
+.dashboard-list {
   margin: 0;
-  padding: 14px;
   border: 1px solid var(--taller-line);
   border-radius: 12px;
   background: white;
+}
+
+.dashboard-message {
+  display: block;
+  padding: 14px;
   color: var(--taller-muted);
   font-size: 13px;
 }
 
-.dashboard-list,
-.dashboard-statuses {
+.dashboard-list {
   display: grid;
-  gap: 10px;
+  padding: 0 14px;
+  list-style: none;
 }
 
-.dashboard-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.dashboard-list > li + li {
+  border-top: 1px solid #e6ebf2;
 }
 
 .dashboard-row {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--taller-line);
-  border-radius: 12px;
-  background: white;
+  grid-template-areas:
+    'heading'
+    'detail';
+  gap: 6px;
+  padding: 12px 0;
   color: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
+.dashboard-row[data-plate] {
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-areas:
+    'plate heading'
+    'plate detail';
+  column-gap: 12px;
+}
+
+.dashboard-row-plate {
+  grid-area: plate;
+  align-self: start;
+  margin-top: 2px;
+  min-width: 0;
+}
+
 .dashboard-row-heading {
+  grid-area: heading;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .dashboard-row-heading strong {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 21px;
+  line-height: 20px;
 }
 
 .dashboard-row-reference {
   display: block;
-  margin-bottom: 2px;
   color: var(--taller-primary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-row-chevron {
@@ -183,8 +294,23 @@
 }
 
 .dashboard-row-detail {
+  grid-area: detail;
   color: var(--taller-muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-row-detail strong {
+  color: var(--taller-ink);
+}
+
+.dashboard-row:hover .dashboard-row-heading strong {
+  text-decoration: underline;
+}
+
+.dashboard-statuses {
+  display: grid;
+  padding: 4px 14px;
 }
 
 .dashboard-statuses > div {
@@ -192,17 +318,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 40px;
+}
+
+.dashboard-statuses > div + div {
+  border-top: 1px solid #e6ebf2;
 }
 
 .dashboard-statuses dd {
   margin: 0;
-  color: #0f172a;
+  color: var(--taller-ink);
+  font-size: 16px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-sections {
   display: grid;
-  gap: 14px;
+  gap: 24px;
 }
 
 .dashboard-list-note {
@@ -212,21 +345,37 @@
   line-height: 17px;
 }
 
-.dashboard-badge {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #f1f5f9;
+/* Estados con la barrita inclinada, como en el tablero de órdenes. */
+.dashboard-badge,
+.dashboard-statuses .work-order-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 8px;
+  border-radius: 6px;
+  background: #eef1f5;
   color: #334155;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 16px;
   white-space: nowrap;
 }
 
+.dashboard-badge::before,
+.dashboard-statuses .work-order-status::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 11px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.7;
+  transform: skewX(-18deg);
+}
+
 .dashboard-badge[data-tone='info'] {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #e6f1fe;
+  color: #1f5fae;
 }
 
 .dashboard-badge[data-tone='success'] {
@@ -241,6 +390,9 @@
 
 .dashboard-more summary {
   width: fit-content;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   color: var(--taller-primary);
   cursor: pointer;
   font-size: 13px;
@@ -248,98 +400,88 @@
 }
 
 .dashboard-more[open] .dashboard-list {
-  margin-top: 10px;
+  margin-top: 4px;
 }
 
 @media (max-width: 899px) {
-  .workspace-dashboard .home-heading h1 {
-    font-size: 25px;
-    line-height: 35px;
-    letter-spacing: 0;
-  }
-
-  .workspace-dashboard .home-date {
-    line-height: 19px;
-  }
-
-  .workspace-dashboard .home-mobile-intake {
-    display: grid;
-    justify-items: start;
-    gap: 8px;
-  }
-
-  .home-mobile-intake small {
-    line-height: 14px;
-  }
-
-  .home-mobile-intake h2 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 28px;
-  }
-
-  .home-mobile-intake p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 19px;
-  }
-
-  .workspace-dashboard .home-mobile-intake button {
-    min-height: 46px;
-  }
-
-  .dashboard-estimates-metric {
-    order: 1;
-  }
-
-  .dashboard-balance-metric {
-    order: 2;
-  }
-
-  .home-indicator[href='#alertas-stock'],
-  .home-indicator[href='#estados-ot'] {
-    order: 3;
-  }
-
   #para-atender-hoy .dashboard-section-heading p {
     display: none;
   }
 }
 
 @media (min-width: 900px) {
+  /* En monitores anchos el contenido no pasa de 1440 px: así las filas no separan
+     el estado del vehículo de punta a punta. Queda alineado con la barra superior. */
   .workspace-dashboard .home-content {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1440px;
+    gap: 24px;
     padding-inline: 32px;
   }
 
+  .workspace-dashboard .home-heading {
+    display: flex;
+    align-items: end;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    overflow: visible;
+  }
+
+  .workspace-dashboard .home-heading::after,
+  .home-mobile-intake-button {
+    display: none;
+  }
+
+  .workspace-dashboard .home-date {
+    color: var(--taller-muted);
+    font-size: 14px;
+  }
+
   .workspace-dashboard .home-heading h1 {
-    font-size: 32px;
+    margin: 2px 0 0;
+    font-size: 34px;
+    line-height: 40px;
   }
 
   .home-indicators {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 22px 16px;
+    gap: 16px;
   }
 
   .home-indicator {
-    flex-direction: column;
-    justify-content: start;
     gap: 8px;
-    min-height: 109px;
-    padding: 20px;
-    border-radius: 12px;
+    min-height: 112px;
+    padding: 22px 20px 18px;
+  }
+
+  .home-indicator::before {
+    left: 20px;
+    width: 32px;
   }
 
   .home-indicator > span {
     font-size: 13px;
-    font-weight: 600;
     line-height: 19px;
   }
 
   .home-indicator strong {
-    font-size: clamp(20px, 2.3vw, 28px);
+    font-size: clamp(24px, 2.3vw, 30px);
+    line-height: 36px;
+  }
+
+  .dashboard-balance-metric,
+  .home-indicators:has(> .dashboard-balance-metric)
+    > .home-indicator:last-child:nth-child(even),
+  .home-indicators:not(:has(> .dashboard-balance-metric))
+    > .home-indicator:last-child:nth-child(odd) {
+    grid-column: auto;
   }
 
   .workspace-dashboard .dashboard-section {
+    gap: 6px;
     padding: 20px;
     border: 1px solid var(--taller-line);
     border-radius: 12px;
@@ -347,44 +489,65 @@
   }
 
   .dashboard-section-heading {
-    padding-bottom: 14px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--taller-line);
   }
 
   .dashboard-section-heading h2 {
-    color: inherit;
-    font-size: 14px;
-    line-height: 20px;
-    text-transform: none;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .dashboard-section-heading .button-link {
+    min-height: 36px;
+  }
+
+  /* Dentro del panel, listas y mensajes no repiten la tarjeta. */
+  .dashboard-message,
+  .dashboard-statuses,
+  .dashboard-list {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .dashboard-message {
+    padding: 12px 0 0;
+  }
+
+  .dashboard-list {
+    padding: 0;
   }
 
   .dashboard-row {
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'heading detail';
     align-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
+    column-gap: 16px;
+    padding: 12px 8px;
+    border-radius: 6px;
   }
 
-  .dashboard-row:hover .dashboard-row-heading strong {
-    text-decoration: underline;
+  .dashboard-row[data-plate] {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+    grid-template-areas: 'plate heading detail';
   }
 
-  .dashboard-row-heading {
-    gap: 3px;
+  .dashboard-row-plate {
+    align-self: center;
+    margin-top: 0;
   }
 
-  .dashboard-row-heading strong,
-  .dashboard-row-reference {
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
+  .dashboard-row:hover {
+    background: #f8fafc;
   }
 
   .dashboard-row-reference {
     display: inline;
-    margin: 0;
     color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
   }
 
   .dashboard-row-reference .home-label-desktop {
@@ -395,43 +558,19 @@
     display: none;
   }
 
-  .dashboard-sections {
-    gap: 22px;
-  }
-
-  /* Filas tipo tabla: separadores y hover para seguir la línea hasta el importe. */
-  .dashboard-list {
-    gap: 0;
-  }
-
-  .dashboard-list > li + li {
-    border-top: 1px solid var(--taller-line);
-  }
-
-  .dashboard-row {
-    padding: 10px 8px;
-    border-radius: 6px;
-  }
-
-  .dashboard-row:hover {
-    background: #f8fafc;
-  }
-
   .dashboard-row-detail {
-    color: #0f172a;
+    color: var(--taller-ink);
     font-size: 14px;
-    font-variant-numeric: tabular-nums;
     text-align: right;
   }
 
   .dashboard-more summary {
-    margin-top: 8px;
+    min-height: 36px;
     padding-inline: 8px;
   }
 
   .dashboard-more[open] .dashboard-list {
-    margin-top: 6px;
-    border-top: 1px solid var(--taller-line);
+    border-top: 1px solid #e6ebf2;
   }
 
   .dashboard-list-note {
@@ -440,25 +579,16 @@
 
   /* Cada estado con su número al lado, en tarjetas compactas. */
   .dashboard-statuses {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 10px;
+    padding: 14px 0 0;
   }
 
-  .dashboard-statuses > div {
+  .dashboard-statuses > div,
+  .dashboard-statuses > div + div {
     padding: 10px 12px;
     border: 1px solid var(--taller-line);
     border-radius: 10px;
-  }
-
-  .dashboard-statuses dd {
-    font-size: 16px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .dashboard-message,
-  .dashboard-statuses {
-    padding: 0;
-    border: 0;
   }
 }
 

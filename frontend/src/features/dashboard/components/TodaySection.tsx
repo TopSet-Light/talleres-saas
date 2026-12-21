@@ -1,7 +1,7 @@
 import type { QueryResult } from '../../../shared/api/useQuery';
 import { labels, today } from '../../appointments/lib/calendar';
 import type { Appointment } from '../../appointments/api/appointments';
-import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import { vehicleName } from '../../vehicles/lib/format';
 import type { PendingDelivery, PendingEstimate } from '../api/dashboard';
 import {
   DashboardList,
@@ -20,6 +20,8 @@ type TodayItem = {
   to: string;
   title: string;
   description?: string | null;
+  /** Patente del vehículo; `null` si el ítem no tiene uno identificado. */
+  plate: string | null;
   badge: { label: string; tone: Tone };
 };
 
@@ -57,13 +59,12 @@ function appointmentItem(item: Appointment): TodayItem {
         item.contactPhone ||
         'Sin cliente'),
     description: [
-      item.vehicle
-        ? `${vehicleName(item.vehicle)} · ${vehiclePlate(item.vehicle.plate)}`
-        : item.vehicleDescription,
+      item.vehicle ? vehicleName(item.vehicle) : item.vehicleDescription,
       item.reason,
     ]
       .filter(Boolean)
       .join(' · '),
+    plate: item.vehicle?.plate ?? item.vehiclePlate ?? null,
     badge: { label: labels[item.status], tone: appointmentTone[item.status] },
   };
 }
@@ -85,7 +86,7 @@ function deliveryItem(order: PendingDelivery, day: string): TodayItem {
         : undefined,
     to: `/ordenes/${order.id}`,
     title: `Entregar ${order.number} · ${vehicleName(order.vehicle)}`,
-    description: vehiclePlate(order.vehicle.plate),
+    plate: order.vehicle.plate,
     badge: late
       ? { label: 'Entrega atrasada', tone: 'danger' }
       : { label: 'Listo para entregar', tone: 'success' },
@@ -101,6 +102,7 @@ function estimateItem(estimate: PendingEstimate): TodayItem {
       estimate.customer?.name ?? estimate.contactName ?? 'Contacto sin nombre'
     }`,
     description: 'Presupuesto sin respuesta',
+    plate: estimate.vehicle?.plate ?? null,
     badge: { label: 'Vence hoy', tone: 'danger' },
   };
 }
@@ -191,6 +193,7 @@ export function TodaySection({
               reference={item.time}
               title={item.title}
               description={item.description}
+              plate={item.plate}
               detail={
                 <span className="dashboard-badge" data-tone={item.badge.tone}>
                   {item.badge.label}

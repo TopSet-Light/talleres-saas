@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { QueryResult } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 
 export function DashboardSection<T>({
   id,
@@ -100,16 +101,25 @@ export function DashboardRow({
   reference,
   title,
   description,
+  plate,
   detail,
 }: Readonly<{
   to: string;
   reference?: string;
   title: string;
   description?: string | null;
+  /** Con vehículo identificado, la fila muestra su patente a la izquierda. */
+  plate?: string | null;
   detail?: ReactNode;
 }>) {
+  // La patente va después del título en el documento (el nombre del enlace empieza
+  // por la hora y el título) y la grilla la ubica a la izquierda.
   return (
-    <Link className="dashboard-row" to={to}>
+    <Link
+      className="dashboard-row"
+      data-plate={plate === undefined ? undefined : true}
+      to={to}
+    >
       <div className="dashboard-row-heading">
         <strong>
           {reference && (
@@ -127,6 +137,9 @@ export function DashboardRow({
           <span className="dashboard-row-description">{description}</span>
         )}
       </div>
+      {plate !== undefined && (
+        <VehiclePlate plate={plate} className="dashboard-row-plate" />
+      )}
       {detail && <div className="dashboard-row-detail">{detail}</div>}
     </Link>
   );

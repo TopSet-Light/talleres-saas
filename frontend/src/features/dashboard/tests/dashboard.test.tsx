@@ -350,6 +350,17 @@ it('reúne turnos, entregas y presupuestos que vencen hoy, ordenados por hora', 
     expect.stringMatching(/^23:59.*Entregar OT-0050.*Listo para entregar/),
     expect.stringMatching(/PRE-0020 · Ana.*Vence hoy/),
   ]);
+  // Cada fila muestra la patente; sin vehículo identificado, lo dice.
+  expect(
+    within(today.getByRole('link', { name: /Entregar OT-0050/ })).getByText(
+      'AB 123 CD',
+    ),
+  ).toHaveClass('vehicle-plate');
+  expect(
+    within(today.getByRole('link', { name: /Turno · Contacto t1/ })).getByText(
+      'Sin patente',
+    ),
+  ).toHaveClass('vehicle-plate');
   expect(today.queryByText(/Contacto t3/)).not.toBeInTheDocument();
   expect(today.queryByText(/PRE-0021/)).not.toBeInTheDocument();
   expect(today.getByRole('link', { name: 'Ver agenda' })).toHaveAttribute(

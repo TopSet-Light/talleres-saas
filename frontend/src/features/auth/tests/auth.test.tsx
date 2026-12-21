@@ -84,7 +84,7 @@ it('inicia sesión y muestra el taller y el menú del dueño', async () => {
   fill('Contraseña', 'contraseña de prueba');
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
   expect(
-    await screen.findByRole('heading', { name: 'Inicio' }),
+    await screen.findByRole('heading', { name: 'Hoy en el taller' }),
   ).toBeInTheDocument();
   expect(
     screen.getByText(`${owner.workshop.name} / Inicio`),
@@ -211,7 +211,7 @@ it('el enlace del email muestra el registro, permite elegir la contraseña y ent
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
   // La API inicia la sesión: se entra al inicio sin volver a escribir la contraseña.
   expect(
-    await screen.findByRole('heading', { name: 'Inicio' }),
+    await screen.findByRole('heading', { name: 'Hoy en el taller' }),
   ).toBeInTheDocument();
   expect(calls(fetchMock, 'POST /api/auth/login')).toHaveLength(0);
   expect(calls(fetchMock, 'POST /api/auth/registration/complete')).toEqual([
@@ -297,7 +297,7 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
   fireEvent.click(screen.getByRole('button', { name: 'Aceptar invitación' }));
   // Aceptar inicia la sesión y lleva al inicio del taller.
   expect(
-    await screen.findByRole('heading', { name: 'Inicio' }),
+    await screen.findByRole('heading', { name: 'Hoy en el taller' }),
   ).toBeInTheDocument();
   expect(calls(fetchMock, 'POST /api/invitations/accept')).toEqual([
     { token: TOKEN, name: 'Mecánico Norte', password: 'contraseña de prueba' },
@@ -468,7 +468,7 @@ it('en Google completa los datos del taller, conserva el formulario si falla y e
   fill('Localidad o ciudad del taller', 'Córdoba');
   fireEvent.click(screen.getByRole('button', { name: 'Crear taller' }));
   expect(
-    await screen.findByRole('heading', { name: 'Inicio' }),
+    await screen.findByRole('heading', { name: 'Hoy en el taller' }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/');
   expect(calls(fetchMock, 'POST /api/auth/google/registration')[1]).toEqual({
@@ -512,12 +512,14 @@ it('un 401 tardío del /auth/me inicial no pisa un login exitoso', async () => {
   fill('Contraseña', 'contraseña de prueba');
   fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
   expect(
-    await screen.findByRole('heading', { name: 'Inicio' }),
+    await screen.findByRole('heading', { name: 'Hoy en el taller' }),
   ).toBeInTheDocument();
   // Recién ahora responden las consultas iniciales (StrictMode hace dos).
   for (const resolve of pendingMe) resolve(anonymous());
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { name: 'Hoy en el taller' }),
+  ).toBeInTheDocument();
   expect(
     screen.queryByRole('heading', { name: 'Ingresá a tu taller' }),
   ).not.toBeInTheDocument();

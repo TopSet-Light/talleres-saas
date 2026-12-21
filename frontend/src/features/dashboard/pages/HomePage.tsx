@@ -47,46 +47,36 @@ export function HomePage() {
         </form>
       </div>
       <div className="home-content">
+        {/* En celular el encabezado es el panel azul noche del diseño y lleva el
+            ingreso; en PC el botón queda a la derecha del título. */}
         <header className="home-heading">
           <div>
-            <p className="eyebrow">Panel de recepción</p>
-            <h1>Inicio</h1>
-            <p className="muted home-date">
-              {dateLabel.format(new Date())} · Resumen del taller
-            </p>
+            <p className="home-date">{dateLabel.format(new Date())}</p>
+            <h1>Hoy en el taller</h1>
           </div>
           {me.permissions.includes('workOrders.open') && (
-            <button
-              type="button"
-              className="home-desktop-intake home-intake-link"
-              data-tour="intake"
-              aria-haspopup="dialog"
-              onClick={() => setCreating(true)}
-            >
-              + Nuevo ingreso
-            </button>
+            <>
+              <button
+                type="button"
+                className="home-desktop-intake home-intake-link"
+                data-tour="intake"
+                aria-haspopup="dialog"
+                onClick={() => setCreating(true)}
+              >
+                + Nuevo ingreso
+              </button>
+              <button
+                type="button"
+                className="home-mobile-intake-button"
+                data-tour="intake-mobile"
+                aria-haspopup="dialog"
+                onClick={() => setCreating(true)}
+              >
+                + Nuevo ingreso
+              </button>
+            </>
           )}
         </header>
-
-        {me.permissions.includes('workOrders.open') && (
-          <section
-            className="home-mobile-intake"
-            aria-labelledby="home-intake-title"
-            data-tour="intake-mobile"
-          >
-            <small>Recepción</small>
-            <h2 id="home-intake-title">Registrá un ingreso</h2>
-            <p>Creá una OT al recibir un vehículo.</p>
-            <button
-              type="button"
-              className="secondary"
-              aria-haspopup="dialog"
-              onClick={() => setCreating(true)}
-            >
-              + Nuevo ingreso
-            </button>
-          </section>
-        )}
 
         <Dashboard me={me} />
       </div>
