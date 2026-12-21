@@ -12,10 +12,12 @@ export function WorkOrderMechanic({
   order,
   onSaved,
   onPending,
+  onCancel,
 }: Readonly<{
   order: Pick<WorkOrderDetail, 'id' | 'mechanic' | 'editVersion'>;
   onSaved: (order: WorkOrderDetail) => void;
   onPending: (pending: boolean) => void;
+  onCancel?: () => void;
 }>) {
   const { result, retry } = useQuery(listMechanics, order.id);
   const { run, pending, error } = useWorkOrderMutation(onPending);
@@ -70,10 +72,22 @@ export function WorkOrderMechanic({
           </select>
         </label>
         <WorkOrderMutationError error={error} />
-        <button type="submit" className="secondary work-order-next">
+      </fieldset>
+      <div className="workspace-modal-actions">
+        {onCancel && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={pending}
+            onClick={onCancel}
+          >
+            Cancelar
+          </button>
+        )}
+        <button type="submit" disabled={pending}>
           {pending ? 'Guardando…' : 'Guardar asignación'}
         </button>
-      </fieldset>
+      </div>
     </form>
   );
 }

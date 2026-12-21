@@ -402,3 +402,35 @@
     font-size: 18px;
   }
 }
+
+/* Diagnóstico guardado: se lee en la sección y se edita en un popup. */
+.work-order-diagnosis {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.work-order-diagnosis dt {
+  color: #4b5a73;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.work-order-diagnosis dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-order-adjustment > h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.work-order-item-form .work-order-main,
+.work-order-adjustment .work-order-main {
+  display: grid;
+  gap: 14px;
+}

@@ -1607,20 +1607,31 @@ it('muestra el diagnóstico y la asignación confirmados por la API', async () =
   });
   renderAt('/ordenes/order');
   fireEvent.click(await screen.findByRole('button', { name: 'Diagnóstico' }));
-  fireEvent.change(screen.getByLabelText('Diagnóstico'), {
+  expect(screen.getByText('Todavía no hay diagnóstico cargado.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cargar diagnóstico' }));
+  const form = within(
+    screen.getByRole('dialog', { name: 'Cargar diagnóstico' }),
+  );
+  fireEvent.change(form.getByLabelText('Diagnóstico'), {
     target: { value: ' Frenos ' },
   });
-  fireEvent.change(screen.getByLabelText('Observaciones técnicas'), {
+  fireEvent.change(form.getByLabelText('Observaciones técnicas'), {
     target: { value: ' Revisar pastillas ' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar diagnóstico' }));
+  expect(form.getAllByRole('button').map((b) => b.textContent)).toEqual([
+    '',
+    'Cancelar',
+    'Guardar diagnóstico',
+  ]);
+  fireEvent.click(form.getByRole('button', { name: 'Guardar diagnóstico' }));
   await screen.findByText('Diagnóstico guardado.');
-  expect(screen.getByLabelText('Diagnóstico')).toHaveValue(
-    'Diagnóstico confirmado',
-  );
-  expect(screen.getByLabelText('Observaciones técnicas')).toHaveValue(
-    'Notas confirmadas',
-  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  const panel = within(screen.getByRole('region', { name: 'Diagnóstico' }));
+  expect(panel.getByText('Diagnóstico confirmado')).toBeVisible();
+  expect(panel.getByText('Notas confirmadas')).toBeVisible();
+  expect(
+    panel.getByRole('button', { name: 'Editar diagnóstico' }),
+  ).toBeVisible();
   expect(calls(fetchMock, 'PUT /api/work-orders/order/diagnosis')).toEqual([
     { diagnosis: 'Frenos', technicalNotes: 'Revisar pastillas' },
   ]);
