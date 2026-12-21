@@ -463,6 +463,60 @@
   cursor: not-allowed;
 }
 
+/* Repuestos y servicios, según el tablero del artifact: una fila por carga,
+   con «Devolver» a la derecha y el botón de agregar a todo el ancho. */
+.ot-items > h2 {
+  margin: 0 0 4px;
+}
+
+.ot-items .ot-item-list {
+  gap: 0;
+}
+
+.ot-items .ot-item-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--taller-line, #e6ebf2);
+}
+
+.ot-item-text {
+  min-width: 0;
+}
+
+.ot-item-text strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.ot-item-text p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ot-item-text a {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ot-items .ot-item-list li > button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.ot-items > .work-order-next {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+}
+
 @media (min-width: 900px) {
   .ot-hero {
     margin: 24px 32px 20px;

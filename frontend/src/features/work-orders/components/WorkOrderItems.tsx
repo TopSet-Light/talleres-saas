@@ -74,7 +74,7 @@ export function WorkOrderItems({
   }
 
   return (
-    <section className="work-order-panel work-order-edit-panel">
+    <section className="work-order-panel work-order-edit-panel ot-card ot-items">
       <h2>Repuestos y servicios</h2>
       {confirmed && (
         <Alert tone="success">
@@ -90,52 +90,53 @@ export function WorkOrderItems({
           Todavía no hay repuestos ni servicios registrados.
         </p>
       )}
-      <ul className="work-order-records">
+      <ul className="work-order-records ot-item-list">
         {items.map((item) => {
           const remaining = item.productId
             ? remainingQuantity(item.quantity, item.returnedQuantity)
             : null;
           return (
             <li key={item.id}>
-              <strong>{item.description}</strong>
-              <p>
-                {[
-                  labels[item.type],
-                  item.code,
-                  `Cantidad ${item.quantity.replace('.', ',')}`,
-                  item.loadedBy?.name,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-              {item.voidedAt && <p>Anulado · {item.voidReason}</p>}
-              {item.productId && (
-                <>
+              <div className="ot-item-text">
+                <strong>{item.description}</strong>
+                <p>
+                  {[
+                    labels[item.type],
+                    item.code,
+                    `Cantidad ${item.quantity.replace('.', ',')}`,
+                    item.loadedBy?.name,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {item.voidedAt && <p>Anulado · {item.voidReason}</p>}
+                {item.productId && (
                   <p>
                     Devuelto al stock: {units(item.returnedQuantity ?? '0')}.
-                  </p>
-                  <div className="work-order-actions">
                     {canUseCatalog && (
-                      <Link
-                        to={`/productos/${encodeURIComponent(item.productId)}`}
-                      >
-                        Ver producto
-                      </Link>
+                      <>
+                        {' '}
+                        <Link
+                          to={`/productos/${encodeURIComponent(item.productId)}`}
+                        >
+                          Ver producto
+                        </Link>
+                      </>
                     )}
-                    {canReturn && remaining !== '0.000' && (
-                      <button
-                        type="button"
-                        className="secondary"
-                        aria-haspopup="dialog"
-                        disabled={pending}
-                        aria-label={`Registrar devolución de ${item.description}`}
-                        onClick={() => setReturning(item)}
-                      >
-                        Registrar devolución
-                      </button>
-                    )}
-                  </div>
-                </>
+                  </p>
+                )}
+              </div>
+              {item.productId && canReturn && remaining !== '0.000' && (
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-haspopup="dialog"
+                  disabled={pending}
+                  aria-label={`Registrar devolución de ${item.description}`}
+                  onClick={() => setReturning(item)}
+                >
+                  Devolver
+                </button>
               )}
             </li>
           );
