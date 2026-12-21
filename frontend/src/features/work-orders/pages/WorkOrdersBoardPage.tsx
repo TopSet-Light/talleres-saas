@@ -328,7 +328,15 @@ export function WorkOrdersBoardPage() {
   return (
     <main className="work-order-page work-order-board-page">
       <WorkOrderHeader
-        title={me?.role === 'MECHANIC' ? 'Mis órdenes' : 'Órdenes de trabajo'}
+        title={
+          me?.role === 'MECHANIC' ? (
+            'Mis órdenes'
+          ) : (
+            <>
+              Órdenes<span className="ot-title-rest"> de trabajo</span>
+            </>
+          )
+        }
       >
         {me?.permissions.includes('workOrders.open') && (
           <button

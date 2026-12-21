@@ -436,6 +436,9 @@
 .ot-refresh svg {
   display: block;
 }
+.ot-card-meta {
+  display: contents;
+}
 .ot-filter-sheet {
   display: grid;
   gap: 14px;
@@ -739,5 +742,85 @@
     min-height: 40px;
     border: 0;
     background: #f1f4f9;
+  }
+
+  /* Como el tablero: «ÓRDENES» en una línea; «de trabajo» queda para lectores. */
+  .ot-title-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Detalle de la tarjeta en dos renglones: mecánico, y ingreso · entrega ·
+     control. El problema informado se lee dentro de la orden. */
+  .work-order-columns-board .work-order-card .work-order-card-issue {
+    display: none;
+  }
+  .work-order-columns-board .work-order-card a > .ot-person:first-of-type {
+    font-size: 13px;
+  }
+  .work-order-columns-board
+    .work-order-card
+    a
+    > .ot-person:first-of-type
+    .ot-person-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .work-order-columns-board .work-order-card .ot-person svg {
+    display: none;
+  }
+  .work-order-columns-board .work-order-card a > .ot-person:nth-of-type(2) {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .work-order-columns-board
+    .work-order-card
+    a
+    > .ot-person:nth-of-type(2)
+    > span:last-child {
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #e8f0fe;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .work-order-columns-board
+    .work-order-card
+    a
+    > .ot-person:nth-of-type(2)
+    > span.ot-unassigned {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .work-order-columns-board .work-order-card .ot-card-meta {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #4b5a73;
+  }
+  .work-order-columns-board
+    .work-order-card
+    .ot-card-meta
+    :is(.ot-time, .ot-time > span, small) {
+    display: inline;
+    margin: 0;
+    font-size: inherit;
+  }
+  .work-order-columns-board
+    .work-order-card
+    .ot-card-meta
+    :is(.ot-time > span + span, small)::before {
+    content: ' · ';
+    color: #4b5a73;
   }
 }
