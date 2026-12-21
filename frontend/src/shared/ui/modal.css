@@ -129,6 +129,13 @@ html:has(.workspace-modal[open]) {
   font-size: 19px;
 }
 
+.workspace-modal .workspace-modal-description {
+  margin: 6px 0 0;
+  color: #4b5a73;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .workspace-modal .workspace-modal-subject {
   margin: 6px 0 0;
   font-size: 14px;
@@ -148,6 +155,12 @@ html:has(.workspace-modal[open]) {
   background: #eef5fe;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.workspace-modal .workspace-modal-message[data-tone='warning'] {
+  border-color: #f5d98b;
+  background: #fffbeb;
+  color: #78350f;
 }
 
 .workspace-modal .workspace-modal-message[data-tone='danger'] {
