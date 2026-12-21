@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import { FuelLevelField, readFuelLevel } from '../components/FuelLevelField';
 import { Field } from '../../../shared/ui/Field';
 import { getCustomer, listCustomers } from '../../customers/api/customers';
@@ -117,6 +118,30 @@ function PrefilledIntake({
       customerLoadError={result.status === 'error' ? result.message : undefined}
       back={back}
     />
+  );
+}
+
+export function IntakeModal({
+  busy,
+  onDismiss,
+  onPending,
+  onCreated,
+}: Readonly<{
+  busy: boolean;
+  onDismiss: () => void;
+  onPending: (pending: boolean) => void;
+  onCreated: (order: CreatedWorkOrder) => void;
+}>) {
+  return (
+    <Modal
+      title="Nuevo ingreso"
+      size="wide"
+      dockedForm
+      busy={busy}
+      onDismiss={onDismiss}
+    >
+      <IntakeForm modal={{ onPending, onCreated }} />
+    </Modal>
   );
 }
 
@@ -551,7 +576,7 @@ export function IntakeForm({
                   <>
                     <RecordLookup
                       label="Vehículo"
-                      placeholder="Buscá por patente o VIN"
+                      placeholder="Buscá por patente, VIN, marca o modelo"
                       selected={vehicle}
                       onSelect={setVehicle}
                       search={listActiveVehicles}

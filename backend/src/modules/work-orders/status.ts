@@ -16,29 +16,44 @@ export const TRANSITIONS: Record<
   WorkOrderStatus,
   Partial<Record<WorkOrderStatus, TransitionKind>>
 > = {
-  RECEIVED: { IN_DIAGNOSIS: 'technical', CANCELLED: 'management' },
+  RECEIVED: {
+    IN_DIAGNOSIS: 'technical',
+    AWAITING_APPROVAL: 'management',
+    IN_REPAIR: 'technical',
+    IN_TESTING: 'technical',
+    READY_FOR_DELIVERY: 'technical',
+    DELIVERED: 'management',
+    CANCELLED: 'management',
+  },
   IN_DIAGNOSIS: {
     IN_REPAIR: 'technical',
     AWAITING_APPROVAL: 'management',
+    IN_TESTING: 'technical',
+    READY_FOR_DELIVERY: 'technical',
+    DELIVERED: 'management',
     CANCELLED: 'management',
   },
   AWAITING_APPROVAL: {
     IN_REPAIR: 'management',
     IN_DIAGNOSIS: 'management',
+    IN_TESTING: 'management',
+    READY_FOR_DELIVERY: 'management',
+    DELIVERED: 'management',
     CANCELLED: 'management',
   },
   IN_REPAIR: {
     IN_TESTING: 'technical',
     READY_FOR_DELIVERY: 'technical',
     AWAITING_APPROVAL: 'management',
+    DELIVERED: 'management',
     CANCELLED: 'management',
   },
   IN_TESTING: {
     IN_REPAIR: 'technical',
     READY_FOR_DELIVERY: 'technical',
+    DELIVERED: 'management',
     CANCELLED: 'management',
   },
-  // TS-38: se puede cancelar desde cualquier estado no final (p. ej., el cliente retira el auto).
   READY_FOR_DELIVERY: {
     DELIVERED: 'management',
     IN_REPAIR: 'management',
@@ -67,32 +82,19 @@ export const optionalStatuses: WorkOrderStatus[] = ACTIVE_STATUSES.filter(
   (s) => s !== 'RECEIVED',
 );
 
-// Solo se saltan etapas desactivadas. Aprobación sigue siendo una decisión de gestión.
+// TS-78: se puede avanzar directamente a cualquier etapa habilitada.
 function destinations(
   from: WorkOrderStatus,
   disabled: readonly WorkOrderStatus[],
 ) {
   const targets = { ...TRANSITIONS[from] };
-  if (!disabled.length || isClosed(from)) return targets;
   for (const status of disabled) delete targets[status];
-  const next = (...steps: WorkOrderStatus[]) =>
-    steps.find((s) => !disabled.includes(s))!;
-  const finish = next('READY_FOR_DELIVERY', 'DELIVERED');
-  const repair = next('IN_REPAIR', 'IN_TESTING', finish);
-  if (from === 'RECEIVED' && disabled.includes('IN_DIAGNOSIS')) {
-    targets[repair] = 'technical';
-    if (!disabled.includes('AWAITING_APPROVAL'))
-      targets.AWAITING_APPROVAL = 'management';
-  }
-  if (from === 'IN_DIAGNOSIS' || from === 'AWAITING_APPROVAL') {
-    targets[repair] = from === 'AWAITING_APPROVAL' ? 'management' : 'technical';
-  }
-  if (from === 'IN_REPAIR' || from === 'IN_TESTING')
-    targets[finish] = 'technical';
   if (from === 'READY_FOR_DELIVERY' && disabled.includes('IN_REPAIR')) {
-    targets[next('IN_TESTING', 'IN_DIAGNOSIS', 'RECEIVED')] = 'management';
+    const fallback = (['IN_TESTING', 'IN_DIAGNOSIS', 'RECEIVED'] as const).find(
+      (status) => !disabled.includes(status),
+    )!;
+    targets[fallback] = 'management';
   }
-  if (targets.DELIVERED) targets.DELIVERED = 'management';
   return targets;
 }
 

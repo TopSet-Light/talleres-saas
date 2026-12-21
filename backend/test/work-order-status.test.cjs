@@ -38,14 +38,13 @@ test('TS-36 · Entregado y Cancelado son finales; nadie vuelve al mismo estado',
     for (const to of ALL) {
       if (isClosed(from)) assert.equal(transitionKind(from, to), null);
     }
-    // Entregar exige pasar antes por Lista para entregar (OT-13).
-    if (from !== 'READY_FOR_DELIVERY')
-      assert.equal(transitionKind(from, 'DELIVERED'), null);
+    if (!isClosed(from))
+      assert.equal(transitionKind(from, 'DELIVERED'), 'management');
   }
   // TS-38: se cancela desde cualquier estado no final, siempre como transición de gestión.
   for (const from of ALL.filter((status) => !isClosed(status)))
     assert.equal(transitionKind(from, 'CANCELLED'), 'management');
-  assert.equal(transitionKind('RECEIVED', 'IN_REPAIR'), null);
+  assert.equal(transitionKind('RECEIVED', 'IN_REPAIR'), 'technical');
 });
 
 test('TS-36 · el mecánico hace las transiciones técnicas; Dueño y Recepción todas', () => {
@@ -57,9 +56,17 @@ test('TS-36 · el mecánico hace las transiciones técnicas; Dueño y Recepción
 
   assert.deepEqual(allowedTransitions('MECHANIC', 'RECEIVED'), [
     'IN_DIAGNOSIS',
+    'IN_REPAIR',
+    'IN_TESTING',
+    'READY_FOR_DELIVERY',
   ]);
   assert.deepEqual(allowedTransitions('RECEPTION', 'RECEIVED'), [
     'IN_DIAGNOSIS',
+    'AWAITING_APPROVAL',
+    'IN_REPAIR',
+    'IN_TESTING',
+    'READY_FOR_DELIVERY',
+    'DELIVERED',
     'CANCELLED',
   ]);
   assert.deepEqual(allowedTransitions('MECHANIC', 'IN_REPAIR'), [
@@ -105,4 +112,13 @@ test('TS-67 · cada combinación de etapas permite llegar a entrega sin habilita
     for (const status of ALL.filter((s) => !disabled.includes(s)))
       assert.ok(reached.has(status), status + ' con ' + disabled.join(','));
   }
+});
+
+test('TS-78 · se puede avanzar directamente a cualquier etapa habilitada', () => {
+  for (const [index, from] of ACTIVE_STATUSES.entries()) {
+    for (const to of ALL.slice(index + 1)) {
+      assert.ok(allowedTransitions('OWNER', from).includes(to));
+    }
+  }
+  assert.deepEqual(allowedTransitions('MECHANIC', 'AWAITING_APPROVAL'), []);
 });

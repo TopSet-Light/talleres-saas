@@ -88,17 +88,43 @@
 
 /* El selector nativo conserva su comportamiento donde no se admite base-select. */
 @supports (appearance: base-select) {
-  :is(.customer-form-type, .customers-page, .vehicle-page) select,
-  :is(.customer-form-type, .customers-page, .vehicle-page)
+  :is(
+      .customer-form-type,
+      .customers-page,
+      .vehicle-page,
+      .work-order-page,
+      .work-order-intake-modal
+    )
+    select,
+  :is(
+      .customer-form-type,
+      .customers-page,
+      .vehicle-page,
+      .work-order-page,
+      .work-order-intake-modal
+    )
     select::picker(select) {
     appearance: base-select;
   }
 
-  :is(.customer-form-type, .customers-page, .vehicle-page) select {
+  :is(
+      .customer-form-type,
+      .customers-page,
+      .vehicle-page,
+      .work-order-page,
+      .work-order-intake-modal
+    )
+    select {
     align-items: center;
   }
 
-  :is(.customer-form-type, .customers-page, .vehicle-page)
+  :is(
+      .customer-form-type,
+      .customers-page,
+      .vehicle-page,
+      .work-order-page,
+      .work-order-intake-modal
+    )
     select::picker(select) {
     margin-block: 4px;
     padding: 4px;
@@ -108,15 +134,38 @@
     box-shadow: 0 6px 18px #0f172a1a;
   }
 
-  :is(.customer-form-type, .customers-page, .vehicle-page) option {
+  :is(
+      .customer-form-type,
+      .customers-page,
+      .vehicle-page,
+      .work-order-page,
+      .work-order-intake-modal
+    )
+    option {
     padding: 10px 12px;
     border-radius: 8px;
     cursor: pointer;
   }
 
-  :is(.customer-form-type, .customers-page, .vehicle-page)
+  :is(
+      .customer-form-type,
+      .customers-page,
+      .vehicle-page,
+      .work-order-page,
+      .work-order-intake-modal
+    )
     option:is(:checked, :hover, :focus-visible) {
     color: #1744bf;
     background: #edf3ff;
+  }
+}
+
+@supports (appearance: base-select) and
+  (position-area: block-end span-inline-end) {
+  .work-order-status-form select::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: none;
+    max-block-size: calc(100% - 8px);
+    overflow-y: auto;
   }
 }

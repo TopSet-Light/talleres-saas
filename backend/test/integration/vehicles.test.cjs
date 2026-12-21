@@ -214,6 +214,14 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
         (await search(b, 'ChAsIs-3051')).body.map(({ id }) => id),
         [foreign.body.id],
       );
+      for (const q of ['marca', 'modelo', 'MARCA MODELO']) {
+        const url = '/vehicles?' + new URLSearchParams({ q, byModel: 'true' });
+        assert.deepEqual(
+          (await a.get(url)).body.map(({ id }) => id),
+          [vehicleId],
+        );
+        assert.deepEqual((await b.get(url)).body, []);
+      }
       assert.deepEqual((await search(a, '%')).body, []);
 
       const legacy = await prisma.vehicle.create({

@@ -150,7 +150,7 @@ function ReceptionForm({
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="work-order-reception-form" onSubmit={submit}>
       <fieldset
         className="work-order-main"
         disabled={busy}

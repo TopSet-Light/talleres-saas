@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import { Alert } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import {
   changeWorkOrderStatus,
   type WorkOrderCard,
@@ -22,47 +25,60 @@ type StatusOrder = Pick<
 
 const confirmationLabels = {
   change: 'Confirmar estado',
-  finish: 'Confirmar finalización',
-  deliver: 'Confirmar entrega',
+  finish: 'Confirmar listo para entregar',
+  deliver: 'Confirmar finalización',
   cancel: 'Confirmar cancelación',
 };
 
 export function WorkOrderStatusActions({
   order,
   initialTarget,
+  summary = false,
+  onAssign,
+  onDismiss,
   onChanged,
   onReload,
   onPending,
 }: Readonly<{
   order: StatusOrder;
   initialTarget?: WorkOrderStatus;
+  summary?: boolean;
+  onAssign?: () => void;
+  onDismiss?: () => void;
   onChanged: (updated: WorkOrderDetail) => void;
   onReload: () => void;
   onPending?: (pending: boolean) => void;
 }>) {
   const [action, setAction] = useState<
     keyof typeof confirmationLabels | undefined
-  >(initialTarget ? statusConfirmation(initialTarget) : undefined);
+  >(
+    initialTarget
+      ? statusConfirmation(initialTarget)
+      : summary
+        ? undefined
+        : 'change',
+  );
+  const [more, setMore] = useState(false);
   const [target, setTarget] = useState(initialTarget);
   const [noteError, setNoteError] = useState(false);
   const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
   const transitions = order.allowedTransitions ?? [];
   const canCancel = transitions.includes('CANCELLED');
   const statusOptions = transitions.filter((status) => status !== 'CANCELLED');
-  const canFinish = transitions.includes('READY_FOR_DELIVERY');
   const canDeliver = transitions.includes('DELIVERED');
-  if (!transitions.length) return null;
+  if (!transitions.length && !onAssign) return null;
 
   function open(next: typeof action, status?: WorkOrderStatus) {
     clearError();
     setNoteError(false);
+    setMore(false);
     setAction(next);
     setTarget(status);
   }
 
   if (!action) {
-    return (
-      <div className="work-order-actions">
+    const extraActions = (
+      <>
         {statusOptions.length > 0 && (
           <button
             type="button"
@@ -72,17 +88,25 @@ export function WorkOrderStatusActions({
             Cambiar estado
           </button>
         )}
-        {canFinish && (
+        {onAssign && (
           <button
             type="button"
-            onClick={() => open('finish', 'READY_FOR_DELIVERY')}
+            className="secondary"
+            onClick={() => {
+              setMore(false);
+              onAssign();
+            }}
           >
-            Finalizar orden
+            Asignar mecánico
           </button>
         )}
+      </>
+    );
+    return (
+      <div className="work-order-actions">
         {canDeliver && (
           <button type="button" onClick={() => open('deliver', 'DELIVERED')}>
-            Registrar entrega
+            Finalizar orden
           </button>
         )}
         {canCancel && (
@@ -94,6 +118,27 @@ export function WorkOrderStatusActions({
             Cancelar orden
           </button>
         )}
+        {summary && (statusOptions.length > 0 || onAssign) && (
+          <button
+            type="button"
+            className="secondary"
+            aria-haspopup="dialog"
+            aria-label="Más acciones"
+            onClick={() => setMore(true)}
+          >
+            •••
+          </button>
+        )}
+        {more && (
+          <Modal
+            title="Más acciones"
+            dockedForm
+            busy={false}
+            onDismiss={() => setMore(false)}
+          >
+            <div className="work-order-action-menu">{extraActions}</div>
+          </Modal>
+        )}
       </div>
     );
   }
@@ -101,7 +146,7 @@ export function WorkOrderStatusActions({
   const submitLabel = pending ? 'Guardando…' : confirmationLabels[action];
   const cancelling = action === 'cancel';
 
-  return (
+  const form = (
     <form
       className="work-order-status-form"
       aria-label={`${cancelling ? 'Cancelar orden' : 'Estado de'} ${order.number}`}
@@ -145,10 +190,15 @@ export function WorkOrderStatusActions({
         {cancelling && (
           <>
             <h3>Cancelar orden de trabajo</h3>
-            <p>
-              La orden {order.number} quedará cancelada. El motivo, la fecha y
-              el responsable quedarán en el historial.
-            </p>
+            <Alert tone="info">
+              <div className="workspace-modal-info">
+                <InfoOutlined fontSize="small" aria-hidden="true" />
+                <span>
+                  La orden {order.number} quedará cancelada. El motivo, la fecha
+                  y el responsable quedarán en el historial.
+                </span>
+              </div>
+            </Alert>
           </>
         )}
         <p>
@@ -210,12 +260,27 @@ export function WorkOrderStatusActions({
           <button
             type="button"
             className="secondary"
-            onClick={() => setAction(undefined)}
+            onClick={() => {
+              if (onDismiss) onDismiss();
+              else setAction(undefined);
+            }}
           >
             Volver
           </button>
         </div>
       </fieldset>
     </form>
+  );
+  return summary ? (
+    <Modal
+      title={cancelling ? 'Cancelar orden' : confirmationLabels[action]}
+      dockedForm
+      busy={pending}
+      onDismiss={() => setAction(undefined)}
+    >
+      {form}
+    </Modal>
+  ) : (
+    form
   );
 }

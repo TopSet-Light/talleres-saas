@@ -207,12 +207,14 @@ export class VehiclesService {
 
   listPage(access: Access, dto: ListVehiclesDto) {
     const active = recordStatus(dto.status);
-    const where = vehicleFilter(access.workshopId, dto.q, active);
+    const byModel = dto.byModel === 'true';
+    const where = vehicleFilter(access.workshopId, dto.q, active, byModel);
     return readRecordPage(
       this.prisma,
       dto,
       (db) => db.vehicle.count({ where }),
-      (db, skip, take) => this.list(access, dto.q, take, { skip, active }, db),
+      (db, skip, take) =>
+        this.list(access, dto.q, take, { skip, active, byModel }, db),
     );
   }
 

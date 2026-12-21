@@ -57,7 +57,13 @@ export function OrderEditor(props: Readonly<Props>) {
       />
     );
   return (
-    <Modal title={title} size="form" busy={false} onDismiss={props.onClose}>
+    <Modal
+      title={title}
+      size="form"
+      dockedForm
+      busy={false}
+      onDismiss={props.onClose}
+    >
       {result.status === 'loading' ? (
         <output>Cargando orden…</output>
       ) : result.status === 'error' ? (
@@ -165,7 +171,13 @@ function EditForm({
     );
   }
   return (
-    <Modal title={title} size="form" busy={pending} onDismiss={dismiss}>
+    <Modal
+      title={title}
+      size="form"
+      dockedForm
+      busy={pending}
+      onDismiss={dismiss}
+    >
       <form className="ot-editor" onSubmit={submit}>
         <fieldset disabled={pending}>
           <div className="ot-editor-wide ot-edit-meta">
@@ -211,7 +223,7 @@ function EditForm({
               label="Vehículo"
               display={vehicleLabel}
               search={searchVehicles}
-              placeholder="Patente o VIN del cliente"
+              placeholder="Patente, VIN, marca o modelo"
               onSelect={setVehicle}
             />
           ) : (

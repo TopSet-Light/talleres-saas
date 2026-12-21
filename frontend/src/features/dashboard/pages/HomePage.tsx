@@ -1,7 +1,9 @@
-import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { Dashboard } from '../components/Dashboard';
+import { IntakeModal } from '../../work-orders/pages/IntakePage';
+import { orderPath } from '../../work-orders/api/work-orders';
 
 const dateLabel = new Intl.DateTimeFormat('es-AR', {
   weekday: 'long',
@@ -13,6 +15,8 @@ const dateLabel = new Intl.DateTimeFormat('es-AR', {
 export function HomePage() {
   const me = useMe();
   const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState(false);
   if (!me) return null;
   const canSearch = me.permissions.includes('workOrders.read');
 
@@ -52,13 +56,15 @@ export function HomePage() {
             </p>
           </div>
           {me.permissions.includes('workOrders.open') && (
-            <Link
-              className="button-link home-desktop-intake home-intake-link"
-              to="/ordenes/nueva"
+            <button
+              type="button"
+              className="home-desktop-intake home-intake-link"
               data-tour="intake"
+              aria-haspopup="dialog"
+              onClick={() => setCreating(true)}
             >
               + Nuevo ingreso
-            </Link>
+            </button>
           )}
         </header>
 
@@ -71,14 +77,32 @@ export function HomePage() {
             <small>Recepción</small>
             <h2 id="home-intake-title">Registrá un ingreso</h2>
             <p>Creá una OT al recibir un vehículo.</p>
-            <Link className="button-link" to="/ordenes/nueva">
+            <button
+              type="button"
+              className="secondary"
+              aria-haspopup="dialog"
+              onClick={() => setCreating(true)}
+            >
               + Nuevo ingreso
-            </Link>
+            </button>
           </section>
         )}
 
         <Dashboard me={me} />
       </div>
+      {creating && me.permissions.includes('workOrders.open') && (
+        <IntakeModal
+          busy={busy}
+          onDismiss={() => setCreating(false)}
+          onPending={setBusy}
+          onCreated={(order) => {
+            setCreating(false);
+            void navigate(orderPath(order.id), {
+              state: { createdOrder: order },
+            });
+          }}
+        />
+      )}
     </main>
   );
 }

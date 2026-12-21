@@ -123,6 +123,7 @@ fieldset.work-order-main {
   display: none;
 }
 .intake-reception-fields {
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 .intake-party > button,
@@ -191,6 +192,9 @@ fieldset.work-order-main {
 }
 .work-order-detail .work-order-main {
   display: contents;
+}
+.work-order-detail .workspace-modal .work-order-main {
+  display: grid;
 }
 .work-order-detail .work-order-related {
   order: 1;
@@ -711,4 +715,37 @@ fieldset.work-order-main {
 
 .work-order-estimate > a {
   justify-self: start;
+}
+
+.intake-reception-fields .field,
+.work-order-reception-form .field {
+  min-width: 0;
+}
+.intake-reception-fields input[type='datetime-local'],
+.work-order-reception-form input[type='datetime-local'],
+.ot-editor input[type='datetime-local'] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.work-order-status-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.work-order-action-menu {
+  display: grid;
+  gap: 8px;
+}
+
+.work-order-reception-form,
+.work-order-reception-form fieldset {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }

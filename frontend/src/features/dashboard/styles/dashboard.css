@@ -10,7 +10,7 @@
   border-radius: 12px;
 }
 
-.workspace-dashboard .home-mobile-intake .button-link {
+.workspace-dashboard .home-mobile-intake button {
   background: white;
   color: #0f172a;
 }
@@ -284,7 +284,7 @@
     line-height: 19px;
   }
 
-  .workspace-dashboard .home-mobile-intake .button-link {
+  .workspace-dashboard .home-mobile-intake button {
     min-height: 46px;
   }
 

@@ -24,8 +24,7 @@ import {
   WorkOrderFilters,
   type WorkOrderFilterValues,
 } from '../components/WorkOrderFilters';
-import { Modal } from '../../../shared/ui/Modal';
-import { IntakeForm } from './IntakePage';
+import { IntakeModal } from './IntakePage';
 import { isClosed, statuses, statusLabels } from '../lib/status';
 import '../styles/work-orders.css';
 
@@ -574,23 +573,16 @@ export function WorkOrdersBoardPage() {
         )}
       </div>
       {creating && (
-        <Modal
-          title="Nuevo ingreso"
+        <IntakeModal
           busy={busy}
-          size="wide"
           onDismiss={() => setCreating(false)}
-        >
-          <IntakeForm
-            modal={{
-              onPending: setBusy,
-              onCreated: (order) => {
-                setCreated(order);
-                setCreating(false);
-                retry();
-              },
-            }}
-          />
-        </Modal>
+          onPending={setBusy}
+          onCreated={(order) => {
+            setCreated(order);
+            setCreating(false);
+            retry();
+          }}
+        />
       )}
     </main>
   );

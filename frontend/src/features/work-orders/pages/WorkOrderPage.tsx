@@ -7,6 +7,7 @@ import {
   formatDateTime,
 } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import { useMe } from '../../auth/providers/session';
 import { getCustomer } from '../../customers/api/customers';
 import { customerName } from '../../customers/lib/format';
@@ -55,7 +56,7 @@ const tabs = {
   history: 'Historial',
   pdf: 'PDF',
 } as const;
-type Section = keyof typeof tabs | 'mechanic';
+type Section = keyof typeof tabs;
 
 const ordersBack = { to: '/ordenes', label: 'Volver a órdenes' };
 export function WorkOrderPage() {
@@ -101,11 +102,11 @@ function WorkOrderDetails({
   created?: CreatedWorkOrder;
   reload: () => void;
 }>) {
-  const { state } = useLocation();
   const back = useOrdersBack();
   const [order, setOrder] = useState(initial);
   const [section, setSection] = useState<Section>('summary');
   const [editing, setEditing] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [inspectionReset, setInspectionReset] = useState(0);
   const [inspectionDirty, setInspectionDirty] = useState(false);
@@ -123,8 +124,6 @@ function WorkOrderDetails({
     canEstimate && order.estimate
       ? '/presupuestos/' + encodeURIComponent(order.estimate.id)
       : null;
-  const newEstimateUrl =
-    '/presupuestos/desde-orden/' + encodeURIComponent(order.id);
   const customer = useQuery(getCustomer, order.customerId);
   const vehicle = useQuery(getVehicle, order.vehicleId);
   const client =
@@ -183,8 +182,7 @@ function WorkOrderDetails({
     setSection(next);
   }
 
-  const sectionTitle =
-    section === 'mechanic' ? 'Asignar mecánico' : tabs[section];
+  const sectionTitle = tabs[section];
   return (
     <main className="work-order-page">
       <WorkOrderHeader
@@ -254,6 +252,23 @@ function WorkOrderDetails({
           }}
         />
       )}
+      {assigning && open && has('workOrders.assign') && (
+        <Modal
+          title="Asignar mecánico"
+          dockedForm
+          busy={busy}
+          onDismiss={() => setAssigning(false)}
+        >
+          <WorkOrderMechanic
+            order={order}
+            onPending={setBusy}
+            onSaved={(updated) => {
+              setAssigning(false);
+              saved(updated, 'Asignación guardada.');
+            }}
+          />
+        </Modal>
+      )}
       <div className="work-order-content work-order-detail-tools">
         <nav className="work-order-switch" aria-label="Secciones de la orden">
           {(Object.keys(tabs) as (keyof typeof tabs)[])
@@ -306,19 +321,6 @@ function WorkOrderDetails({
               onPending={setBusy}
               onSaved={(updated) => saved(updated, 'Diagnóstico guardado.')}
             />
-          )}
-          {section === 'mechanic' && open && has('workOrders.assign') && (
-            <section className="work-order-panel work-order-edit-panel">
-              <h2>Asignación de mecánico</h2>
-              <WorkOrderMechanic
-                order={order}
-                onPending={setBusy}
-                onSaved={(updated) => {
-                  saved(updated, 'Asignación guardada.');
-                  setSection('summary');
-                }}
-              />
-            </section>
           )}
           {section === 'items' && (
             <WorkOrderItems
@@ -474,39 +476,33 @@ function WorkOrderDetails({
                   Completar checklist y fotos
                 </button>
               )}
-              {open && has('workOrders.assign') && (
-                <button
-                  type="button"
-                  className="secondary work-order-next"
-                  disabled={busy}
-                  onClick={() => showSection('mechanic')}
-                >
-                  Asignar mecánico
-                </button>
-              )}
-              {open && has('workOrders.diagnose') && !inspectionDirty && (
-                <WorkOrderStatusActions
-                  key={order.statusVersion}
-                  order={order}
-                  onPending={setBusy}
-                  onReload={reload}
-                  onChanged={(updated) =>
-                    saved(
-                      updated,
-                      `Estado actualizado a ${statusLabels[updated.status]}.`,
-                    )
-                  }
-                />
-              )}
+              {open &&
+                (has('workOrders.assign') ||
+                  (has('workOrders.diagnose') && !inspectionDirty)) && (
+                  <WorkOrderStatusActions
+                    key={order.statusVersion}
+                    order={
+                      inspectionDirty || !has('workOrders.diagnose')
+                        ? { ...order, allowedTransitions: [] }
+                        : order
+                    }
+                    summary
+                    onAssign={
+                      has('workOrders.assign')
+                        ? () => setAssigning(true)
+                        : undefined
+                    }
+                    onPending={setBusy}
+                    onReload={reload}
+                    onChanged={(updated) =>
+                      saved(
+                        updated,
+                        `Estado actualizado a ${statusLabels[updated.status]}.`,
+                      )
+                    }
+                  />
+                )}
             </section>
-            {canEstimate && open && (
-              <Link
-                className="button-link primary work-order-next"
-                to={newEstimateUrl}
-              >
-                Nuevo presupuesto desde OT
-              </Link>
-            )}
             <section className="work-order-panel work-order-activity">
               <h2 className="work-order-eyebrow">Actividad de la orden</h2>
               <p>
@@ -518,15 +514,6 @@ function WorkOrderDetails({
                   : 'Se registró el ingreso.'}
               </p>
             </section>
-            {me?.permissions.includes('workOrders.open') && (
-              <Link
-                className="button-link work-order-next"
-                to="/ordenes/nueva"
-                state={{ fromOrder: order.id, board: state?.board }}
-              >
-                + Nuevo ingreso
-              </Link>
-            )}
           </div>
           <section className="work-order-panel work-order-related">
             <h2>Cliente y vehículo</h2>
