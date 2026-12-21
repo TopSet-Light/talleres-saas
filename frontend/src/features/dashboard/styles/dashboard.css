@@ -675,9 +675,11 @@
     grid-row: 1;
   }
 
+  /* «Órdenes por estado» ocupa dos filas: si «Para atender hoy» es corta, la
+     sección siguiente sube y no queda un hueco debajo. */
   .dashboard-sections > #estados-ot {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / span 2;
   }
 
   .dashboard-sections > :only-child {
@@ -711,6 +713,18 @@
 
   .dashboard-sections > #estados-ot {
     grid-column: 3;
+  }
+
+  /* Con todas las secciones, presupuestos y saldos ocupan dos filas al lado de
+     «Órdenes por estado» y «Alertas de stock», que se apilan en la tercera columna. */
+  .dashboard-sections:has(> #estados-ot):has(> #alertas-stock)
+    > :is(#presupuestos-pendientes, #saldos-pendientes) {
+    grid-row: 2 / span 2;
+  }
+
+  .dashboard-sections:has(> #estados-ot) > #alertas-stock {
+    grid-column: 3;
+    grid-row: 3;
   }
 
   .dashboard-sections > #para-atender-hoy:last-child,
