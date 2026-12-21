@@ -795,3 +795,11 @@ Pasaron las 227 pruebas de frontend, typecheck, lint, build de frontend y `git d
 - Chromium con datos ficticios verificó a 320, 390 y 1440 px la ubicación inferior o centrada del modal de ingreso, las acciones apiladas, la apertura del modal de asignación y el campo de fecha estimada de recepción dentro de su panel. Queda pendiente Safari en un iPhone físico.
 - En la tercera revisión pasaron 261 pruebas de frontend, typecheck, compilación y lint. El botón Finalizar orden del resumen y de Activas confirma el paso a Entregado. Se cubrieron también el botón de tres puntos sin texto visible, la selección de etapas intermedias y el aviso de cancelación con icono.
 - Los selectores de Órdenes reutilizan el estilo de Clientes, incluidos los de los formularios y el ingreso desde Inicio. En Chromium a 320, 390 y 1440 px se verificó la apertura del selector de estado debajo de su campo y la selección de Entregado mediante toque o clic después de desplazar las opciones. También se comprobó el estilo del selector de combustible y de mecánico. En navegadores sin soporte para el desplegable personalizable se utiliza el selector nativo.
+
+### TS-78 · Selectores de Presupuestos
+
+Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificó que Estado, Vigencia, Tipo de descuento y Tipo de concepto usan el mismo desplegable personalizable que Clientes y Órdenes, incluida la selección por toque o clic. El modal de conceptos abre las opciones debajo del campo. También se comprobó la selección de cantidad por página en escritorio.
+
+### TS-78 · Selectores de Liquidaciones y cobros
+
+Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificaron los desplegables de saldo, medio de pago, fecha, tipo de concepto, descuento y sentido de corrección, incluida la selección por toque o clic. En escritorio se comprobó también la paginación.

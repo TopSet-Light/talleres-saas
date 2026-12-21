@@ -93,7 +93,9 @@
       .customers-page,
       .vehicle-page,
       .work-order-page,
-      .work-order-intake-modal
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
     )
     select,
   :is(
@@ -101,7 +103,9 @@
       .customers-page,
       .vehicle-page,
       .work-order-page,
-      .work-order-intake-modal
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
     )
     select::picker(select) {
     appearance: base-select;
@@ -112,7 +116,9 @@
       .customers-page,
       .vehicle-page,
       .work-order-page,
-      .work-order-intake-modal
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
     )
     select {
     align-items: center;
@@ -123,7 +129,9 @@
       .customers-page,
       .vehicle-page,
       .work-order-page,
-      .work-order-intake-modal
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
     )
     select::picker(select) {
     margin-block: 4px;
@@ -139,7 +147,9 @@
       .customers-page,
       .vehicle-page,
       .work-order-page,
-      .work-order-intake-modal
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
     )
     option {
     padding: 10px 12px;
@@ -152,7 +162,9 @@
       .customers-page,
       .vehicle-page,
       .work-order-page,
-      .work-order-intake-modal
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
     )
     option:is(:checked, :hover, :focus-visible) {
     color: #1744bf;
@@ -162,7 +174,9 @@
 
 @supports (appearance: base-select) and
   (position-area: block-end span-inline-end) {
-  .work-order-status-form select::picker(select) {
+  .work-order-status-form select::picker(select),
+  .estimate-page .workspace-modal select::picker(select),
+  .billing-page .workspace-modal select:not([name='method'])::picker(select) {
     position-area: block-end span-inline-end;
     position-try-fallbacks: none;
     max-block-size: calc(100% - 8px);
