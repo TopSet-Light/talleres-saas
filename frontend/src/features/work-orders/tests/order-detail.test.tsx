@@ -179,9 +179,9 @@ it('muestra patente, avance, trabajos y cobro de la orden', async () => {
   expect(within(charge).getByText('$ 68.000,00')).toBeInTheDocument();
 
   expect(
-    screen.getByRole('button', { name: 'Ver PDF de la orden' }),
-  ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Cobrar saldo' }));
+    screen.queryByRole('button', { name: 'Ver PDF de la orden' }),
+  ).toBeNull();
+  fireEvent.click(within(charge).getByRole('button', { name: 'Ver cobros' }));
   expect(
     await screen.findByRole('heading', {
       level: 1,
@@ -198,6 +198,5 @@ it('no pide ni muestra importes sin permiso de liquidación', async () => {
   expect(within(jobs).getByText('Rectificado de discos')).toBeVisible();
   expect(within(jobs).queryByText(/\$/)).toBeNull();
   expect(screen.queryByRole('region', { name: 'Cobro' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Cobrar saldo' })).toBeNull();
   expect(calls(fetchMock, 'GET /api/work-orders/order/billing')).toEqual([]);
 });

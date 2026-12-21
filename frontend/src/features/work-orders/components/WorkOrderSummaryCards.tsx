@@ -24,17 +24,13 @@ const positive = (value: string | null | undefined) =>
 export function WorkOrderSummaryCards({
   order,
   canReadBilling,
-  canOpenPdf,
   onOpenBilling,
   onOpenItems,
-  onOpenPdf,
 }: Readonly<{
   order: WorkOrderDetail;
   canReadBilling: boolean;
-  canOpenPdf: boolean;
   onOpenBilling: () => void;
   onOpenItems: () => void;
-  onOpenPdf: () => void;
 }>) {
   const billing = useQuery(
     getWorkOrderBilling,
@@ -49,8 +45,6 @@ export function WorkOrderSummaryCards({
       item.amount,
     ]),
   );
-  const balance = charges?.balance;
-  const collect = canReadBilling && positive(balance);
 
   return (
     <>
@@ -110,25 +104,6 @@ export function WorkOrderSummaryCards({
           )}
           {charges && <ChargeLines billing={charges} />}
         </section>
-      )}
-      {(collect || canOpenPdf) && (
-        <div className="ot-action-bar">
-          {canOpenPdf && (
-            <button
-              type="button"
-              className="secondary"
-              aria-label="Ver PDF de la orden"
-              onClick={onOpenPdf}
-            >
-              PDF
-            </button>
-          )}
-          {collect && (
-            <button type="button" onClick={onOpenBilling}>
-              Cobrar saldo
-            </button>
-          )}
-        </div>
       )}
     </>
   );
