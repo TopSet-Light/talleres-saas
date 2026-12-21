@@ -78,6 +78,30 @@ services:
       retries: 20
       start_period: 10s
 
+  backup:
+    build:
+      context: .
+      dockerfile: scripts/backups/Dockerfile
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?Completar POSTGRES_USER}
+      PGDATABASE: ${POSTGRES_DB:?Completar POSTGRES_DB}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Completar POSTGRES_PASSWORD}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      BACKUP_R2_BUCKET: ${BACKUP_R2_BUCKET:-tsgarage-backups-prod}
+      BACKUP_R2_ACCESS_KEY_ID: ${BACKUP_R2_ACCESS_KEY_ID:-}
+      BACKUP_R2_SECRET_ACCESS_KEY: ${BACKUP_R2_SECRET_ACCESS_KEY:-}
+      BACKUP_MONITOR_BUCKETS: ${BACKUP_MONITOR_BUCKETS:-}
+      BACKUP_MONITOR_ACCESS_KEY_ID: ${BACKUP_MONITOR_ACCESS_KEY_ID:-}
+      BACKUP_MONITOR_SECRET_ACCESS_KEY: ${BACKUP_MONITOR_SECRET_ACCESS_KEY:-}
+    networks:
+      - default
+      - database
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 networks:
   database:
     internal: true
