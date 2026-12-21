@@ -2,6 +2,7 @@ import { useState, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
+import { Modal } from '../../../shared/ui/Modal';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import { searchProducts, type Product } from '../../products/api/products';
 import type { StockMovement } from '../../products/api/movements';
@@ -182,164 +183,208 @@ export function WorkOrderItems({
         </button>
       )}
       {canAdd && showForm && (
-        <form
-          className="work-order-rule"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const quantity = readFormText(data, 'quantity').replace(',', '.');
-            if (fromCatalog && !selected) {
-              setCatalogError('Elegí un repuesto del catálogo.');
-              return;
-            }
-            const negativeStockReason = readFormText(
-              data,
-              'negativeStockReason',
-            );
-            if (fromCatalog && allowNegative && !negativeStockReason) {
-              setCatalogError('Ingresá el motivo del stock negativo.');
-              return;
-            }
-            const payload =
-              fromCatalog && selected
-                ? {
-                    type: 'PART' as const,
-                    productId: selected.id,
-                    quantity,
-                    negativeStockReason: negativeStockReason || undefined,
-                  }
-                : {
-                    type,
-                    description: readFormText(data, 'description'),
-                    code: readFormText(data, 'code') || null,
-                    quantity,
-                  };
-            setCatalogError('');
-            void run(async () => {
-              const item = await stockOperation(
-                operations.current,
-                `${id}:item`,
-                payload,
-                (body) => addWorkOrderItem(id, body),
-              );
-              setShowForm(false);
-              await onAdded(item);
-            });
-          }}
+        <Modal
+          title="Agregar servicio o repuesto"
+          eyebrow="Orden de trabajo"
+          dockedForm
+          busy={pending}
+          onDismiss={() => setShowForm(false)}
         >
-          <fieldset className="work-order-main" disabled={pending}>
-            <label className="field">
-              <span>Tipo</span>
-              <select
+          <form
+            className="work-order-item-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              const quantity = readFormText(data, 'quantity').replace(',', '.');
+              if (fromCatalog && !selected) {
+                setCatalogError('Elegí un repuesto del catálogo.');
+                return;
+              }
+              const negativeStockReason = readFormText(
+                data,
+                'negativeStockReason',
+              );
+              if (fromCatalog && allowNegative && !negativeStockReason) {
+                setCatalogError('Ingresá el motivo del stock negativo.');
+                return;
+              }
+              const payload =
+                fromCatalog && selected
+                  ? {
+                      type: 'PART' as const,
+                      productId: selected.id,
+                      quantity,
+                      negativeStockReason: negativeStockReason || undefined,
+                    }
+                  : {
+                      type,
+                      description: readFormText(data, 'description'),
+                      code: readFormText(data, 'code') || null,
+                      quantity,
+                    };
+              setCatalogError('');
+              void run(async () => {
+                const item = await stockOperation(
+                  operations.current,
+                  `${id}:item`,
+                  payload,
+                  (body) => addWorkOrderItem(id, body),
+                );
+                setShowForm(false);
+                await onAdded(item);
+              });
+            }}
+          >
+            <fieldset className="work-order-main" disabled={pending}>
+              <ItemChoice
+                legend="Tipo"
                 name="type"
                 value={type}
-                onChange={(event) => {
-                  setType(event.target.value === 'PART' ? 'PART' : 'SERVICE');
+                options={[
+                  ['SERVICE', 'Servicio'],
+                  ['PART', 'Repuesto'],
+                ]}
+                onChange={(next) => {
+                  setType(next === 'PART' ? 'PART' : 'SERVICE');
                   setAllowNegative(false);
                   setCatalogError('');
                   clearError();
                 }}
-              >
-                <option value="SERVICE">Servicio</option>
-                <option value="PART">Repuesto</option>
-              </select>
-            </label>
-            {type === 'PART' && canUseCatalog && (
-              <label className="field">
-                <span>Origen del repuesto</span>
-                <select
+              />
+              {type === 'PART' && canUseCatalog && (
+                <ItemChoice
+                  legend="Origen del repuesto"
+                  name="source"
                   value={source}
-                  onChange={(event) => {
-                    setSource(event.target.value);
+                  options={[
+                    ['catalog', 'Del catálogo'],
+                    ['manual', 'Carga libre'],
+                  ]}
+                  onChange={(next) => {
+                    setSource(next);
                     setAllowNegative(false);
                     setCatalogError('');
                     clearError();
                   }}
-                >
-                  <option value="catalog">Catálogo</option>
-                  <option value="manual">Carga libre</option>
-                </select>
-              </label>
-            )}
-            {fromCatalog ? (
-              <RecordLookup
-                label="Repuesto del catálogo"
-                placeholder="Buscá por código, nombre o categoría"
-                selected={selected}
-                onSelect={(product) => {
-                  setSelected(product);
-                  setCatalogError('');
-                  setAllowNegative(false);
-                  clearError();
-                }}
-                search={searchProducts}
-                display={productLabel}
-                error={catalogError}
-              />
-            ) : (
-              <>
-                <Field
-                  name="description"
-                  label="Descripción"
-                  required
-                  maxLength={300}
                 />
-                <Field name="code" label="Código (opcional)" maxLength={60} />
-              </>
-            )}
-            <Field
-              name="quantity"
-              label="Cantidad"
-              inputMode="decimal"
-              required
-              defaultValue="1"
-              maxLength={13}
-            />
-            <WorkOrderMutationError error={error} />
-            {fromCatalog &&
-              canAllowNegative &&
-              error?.code === 'INSUFFICIENT_STOCK' &&
-              !allowNegative && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setAllowNegative(true)}
-                >
-                  Autorizar stock negativo
-                </button>
               )}
-            {fromCatalog && allowNegative && (
-              <>
-                <Field
-                  name="negativeStockReason"
-                  label="Motivo del stock negativo"
-                  required
-                  maxLength={500}
+              {fromCatalog ? (
+                <RecordLookup
+                  label="Repuesto del catálogo"
+                  placeholder="Buscá por código, nombre o categoría"
+                  selected={selected}
+                  onSelect={(product) => {
+                    setSelected(product);
+                    setCatalogError('');
+                    setAllowNegative(false);
+                    clearError();
+                  }}
+                  search={searchProducts}
+                  display={productLabel}
+                  error={catalogError}
                 />
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setAllowNegative(false)}
-                >
-                  Quitar autorización
-                </button>
-              </>
-            )}
-            <div className="work-order-actions">
-              <button type="submit">
-                {pending ? 'Agregando…' : 'Confirmar carga'}
-              </button>
+              ) : (
+                <>
+                  <Field
+                    name="description"
+                    label="Descripción"
+                    required
+                    maxLength={300}
+                  />
+                  <Field name="code" label="Código (opcional)" maxLength={60} />
+                </>
+              )}
+              <Field
+                name="quantity"
+                label="Cantidad"
+                inputMode="decimal"
+                required
+                defaultValue="1"
+                maxLength={13}
+              />
+              <WorkOrderMutationError error={error} />
+              {fromCatalog &&
+                canAllowNegative &&
+                error?.code === 'INSUFFICIENT_STOCK' &&
+                !allowNegative && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setAllowNegative(true)}
+                  >
+                    Autorizar stock negativo
+                  </button>
+                )}
+              {fromCatalog && allowNegative && (
+                <>
+                  <Field
+                    name="negativeStockReason"
+                    label="Motivo del stock negativo"
+                    required
+                    maxLength={500}
+                  />
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setAllowNegative(false)}
+                  >
+                    Quitar autorización
+                  </button>
+                </>
+              )}
+            </fieldset>
+            <div className="workspace-modal-actions">
               <button
                 type="button"
                 className="secondary"
+                disabled={pending}
                 onClick={() => setShowForm(false)}
               >
-                Volver
+                Cancelar
+              </button>
+              <button type="submit" disabled={pending}>
+                {pending ? 'Agregando…' : 'Confirmar carga'}
               </button>
             </div>
-          </fieldset>
-        </form>
+          </form>
+        </Modal>
       )}
     </section>
+  );
+}
+
+/* Dos opciones como botones, según el tablero «Orden · Agregar servicio o
+   repuesto» del artifact. Son radios para que funcionen con teclado. */
+function ItemChoice({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+}: Readonly<{
+  legend: string;
+  name: string;
+  value: string;
+  options: ReadonlyArray<readonly [string, string]>;
+  onChange: (value: string) => void;
+}>) {
+  return (
+    <fieldset className="ot-choice">
+      <legend>{legend}</legend>
+      <div>
+        {options.map(([optionValue, label]) => (
+          <label key={optionValue}>
+            <input
+              type="radio"
+              name={name}
+              value={optionValue}
+              checked={value === optionValue}
+              onChange={() => onChange(optionValue)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

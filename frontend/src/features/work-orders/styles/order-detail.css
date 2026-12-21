@@ -401,6 +401,69 @@
   }
 }
 
+/* Selector de dos opciones del popup «Agregar servicio o repuesto». */
+.ot-choice {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ot-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ot-choice > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef2f7;
+}
+
+.ot-choice label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ot-choice label:has(input:checked) {
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+}
+
+.ot-choice label:has(input:focus-visible) {
+  outline: 2px solid #4f9ef9;
+  outline-offset: 2px;
+}
+
+.ot-choice input:disabled,
+.ot-choice label:has(input:disabled) {
+  cursor: not-allowed;
+}
+
 /* Repuestos y servicios, según el tablero del artifact: una fila por carga,
    con «Devolver» a la derecha y el botón de agregar a todo el ancho. */
 .ot-items > h2 {
@@ -517,4 +580,36 @@
   .ot-card-heading h2 {
     font-size: 18px;
   }
+}
+
+/* Diagnóstico guardado: se lee en la sección y se edita en un popup. */
+.work-order-diagnosis {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.work-order-diagnosis dt {
+  color: #4b5a73;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.work-order-diagnosis dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-order-adjustment > h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.work-order-item-form .work-order-main,
+.work-order-adjustment .work-order-main {
+  display: grid;
+  gap: 14px;
 }

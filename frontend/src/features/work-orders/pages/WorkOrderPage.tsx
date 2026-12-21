@@ -278,6 +278,7 @@ function WorkOrderDetails({
           <WorkOrderMechanic
             order={order}
             onPending={setBusy}
+            onCancel={() => setAssigning(false)}
             onSaved={(updated) => {
               setAssigning(false);
               saved(updated, 'Asignación guardada.');

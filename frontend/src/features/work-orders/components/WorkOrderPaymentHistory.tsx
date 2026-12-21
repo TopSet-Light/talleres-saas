@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ApiError } from '../../../shared/api/http';
 
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
+import { Modal } from '../../../shared/ui/Modal';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
 
 import {
@@ -112,17 +113,29 @@ export function WorkOrderPaymentHistory({
                   )}
                 </div>
                 {editing?.paymentId === payment.id && (
-                  <WorkOrderPaymentAdjustmentForm
-                    payment={payment}
-                    type={editing.type}
-                    canDecrease={canDecrease}
-                    canIncrease={canIncrease}
-                    pending={pending}
-                    error={error}
-                    onSubmit={(values) => onAdjust(payment, values)}
-                    onBack={onBack}
-                    onCancel={onCancel}
-                  />
+                  <Modal
+                    title={
+                      editing.type === 'REFUND'
+                        ? 'Devolver cobro'
+                        : 'Corregir cobro'
+                    }
+                    eyebrow="Cobros"
+                    dockedForm
+                    busy={pending}
+                    onDismiss={onCancel}
+                  >
+                    <WorkOrderPaymentAdjustmentForm
+                      payment={payment}
+                      type={editing.type}
+                      canDecrease={canDecrease}
+                      canIncrease={canIncrease}
+                      pending={pending}
+                      error={error}
+                      onSubmit={(values) => onAdjust(payment, values)}
+                      onBack={onBack}
+                      onCancel={onCancel}
+                    />
+                  </Modal>
                 )}
                 {adjustments && (
                   <>

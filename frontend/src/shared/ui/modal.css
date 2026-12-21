@@ -54,7 +54,7 @@ html:has(.workspace-modal[open]) {
   transform: skewX(-24deg);
 }
 
-.workspace-modal-eyebrow {
+.workspace-modal .workspace-modal-eyebrow {
   margin: 0 0 4px;
   color: #4b5a73;
   font-size: 11px;
@@ -63,7 +63,7 @@ html:has(.workspace-modal[open]) {
   text-transform: uppercase;
 }
 
-.workspace-modal-header h2 {
+.workspace-modal .workspace-modal-header h2 {
   margin: 0;
   font-size: 22px;
   font-weight: 900;
@@ -72,7 +72,7 @@ html:has(.workspace-modal[open]) {
   overflow-wrap: anywhere;
 }
 
-.workspace-modal-header h2:focus {
+.workspace-modal .workspace-modal-header h2:focus {
   outline: none;
 }
 
@@ -125,11 +125,11 @@ html:has(.workspace-modal[open]) {
   border-bottom: 0;
 }
 
-.workspace-modal-confirm .workspace-modal-header h2 {
+.workspace-modal.workspace-modal-confirm .workspace-modal-header h2 {
   font-size: 19px;
 }
 
-.workspace-modal-subject {
+.workspace-modal .workspace-modal-subject {
   margin: 6px 0 0;
   font-size: 14px;
   font-weight: 700;
@@ -140,7 +140,7 @@ html:has(.workspace-modal[open]) {
   padding-top: 0;
 }
 
-.workspace-modal-message {
+.workspace-modal .workspace-modal-message {
   margin: 0;
   padding: 12px 14px;
   border: 1px solid #c4dcfb;
@@ -150,7 +150,7 @@ html:has(.workspace-modal[open]) {
   line-height: 1.45;
 }
 
-.workspace-modal-message[data-tone='danger'] {
+.workspace-modal .workspace-modal-message[data-tone='danger'] {
   border-color: #efc2bc;
   background: #fdf0ef;
   color: #7d2b22;
@@ -161,14 +161,14 @@ html:has(.workspace-modal[open]) {
   gap: 14px;
 }
 
-.workspace-modal-discard-message h3 {
+.workspace-modal .workspace-modal-discard-message h3 {
   margin: 0;
   font-size: 19px;
   font-weight: 900;
   letter-spacing: -0.02em;
 }
 
-.workspace-modal-discard-message p {
+.workspace-modal .workspace-modal-discard-message p {
   margin: 6px 0 0;
   color: #4b5a73;
   font-size: 14px;
@@ -185,7 +185,8 @@ html:has(.workspace-modal[open]) {
 }
 
 /* Botones abajo a la derecha, en una barra fija: Cancelar y la acción principal. */
-.workspace-modal-body > .workspace-modal-actions:last-child {
+.workspace-modal-body > .workspace-modal-actions:last-child,
+.workspace-modal-body > form > .workspace-modal-actions:last-child {
   position: sticky;
   bottom: -16px;
   justify-content: flex-end;
@@ -325,15 +326,41 @@ html:has(.workspace-modal[open]) {
     margin-bottom: 10px;
   }
 
-  .workspace-modal-body > .workspace-modal-actions:last-child {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  /* Botones a lo ancho; la acción principal (la última) un poco más ancha. */
+  .workspace-modal-body > .workspace-modal-actions:last-child,
+  .workspace-modal-body > form > .workspace-modal-actions:last-child {
+    flex-wrap: nowrap;
+  }
+
+  .workspace-modal-body > .workspace-modal-actions:last-child > *,
+  .workspace-modal-body > form > .workspace-modal-actions:last-child > * {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .workspace-modal-body
     > .workspace-modal-actions:last-child
+    > :last-child:not(:first-child),
+  .workspace-modal-body
+    > form
+    > .workspace-modal-actions:last-child
     > :last-child:not(:first-child) {
-    grid-column: span 1;
+    /* La acción principal ocupa lo que necesita su texto, sin partirse. */
+    flex: 1.6 1 auto;
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+
+  /* Con tres botones, la acción principal pasa a una fila propia. */
+  .workspace-modal-body
+    .workspace-modal-actions:last-child:has(> :nth-child(3)) {
+    flex-wrap: wrap;
+  }
+
+  .workspace-modal-body
+    .workspace-modal-actions:last-child:has(> :nth-child(3))
+    > :last-child {
+    flex-basis: 100%;
   }
 
   .workspace-modal
@@ -369,7 +396,7 @@ html:has(.workspace-modal[open]) {
     padding-bottom: 18px;
   }
 
-  .workspace-modal-header h2 {
+  .workspace-modal .workspace-modal-header h2 {
     font-size: 24px;
   }
 
@@ -379,7 +406,8 @@ html:has(.workspace-modal[open]) {
     min-height: 40px;
   }
 
-  .workspace-modal-body > .workspace-modal-actions:last-child {
+  .workspace-modal-body > .workspace-modal-actions:last-child,
+  .workspace-modal-body > form > .workspace-modal-actions:last-child {
     bottom: -20px;
     margin: 24px -24px -20px;
     padding: 14px 24px;

@@ -352,6 +352,7 @@ export function BoardOrders({
                 retry();
               }}
               onPending={onPending}
+              onCancel={() => setQuick(undefined)}
             />
           ) : (
             <WorkOrderPdf id={quick.order.id} />
