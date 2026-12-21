@@ -210,6 +210,9 @@ function WorkOrderDetails({
             : ordersBack)
         }
       >
+        <span className="ot-hero-code" aria-hidden="true">
+          {order.number}
+        </span>
         <div className="ot-hero-identity">
           {car && <VehiclePlate plate={car.plate} className="ot-hero-plate" />}
           <p>
@@ -416,30 +419,6 @@ function WorkOrderDetails({
                 <h3>Descripción del problema</h3>
                 <p>{order.reportedIssue}</p>
               </div>
-              <VehicleInspection
-                key={
-                  order.vehicleId +
-                  '-' +
-                  inspectionReset +
-                  '-' +
-                  (order.inspection?.version ?? 0)
-                }
-                order={order}
-                editable={
-                  open &&
-                  (me?.role === 'OWNER' ||
-                    (me?.role === 'MECHANIC' &&
-                      me.user.id === order.mechanic?.id))
-                }
-                busy={busy}
-                onPending={setBusy}
-                onDirty={setInspectionDirty}
-                onSaved={(updated) => {
-                  setInspectionDirty(false);
-                  saved(updated, 'Control general guardado.');
-                }}
-                reload={reload}
-              />
               <dl className="work-order-reception">
                 <div>
                   <dt>Fecha de ingreso</dt>
@@ -517,6 +496,30 @@ function WorkOrderDetails({
                   />
                 )}
             </section>
+            <VehicleInspection
+              key={
+                order.vehicleId +
+                '-' +
+                inspectionReset +
+                '-' +
+                (order.inspection?.version ?? 0)
+              }
+              order={order}
+              editable={
+                open &&
+                (me?.role === 'OWNER' ||
+                  (me?.role === 'MECHANIC' &&
+                    me.user.id === order.mechanic?.id))
+              }
+              busy={busy}
+              onPending={setBusy}
+              onDirty={setInspectionDirty}
+              onSaved={(updated) => {
+                setInspectionDirty(false);
+                saved(updated, 'Control general guardado.');
+              }}
+              reload={reload}
+            />
             <WorkOrderSummaryCards
               order={order}
               canReadBilling={canReadBilling}
