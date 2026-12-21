@@ -762,11 +762,9 @@
   .work-order-columns-board .work-order-card a > .ot-person:first-of-type {
     font-size: 13px;
   }
-  .work-order-columns-board
-    .work-order-card
-    a
-    > .ot-person:first-of-type
-    .ot-person-label {
+  /* El nombre ya alcanza: «Cliente» y «Mecánico» quedan para los lectores
+     de pantalla. */
+  .work-order-columns-board .work-order-card a > .ot-person .ot-person-label {
     position: absolute;
     width: 1px;
     height: 1px;
