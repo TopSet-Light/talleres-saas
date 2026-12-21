@@ -319,6 +319,11 @@
 
 /* Secciones de la orden: una sola fila que se desliza en el celular. */
 @media (max-width: 899px) {
+  /* Como las tarjetas del artifact: 12px debajo de la cabecera. */
+  .work-order-content.work-order-detail-tools {
+    margin-top: 12px;
+  }
+
   .work-order-detail-tools .work-order-switch {
     flex-wrap: nowrap;
     margin: 0 -16px;
