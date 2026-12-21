@@ -399,20 +399,20 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
   fireEvent.click(archive);
   const dialog = within(
     screen.getByRole('dialog', {
-      name: /¿Estás seguro que deseás archivar el cliente /,
+      name: '¿Archivar este cliente?',
     }),
   );
   expect(calls(fetchMock, `PATCH ${path}/archive`)).toEqual([]);
   expect(dialog.getAllByRole('button')).toEqual([
-    dialog.getByRole('button', { name: 'Confirmar archivo' }),
     dialog.getByRole('button', { name: 'Cancelar' }),
+    dialog.getByRole('button', { name: 'Archivar cliente' }),
   ]);
-  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Archivar cliente' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent(
     'Volvé a intentar.',
   );
   expect(current.active).toBe(true);
-  fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Archivar cliente' }));
   expect(await screen.findByText('Cliente archivado.')).toBeVisible();
   expect(
     screen.queryByRole('link', { name: profile.name! }),
@@ -483,22 +483,22 @@ it('pages customers and deletes only after explicit confirmation', async () => {
   fireEvent.click(remove);
   const dialog = within(
     screen.getByRole('dialog', {
-      name: /¿Estás seguro que deseás eliminar el cliente /,
+      name: '¿Eliminar este cliente?',
     }),
   );
   expect(dialog.getByRole('status')).toHaveTextContent(
     'Esta acción es definitiva',
   );
   expect(dialog.getAllByRole('button')).toEqual([
-    dialog.getByRole('button', { name: 'Confirmar eliminación' }),
     dialog.getByRole('button', { name: 'Cancelar' }),
+    dialog.getByRole('button', { name: 'Eliminar definitivamente' }),
   ]);
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(remove);
   expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(0);
   fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar eliminación' }),
+    screen.getByRole('button', { name: 'Eliminar definitivamente' }),
   );
   await screen.findByText('Cliente eliminado.');
   expect(calls(requests, 'DELETE /api/customers/second')).toHaveLength(1);
