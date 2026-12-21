@@ -361,9 +361,40 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dashboard-sections {
+/* Dos columnas que se apilan solas: la principal (hoy, presupuestos y saldos) y la
+   lateral (estados y stock). Hasta 1200 px las columnas no existen y las secciones
+   siguen el orden de siempre. */
+.dashboard-sections,
+.dashboard-main,
+.dashboard-side {
   display: grid;
   gap: 16px;
+  align-content: start;
+}
+
+.dashboard-main,
+.dashboard-side {
+  display: contents;
+}
+
+#para-atender-hoy {
+  order: 1;
+}
+
+#presupuestos-pendientes {
+  order: 2;
+}
+
+#estados-ot {
+  order: 3;
+}
+
+#saldos-pendientes {
+  order: 4;
+}
+
+#alertas-stock {
+  order: 5;
 }
 
 .dashboard-list-note {
@@ -661,37 +692,29 @@
   }
 }
 
-/* PC ancha: «Para atender hoy» y «Órdenes por estado» lado a lado, como el artifact;
-   el resto de las secciones sigue debajo en dos columnas. */
+/* PC ancha: «Para atender hoy» y «Órdenes por estado» lado a lado, como el artifact.
+   Cada columna se apila sola, así una lista larga no empuja a la otra columna. */
 @media (min-width: 1200px) {
   .dashboard-sections {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    grid-auto-flow: row dense;
     align-items: start;
   }
 
-  .dashboard-sections > #para-atender-hoy {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  /* «Órdenes por estado» ocupa dos filas: si «Para atender hoy» es corta, la
-     sección siguiente sube y no queda un hueco debajo. */
-  .dashboard-sections > #estados-ot {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+  .dashboard-main,
+  .dashboard-side {
+    display: grid;
   }
 
   .dashboard-sections > :only-child {
     grid-column: 1 / -1;
   }
 
-  .dashboard-sections #estados-ot .dashboard-statuses {
+  .dashboard-side #estados-ot .dashboard-statuses {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
-  .dashboard-sections #estados-ot .dashboard-statuses > div {
+  .dashboard-side #estados-ot .dashboard-statuses > div {
     min-height: 44px;
     padding: 0;
     border: 0;
@@ -700,35 +723,30 @@
   }
 }
 
-/* Monitores anchos: tres columnas. «Para atender hoy» ocupa dos junto a «Órdenes por
-   estado», y presupuestos, saldos y stock quedan en una fila debajo. */
+/* Monitores anchos: la columna principal ocupa dos tercios; debajo de «Para atender
+   hoy», presupuestos y saldos van lado a lado. */
 @media (min-width: 1680px) {
   .dashboard-sections {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 
-  .dashboard-sections > #para-atender-hoy {
-    grid-column: 1 / span 2;
+  .dashboard-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 
-  .dashboard-sections > #estados-ot {
-    grid-column: 3;
+  .dashboard-main > #para-atender-hoy,
+  .dashboard-main > :last-child:nth-child(even) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1200px) {
+  .dashboard-main:empty {
+    display: none;
   }
 
-  /* Con todas las secciones, presupuestos y saldos ocupan dos filas al lado de
-     «Órdenes por estado» y «Alertas de stock», que se apilan en la tercera columna. */
-  .dashboard-sections:has(> #estados-ot):has(> #alertas-stock)
-    > :is(#presupuestos-pendientes, #saldos-pendientes) {
-    grid-row: 2 / span 2;
-  }
-
-  .dashboard-sections:has(> #estados-ot) > #alertas-stock {
-    grid-column: 3;
-    grid-row: 3;
-  }
-
-  .dashboard-sections > #para-atender-hoy:last-child,
-  .dashboard-sections > :only-child {
+  .dashboard-sections:has(> .dashboard-main:empty) > .dashboard-side {
     grid-column: 1 / -1;
   }
 }
