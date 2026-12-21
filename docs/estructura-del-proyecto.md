@@ -45,6 +45,8 @@ Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al r
 
 TS-32 incorpora Cloudflare R2 como almacenamiento opcional para fotos de vehículos. Al habilitarlo, la API guarda las imágenes en un bucket privado y conserva sus metadatos en PostgreSQL. El Compose de producción admite las variables de R2 descritas en la [configuración de fotos](../README.md#fotos-de-vehículos-ts-32).
 
+TS-66 (TEC-09) incorpora el servicio `backup` al Compose de producción y los comandos en `scripts/backups/`. Coolify programa una copia de PostgreSQL comprimida hacia un bucket privado e independiente de R2 y una revisión diaria de ocupación. La puesta en marcha y verificación de la restauración se describen en la [guía operativa](operacion/backups-produccion.md).
+
 ### Pendientes de configuración o verificación
 
 | Prioridad                    | Pendiente                                                                                                                    | Cómo comprobarlo                                                                                        |

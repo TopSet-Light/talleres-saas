@@ -174,6 +174,8 @@ El Compose arma `DATABASE_URL` y fija `NODE_ENV=production`, `FILES_DIR` y `TRUS
 
 Al arrancar una única instancia de la API, Prisma aplica las migraciones versionadas con `migrate deploy` antes de aceptar solicitudes. Una migración fallida impide el arranque y queda registrada en los logs de la API. Antes de desplegar una actualización con migraciones, respaldar PostgreSQL y `workshop_files` fuera del servidor y probar su restauración. Mantener el mismo recurso de Coolify entre despliegues para conservar sus volúmenes.
 
+TS-66 (TEC-09) incorpora el servicio `backup` al Compose de producción para programar desde Coolify una copia diaria de PostgreSQL comprimida en un bucket privado de Cloudflare R2. La [guía de backups de producción](docs/operacion/backups-produccion.md) detalla la configuración, la retención de siete días, las alertas de fallo y de almacenamiento a partir de 8 GB, y la restauración en un PostgreSQL descartable. Las tareas y el bucket requieren configuración en los paneles antes de funcionar.
+
 Después de desplegar, comprobar `curl -fsS https://tsgarage.com.ar/api/health`, abrir `/estado` y probar el recorrido de registro con una casilla controlada. Para verificar localmente el stack de producción con PostgreSQL real, ejecutar `bash scripts/test-production.sh`. La prueba crea y limpia su propio proyecto Compose con datos ficticios y usa un puerto temporal ligado a loopback.
 
 ## Arranque desde un clon limpio
