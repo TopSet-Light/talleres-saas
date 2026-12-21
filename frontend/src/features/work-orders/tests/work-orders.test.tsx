@@ -70,6 +70,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// En PC los filtros de órdenes quedan a la vista; en el celular van en un popup.
+function desktopViewport() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 900px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
 const managedSession = {
   ...session,
   permissions: [
@@ -124,9 +133,12 @@ const billingSession = {
 };
 
 async function openBilling() {
-  const sections = await screen.findByRole('navigation', {
-    name: 'Secciones de la orden',
-  });
+  // En CI la página de la orden puede tardar más de 1 s en cargar.
+  const sections = await screen.findByRole(
+    'navigation',
+    { name: 'Secciones de la orden' },
+    { timeout: 5000 },
+  );
   fireEvent.click(
     within(sections).getByRole('button', { name: 'Liquidación y cobros' }),
   );
@@ -1919,6 +1931,7 @@ it('permite consultar la ficha por enlace directo al mecánico y restringe el al
 });
 
 it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista sin filtros', async () => {
+  desktopViewport();
   const mechanic = { id: 'm1', name: 'Mecánico Uno' };
   const filtered =
     'GET /api/work-orders?view=board&status=IN_REPAIR&receivedFrom=2026-12-01&receivedTo=2026-12-09&mechanicId=m1&limit=30&page=1';
@@ -1971,6 +1984,52 @@ it('HIS-05 · combina fecha de ingreso, estado y mecánico, y vuelve a la vista 
   expect(screen.getByLabelText('Ingreso desde')).toHaveValue('');
   expect(screen.getByLabelText('Mecánico')).toHaveValue('');
   expect(screen.getByLabelText('Filtrar por estado')).toHaveValue('Todas');
+});
+
+it('en el celular los filtros se abren en un popup y Limpiar vuelve a la vista sin filtros', async () => {
+  const filtered =
+    'GET /api/work-orders?view=board&status=IN_REPAIR&limit=30&page=1';
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, managedSession),
+    'GET /api/work-orders/mechanics': () => json(200, []),
+    [boardRoute]: () =>
+      json(200, {
+        items: [{ ...detail, customer, vehicle }],
+        truncated: false,
+      }),
+    [filtered]: () => json(200, { items: [], truncated: false }),
+  });
+  renderAt('/ordenes');
+  await screen.findByRole('link', { name: /OT-0042/ });
+  // Sin filtros, el indicador de activas queda marcado y no hay selector suelto.
+  expect(screen.getByRole('button', { name: /Activas$/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(screen.queryByLabelText('Filtrar por estado')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Filtros' }));
+  fireEvent.change(sheet.getByLabelText('Filtrar por estado'), {
+    target: { value: 'IN_REPAIR' },
+  });
+  await waitFor(() => expect(calls(fetchMock, filtered)).toHaveLength(1));
+  fireEvent.click(sheet.getByRole('button', { name: /^Ver \d+ órdenes$/ }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Filtros' })).toBeNull(),
+  );
+  expect(screen.getByRole('button', { name: 'Quitar filtros' })).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Filtros' })).getByRole(
+      'button',
+      { name: 'Limpiar' },
+    ),
+  );
+  expect(await screen.findByRole('link', { name: /OT-0042/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Quitar filtros' })).toBeNull();
 });
 
 it('HIS-05 · el Mecánico filtra por fecha sin el selector de mecánicos', async () => {
@@ -2407,6 +2466,7 @@ it('vuelve de configurar órdenes a la lista con sus filtros', async () => {
 it.each(['board', 'list'])(
   'Todas solo ofrece los estados del taller sin duplicados en %s, incluso al actualizar',
   async (view) => {
+    desktopViewport();
     const response = {
       items: [],
       truncated: false,
@@ -2436,6 +2496,7 @@ it.each(['board', 'list'])(
 );
 
 it('al volver a un estado desactivado usa Todas y conserva la vista', async () => {
+  desktopViewport();
   const response = {
     items: [],
     truncated: false,
@@ -2680,6 +2741,7 @@ it.each(['MECHANIC', 'CANCELLED', 'DELIVERED'])(
   },
 );
 it('TS-73 · Historial busca fuera de los 30 días y conserva la página al volver de la ficha', async () => {
+  desktopViewport();
   vi.stubGlobal('scrollTo', vi.fn());
   const order = {
     ...detail,
@@ -2730,6 +2792,7 @@ it('TS-73 · Historial busca fuera de los 30 días y conserva la página al volv
   expect(router.state.location.search).toBe('?tab=history');
 });
 it('TS-73 · corrige la página vacía y aplica estado y cierre personalizado antes de paginar', async () => {
+  desktopViewport();
   const empty = { items: [], total: 0, page: 1, counts: {}, truncated: false };
   const filtered =
     'GET /api/work-orders?view=history&status=CANCELLED&period=all&closedFrom=2020-04-01&closedTo=2020-04-03&limit=10&page=1';
