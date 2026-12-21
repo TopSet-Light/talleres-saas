@@ -13,13 +13,6 @@
 .settings-toolbar p a {
   color: inherit;
 }
-.settings-back {
-  display: inline-block;
-  margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
 .settings-heading {
   display: flex;
   flex-wrap: wrap;
@@ -60,7 +53,7 @@
   .workspace-layout main.settings-page {
     padding: 24px 32px 48px;
   }
-  .settings-mobile-only {
+  .settings-page .settings-mobile-only {
     display: none;
   }
 }
@@ -85,9 +78,6 @@
   .settings-schedule .agenda-columns {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
   }
-}
-.settings-page .settings-back {
-  justify-self: start;
 }
 .settings-schedule .settings-schedule-actions {
   justify-content: flex-end;

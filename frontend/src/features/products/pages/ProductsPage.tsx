@@ -4,6 +4,7 @@ import { useMe } from '../../auth/providers/session';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { listProducts, type Product } from '../api/products';
 import { ProductDialog } from '../components/ProductForm';
 import { units } from '../lib/stock';
@@ -85,12 +86,18 @@ export function ProductsPage() {
 
   return (
     <main className="products-page products-list">
-      <Link className="products-back products-mobile" to="/mas">
-        ‹ Más
-      </Link>
       <header className="products-heading">
-        <span className="products-eyebrow">Inventario</span>
-        <h1>Productos y stock</h1>
+        <div className="heading-with-back">
+          <BackButton
+            className="products-mobile"
+            to="/mas"
+            label="Volver al menú"
+          />
+          <div>
+            <span className="products-eyebrow">Inventario</span>
+            <h1>Productos y stock</h1>
+          </div>
+        </div>
         <p className="products-desktop">
           Buscá por código, nombre o categoría.
         </p>

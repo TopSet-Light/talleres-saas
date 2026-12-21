@@ -228,58 +228,158 @@ main.auth-screen {
 .workspace-layout main.account-page {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 16px 80px;
+  padding: 18px 16px 80px;
   font-size: 14px;
+  color: var(--taller-ink);
 }
 .account-page h1 {
-  margin: 18px 0 4px;
-  letter-spacing: 0;
+  margin: 0;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
 }
-.account-page > p {
-  margin: 0 0 16px;
+.account-page .heading-with-back p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
 }
+/* Tarjeta blanca con la marca inclinada del login, como las de la orden. */
 .workspace-layout .account-page-panel {
+  position: relative;
   display: grid;
-  justify-items: start;
-  gap: 10px;
+  gap: 12px;
   max-width: 732px;
-  margin: 16px 0 0;
-  padding: 16px;
+  margin: 12px 0 0;
+  padding: 18px 16px 16px;
+  border: 0;
+  border-radius: 14px;
   background: white;
+  box-shadow: 0 1px 3px #0b12250f;
   overflow-wrap: anywhere;
+}
+.workspace-layout .heading-with-back + .account-page-panel {
+  margin-top: 18px;
+}
+.account-page-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 32px;
+  height: 4px;
+  background: var(--taller-sky);
+  transform: skewX(-24deg);
 }
 .account-page-panel h2,
 .account-page-panel p {
   margin: 0;
 }
 .account-page-panel h2 {
-  font-size: 17px;
-}
-.account-logout-notice {
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: #fef3c7;
-  color: #92400e;
-}
-.account-logout-notice p {
-  margin-top: 6px;
-  font-size: 13px;
-}
-.account-logout-link {
-  background: #643848;
-  border-color: #643848;
-  color: white;
-}
-.account-page .account-eyebrow {
-  margin: 18px 0 0;
-  color: var(--taller-primary);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 900;
   text-transform: uppercase;
 }
-.account-eyebrow + h1 {
-  margin-top: 6px;
+.account-page-panel p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.account-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.account-identity strong,
+.account-identity small {
+  display: block;
+}
+.account-identity strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.account-identity small {
+  margin-top: 2px;
+  color: var(--taller-muted);
+  font-size: 13px;
+}
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--taller-ink);
+  color: white;
+  font-size: 15px;
+  font-weight: 900;
+}
+.account-field {
+  margin: 2px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #e6ebf2;
+}
+.account-field dt {
+  color: var(--taller-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.account-field dd {
+  margin: 3px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.account-page-panel :is(.button-link, button),
+.account-logout-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.account-page-panel output {
+  font-weight: 700;
+}
+.account-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.workspace-layout .account-logout-link {
+  max-width: 732px;
+  margin-top: 16px;
+  border-color: #f3c4c4;
+  background: #fdecec;
+  color: #b91c1c;
+}
+.account-page-panel .account-logout-confirm {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: white;
+}
+.account-page :is(.account-logout-link, .account-logout-confirm) svg {
+  font-size: 20px;
+}
+@media (min-width: 900px) {
+  .account-page .account-mobile-only {
+    display: none;
+  }
+  .account-actions {
+    display: flex;
+  }
+  .workspace-layout .account-logout-link {
+    width: fit-content;
+    padding-inline: 20px;
+  }
+  .account-page-panel :is(.button-link, button) {
+    justify-self: start;
+    padding-inline: 20px;
+  }
 }
 .auth-card .access-denied-mobile {
   display: none;
@@ -314,9 +414,14 @@ main.auth-screen {
   .workspace-layout:has(.access-denied) :is(.home-sidebar, .topbar) {
     display: none;
   }
+  /* En la PC la cuenta usa todo el ancho, como el resto de las pantallas. */
   .workspace-layout main.account-page {
+    max-width: none;
     margin-left: 0;
     padding: 32px;
+  }
+  .workspace-layout .account-page-panel {
+    max-width: none;
   }
 }
 

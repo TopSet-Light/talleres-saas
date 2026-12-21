@@ -7,10 +7,16 @@ export type BackDestination = {
   state?: unknown;
 };
 
-export function BackButton({ to, label, state }: BackDestination) {
+/** El único botón de volver de la app: flecha a la izquierda del título. */
+export function BackButton({
+  to,
+  label,
+  state,
+  className,
+}: BackDestination & { className?: string }) {
   return (
     <Link
-      className="button-link back-button"
+      className={`button-link back-button${className ? ` ${className}` : ''}`}
       to={to}
       state={state}
       aria-label={label}

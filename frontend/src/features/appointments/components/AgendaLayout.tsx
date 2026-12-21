@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import type { ReactNode } from 'react';
 import { useMe } from '../../auth/providers/session';
+import { BackButton } from '../../../shared/ui/BackButton';
 import '../styles/agenda.css';
 
 export function AgendaLayout({
@@ -30,21 +31,21 @@ export function AgendaLayout({
         </Link>
       </div>
       <main className="agenda">
-        <Link className="agenda-mobile" to={back}>
-          ‹ {back === '/mas' ? 'Menú' : 'Agenda'}
-        </Link>
         <div className="agenda-row">
-          <div>
-            <span className="agenda-desktop eyebrow">RECEPCIÓN</span>
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
+          <div className="heading-with-back">
+            <BackButton
+              className="agenda-mobile"
+              to={back}
+              label={back === '/mas' ? 'Volver al menú' : 'Volver a Agenda'}
+            />
+            <div>
+              <span className="agenda-desktop eyebrow">RECEPCIÓN</span>
+              <h1>{title}</h1>
+              <p>{subtitle}</p>
+            </div>
           </div>
           <div className="agenda-desktop">
-            {action ?? (
-              <Link className="button-link" to={back}>
-                ‹ Volver a Agenda
-              </Link>
-            )}
+            {action ?? <BackButton to={back} label="Volver a Agenda" />}
           </div>
         </div>
         {children}
