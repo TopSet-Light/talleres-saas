@@ -1,4 +1,3 @@
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { useRef, useState } from 'react';
 import { toApiError } from '../api/http';
 import { Alert } from './Alert';
@@ -44,17 +43,19 @@ export function ArchiveDialog({
 
   return (
     <Modal
-      title={`¿Estás seguro que deseás ${permanent ? 'eliminar' : 'archivar'} el ${record} ${label}?`}
+      title={`¿${permanent ? 'Eliminar' : 'Archivar'} este ${record}?`}
+      confirm={{ tone: permanent ? 'danger' : 'info', subject: label }}
       busy={saving}
       hideCloseButton
       onDismiss={onDismiss}
     >
-      <Alert tone="info">
-        <div className="workspace-modal-info">
-          <InfoOutlined fontSize="small" aria-hidden="true" />
-          <span>{message}</span>
-        </div>
-      </Alert>
+      <p
+        role="status"
+        className="workspace-modal-message"
+        data-tone={permanent ? 'danger' : 'info'}
+      >
+        {message}
+      </p>
       {error && (
         <Alert tone="error" persistent>
           {errorPrefix}
@@ -64,25 +65,25 @@ export function ArchiveDialog({
       <div className="workspace-modal-actions">
         <button
           type="button"
-          className="danger"
+          className="secondary"
+          disabled={saving}
+          onClick={onDismiss}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className={permanent ? 'danger-solid' : 'primary'}
           disabled={saving}
           onClick={() => void confirm()}
         >
           {permanent
             ? saving
               ? 'Eliminando…'
-              : 'Confirmar eliminación'
+              : 'Eliminar definitivamente'
             : saving
               ? 'Archivando…'
-              : 'Confirmar archivo'}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={saving}
-          onClick={onDismiss}
-        >
-          Cancelar
+              : `Archivar ${record}`}
         </button>
       </div>
     </Modal>

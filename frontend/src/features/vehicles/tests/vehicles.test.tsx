@@ -375,12 +375,12 @@ describe('TS-31 · Vehículos', () => {
     );
     const confirmation = within(
       screen.getByRole('dialog', {
-        name: /¿Estás seguro que deseás archivar el vehículo /,
+        name: '¿Archivar este vehículo?',
       }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
     fireEvent.click(
-      confirmation.getByRole('button', { name: 'Confirmar archivo' }),
+      confirmation.getByRole('button', { name: 'Archivar vehículo' }),
     );
     expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
     expect(
@@ -849,7 +849,7 @@ describe('TS-31 · Vehículos', () => {
     );
     expect(
       screen.queryByRole('button', {
-        name: /¿Estás seguro que deseás archivar el vehículo /,
+        name: '¿Archivar este vehículo?',
       }),
     ).not.toBeInTheDocument();
     fireEvent.click(more);
@@ -862,11 +862,11 @@ describe('TS-31 · Vehículos', () => {
     fireEvent.click(action);
     const dialog = within(
       screen.getByRole('dialog', {
-        name: /¿Estás seguro que deseás archivar el vehículo /,
+        name: '¿Archivar este vehículo?',
       }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
-    fireEvent.click(dialog.getByRole('button', { name: 'Confirmar archivo' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Archivar vehículo' }));
     expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Más acciones' }),
@@ -965,7 +965,7 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
   fireEvent.click(remove);
   const dialog = within(
     screen.getByRole('dialog', {
-      name: /¿Estás seguro que deseás eliminar el vehículo /,
+      name: '¿Eliminar este vehículo?',
     }),
   );
   expect(dialog.getByRole('status')).toHaveTextContent(
@@ -976,7 +976,7 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
   fireEvent.click(remove);
   expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(0);
   fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar eliminación' }),
+    screen.getByRole('button', { name: 'Eliminar definitivamente' }),
   );
   await screen.findByText('Vehículo eliminado.');
   expect(calls(requests, 'DELETE /api/vehicles/second')).toHaveLength(1);

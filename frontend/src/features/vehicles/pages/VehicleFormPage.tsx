@@ -360,13 +360,6 @@ export function VehicleForm({
           )}
         </div>
         <div className="record-form-actions">
-          <button type="submit" disabled={saving}>
-            {saving
-              ? 'Guardando…'
-              : vehicle
-                ? 'Guardar cambios'
-                : 'Guardar vehículo'}
-          </button>
           {modal ? (
             <button
               type="button"
@@ -381,6 +374,13 @@ export function VehicleForm({
               Cancelar
             </Link>
           )}
+          <button type="submit" disabled={saving}>
+            {saving
+              ? 'Guardando…'
+              : vehicle
+                ? 'Guardar cambios'
+                : 'Guardar vehículo'}
+          </button>
         </div>
       </form>
     </Container>

@@ -233,7 +233,8 @@
   gap: 12px;
 }
 
-.ot-card h2 {
+.ot-card > h2,
+.ot-card-heading h2 {
   margin: 0;
   font-size: 15px;
   font-weight: 900;
@@ -512,7 +513,8 @@
     display: none;
   }
 
-  .ot-card h2 {
+  .ot-card > h2,
+  .ot-card-heading h2 {
     font-size: 18px;
   }
 }

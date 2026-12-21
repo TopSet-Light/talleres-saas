@@ -149,13 +149,9 @@
     height: var(--form-viewport-height, 100dvh);
     max-height: var(--form-viewport-height, 100dvh);
     border: 0;
-    border-radius: 0;
   }
   .workspace-modal:has(.ot-editor) .workspace-modal-body {
     padding-bottom: 0;
-  }
-  .workspace-modal:has(.ot-editor) h2 {
-    font-size: 17px;
   }
   .ot-editor footer button {
     padding-inline: 10px;
