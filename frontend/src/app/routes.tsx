@@ -8,8 +8,10 @@ import { RecoveryPage } from '../features/auth/pages/local/RecoveryPage';
 import { OrderSettingsPage } from '../features/work-orders/pages/OrderSettingsPage';
 import { WorkshopSettingsPage } from '../features/workshop-settings/pages/WorkshopSettingsPage';
 import { AppointmentPage } from '../features/appointments/pages/AppointmentPage';
-import { AgendaPage } from '../features/appointments/pages/AgendaPage';
-import { BookingPage } from '../features/appointments/pages/BookingPage';
+import {
+  AgendaPage,
+  BookingRedirect,
+} from '../features/appointments/pages/AgendaPage';
 import { SchedulePage } from '../features/appointments/pages/SchedulePage';
 import { CompleteRegistrationPage } from '../features/auth/pages/local/CompleteRegistrationPage';
 import { GoogleRegistrationPage } from '../features/auth/pages/google/GoogleRegistrationPage';
@@ -288,7 +290,7 @@ export const routes: RouteObject[] = [
         path: 'agenda/nuevo',
         element: (
           <RequireSession permission="appointments.manage">
-            <BookingPage />
+            <BookingRedirect />
           </RequireSession>
         ),
       },

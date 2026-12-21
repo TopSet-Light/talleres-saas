@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { ProductForm } from '../components/ProductForm';
 
 export function NewProductPage() {
@@ -9,12 +10,18 @@ export function NewProductPage() {
 
   return (
     <main className="products-page product-create">
-      <Link className="products-back" to={`/productos${search}`}>
-        ‹ Productos
-      </Link>
       <header className="products-heading">
-        <span className="products-eyebrow">Gestión / Formulario</span>
-        <h1>Nuevo producto</h1>
+        <div className="heading-with-back">
+          <BackButton
+            className="products-mobile"
+            to={`/productos${search}`}
+            label="Volver a productos"
+          />
+          <div>
+            <span className="products-eyebrow">Gestión / Formulario</span>
+            <h1>Nuevo producto</h1>
+          </div>
+        </div>
         <p>Registrá los datos del catálogo y el stock mínimo.</p>
       </header>
       <div className="products-panel product-create-panel">

@@ -1,8 +1,10 @@
+import LogoutRounded from '@mui/icons-material/LogoutRounded';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../../shared/api/http';
-import { ROLE_LABELS } from '../../../../shared/lib/format';
+import { ROLE_LABELS, initials } from '../../../../shared/lib/format';
 import { Alert, useSuccessNotice } from '../../../../shared/ui/Alert';
+import { BackButton } from '../../../../shared/ui/BackButton';
 import { unlinkGoogle } from '../../api/auth';
 import { useGoogleAvailability } from '../../hooks/useGoogleAvailability';
 import { useMe, useSession } from '../../providers/session';
@@ -33,17 +35,31 @@ export function ProfilePage() {
 
   return (
     <main className="account-page">
-      <Link to="/">‹ Inicio</Link>
-      <h1>Mi perfil</h1>
-      <p className="muted">{me.workshop.name} · Sucursal única</p>
+      <div className="heading-with-back">
+        <BackButton
+          className="account-mobile-only"
+          to="/mas"
+          label="Volver al menú"
+        />
+        <div>
+          <h1>Mi perfil</h1>
+          <p className="muted">{me.workshop.name} · Sucursal única</p>
+        </div>
+      </div>
       <section className="account-page-panel" aria-label="Mi cuenta">
-        <strong>{me.user.name}</strong>
-        <p className="muted">
-          {me.user.email} · {ROLE_LABELS[me.role]}
-        </p>
-        <Link className="button-link account-logout-link" to="/cerrar-sesion">
-          Cerrar sesión
-        </Link>
+        <div className="account-identity">
+          <span className="account-avatar" aria-hidden="true">
+            {initials(me.user.name)}
+          </span>
+          <span>
+            <strong>{me.user.name}</strong>
+            <small>{ROLE_LABELS[me.role]}</small>
+          </span>
+        </div>
+        <dl className="account-field">
+          <dt>Correo</dt>
+          <dd>{me.user.email}</dd>
+        </dl>
       </section>
       {(google === 'available' || me.googleLinked) && (
         <section
@@ -51,6 +67,11 @@ export function ProfilePage() {
           aria-labelledby="google-account"
         >
           <h2 id="google-account">Cuenta de Google</h2>
+          {!me.googleLinked && (
+            <p className="muted">
+              Entrá con un toque usando tu cuenta de Google.
+            </p>
+          )}
           {error && <Alert tone="error">{error}</Alert>}
           {me.googleLinked ? (
             <>
@@ -75,6 +96,10 @@ export function ProfilePage() {
           )}
         </section>
       )}
+      <Link className="button-link account-logout-link" to="/cerrar-sesion">
+        <LogoutRounded aria-hidden="true" />
+        Cerrar sesión
+      </Link>
     </main>
   );
 }

@@ -6,7 +6,7 @@ import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { readSchedule, saveSchedule, type Schedule } from '../api/appointments';
 import { SettingsLayout } from '../../workshop-settings/components/SettingsLayout';
-import '../styles/agenda.css';
+import '../styles/schedule.css';
 import { weekdays } from '../lib/calendar';
 
 export function SchedulePage() {
@@ -18,7 +18,7 @@ export function SchedulePage() {
       className="settings-schedule"
     >
       {/* Los estilos de Agenda se limitan al contenido: el encabezado queda igual que en las demás pestañas. */}
-      <div className="agenda">
+      <div className="agenda-schedule">
         {result.status === 'success' ? (
           <Hours initial={result.data} />
         ) : result.status === 'loading' ? (

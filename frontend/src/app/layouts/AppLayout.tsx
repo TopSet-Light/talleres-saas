@@ -6,7 +6,7 @@ import {
   useSession,
 } from '../../features/auth/providers/session';
 import { GoogleFeedback } from '../../features/auth/components/GoogleAccess';
-import { ROLE_LABELS } from '../../shared/lib/format';
+import { ROLE_LABELS, initials } from '../../shared/lib/format';
 import HomeFilledIcon from '@mui/icons-material/HomeFilled';
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import SearchRounded from '@mui/icons-material/SearchRounded';
@@ -14,7 +14,6 @@ import GridViewRounded from '@mui/icons-material/GridViewRounded';
 import MenuOpenRounded from '@mui/icons-material/MenuOpenRounded';
 import MenuRounded from '@mui/icons-material/MenuRounded';
 import LogoutRounded from '@mui/icons-material/LogoutRounded';
-import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import { NoticeProvider } from '../../shared/ui/Alert';
 import { modules } from './navigation';
 import { OnboardingProvider } from '../../features/onboarding/components/OnboardingProvider';
@@ -112,7 +111,9 @@ function Header({
             title="Mi perfil"
             aria-label={me.user.name + ' · Mi perfil'}
           >
-            <PersonOutlineRounded />
+            <span className="workspace-avatar" aria-hidden="true">
+              {initials(me.user.name)}
+            </span>
             <span>
               <strong>{me.user.name}</strong>
               <small>{ROLE_LABELS[me.role]}</small>

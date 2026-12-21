@@ -33,6 +33,7 @@ function ToneIcon({ tone }: Readonly<{ tone: ModalTone }>) {
 export function Modal({
   title,
   eyebrow,
+  description,
   confirm,
   busy,
   hideCloseButton,
@@ -45,6 +46,8 @@ export function Modal({
   title: string;
   /** Sección en chico sobre el título, por ejemplo «Clientes». */
   eyebrow?: string;
+  /** Una línea bajo el título, por ejemplo qué registro se edita. */
+  description?: ReactNode;
   /** Confirmación: ícono según el riesgo y el registro afectado bajo el título. */
   confirm?: { tone: ModalTone; subject?: ReactNode };
   busy: boolean;
@@ -134,6 +137,9 @@ export function Modal({
           <h2 id={id} ref={heading} tabIndex={-1}>
             {title}
           </h2>
+          {description && (
+            <p className="workspace-modal-description">{description}</p>
+          )}
           {confirm?.subject && (
             <p className="workspace-modal-subject">{confirm.subject}</p>
           )}

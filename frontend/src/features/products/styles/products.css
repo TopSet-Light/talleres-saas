@@ -55,22 +55,10 @@
   color: var(--product-muted);
 }
 
-.products-back {
-  color: var(--product-brand);
-  font-size: 13px;
-  font-weight: 600;
-  justify-self: start;
-  padding-block: 8px 0;
-  text-decoration: none;
-}
-
 .products-list {
-  grid-template-areas: 'back' 'heading' 'filters' 'results' 'new';
+  grid-template-areas: 'heading' 'filters' 'results' 'new';
 }
 
-.products-list .products-back {
-  grid-area: back;
-}
 .products-list .products-heading {
   grid-area: heading;
 }
@@ -352,8 +340,7 @@
     padding: 24px 32px;
   }
 
-  .products-page .products-mobile,
-  .products-page .products-back {
+  .products-page .products-mobile {
     display: none;
   }
 

@@ -52,3 +52,79 @@ export const labels = {
   CANCELLED: 'Cancelado',
   NO_SHOW: 'No asistió',
 };
+
+/** Lunes de la semana del día civil indicado. */
+export function weekStart(date: string) {
+  return addDays(date, -((new Date(date).getUTCDay() + 6) % 7));
+}
+
+/** Nombre del día con mayúscula, sin año: «Jue 24 dic». */
+export function shortDay(date: string) {
+  const [weekday, day, month] = dayLabel(date, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  })
+    .replace(/[.,]/g, '')
+    .split(' ');
+  return (
+    weekday.charAt(0).toUpperCase() +
+    weekday.slice(1) +
+    ' ' +
+    day +
+    (month ? ' ' + month : '')
+  );
+}
+
+/**
+ * Carriles para turnos que se superponen en el mismo día: cada turno recibe su
+ * carril y la cantidad de carriles del grupo, para dibujarlos lado a lado.
+ */
+export function lanes<T extends { start: string; end: string }>(items: T[]) {
+  const sorted = [...items].sort(
+    (a, b) => minutes(a.start) - minutes(b.start) || b.end.localeCompare(a.end),
+  );
+  const placed: { item: T; lane: number; lanes: number }[] = [];
+  let group: typeof placed = [];
+  let groupEnd = -1;
+  const close = () => {
+    const count = Math.max(0, ...group.map((g) => g.lane + 1));
+    for (const g of group) g.lanes = count;
+  };
+  for (const item of sorted) {
+    if (minutes(item.start) >= groupEnd) {
+      close();
+      group = [];
+      groupEnd = -1;
+    }
+    const busy = new Set(
+      group
+        .filter((g) => minutes(g.item.end) > minutes(item.start))
+        .map((g) => g.lane),
+    );
+    let lane = 0;
+    while (busy.has(lane)) lane++;
+    const entry = { item, lane, lanes: 1 };
+    group.push(entry);
+    placed.push(entry);
+    groupEnd = Math.max(groupEnd, minutes(item.end));
+  }
+  close();
+  return placed;
+}
+/** «21 – 27 dic 2026», o «29 dic – 4 ene 2027» si la semana cambia de mes. */
+export function weekRange(monday: string) {
+  const end = addDays(monday, 6);
+  const month = (date: string) =>
+    dayLabel(date, { month: 'short' }).replace('.', '');
+  return (
+    Number(monday.slice(-2)) +
+    (month(monday) === month(end) ? '' : ' ' + month(monday)) +
+    ' – ' +
+    Number(end.slice(-2)) +
+    ' ' +
+    month(end) +
+    ' ' +
+    end.slice(0, 4)
+  );
+}
