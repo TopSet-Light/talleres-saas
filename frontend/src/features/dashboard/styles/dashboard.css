@@ -420,14 +420,13 @@
 }
 
 @media (min-width: 900px) {
+  /* El contenido ocupa todo el ancho disponible. En pantallas anchas se suman
+     columnas (ver más abajo) en lugar de estirar las filas. */
   .workspace-dashboard .home-content {
     box-sizing: border-box;
     width: 100%;
-    /* En monitores anchos el contenido no pasa de 1440 px y queda alineado con la
-       barra superior: así las filas no separan la hora del estado de punta a punta. */
-    max-width: 1440px;
     gap: 28px;
-    padding: 36px 48px;
+    padding: 36px clamp(32px, 3vw, 56px);
   }
 
   .workspace-dashboard .home-heading {
@@ -696,5 +695,26 @@
     border: 0;
     border-top: 1px solid #e6ebf2;
     border-radius: 0;
+  }
+}
+
+/* Monitores anchos: tres columnas. «Para atender hoy» ocupa dos junto a «Órdenes por
+   estado», y presupuestos, saldos y stock quedan en una fila debajo. */
+@media (min-width: 1680px) {
+  .dashboard-sections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-sections > #para-atender-hoy {
+    grid-column: 1 / span 2;
+  }
+
+  .dashboard-sections > #estados-ot {
+    grid-column: 3;
+  }
+
+  .dashboard-sections > #para-atender-hoy:last-child,
+  .dashboard-sections > :only-child {
+    grid-column: 1 / -1;
   }
 }
