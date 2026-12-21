@@ -333,11 +333,26 @@ export function WorkOrdersBoardPage() {
             'Mis órdenes'
           ) : (
             <>
-              Órdenes<span className="ot-title-rest"> de trabajo</span>
+              Órdenes
+              <span className="ot-title-rest">
+                {' '}
+                de <span className="ot-title-accent">trabajo</span>
+                <span aria-hidden="true">.</span>
+              </span>
             </>
           )
         }
       >
+        {!history && data?.indicators && (
+          <p className="ot-heading-eyebrow">
+            {data.indicators.active}{' '}
+            {data.indicators.active === 1 ? 'orden activa' : 'órdenes activas'}{' '}
+            · {data.indicators.ready}{' '}
+            {data.indicators.ready === 1
+              ? 'lista para entregar'
+              : 'listas para entregar'}
+          </p>
+        )}
         {me?.permissions.includes('workOrders.open') && (
           <button
             type="button"

@@ -822,3 +822,427 @@
     color: #4b5a73;
   }
 }
+
+/* Color de cada estado: raya de las tarjetas y marca de las columnas. */
+.work-order-column {
+  --ot-status-color: #64748b;
+}
+.work-order-column[data-board-status='IN_DIAGNOSIS'] {
+  --ot-status-color: #4f9ef9;
+}
+.work-order-column[data-board-status='AWAITING_APPROVAL'] {
+  --ot-status-color: #f59e0b;
+}
+.work-order-column[data-board-status='IN_REPAIR'] {
+  --ot-status-color: #1d4ed8;
+}
+.work-order-column[data-board-status='IN_TESTING'] {
+  --ot-status-color: #0e7490;
+}
+.work-order-column:is(
+  [data-board-status='READY_FOR_DELIVERY'],
+  [data-board-status='DELIVERED']
+) {
+  --ot-status-color: #16a34a;
+}
+.work-order-column[data-board-status='CANCELLED'] {
+  --ot-status-color: #b91c1c;
+}
+.ot-heading-eyebrow,
+.ot-column-name {
+  display: none;
+}
+
+/* Órdenes en PC, según el tablero «Tablero de órdenes · escritorio con todas
+   las funciones» del artifact «Tu taller, a fondo». */
+@media (min-width: 900px) {
+  .work-order-board-page .work-order-heading.work-order-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'eyebrow action'
+      'title action';
+    align-items: end;
+    column-gap: 24px;
+    padding: 32px 32px 16px;
+  }
+  .work-order-board-page .work-order-heading h1 {
+    grid-area: title;
+    margin: 6px 0 0;
+    font-size: clamp(36px, 3.4vw, 48px);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+  }
+  .ot-title-accent,
+  .ot-title-accent + [aria-hidden='true'] {
+    color: #2f7fe0;
+  }
+  .ot-heading-eyebrow {
+    grid-area: eyebrow;
+    display: block;
+    margin: 0;
+    color: #4b5a73;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .work-order-board-page .work-order-heading-action {
+    grid-area: action;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  /* Pestañas y vista en una fila; después búsqueda, chips y lista. */
+  .work-order-board-page .work-order-main {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 16px;
+  }
+  .work-order-board-page .work-order-main > * {
+    grid-column: 1 / -1;
+    order: 5;
+  }
+  .work-order-board-page .work-order-main > .MuiTabs-root {
+    grid-column: 1;
+    order: 0;
+  }
+  .work-order-board-page .work-order-main > .ot-view-row {
+    grid-column: 2;
+    order: 0;
+    justify-content: flex-end;
+    gap: 16px;
+  }
+  .work-order-board-page .work-order-main > .work-order-board-tools {
+    order: 1;
+  }
+  .work-order-board-page .work-order-main > .ot-indicators {
+    order: 2;
+  }
+  .work-order-board-page .work-order-main > .ot-tags {
+    order: 3;
+  }
+
+  .work-order-board-page .MuiTabs-root {
+    min-height: 0;
+    padding: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: #dfe6ef;
+  }
+  .work-order-board-page .MuiTabs-indicator {
+    display: none;
+  }
+  .work-order-board-page .MuiTab-root {
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .work-order-board-page .MuiTab-root.Mui-selected {
+    background: white;
+    color: var(--taller-ink, #0b1225);
+    box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+  }
+  .ot-view-row .button-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #1d4ed8;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .ot-view-row .work-order-switch {
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #dfe6ef;
+  }
+  .ot-view-row .work-order-switch button {
+    min-height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .ot-view-row .work-order-switch button[aria-pressed='true'] {
+    background: white;
+    color: var(--taller-ink, #0b1225);
+    box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+  }
+
+  /* Búsqueda a lo ancho, estado, filtros y actualizar. */
+  .work-order-board-tools .work-order-board-search {
+    order: 0;
+    flex: 1 1 240px;
+  }
+  .work-order-board-tools .ot-status {
+    order: 1;
+  }
+  .work-order-board-tools .ot-filter-button {
+    order: 2;
+  }
+  .work-order-board-tools .ot-refresh {
+    order: 3;
+    width: 44px;
+    padding: 0;
+  }
+  .work-order-board-tools .ot-more {
+    order: 4;
+  }
+  .work-order-board-tools :is(input, select, button) {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+  .work-order-board-tools .ot-filter-button {
+    padding: 0 14px;
+    font-weight: 700;
+  }
+
+  /* Indicadores como chips. */
+  .work-order-board-page .ot-indicators button {
+    flex: none;
+    min-height: 38px;
+    padding: 0 16px;
+    gap: 6px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .work-order-board-page .ot-indicators strong {
+    font-size: 14px;
+    font-weight: 900;
+  }
+  .work-order-board-page .ot-indicators button[aria-pressed='true'] {
+    border-color: var(--taller-ink, #0b1225);
+    background: var(--taller-ink, #0b1225);
+    color: white;
+  }
+  .work-order-board-page .ot-indicators button[aria-pressed='true'] strong {
+    color: white;
+  }
+
+  /* Las seis columnas entran a lo ancho en una pantalla de 1440 px. */
+  .work-order-board-page .work-order-columns-board {
+    grid-auto-columns: minmax(172px, 1fr);
+    gap: 12px;
+  }
+
+  /* Columnas: marca de color inclinada, nombre en mayúsculas y cantidad. */
+  .work-order-columns-board .work-order-column {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .work-order-column > h2 {
+    padding: 0 2px 6px;
+    border-bottom: 2px solid #d5dde8;
+    color: #4b5a73;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .work-order-column > h2 {
+    flex-wrap: nowrap;
+  }
+  .work-order-column > h2 .work-order-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .work-order-column > h2 .ot-column-name {
+    min-width: 0;
+    width: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .work-order-column > h2 .ot-column-name::before {
+    display: inline-block;
+    margin-right: 8px;
+    vertical-align: -3px;
+  }
+  .work-order-column > h2 .ot-column-name {
+    display: block;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    background: none;
+    color: var(--taller-ink, #0b1225);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .work-order-column > h2 .ot-column-name::before {
+    content: '';
+    width: 10px;
+    height: 16px;
+    background: var(--ot-status-color);
+    transform: skewX(-24deg);
+  }
+  .work-order-column-empty {
+    padding: 20px 12px;
+    border: 2px dashed #cdd6e2;
+    border-radius: 12px;
+    color: #4b5a73;
+    font-weight: 600;
+    text-align: center;
+  }
+  .work-order-columns-board .work-order-column[data-drop-over='true'] {
+    background: #dbeafe;
+  }
+
+  /* Tarjetas: raya de color, patente como chapa y pie con mecánico y control. */
+  .work-order-columns-board .work-order-card {
+    gap: 10px;
+    padding: 16px 12px 12px;
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 7%);
+  }
+  .work-order-columns-board .work-order-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12px;
+    width: 32px;
+    height: 4px;
+    background: var(--ot-status-color);
+    transform: skewX(-24deg);
+  }
+  .work-order-columns-board .work-order-card .work-order-drag-handle {
+    top: 10px;
+    right: 10px;
+    width: 28px;
+    min-height: 28px;
+    border-radius: 7px;
+    font-size: 15px;
+  }
+  .work-order-columns-board .work-order-card a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'num num'
+      'plate plate'
+      'veh veh'
+      'cli cli'
+      'time time'
+      'mech ctrl';
+    gap: 6px 8px;
+    align-items: center;
+  }
+  .work-order-columns-board .work-order-card a > strong {
+    grid-area: num;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .work-order-columns-board .work-order-card a > h3 {
+    grid-area: plate;
+    justify-self: start;
+    margin: 0;
+    padding: 6px 8px 2px;
+    border: 2px solid var(--taller-ink, #0b1225);
+    border-radius: 5px;
+    background: linear-gradient(#1d4ed8 0 4px, white 4px);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+  .work-order-columns-board .work-order-card a > b {
+    grid-area: veh;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .work-order-columns-board .work-order-card a > .ot-person:first-of-type {
+    grid-area: cli;
+    color: #4b5a73;
+    font-size: 12px;
+  }
+  .work-order-columns-board .work-order-card .work-order-card-issue {
+    display: none;
+  }
+  .work-order-columns-board .work-order-card .ot-time {
+    grid-area: time;
+    display: grid;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .work-order-columns-board .work-order-card a > .ot-person:nth-of-type(2),
+  .work-order-columns-board .work-order-card .ot-card-meta small {
+    padding-top: 8px;
+    border-top: 1px solid #eef2f7;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .work-order-columns-board .work-order-card a > .ot-person:nth-of-type(2) {
+    grid-area: mech;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .work-order-columns-board .work-order-card .ot-card-meta small {
+    grid-area: ctrl;
+    color: #4b5a73;
+  }
+  .work-order-columns-board .work-order-card .ot-card-meta small.ot-late {
+    color: #b91c1c;
+  }
+  .work-order-columns-board .work-order-card .ot-person-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .work-order-columns-board
+    .work-order-card
+    a
+    > .ot-person:nth-of-type(2)
+    .ot-unassigned {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .work-order-columns-board .work-order-card .ot-actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .work-order-columns-board .work-order-card .ot-actions > button {
+    min-height: 34px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .work-order-columns-board
+    .work-order-card
+    .ot-actions
+    > button:not(.ot-quick) {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .work-order-columns-board .work-order-card .ot-quick {
+    width: 34px;
+    min-width: 34px;
+    padding: 0;
+  }
+}

@@ -20,7 +20,12 @@ import { WorkOrderMechanic } from './WorkOrderMechanic';
 import { WorkOrderPdf } from './WorkOrderPdf';
 import { useBoardDrag } from '../hooks/useBoardDrag';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
-import { isClosed, statusConfirmation, statusLabels } from '../lib/status';
+import {
+  columnLabels,
+  isClosed,
+  statusConfirmation,
+  statusLabels,
+} from '../lib/status';
 export const sorts = {
   recent: 'Último cambio',
   number: 'OT',
@@ -178,8 +183,11 @@ export function BoardOrders({
         }
         data-drop-over={drag?.over === status || undefined}
       >
-        <h2 id={`column-${status}`}>
+        <h2 id={`column-${status}`} title={statusLabels[status]}>
           <WorkOrderStatusBadge status={status} />
+          <span className="ot-column-name" aria-hidden="true">
+            {columnLabels[status]}
+          </span>
           <span aria-hidden="true">
             {counts?.[status] ??
               orders.filter((o) => o.status === status).length}
