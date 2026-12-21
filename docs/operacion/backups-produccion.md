@@ -18,15 +18,15 @@ Coolify ofrece backups nativos para recursos de base de datos y bases reconocida
 
 Incorporar los cambios al código mediante el flujo habitual de revisión y desplegar la rama aprobada en el mismo recurso de producción (sin modificar el destino ni los volúmenes). En **TS Garage → Environment Variables** cargar como variables de ejecución:
 
-| Variable | Valor |
-| --- | --- |
-| `R2_ACCOUNT_ID` | Account ID de Cloudflare, ya configurado para fotos |
-| `BACKUP_R2_BUCKET` | `tsgarage-backups-prod` |
-| `BACKUP_R2_ACCESS_KEY_ID` | Access Key del token del bucket de backups |
-| `BACKUP_R2_SECRET_ACCESS_KEY` | Secret Key de ese token |
-| `BACKUP_MONITOR_BUCKETS` | Nombres reales de los buckets de la cuenta separados por espacios, actualmente `taller tsgarage-backups-prod` |
-| `BACKUP_MONITOR_ACCESS_KEY_ID` | Access Key del token de solo lectura |
-| `BACKUP_MONITOR_SECRET_ACCESS_KEY` | Secret Key del token de solo lectura |
+| Variable                           | Valor                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `R2_ACCOUNT_ID`                    | Account ID de Cloudflare, ya configurado para fotos                                                           |
+| `BACKUP_R2_BUCKET`                 | `tsgarage-backups-prod`                                                                                       |
+| `BACKUP_R2_ACCESS_KEY_ID`          | Access Key del token del bucket de backups                                                                    |
+| `BACKUP_R2_SECRET_ACCESS_KEY`      | Secret Key de ese token                                                                                       |
+| `BACKUP_MONITOR_BUCKETS`           | Nombres reales de los buckets de la cuenta separados por espacios, actualmente `taller tsgarage-backups-prod` |
+| `BACKUP_MONITOR_ACCESS_KEY_ID`     | Access Key del token de solo lectura                                                                          |
+| `BACKUP_MONITOR_SECRET_ACCESS_KEY` | Secret Key del token de solo lectura                                                                          |
 
 El Compose pasa al servicio de backup los datos de conexión existentes de PostgreSQL. Las credenciales no se guardan en el repositorio. El servicio no publica puertos ni monta el volumen de datos de PostgreSQL. Al desplegar, comprobar que `backup` esté corriendo y que `/api/health` conserve su estado saludable.
 
@@ -42,27 +42,27 @@ En **Notification events → Scheduled tasks**, habilitar **Scheduled task failu
 
 En la aplicación del proyecto, abrir **Scheduled Tasks → + Add**. Para el primer trabajo, usar:
 
-| Campo | Valor |
-| --- | --- |
-| Name | `PostgreSQL producción - backup diario` |
-| Command | `/usr/local/bin/backup-postgres.sh` |
-| Container | `backup` |
-| Frequency | `0 6 * * *` si el servidor usa UTC, o `0 3 * * *` si usa America/Argentina/Buenos_Aires |
-| Timeout | `1800` segundos |
-| Run in a shell | Activado |
+| Campo          | Valor                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------- |
+| Name           | `PostgreSQL producción - backup diario`                                                 |
+| Command        | `/usr/local/bin/backup-postgres.sh`                                                     |
+| Container      | `backup`                                                                                |
+| Frequency      | `0 6 * * *` si el servidor usa UTC, o `0 3 * * *` si usa America/Argentina/Buenos_Aires |
+| Timeout        | `1800` segundos                                                                         |
+| Run in a shell | Activado                                                                                |
 
 Comprobar la zona horaria en Coolify. Guardar y ejecutar **Execute now**. En Recent executions verificar `Success`, el nombre y tamaño de la copia en el resultado. Abrir R2 y comprobar que apareció el archivo `postgres/postgres-….dump`. `pg_dump` exporta la base completa en formato custom comprimido. Se comprueba el índice del archivo con `pg_restore --list` antes de subirlo por HTTPS. Si falla la exportación, la lectura del índice o la subida, la tarea falla.
 
 Crear una segunda tarea en el mismo contenedor:
 
-| Campo | Valor |
-| --- | --- |
-| Name | `R2 - uso actual superior a 8 GB` |
-| Command | `/usr/local/bin/check-r2-usage.sh` |
-| Container | `backup` |
-| Frequency | `30 6 * * *` (UTC) o `30 3 * * *` (Argentina) |
-| Timeout | `600` segundos |
-| Run in a shell | Activado |
+| Campo          | Valor                                         |
+| -------------- | --------------------------------------------- |
+| Name           | `R2 - uso actual superior a 8 GB`             |
+| Command        | `/usr/local/bin/check-r2-usage.sh`            |
+| Container      | `backup`                                      |
+| Frequency      | `30 6 * * *` (UTC) o `30 3 * * *` (Argentina) |
+| Timeout        | `600` segundos                                |
+| Run in a shell | Activado                                      |
 
 El control suma los bytes de objetos de todos los buckets configurados. Si el total llega a 8.000.000.000 bytes, o si no se puede consultar alguno de los buckets, devuelve error y Coolify envía la alerta de tarea fallida. Ejecutarlo manualmente y revisar los totales. Si se agregan buckets, actualizar los permisos y `BACKUP_MONITOR_BUCKETS` para incluirlos.
 
