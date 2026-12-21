@@ -10,8 +10,16 @@ html:has(.workspace-modal[open]) {
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  border: 0;
+  border-radius: 16px;
   background: white;
-  color: var(--taller-ink);
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 24px 60px rgb(11 18 37 / 35%);
+}
+
+/* Fondo noche translúcido: el popup queda claramente por delante. */
+.workspace-modal::backdrop {
+  background: rgb(11 18 37 / 55%);
 }
 
 .workspace-modal-wide {
@@ -24,16 +32,146 @@ html:has(.workspace-modal[open]) {
   top: 0;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--taller-line);
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 16px 16px;
+  border-bottom: 1px solid #e6ebf2;
   background: white;
 }
 
-.workspace-modal-header h2 {
+/* Cabecera como la del login: franja celeste, sección en chico y título fuerte. */
+.workspace-modal-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.workspace-modal-stripe {
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin-bottom: 12px;
+  background: #4f9ef9;
+  transform: skewX(-24deg);
+}
+
+.workspace-modal .workspace-modal-eyebrow {
+  margin: 0 0 4px;
+  color: #4b5a73;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.workspace-modal .workspace-modal-header h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.workspace-modal .workspace-modal-header h2:focus {
+  outline: none;
+}
+
+.workspace-modal-header .workspace-modal-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #cfd8e3;
+  border-radius: 10px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+}
+
+.workspace-modal-header .workspace-modal-close:enabled:hover {
+  border-color: var(--taller-ink, #0b1225);
+}
+
+/* Confirmaciones: ícono y color según el riesgo, y el registro afectado aparte. */
+.workspace-modal-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #e6f1fe;
+  color: #1f6fd1;
+}
+
+.workspace-modal-icon[data-tone='danger'] {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.workspace-modal-icon[data-tone='warning'] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.workspace-modal-confirm {
+  width: min(420px, calc(100% - 24px));
+}
+
+.workspace-modal-confirm .workspace-modal-header {
+  align-items: center;
+  border-bottom: 0;
+}
+
+.workspace-modal.workspace-modal-confirm .workspace-modal-header h2 {
+  font-size: 19px;
+}
+
+.workspace-modal .workspace-modal-subject {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.workspace-modal-confirm .workspace-modal-body {
+  padding-top: 0;
+}
+
+.workspace-modal .workspace-modal-message {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #c4dcfb;
+  border-radius: 8px;
+  background: #eef5fe;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.workspace-modal .workspace-modal-message[data-tone='danger'] {
+  border-color: #efc2bc;
+  background: #fdf0ef;
+  color: #7d2b22;
+}
+
+.workspace-modal-discard-message {
+  display: flex;
+  gap: 14px;
+}
+
+.workspace-modal .workspace-modal-discard-message h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.workspace-modal .workspace-modal-discard-message p {
+  margin: 6px 0 0;
+  color: #4b5a73;
+  font-size: 14px;
 }
 
 .workspace-modal-body {
@@ -44,6 +182,84 @@ html:has(.workspace-modal[open]) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* Botones abajo a la derecha, en una barra fija: Cancelar y la acción principal. */
+.workspace-modal-body > .workspace-modal-actions:last-child,
+.workspace-modal-body > form > .workspace-modal-actions:last-child {
+  position: sticky;
+  bottom: -16px;
+  justify-content: flex-end;
+  margin: 20px -16px -16px;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid #e6ebf2;
+  background: #f7f9fc;
+}
+
+.workspace-modal
+  :is(.workspace-modal-actions, .record-form-actions, form > footer)
+  > button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.workspace-modal
+  :is(.workspace-modal-actions, .record-form-actions, form > footer)
+  > button:not(.secondary, .danger, .danger-solid, .link-button) {
+  border-color: var(--taller-ink, #0b1225);
+  background: var(--taller-ink, #0b1225);
+  color: white;
+}
+
+.workspace-modal
+  :is(.workspace-modal-actions, .record-form-actions, form > footer)
+  > .secondary {
+  border-color: #cfd8e3;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+}
+
+.workspace-modal
+  :is(.workspace-modal-actions, .record-form-actions, form > footer)
+  > .danger {
+  border-color: #dc2626;
+  background: white;
+  color: #b91c1c;
+}
+
+.workspace-modal
+  :is(.workspace-modal-actions, .record-form-actions, form > footer)
+  > .danger-solid {
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: white;
+}
+
+.workspace-modal .record-form-modal > .record-form-actions {
+  background: #f7f9fc;
+}
+
+.workspace-modal-body > form > footer:last-child {
+  margin-inline: -16px;
+  padding-inline: 16px;
+  background: #f7f9fc;
+  border-top-color: #e6ebf2;
+}
+
+@media (min-width: 900px) {
+  .workspace-modal-body > form > footer:last-child {
+    margin-inline: -24px;
+    padding-inline: 24px;
+  }
+}
+
+@media (max-width: 899px) {
+  .workspace-modal-body > form > footer:last-child {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+  }
 }
 
 .workspace-modal-form {
@@ -82,6 +298,79 @@ html:has(.workspace-modal[open]) {
   }
 }
 
+/* Celular: hoja inferior apoyada en el borde, con los botones al alcance del pulgar. */
+@media (max-width: 899px) {
+  .workspace-modal[open] {
+    inset: auto 0 var(--form-viewport-bottom, 0px);
+    width: 100%;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgb(11 18 37 / 30%);
+  }
+
+  .workspace-modal-header::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: #cfd8e3;
+    transform: translateX(-50%);
+  }
+
+  .workspace-modal-stripe {
+    width: 32px;
+    height: 4px;
+    margin-bottom: 10px;
+  }
+
+  /* Botones a lo ancho; la acción principal (la última) un poco más ancha. */
+  .workspace-modal-body > .workspace-modal-actions:last-child,
+  .workspace-modal-body > form > .workspace-modal-actions:last-child {
+    flex-wrap: nowrap;
+  }
+
+  .workspace-modal-body > .workspace-modal-actions:last-child > *,
+  .workspace-modal-body > form > .workspace-modal-actions:last-child > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .workspace-modal-body
+    > .workspace-modal-actions:last-child
+    > :last-child:not(:first-child),
+  .workspace-modal-body
+    > form
+    > .workspace-modal-actions:last-child
+    > :last-child:not(:first-child) {
+    /* La acción principal ocupa lo que necesita su texto, sin partirse. */
+    flex: 1.6 1 auto;
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+
+  /* Con tres botones, la acción principal pasa a una fila propia. */
+  .workspace-modal-body
+    .workspace-modal-actions:last-child:has(> :nth-child(3)) {
+    flex-wrap: wrap;
+  }
+
+  .workspace-modal-body
+    .workspace-modal-actions:last-child:has(> :nth-child(3))
+    > :last-child {
+    flex-basis: 100%;
+  }
+
+  .workspace-modal
+    :is(.workspace-modal-actions, .record-form-actions, form > footer)
+    > button {
+    min-height: 48px;
+    font-size: 15px;
+  }
+}
+
 @media (max-width: 899px) {
   .workspace-modal-docked[open] {
     position: fixed;
@@ -92,7 +381,7 @@ html:has(.workspace-modal[open]) {
   }
 
   .workspace-modal-docked > .workspace-modal-header {
-    padding-block: 8px;
+    padding-block: 20px 12px;
   }
 }
 
@@ -100,6 +389,28 @@ html:has(.workspace-modal[open]) {
   .workspace-modal-header,
   .workspace-modal-body {
     padding: 20px 24px;
+  }
+
+  .workspace-modal-header {
+    padding-top: 24px;
+    padding-bottom: 18px;
+  }
+
+  .workspace-modal .workspace-modal-header h2 {
+    font-size: 24px;
+  }
+
+  .workspace-modal-header .workspace-modal-close {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .workspace-modal-body > .workspace-modal-actions:last-child,
+  .workspace-modal-body > form > .workspace-modal-actions:last-child {
+    bottom: -20px;
+    margin: 24px -24px -20px;
+    padding: 14px 24px;
   }
 }
 

@@ -259,14 +259,14 @@ it('cancela sin enviar el archivo, muestra el error y confirma el archivo al rei
   expect(screen.getByText('Activo', { exact: true })).toBeVisible();
 
   openArchive();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Archivar cliente' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se pudo archivar el cliente.',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(screen.getByText('Activo', { exact: true })).toBeVisible();
   openArchive();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar archivo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Archivar cliente' }));
   expect(
     await screen.findByText(
       'Podés seguir consultando su ficha, vehículos e historial.',

@@ -1,0 +1,31 @@
+/* Patente argentina: borde oscuro, franja azul arriba y letras espaciadas. Es el sello
+   visual de TS Garage: aparece donde el vehículo es lo que se busca con la vista. */
+.vehicle-plate {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 84px;
+  padding: 6px 6px 3px;
+  border: 1.5px solid var(--taller-ink, #0b1225);
+  border-radius: 5px;
+  background: linear-gradient(#1d4ed8 0 4px, white 4px);
+  color: var(--taller-ink, #0b1225);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vehicle-plate[data-empty] {
+  border-style: dashed;
+  border-color: #94a3b8;
+  background: white;
+  color: var(--taller-muted, #4b5a73);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}

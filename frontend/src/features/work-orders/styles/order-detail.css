@@ -1,0 +1,615 @@
+/* Ficha de la orden con el diseño «Orden · celular» del artifact «Tu taller, a
+   fondo»: encabezado azul noche con patente y avance, tarjetas de trabajos y
+   cobro, y barra de acciones fija en el celular. */
+
+.ot-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'back code edit'
+    'plate title title'
+    'plate client client'
+    'progress progress progress';
+  column-gap: 14px;
+  align-items: center;
+  padding: 12px 20px 20px;
+  background: var(--taller-ink, #0b1225);
+  color: white;
+}
+
+/* Le gana a las reglas viejas de .work-order-heading y del botón editar. */
+.work-order-page .work-order-heading.ot-hero {
+  padding: 12px 20px 20px;
+}
+
+.ot-hero::after {
+  content: '';
+  position: absolute;
+  right: -60px;
+  top: -30px;
+  width: 80px;
+  height: 300px;
+  background: #4f9ef9;
+  transform: skewX(-24deg);
+  pointer-events: none;
+}
+
+.ot-hero > *,
+.ot-hero .heading-with-back > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ot-hero .heading-with-back,
+.ot-hero .ot-hero-identity {
+  display: contents;
+}
+
+.ot-hero .back-button,
+.ot-hero .ot-edit-button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: #16213b;
+  color: white;
+}
+
+.ot-hero .back-button {
+  grid-area: back;
+  justify-self: start;
+  margin-left: -4px;
+}
+
+.ot-hero .ot-edit-button {
+  position: relative;
+  top: auto;
+  right: auto;
+  grid-area: edit;
+  justify-self: end;
+  margin-left: 12px;
+  margin-right: 24px;
+}
+
+/* Número de orden arriba a la derecha, como en el artifact. */
+.ot-hero-code {
+  grid-area: code;
+  justify-self: end;
+  color: #b9c5da;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.ot-hero:not(:has(.ot-edit-button)) .ot-hero-code {
+  grid-column: 2 / -1;
+  margin-right: 40px;
+}
+
+.ot-hero .ot-edit-button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ot-hero :is(.back-button, .ot-edit-button):hover {
+  background: #22305a;
+  color: white;
+}
+
+.work-order-page .ot-hero h1 {
+  grid-area: title;
+  display: grid;
+  margin: 12px 0 0;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.ot-hero-number {
+  color: #b9c5da;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* Con vehículo, el número ya se ve arriba: queda solo para lectores. */
+.ot-hero h1:has(.ot-hero-vehicle) .ot-hero-number {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ot-hero-separator {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ot-hero .ot-hero-plate {
+  grid-area: plate;
+  align-self: end;
+  min-width: 112px;
+  margin-top: 12px;
+  padding: 9px 8px 3px;
+  border: 2px solid white;
+  border-radius: 6px;
+  background: linear-gradient(#1d4ed8 0 6px, white 6px);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.ot-hero .ot-hero-identity > p {
+  grid-area: client;
+  align-self: start;
+  margin: 2px 0 0;
+  color: #b9c5da;
+  font-size: 13px;
+}
+
+.ot-hero h1:only-child,
+.ot-hero .ot-hero-identity > p:first-child {
+  grid-column: 1 / -1;
+}
+
+.ot-progress {
+  grid-area: progress;
+  margin: 20px 4px 0;
+}
+
+.ot-progress-bar {
+  display: flex;
+  gap: 6px;
+  margin: 0 4px 0 0;
+}
+
+.ot-progress-bar span {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: #2a3654;
+  transform: skewX(-24deg);
+}
+
+.ot-progress-bar [data-step='done'] {
+  background: #4f9ef9;
+}
+
+.ot-progress-bar [data-step='current'] {
+  background: white;
+}
+
+.ot-progress p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ot-progress strong {
+  color: #93c5fd;
+}
+
+.ot-progress span {
+  color: #b9c5da;
+}
+
+.ot-progress:is([data-status='READY_FOR_DELIVERY'], [data-status='DELIVERED'])
+  [data-step='current'] {
+  background: #22c55e;
+}
+
+.ot-progress:is([data-status='READY_FOR_DELIVERY'], [data-status='DELIVERED'])
+  strong {
+  color: #86efac;
+}
+
+.ot-progress[data-status='CANCELLED'] strong {
+  color: #fca5a5;
+}
+
+/* Tarjetas de trabajos y cobro. */
+.ot-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ot-card > h2,
+.ot-card-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.ot-card .link-button {
+  text-decoration: none;
+  min-height: 44px;
+  color: #2f7fe0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ot-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ot-lines li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #e6ebf2;
+  font-size: 14px;
+}
+
+.ot-lines li:first-child {
+  border-top: 0;
+}
+
+.ot-lines small {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.ot-lines b {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ot-lines .ot-paid {
+  color: #166534;
+}
+
+.ot-lines .ot-balance {
+  font-size: 16px;
+}
+
+.ot-balance strong {
+  font-weight: 900;
+}
+
+.ot-balance b {
+  color: #c2410c;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.ot-balance[data-paid] b {
+  color: #166534;
+}
+
+.ot-card-empty {
+  margin: 8px 0 4px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+/* Barra de acciones fija sobre la navegación del celular. */
+.ot-action-bar {
+  order: 9;
+  position: sticky;
+  z-index: 4;
+  bottom: calc(
+    var(--mobile-nav-size, 60px) + var(--mobile-nav-offset, 12px) + 8px
+  );
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: white;
+  box-shadow:
+    0 -4px 16px rgb(11 18 37 / 8%),
+    0 6px 18px rgb(11 18 37 / 12%);
+}
+
+.ot-action-bar button {
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ot-action-bar .secondary {
+  padding: 0 16px;
+  border: 2px solid var(--taller-ink, #0b1225);
+  background: white;
+  color: var(--taller-ink, #0b1225);
+}
+
+.ot-action-bar button:not(.secondary) {
+  flex: 1;
+  border: 0;
+  background: var(--taller-ink, #0b1225);
+  color: white;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Secciones de la orden: una sola fila que se desliza en el celular. */
+@media (max-width: 899px) {
+  /* Estado operativo: hasta tres botones en una fila, con «···» angosto. */
+  .work-order-panel > .ot-status-row {
+    flex-wrap: nowrap;
+  }
+
+  .work-order-panel > .ot-status-row > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .work-order-panel > .ot-status-row > button[aria-label='Más acciones'] {
+    flex: 0 0 48px;
+  }
+
+  /* Como las tarjetas del artifact: 12px debajo de la cabecera. */
+  .work-order-content.work-order-detail-tools {
+    margin-top: 12px;
+  }
+
+  .work-order-detail-tools .work-order-switch {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .work-order-detail-tools .work-order-switch button {
+    flex: none;
+    min-height: 40px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-weight: 700;
+  }
+
+  .work-order-detail-tools .work-order-switch button[aria-pressed='true'] {
+    border-color: var(--taller-ink, #0b1225);
+    background: var(--taller-ink, #0b1225);
+    color: white;
+  }
+}
+
+/* Selector de dos opciones del popup «Agregar servicio o repuesto». */
+.ot-choice {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ot-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ot-choice > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef2f7;
+}
+
+.ot-choice label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ot-choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ot-choice label:has(input:checked) {
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+}
+
+.ot-choice label:has(input:focus-visible) {
+  outline: 2px solid #4f9ef9;
+  outline-offset: 2px;
+}
+
+.ot-choice input:disabled,
+.ot-choice label:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+/* Repuestos y servicios, según el tablero del artifact: una fila por carga,
+   con «Devolver» a la derecha y el botón de agregar a todo el ancho. */
+.ot-items > h2 {
+  margin: 0 0 4px;
+}
+
+.ot-items .ot-item-list {
+  gap: 0;
+}
+
+.ot-items .ot-item-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--taller-line, #e6ebf2);
+}
+
+.ot-item-text {
+  min-width: 0;
+}
+
+.ot-item-text strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.ot-item-text p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ot-item-text a {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ot-items .ot-item-list li > button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.ot-items > .work-order-next {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+}
+
+@media (min-width: 900px) {
+  .ot-hero {
+    margin: 24px 32px 20px;
+    border-radius: 16px;
+  }
+
+  .work-order-page .work-order-heading.ot-hero {
+    padding: 20px 28px 24px;
+  }
+
+  .ot-hero::after {
+    right: 40px;
+    top: -40px;
+    height: 320px;
+  }
+
+  .ot-hero .back-button {
+    width: auto;
+    gap: 8px;
+    padding: 0 14px 0 10px;
+  }
+
+  .ot-hero .back-button span {
+    display: inline;
+  }
+
+  .ot-hero .ot-edit-button {
+    width: auto;
+    gap: 8px;
+    margin-right: 96px;
+    padding: 0 14px;
+  }
+
+  .ot-hero .ot-edit-button span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .work-order-page .ot-hero h1 {
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+
+  .ot-hero .ot-hero-identity > p {
+    font-size: 14px;
+  }
+
+  .ot-progress {
+    max-width: 640px;
+  }
+
+  .ot-action-bar {
+    display: none;
+  }
+
+  .ot-card > h2,
+  .ot-card-heading h2 {
+    font-size: 18px;
+  }
+}
+
+/* Diagnóstico guardado: se lee en la sección y se edita en un popup. */
+.work-order-diagnosis {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.work-order-diagnosis dt {
+  color: #4b5a73;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.work-order-diagnosis dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.work-order-adjustment > h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.work-order-item-form .work-order-main,
+.work-order-adjustment .work-order-main {
+  display: grid;
+  gap: 14px;
+}

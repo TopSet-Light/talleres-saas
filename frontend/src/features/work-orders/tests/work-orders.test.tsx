@@ -495,7 +495,11 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
     'datetime',
     '2026-12-10T15:10:00Z',
   );
-  expect(screen.getByText('Ingresado')).toBeVisible();
+  expect(
+    within(screen.getByText('Estado operativo').parentElement!).getByText(
+      'Ingresado',
+    ),
+  ).toBeVisible();
   expect(screen.getByLabelText('Importe (ARS)')).toHaveValue('');
 });
 
@@ -636,7 +640,11 @@ it('generates a settlement using active order items and renders the server balan
   expect(
     screen.getByText('Saldo pendiente').nextElementSibling,
   ).toHaveTextContent('$ 99.999,99');
-  expect(screen.getByText('Listo para entregar')).toBeVisible();
+  expect(
+    within(screen.getByText('Estado operativo').parentElement!).getByText(
+      'Listo para entregar',
+    ),
+  ).toBeVisible();
 });
 
 it('does not expose billing or request financial data without the pricing permission', async () => {
@@ -1599,20 +1607,31 @@ it('muestra el diagnóstico y la asignación confirmados por la API', async () =
   });
   renderAt('/ordenes/order');
   fireEvent.click(await screen.findByRole('button', { name: 'Diagnóstico' }));
-  fireEvent.change(screen.getByLabelText('Diagnóstico'), {
+  expect(screen.getByText('Todavía no hay diagnóstico cargado.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cargar diagnóstico' }));
+  const form = within(
+    screen.getByRole('dialog', { name: 'Cargar diagnóstico' }),
+  );
+  fireEvent.change(form.getByLabelText('Diagnóstico'), {
     target: { value: ' Frenos ' },
   });
-  fireEvent.change(screen.getByLabelText('Observaciones técnicas'), {
+  fireEvent.change(form.getByLabelText('Observaciones técnicas'), {
     target: { value: ' Revisar pastillas ' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar diagnóstico' }));
+  expect(form.getAllByRole('button').map((b) => b.textContent)).toEqual([
+    '',
+    'Cancelar',
+    'Guardar diagnóstico',
+  ]);
+  fireEvent.click(form.getByRole('button', { name: 'Guardar diagnóstico' }));
   await screen.findByText('Diagnóstico guardado.');
-  expect(screen.getByLabelText('Diagnóstico')).toHaveValue(
-    'Diagnóstico confirmado',
-  );
-  expect(screen.getByLabelText('Observaciones técnicas')).toHaveValue(
-    'Notas confirmadas',
-  );
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  const panel = within(screen.getByRole('region', { name: 'Diagnóstico' }));
+  expect(panel.getByText('Diagnóstico confirmado')).toBeVisible();
+  expect(panel.getByText('Notas confirmadas')).toBeVisible();
+  expect(
+    panel.getByRole('button', { name: 'Editar diagnóstico' }),
+  ).toBeVisible();
   expect(calls(fetchMock, 'PUT /api/work-orders/order/diagnosis')).toEqual([
     { diagnosis: 'Frenos', technicalNotes: 'Revisar pastillas' },
   ]);
@@ -1672,9 +1691,7 @@ it('conserva el identificador de operación al reintentar un repuesto y permite 
   fireEvent.click(
     screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
   );
-  fireEvent.change(screen.getByLabelText('Tipo'), {
-    target: { value: 'PART' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Repuesto' }));
   fireEvent.change(screen.getByLabelText('Descripción'), {
     target: { value: 'Aceite' },
   });
@@ -2031,9 +2048,7 @@ it('busca un repuesto, conserva el consumo rechazado y reutiliza el UUID despué
   fireEvent.click(
     screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
   );
-  fireEvent.change(screen.getByLabelText('Tipo'), {
-    target: { value: 'PART' },
-  });
+  fireEvent.click(screen.getByRole('radio', { name: 'Repuesto' }));
   fireEvent.change(
     screen.getByRole('searchbox', { name: 'Repuesto del catálogo' }),
     { target: { value: 'FR-021' } },
@@ -3053,7 +3068,7 @@ it('TS-78 · abre Nuevo ingreso en Inicio desde ambos accesos y lleva a la OT al
   });
   localStorage.setItem('onboarding.v1.w1.u1', 'done');
   const router = renderAt('/');
-  await screen.findByRole('heading', { name: 'Inicio' });
+  await screen.findByRole('heading', { name: 'Hoy en el taller.' });
   const triggers = screen.getAllByRole('button', { name: '+ Nuevo ingreso' });
   expect(triggers).toHaveLength(2);
   for (const trigger of triggers) {

@@ -84,7 +84,7 @@ export function WorkOrderPaymentAdjustmentForm({
 
   return (
     <form
-      className="work-order-rule"
+      className="work-order-adjustment"
       aria-labelledby={headingId}
       onSubmit={submit}
       noValidate
@@ -166,31 +166,37 @@ export function WorkOrderPaymentAdjustmentForm({
             )}
           </>
         )}
-        <div className="work-order-actions">
-          <button type="submit">
-            {pending
-              ? 'Guardando…'
-              : review
-                ? `Confirmar ${title.toLowerCase()}`
-                : 'Revisar ajuste'}
-          </button>
-          {review && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setReview(undefined);
-                onBack();
-              }}
-            >
-              Editar ajuste
-            </button>
-          )}
-          <button type="button" className="secondary" onClick={onCancel}>
-            Cancelar ajuste
-          </button>
-        </div>
       </fieldset>
+      <div className="workspace-modal-actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={pending}
+          onClick={onCancel}
+        >
+          Cancelar ajuste
+        </button>
+        {review && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={pending}
+            onClick={() => {
+              setReview(undefined);
+              onBack();
+            }}
+          >
+            Editar ajuste
+          </button>
+        )}
+        <button type="submit" disabled={pending}>
+          {pending
+            ? 'Guardando…'
+            : review
+              ? `Confirmar ${title.toLowerCase()}`
+              : 'Revisar ajuste'}
+        </button>
+      </div>
     </form>
   );
 }

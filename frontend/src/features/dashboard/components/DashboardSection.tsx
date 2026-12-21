@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { QueryResult } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 
 export function DashboardSection<T>({
   id,
@@ -100,33 +101,42 @@ export function DashboardRow({
   reference,
   title,
   description,
+  plate,
   detail,
 }: Readonly<{
   to: string;
   reference?: string;
   title: string;
   description?: string | null;
+  /** Con vehículo identificado, la fila muestra su patente a la izquierda. */
+  plate?: string | null;
   detail?: ReactNode;
 }>) {
+  // Orden en el documento: referencia (hora o número), título y después la patente,
+  // así el nombre del enlace empieza por la hora y el título. La grilla ubica cada
+  // pieza: en PC la hora y la patente son columnas; en celular la hora va en la línea
+  // del título.
   return (
-    <Link className="dashboard-row" to={to}>
-      <div className="dashboard-row-heading">
-        <strong>
-          {reference && (
-            <span className="dashboard-row-reference">
-              {reference}
-              <span className="home-label-desktop"> · </span>
-            </span>
-          )}
-          {title}
-        </strong>
-        <span className="dashboard-row-chevron" aria-hidden="true">
-          ›
+    <Link
+      className="dashboard-row"
+      data-plate={plate === undefined ? undefined : true}
+      to={to}
+    >
+      {reference && (
+        <span className="dashboard-row-reference">
+          {reference}
+          <span className="dashboard-row-separator"> · </span>
         </span>
+      )}
+      <div className="dashboard-row-heading">
+        <strong>{title}</strong>
         {description && (
           <span className="dashboard-row-description">{description}</span>
         )}
       </div>
+      {plate !== undefined && (
+        <VehiclePlate plate={plate} className="dashboard-row-plate" />
+      )}
       {detail && <div className="dashboard-row-detail">{detail}</div>}
     </Link>
   );

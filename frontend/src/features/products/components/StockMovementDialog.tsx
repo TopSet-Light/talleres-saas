@@ -106,69 +106,83 @@ export function StockMovementDialog({
   return (
     <Modal
       title={titles[kind]}
+      eyebrow="Stock"
       size="form"
+      dockedForm
       busy={pending}
       onDismiss={onDismiss}
     >
-      <form className="product-form" onSubmit={save}>
-        {children}
-        {error && <Alert tone="error">{error.message}</Alert>}
-        <fieldset disabled={pending}>
-          <Field
-            name="quantity"
-            label="Cantidad"
-            inputMode={adjustment ? 'text' : 'decimal'}
-            maxLength={adjustment ? 14 : 13}
-            required
-            hint={
-              adjustment
-                ? 'Usá una cantidad positiva para sumar o negativa para descontar.'
-                : undefined
-            }
-            error={quantityError || error?.fields.quantity}
-          />
-          <Field
-            name="reason"
-            label={adjustment ? 'Motivo' : 'Motivo (opcional)'}
-            required={adjustment}
-            maxLength={500}
-            error={error?.fields.reason}
-          />
-          {adjustment &&
-            canAllowNegative &&
-            error?.code === 'INSUFFICIENT_STOCK' &&
-            !allowNegative && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setAllowNegative(true)}
-              >
-                Autorizar stock negativo
-              </button>
+      {(requestDismiss) => (
+        <form className="product-form" onSubmit={save}>
+          {children}
+          {error && <Alert tone="error">{error.message}</Alert>}
+          <fieldset disabled={pending}>
+            <Field
+              name="quantity"
+              label="Cantidad"
+              inputMode={adjustment ? 'text' : 'decimal'}
+              maxLength={adjustment ? 14 : 13}
+              required
+              hint={
+                adjustment
+                  ? 'Usá una cantidad positiva para sumar o negativa para descontar.'
+                  : undefined
+              }
+              error={quantityError || error?.fields.quantity}
+            />
+            <Field
+              name="reason"
+              label={adjustment ? 'Motivo' : 'Motivo (opcional)'}
+              required={adjustment}
+              maxLength={500}
+              error={error?.fields.reason}
+            />
+            {adjustment &&
+              canAllowNegative &&
+              error?.code === 'INSUFFICIENT_STOCK' &&
+              !allowNegative && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setAllowNegative(true)}
+                >
+                  Autorizar stock negativo
+                </button>
+              )}
+            {allowNegative && (
+              <>
+                <Field
+                  name="negativeStockReason"
+                  label="Motivo del stock negativo"
+                  required
+                  maxLength={500}
+                  error={error?.fields.negativeStockReason}
+                />
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setAllowNegative(false)}
+                >
+                  Quitar autorización
+                </button>
+              </>
             )}
-          {allowNegative && (
-            <>
-              <Field
-                name="negativeStockReason"
-                label="Motivo del stock negativo"
-                required
-                maxLength={500}
-                error={error?.fields.negativeStockReason}
-              />
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setAllowNegative(false)}
-              >
-                Quitar autorización
-              </button>
-            </>
-          )}
-          <button type="submit" className="primary">
-            {pending ? 'Guardando…' : 'Confirmar movimiento'}
-          </button>
-        </fieldset>
-      </form>
+          </fieldset>
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={requestDismiss}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="primary" disabled={pending}>
+              {pending ? 'Guardando…' : 'Confirmar movimiento'}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }

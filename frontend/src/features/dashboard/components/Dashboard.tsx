@@ -128,126 +128,135 @@ export function Dashboard({ me }: Readonly<{ me: Me }>) {
       </div>
 
       <div className="dashboard-sections">
-        {(deliveriesKey || appointmentsKey) && (
-          <TodaySection
-            appointments={appointmentsKey ? appointments : null}
-            deliveries={deliveriesKey ? deliveries : null}
-            estimates={estimatesKey ? estimates : null}
-          />
-        )}
+        <div className="dashboard-main">
+          {(deliveriesKey || appointmentsKey) && (
+            <TodaySection
+              appointments={appointmentsKey ? appointments : null}
+              deliveries={deliveriesKey ? deliveries : null}
+              estimates={estimatesKey ? estimates : null}
+            />
+          )}
 
-        {estimatesKey && (
-          <DashboardSection
-            {...estimates}
-            id="presupuestos-pendientes"
-            title="Presupuestos sin respuesta"
-            link={{
-              to: '/presupuestos?estado=SENT',
-              label: 'Ver presupuestos',
-            }}
-          >
-            {({ items }) => (
-              <DashboardList
-                items={items}
-                empty="No hay presupuestos pendientes de respuesta."
+          {estimatesKey && (
+            <DashboardSection
+              {...estimates}
+              id="presupuestos-pendientes"
+              title="Presupuestos sin respuesta"
+              link={{
+                to: '/presupuestos?estado=SENT',
+                label: 'Ver presupuestos',
+              }}
+            >
+              {({ items }) => (
+                <DashboardList
+                  items={items}
+                  empty="No hay presupuestos pendientes de respuesta."
+                >
+                  {(estimate) => (
+                    <DashboardRow
+                      to={`/presupuestos/${estimate.id}`}
+                      reference={estimate.number}
+                      title={
+                        estimate.customer?.name ??
+                        estimate.contactName ??
+                        'Contacto sin nombre'
+                      }
+                      description={
+                        estimate.vehicle
+                          ? vehicleName(estimate.vehicle)
+                          : estimate.vehicleDescription
+                      }
+                      detail={`Vigencia: ${dateOnly(estimate.validUntil)}`}
+                    />
+                  )}
+                </DashboardList>
+              )}
+            </DashboardSection>
+          )}
+
+          {balancesKey && (
+            <DashboardSection
+              {...balances}
+              id="saldos-pendientes"
+              title="Saldos pendientes en ARS"
+              link={{
+                to: '/liquidaciones?balance=pending',
+                label: 'Ver cobros',
+              }}
+            >
+              {({ items, count }) => (
+                <DashboardList
+                  items={items}
+                  total={count}
+                  empty="No hay liquidaciones con saldo pendiente."
+                >
+                  {(order) => (
+                    <DashboardRow
+                      to={`/liquidaciones/${order.id}`}
+                      reference={order.number}
+                      title={
+                        order.customerName ??
+                        order.settlementNumber ??
+                        'Liquidación'
+                      }
+                      description={order.vehicle}
+                      detail={<strong>{pesos(order.balance)}</strong>}
+                    />
+                  )}
+                </DashboardList>
+              )}
+            </DashboardSection>
+          )}
+        </div>
+
+        {(ordersKey || stockKey) && (
+          <div className="dashboard-side">
+            {ordersKey && (
+              <DashboardSection
+                {...indicators}
+                id="estados-ot"
+                title="Órdenes por estado"
               >
-                {(estimate) => (
-                  <DashboardRow
-                    to={`/presupuestos/${estimate.id}`}
-                    reference={estimate.number}
-                    title={
-                      estimate.customer?.name ??
-                      estimate.contactName ??
-                      'Contacto sin nombre'
-                    }
-                    description={
-                      estimate.vehicle
-                        ? vehicleName(estimate.vehicle)
-                        : estimate.vehicleDescription
-                    }
-                    detail={`Vigencia: ${dateOnly(estimate.validUntil)}`}
-                  />
+                {({ workOrdersByStatus }) => (
+                  <dl className="dashboard-statuses">
+                    {workOrdersByStatus.map(({ status, count }) => (
+                      <div key={status}>
+                        <dt>
+                          <WorkOrderStatusBadge status={status} />
+                        </dt>
+                        <dd>{count}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
-              </DashboardList>
+              </DashboardSection>
             )}
-          </DashboardSection>
-        )}
 
-        {ordersKey && (
-          <DashboardSection
-            {...indicators}
-            id="estados-ot"
-            title="Órdenes por estado"
-          >
-            {({ workOrdersByStatus }) => (
-              <dl className="dashboard-statuses">
-                {workOrdersByStatus.map(({ status, count }) => (
-                  <div key={status}>
-                    <dt>
-                      <WorkOrderStatusBadge status={status} />
-                    </dt>
-                    <dd>{count}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </DashboardSection>
-        )}
-
-        {balancesKey && (
-          <DashboardSection
-            {...balances}
-            id="saldos-pendientes"
-            title="Saldos pendientes en ARS"
-            link={{ to: '/liquidaciones?balance=pending', label: 'Ver cobros' }}
-          >
-            {({ items, count }) => (
-              <DashboardList
-                items={items}
-                total={count}
-                empty="No hay liquidaciones con saldo pendiente."
+            {stockKey && (
+              <DashboardSection
+                {...stock}
+                id="alertas-stock"
+                title="Alertas de stock mínimo"
+                link={{ to: '/productos?stock=bajo', label: 'Ver productos' }}
               >
-                {(order) => (
-                  <DashboardRow
-                    to={`/liquidaciones/${order.id}`}
-                    reference={order.number}
-                    title={
-                      order.customerName ??
-                      order.settlementNumber ??
-                      'Liquidación'
-                    }
-                    description={order.vehicle}
-                    detail={<strong>{pesos(order.balance)}</strong>}
-                  />
+                {({ items }) => (
+                  <DashboardList
+                    items={items}
+                    empty="No hay productos en stock mínimo."
+                  >
+                    {(product) => (
+                      <DashboardRow
+                        to={`/productos/${product.id}`}
+                        reference={product.code}
+                        title={product.name}
+                        description={`Existencia: ${units(product.currentStock)} · Mínimo: ${units(product.minimumStock)}`}
+                      />
+                    )}
+                  </DashboardList>
                 )}
-              </DashboardList>
+              </DashboardSection>
             )}
-          </DashboardSection>
-        )}
-
-        {stockKey && (
-          <DashboardSection
-            {...stock}
-            id="alertas-stock"
-            title="Alertas de stock mínimo"
-            link={{ to: '/productos?stock=bajo', label: 'Ver productos' }}
-          >
-            {({ items }) => (
-              <DashboardList
-                items={items}
-                empty="No hay productos en stock mínimo."
-              >
-                {(product) => (
-                  <DashboardRow
-                    to={`/productos/${product.id}`}
-                    reference={product.code}
-                    title={product.name}
-                    description={`Existencia: ${units(product.currentStock)} · Mínimo: ${units(product.minimumStock)}`}
-                  />
-                )}
-              </DashboardList>
-            )}
-          </DashboardSection>
+          </div>
         )}
       </div>
     </>
