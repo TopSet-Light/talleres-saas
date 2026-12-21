@@ -3053,7 +3053,7 @@ it('TS-78 · abre Nuevo ingreso en Inicio desde ambos accesos y lleva a la OT al
   });
   localStorage.setItem('onboarding.v1.w1.u1', 'done');
   const router = renderAt('/');
-  await screen.findByRole('heading', { name: 'Hoy en el taller' });
+  await screen.findByRole('heading', { name: 'Hoy en el taller.' });
   const triggers = screen.getAllByRole('button', { name: '+ Nuevo ingreso' });
   expect(triggers).toHaveLength(2);
   for (const trigger of triggers) {

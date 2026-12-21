@@ -52,7 +52,9 @@ export function HomePage() {
         <header className="home-heading">
           <div>
             <p className="home-date">{dateLabel.format(new Date())}</p>
-            <h1>Hoy en el taller</h1>
+            <h1>
+              Hoy en el <span>taller.</span>
+            </h1>
           </div>
           {me.permissions.includes('workOrders.open') && (
             <>
