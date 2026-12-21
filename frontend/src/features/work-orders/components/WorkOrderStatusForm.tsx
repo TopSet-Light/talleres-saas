@@ -103,7 +103,7 @@ export function WorkOrderStatusActions({
       </>
     );
     return (
-      <div className="work-order-actions">
+      <div className="work-order-actions ot-status-row">
         {canDeliver && (
           <button type="button" onClick={() => open('deliver', 'DELIVERED')}>
             Finalizar orden

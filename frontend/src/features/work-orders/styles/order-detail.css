@@ -8,7 +8,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    'back . edit'
+    'back code edit'
     'plate title title'
     'plate client client'
     'progress progress progress';
@@ -17,6 +17,11 @@
   padding: 12px 20px 20px;
   background: var(--taller-ink, #0b1225);
   color: white;
+}
+
+/* Le gana a las reglas viejas de .work-order-heading y del botón editar. */
+.work-order-page .work-order-heading.ot-hero {
+  padding: 12px 20px 20px;
 }
 
 .ot-hero::after {
@@ -61,9 +66,28 @@
 }
 
 .ot-hero .ot-edit-button {
+  position: relative;
+  top: auto;
+  right: auto;
   grid-area: edit;
   justify-self: end;
-  margin-right: 28px;
+  margin-left: 12px;
+  margin-right: 24px;
+}
+
+/* Número de orden arriba a la derecha, como en el artifact. */
+.ot-hero-code {
+  grid-area: code;
+  justify-self: end;
+  color: #b9c5da;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.ot-hero:not(:has(.ot-edit-button)) .ot-hero-code {
+  grid-column: 2 / -1;
+  margin-right: 40px;
 }
 
 .ot-hero .ot-edit-button span {
@@ -80,7 +104,7 @@
   color: white;
 }
 
-.ot-hero h1 {
+.work-order-page .ot-hero h1 {
   grid-area: title;
   display: grid;
   margin: 12px 0 0;
@@ -95,6 +119,16 @@
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.06em;
+}
+
+/* Con vehículo, el número ya se ve arriba: queda solo para lectores. */
+.ot-hero h1:has(.ot-hero-vehicle) .ot-hero-number {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ot-hero-separator {
@@ -319,6 +353,24 @@
 
 /* Secciones de la orden: una sola fila que se desliza en el celular. */
 @media (max-width: 899px) {
+  /* Estado operativo: hasta tres botones en una fila, con «···» angosto. */
+  .work-order-panel > .ot-status-row {
+    flex-wrap: nowrap;
+  }
+
+  .work-order-panel > .ot-status-row > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding-inline: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .work-order-panel > .ot-status-row > button[aria-label='Más acciones'] {
+    flex: 0 0 48px;
+  }
+
   /* Como las tarjetas del artifact: 12px debajo de la cabecera. */
   .work-order-content.work-order-detail-tools {
     margin-top: 12px;
@@ -351,8 +403,11 @@
 @media (min-width: 900px) {
   .ot-hero {
     margin: 24px 32px 20px;
-    padding: 20px 28px 24px;
     border-radius: 16px;
+  }
+
+  .work-order-page .work-order-heading.ot-hero {
+    padding: 20px 28px 24px;
   }
 
   .ot-hero::after {
@@ -385,7 +440,7 @@
     clip-path: none;
   }
 
-  .ot-hero h1 {
+  .work-order-page .ot-hero h1 {
     font-size: 30px;
     letter-spacing: -0.02em;
     text-transform: uppercase;
