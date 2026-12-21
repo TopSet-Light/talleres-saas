@@ -31,9 +31,18 @@ cat > "$scratch/bin/rclone" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$3" == copyto ]]; then
-  [[ "$7" == backup:backup-test/postgres/*.dump ]]
-  cp "$6" "$RESULT"
+  [[ "$6" == --s3-no-head && "$8" == backup:backup-test/postgres/*.dump ]]
+  cp "$7" "$RESULT"
   exit "${UPLOAD_EXIT:-0}"
+fi
+if [[ "$3" == cat ]]; then
+  [[ "$5" == backup:backup-test/postgres/*.dump ]]
+  if [[ ${CORRUPT_REMOTE:-0} == 1 ]]; then
+    printf 'dump corrupto'
+  else
+    cat "$RESULT"
+  fi
+  exit "${DOWNLOAD_EXIT:-0}"
 fi
 if [[ "$3" == size ]]; then
   [[ "$6" == monitor:backup-test || "$6" == monitor:photos-test ]]
@@ -52,6 +61,8 @@ if DUMP_EXIT=1 ./backup-postgres.sh; then exit 1; fi
 if RESTORE_EXIT=1 ./backup-postgres.sh; then exit 1; fi
 [[ ! -e "$RESULT" ]]
 if UPLOAD_EXIT=1 ./backup-postgres.sh; then exit 1; fi
+if DOWNLOAD_EXIT=1 ./backup-postgres.sh; then exit 1; fi
+if CORRUPT_REMOTE=1 ./backup-postgres.sh; then exit 1; fi
 
 ./check-r2-usage.sh
 if BUCKET_BYTES=4000000000 ./check-r2-usage.sh; then exit 1; fi

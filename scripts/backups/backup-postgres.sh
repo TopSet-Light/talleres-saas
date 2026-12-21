@@ -28,6 +28,10 @@ pg_dump --no-password --format=custom --file="$archive"
 [[ -s "$archive" ]]
 pg_restore --list "$archive" > /dev/null
 
-rclone --config /dev/null copyto --immutable --s3-no-check-bucket \
-  "$archive" "backup:${BACKUP_R2_BUCKET}/postgres/$name"
+remote="backup:${BACKUP_R2_BUCKET}/postgres/$name"
+# R2 no admite la comprobación HEAD con versionId que usa rclone 1.60 tras subir.
+rclone --config /dev/null copyto --immutable --s3-no-check-bucket --s3-no-head \
+  "$archive" "$remote"
+# Verificar el contenido remoto completo antes de confirmar el éxito.
+rclone --config /dev/null cat --s3-no-check-bucket "$remote" | cmp -s "$archive" -
 printf 'Backup subido: %s (%s bytes)\n' "$name" "$(wc -c < "$archive" | tr -d ' ')"

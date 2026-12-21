@@ -51,7 +51,7 @@ En la aplicación del proyecto, abrir **Scheduled Tasks → + Add**. Para el pri
 | Timeout        | `1800` segundos                                                                         |
 | Run in a shell | Activado                                                                                |
 
-Comprobar la zona horaria en Coolify. Guardar y ejecutar **Execute now**. En Recent executions verificar `Success`, el nombre y tamaño de la copia en el resultado. Abrir R2 y comprobar que apareció el archivo `postgres/postgres-….dump`. `pg_dump` exporta la base completa en formato custom comprimido. Se comprueba el índice del archivo con `pg_restore --list` antes de subirlo por HTTPS. Si falla la exportación, la lectura del índice o la subida, la tarea falla.
+Comprobar la zona horaria en Coolify. Guardar y ejecutar **Execute now**. En Recent executions verificar `Success`, el nombre y tamaño de la copia en el resultado. Abrir R2 y comprobar que apareció el archivo `postgres/postgres-….dump`. `pg_dump` exporta la base completa en formato custom comprimido. Se comprueba el índice del archivo con `pg_restore --list` antes de subirlo por HTTPS. Después se lee el objeto remoto y se compara con el dump local byte a byte. Si falla la exportación, la lectura del índice, la subida o la comparación, la tarea falla.
 
 Crear una segunda tarea en el mismo contenedor:
 
