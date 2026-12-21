@@ -1,90 +1,172 @@
-.ot-inspection,
-.ot-checks,
-.ot-checks > div {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
-}
+/* Control general del vehículo: lista de puntos con su estado. */
 .ot-inspection {
-  padding: 14px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
   border: 1px solid var(--taller-line);
   border-radius: 12px;
-  background-color: #f8fafc;
+  background-color: white;
 }
+
+.ot-inspection-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.ot-inspection-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.ot-inspection-head strong {
+  color: #1f6fd1;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .ot-inspection progress {
   width: 100%;
-  height: 7px;
-  accent-color: var(--taller-primary);
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background-color: #e6ebf2;
+  appearance: none;
 }
+
+.ot-inspection progress::-webkit-progress-bar {
+  border-radius: 4px;
+  background-color: #e6ebf2;
+}
+
+.ot-inspection progress::-webkit-progress-value {
+  border-radius: 4px;
+  background-color: #4f9ef9;
+}
+
+.ot-inspection progress::-moz-progress-bar {
+  border-radius: 4px;
+  background-color: #4f9ef9;
+}
+
 .ot-inspection p {
-  color: #475569;
+  margin: 0;
+  color: #4b5a73;
   font-size: 12px;
 }
-.ot-progress,
+
+/* Celular: una sola lista, una fila por punto. */
+.ot-checks {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--taller-line);
+  border-radius: 10px;
+}
+
+.ot-checks > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  background-color: white;
+}
+
+.ot-checks > div + div {
+  border-top: 1px solid var(--taller-line);
+}
+
 .ot-checks label:not(.field) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-.ot-progress strong {
-  font-size: 12px;
-  color: #1d4ed8;
-}
-.ot-checks {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr));
-  align-items: start;
-}
-.ot-checks > div {
-  border: 1px solid var(--taller-line);
-  border-radius: 9px;
-  background-color: white;
-  padding: 8px;
-}
-.ot-checks label span {
-  flex: 1 1 95px;
-}
-.ot-checks select {
-  width: 116px;
-  flex: 0 0 auto;
-  font-family: inherit;
-  font-size: 12px;
+  gap: 12px;
+  font-size: 14px;
   font-weight: 600;
-  min-height: 36px;
-  max-width: 100%;
-  padding: 4px 7px;
+}
+
+.ot-checks label:not(.field) span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ot-checks select {
+  flex: none;
+  width: auto;
+  min-width: 128px;
+  min-height: 40px;
+  max-width: 50%;
+  margin: 0;
+  padding: 6px 12px;
   border: 0;
   border-radius: 20px;
-  background-color: #dbeafe;
-  color: #1e40af;
+  background-color: #e6f1fe;
+  color: #1f6fd1;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
   opacity: 1;
 }
+
 .ot-checks select[data-result='ok'] {
   background-color: #dcfce7;
   color: #166534;
 }
+
 .ot-checks select[data-result='observed'] {
   background-color: #fef3c7;
   color: #92400e;
 }
+
 .ot-checks select[data-result='critical'] {
   background-color: #fee2e2;
   color: #991b1b;
 }
+
 .ot-checks select[data-result='na'] {
   background-color: #f1f5f9;
   color: #475569;
 }
+
+.ot-checks textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .ot-inspection button {
   justify-self: start;
 }
-@media (max-width: 600px) {
-  .ot-inspection {
-    padding: 9px;
-  }
+
+@media (max-width: 899px) {
+  /* Evita el zoom automático del celular al tocar el selector. */
   .ot-checks select {
-    min-height: 42px;
+    font-size: 16px;
+  }
+}
+
+/* PC: dos columnas de puntos. */
+@media (min-width: 900px) {
+  .ot-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ot-checks > div + div {
+    border-top: 0;
+  }
+
+  .ot-checks > div:nth-child(n + 3) {
+    border-top: 1px solid var(--taller-line);
+  }
+
+  .ot-checks > div:nth-child(even) {
+    border-left: 1px solid var(--taller-line);
   }
 }
