@@ -1,5 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { WorkOrderBilling } from '../../work-orders/api/work-orders';
 
@@ -614,9 +620,12 @@ it.each([true, false])(
     });
     try {
       renderAt('/liquidaciones/order#registrar-cobro');
-      const toggle = await screen.findByRole('switch', {
-        name: /Incluir checklist/,
-      });
+      // Espera el formulario completo: mientras carga puede volver a dibujarse
+      // y el interruptor tomado antes deja de ser el que está en pantalla.
+      await screen.findByRole('combobox', { name: 'Medio de pago' });
+      const checklistSwitch = () =>
+        screen.getByRole('switch', { name: /Incluir checklist/ });
+      const toggle = checklistSwitch();
       expect(toggle).toBeChecked();
       expect(
         toggle.compareDocumentPosition(
@@ -624,7 +633,7 @@ it.each([true, false])(
         ) & Node.DOCUMENT_POSITION_PRECEDING,
       ).toBeTruthy();
       fireEvent.click(toggle);
-      expect(toggle).not.toBeChecked();
+      await waitFor(() => expect(checklistSwitch()).not.toBeChecked());
       fireEvent.change(
         screen.getByRole('combobox', { name: 'Medio de pago' }),
         { target: { value: 'CASH' } },

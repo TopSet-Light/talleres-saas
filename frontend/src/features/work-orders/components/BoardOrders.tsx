@@ -228,8 +228,10 @@ export function BoardOrders({
                 />
                 <OrderPerson role="Mecánico" name={order.mechanic?.name} />
                 <p className="work-order-card-issue">{order.reportedIssue}</p>
-                <Timing order={order} />
-                <Summary order={order} />
+                <span className="ot-card-meta">
+                  <Timing order={order} />
+                  <Summary order={order} />
+                </span>
               </Link>
               {actions(order)}
             </article>

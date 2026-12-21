@@ -10,6 +10,7 @@ import { useMe } from '../../auth/providers/session';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import {
   listWorkOrders,
   orderPath,
@@ -208,10 +209,134 @@ export function WorkOrdersBoardPage() {
       direction: key === sort && direction === 'asc' ? 'desc' : 'asc',
     });
   }
+  // En PC los filtros quedan a la vista; en el celular van en un popup, como
+  // el tablero «Órdenes · filtros» del artifact.
+  const statusFields = (
+    <>
+      <label className="field ot-status">
+        <span className="visually-hidden">Filtrar por estado</span>
+        <select
+          disabled={busy || !disabled}
+          value={selected ?? 'Todas'}
+          onChange={(e) =>
+            change({
+              status: e.target.value === 'Todas' ? '' : e.target.value,
+            })
+          }
+        >
+          <option value="Todas">Todas</option>
+          {available.filter(enabled).map((status) => (
+            <option key={status} value={status}>
+              {history
+                ? status === 'DELIVERED'
+                  ? 'Entregadas'
+                  : 'Canceladas'
+                : statusLabels[status]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {history && (
+        <label className="field ot-status">
+          <span className="visually-hidden">Fecha de cierre</span>
+          <select
+            disabled={busy}
+            value={period}
+            onChange={(e) => {
+              const value = e.target.value;
+              change({ period: value, closedFrom: '', closedTo: '' });
+              if (value === 'custom' || !canFilterMechanic)
+                setExpanded(value === 'custom');
+            }}
+          >
+            {['7', '30', '90'].map((days) => (
+              <option key={days} value={days}>
+                Últimos {days} días
+              </option>
+            ))}
+            <option value="custom">Período personalizado</option>
+            <option value="all">Todo el historial</option>
+          </select>
+        </label>
+      )}
+    </>
+  );
+  const moreFields = (
+    <>
+      <WorkOrderFilters
+        values={extra}
+        history={history}
+        custom={!history || custom}
+        onChange={({ receivedFrom, receivedTo, mechanicId }) =>
+          change({ [from]: receivedFrom, [to]: receivedTo, mechanicId })
+        }
+        canFilterMechanic={canFilterMechanic}
+        disabled={busy}
+      />
+      {!history && (
+        <>
+          <label className="field">
+            Entrega estimada
+            <input
+              type="date"
+              disabled={busy}
+              value={read('delivery')}
+              onChange={(e) => change({ delivery: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            Ordenar por
+            <select
+              value={sort}
+              disabled={busy}
+              onChange={(e) => change({ sort: e.target.value, direction: '' })}
+            >
+              {Object.entries(sorts).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => orderBy(sort)}
+          >
+            {direction === 'asc' ? '↑ Ascendente' : '↓ Descendente'}
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={!!read('overdue')}
+              disabled={busy}
+              onChange={(e) =>
+                change({ overdue: e.target.checked ? 'yes' : '' })
+              }
+            />{' '}
+            Solo atrasadas
+          </label>
+        </>
+      )}
+    </>
+  );
+  const filterCount = applied.filter(
+    ([key]) => key !== 'q' && key !== 'status',
+  ).length;
+  const filtersOpen = !desktop && (expanded || invalid);
   return (
     <main className="work-order-page work-order-board-page">
       <WorkOrderHeader
-        title={me?.role === 'MECHANIC' ? 'Mis órdenes' : 'Órdenes de trabajo'}
+        title={
+          me?.role === 'MECHANIC' ? (
+            'Mis órdenes'
+          ) : (
+            <>
+              Órdenes<span className="ot-title-rest"> de trabajo</span>
+            </>
+          )
+        }
       >
         {me?.permissions.includes('workOrders.open') && (
           <button
@@ -310,6 +435,13 @@ export function WorkOrdersBoardPage() {
                   type="button"
                   disabled={busy}
                   data-id={key}
+                  aria-pressed={
+                    (key === 'active' && applied.length === 0) ||
+                    (applied.length === Object.keys(fields).length &&
+                      Object.entries(fields).every(
+                        ([name, value]) => read(name) === value,
+                      ))
+                  }
                   onClick={() => change(fields, true)}
                 >
                   <strong>{data?.indicators?.[key] ?? '–'}</strong>
@@ -327,7 +459,9 @@ export function WorkOrdersBoardPage() {
               maxLength={100}
               disabled={busy}
               placeholder={
-                desktop ? 'Buscar OT, cliente o patente' : 'Buscar OT'
+                desktop
+                  ? 'Buscar OT, cliente o patente'
+                  : 'OT, patente o cliente'
               }
               title="Patente, vehículo, cliente, teléfono, OT o mecánico"
               value={search}
@@ -337,11 +471,29 @@ export function WorkOrdersBoardPage() {
           {(!history || custom || canFilterMechanic) && (
             <button
               type="button"
-              className="secondary"
+              className="secondary ot-filter-button"
+              aria-haspopup={desktop ? undefined : 'dialog'}
               aria-expanded={expanded || invalid}
               onClick={() => setExpanded(!expanded)}
             >
-              Filtros
+              <svg
+                aria-hidden="true"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M4 6h16M7 12h10M10 18h4" />
+              </svg>
+              <span className="ot-filter-label">Filtros</span>
+              {filterCount > 0 && (
+                <span className="ot-filter-count" aria-hidden="true">
+                  {filterCount}
+                </span>
+              )}
             </button>
           )}
           <button
@@ -354,114 +506,28 @@ export function WorkOrdersBoardPage() {
               retry();
             }}
           >
-            ↻
-          </button>
-          <label className="field ot-status">
-            <span className="visually-hidden">Filtrar por estado</span>
-            <select
-              disabled={busy || !disabled}
-              value={selected ?? 'Todas'}
-              onChange={(e) =>
-                change({
-                  status: e.target.value === 'Todas' ? '' : e.target.value,
-                })
-              }
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <option value="Todas">Todas</option>
-              {available.filter(enabled).map((status) => (
-                <option key={status} value={status}>
-                  {history
-                    ? status === 'DELIVERED'
-                      ? 'Entregadas'
-                      : 'Canceladas'
-                    : statusLabels[status]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {history && (
-            <label className="field ot-status">
-              <span className="visually-hidden">Fecha de cierre</span>
-              <select
-                disabled={busy}
-                value={period}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  change({ period: value, closedFrom: '', closedTo: '' });
-                  if (value === 'custom' || !canFilterMechanic)
-                    setExpanded(value === 'custom');
-                }}
-              >
-                {['7', '30', '90'].map((days) => (
-                  <option key={days} value={days}>
-                    Últimos {days} días
-                  </option>
-                ))}
-                <option value="custom">Período personalizado</option>
-                <option value="all">Todo el historial</option>
-              </select>
-            </label>
+              <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />
+            </svg>
+          </button>
+          {desktop && (
+            <>
+              {statusFields}
+              <div className="ot-more" hidden={!expanded && !invalid}>
+                {moreFields}
+              </div>
+            </>
           )}
-          <div className="ot-more" hidden={!expanded && !invalid}>
-            <WorkOrderFilters
-              values={extra}
-              history={history}
-              custom={!history || custom}
-              onChange={({ receivedFrom, receivedTo, mechanicId }) =>
-                change({ [from]: receivedFrom, [to]: receivedTo, mechanicId })
-              }
-              canFilterMechanic={canFilterMechanic}
-              disabled={busy}
-            />
-            {!history && (
-              <>
-                <label className="field">
-                  Entrega estimada
-                  <input
-                    type="date"
-                    disabled={busy}
-                    value={read('delivery')}
-                    onChange={(e) => change({ delivery: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  Ordenar por
-                  <select
-                    value={sort}
-                    disabled={busy}
-                    onChange={(e) =>
-                      change({ sort: e.target.value, direction: '' })
-                    }
-                  >
-                    {Object.entries(sorts).map(([key, label]) => (
-                      <option key={key} value={key}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => orderBy(sort)}
-                >
-                  {direction === 'asc' ? '↑ Ascendente' : '↓ Descendente'}
-                </button>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!!read('overdue')}
-                    disabled={busy}
-                    onChange={(e) =>
-                      change({ overdue: e.target.checked ? 'yes' : '' })
-                    }
-                  />{' '}
-                  Solo atrasadas
-                </label>
-              </>
-            )}
-          </div>
         </div>
         {((history && read('period')) || filtered || read('sort')) && (
           <div className="work-order-switch ot-tags">
@@ -572,6 +638,59 @@ export function WorkOrdersBoardPage() {
           </>
         )}
       </div>
+      {filtersOpen && (
+        <Modal
+          title="Filtros"
+          eyebrow={history ? 'Historial' : 'Órdenes activas'}
+          busy={false}
+          dockedForm
+          onDismiss={() => {
+            if (invalid) change({ [from]: '', [to]: '' });
+            setExpanded(false);
+          }}
+        >
+          {(requestDismiss) => (
+            <>
+              <div className="ot-filter-sheet">
+                {statusFields}
+                {moreFields}
+                {!history && me?.permissions.includes('settings.manage') && (
+                  <Link
+                    className="ot-filter-settings"
+                    to="/configuracion/ordenes"
+                    state={{ board: location.search }}
+                  >
+                    Configuración de órdenes <span aria-hidden="true">→</span>
+                  </Link>
+                )}
+              </div>
+              <div className="workspace-modal-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setExpanded(false);
+                    change({}, true);
+                  }}
+                >
+                  Limpiar
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || invalid}
+                  onClick={requestDismiss}
+                >
+                  {data
+                    ? `Ver ${data.total ?? data.items.length} órdenes`
+                    : 'Ver órdenes'}
+                </button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
       {creating && (
         <IntakeModal
           busy={busy}
