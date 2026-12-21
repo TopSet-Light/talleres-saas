@@ -411,3 +411,333 @@
     min-width: 44px;
   }
 }
+
+/* Órdenes en el celular, según los tableros «Órdenes · lista (celular)» y
+   «Órdenes · filtros (popup)» del artifact «Tu taller, a fondo». */
+.ot-filter-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ot-filter-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #4f9ef9;
+  color: var(--taller-ink, #0b1225);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 20px;
+  text-align: center;
+}
+.ot-refresh svg {
+  display: block;
+}
+.ot-filter-sheet {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 8px;
+}
+.ot-filter-sheet .work-order-filters {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 10px;
+}
+.ot-filter-sheet .work-order-filters > :is(label:has(select), p) {
+  grid-column: 1 / -1;
+}
+.ot-filter-sheet .work-order-filters select {
+  width: 100%;
+}
+.ot-filter-sheet .ot-status select,
+.ot-filter-sheet .field select,
+.ot-filter-sheet .field input {
+  width: 100%;
+}
+.ot-filter-sheet label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  min-height: 48px;
+  font-weight: 700;
+}
+.ot-filter-sheet input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.ot-filter-settings {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--taller-line, #e6ebf2);
+  font-weight: 700;
+  text-decoration: none;
+}
+/* Las etiquetas de estado y período se ven dentro del popup. */
+.ot-filter-sheet .ot-status .visually-hidden {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+}
+.ot-filter-sheet .ot-status {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+
+@media (max-width: 899px) {
+  .work-order-board-page .work-order-heading h1 {
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .work-order-board-page .work-order-heading-action {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  /* Orden de los bloques: pestañas, búsqueda, indicadores, vista y lista. */
+  .work-order-board-page .work-order-main > * {
+    order: 5;
+  }
+  .work-order-board-page .work-order-main > .MuiTabs-root {
+    order: 0;
+  }
+  .work-order-board-page .work-order-main > .work-order-board-tools {
+    order: 1;
+  }
+  .work-order-board-page .work-order-main > .ot-indicators {
+    order: 2;
+  }
+  .work-order-board-page .work-order-main > .ot-tags {
+    order: 3;
+  }
+  .work-order-board-page .work-order-main > .ot-view-row {
+    order: 4;
+  }
+
+  /* Activas / Historial como botón de dos opciones. */
+  .work-order-board-page .MuiTabs-root {
+    min-height: 0;
+    padding: 4px;
+    border: 0;
+    border-radius: 12px;
+    background: #dfe6ef;
+  }
+  .work-order-board-page .MuiTabs-indicator {
+    display: none;
+  }
+  .work-order-board-page .MuiTab-root {
+    flex: 1;
+    max-width: none;
+    min-height: 40px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .work-order-board-page .MuiTab-root.Mui-selected {
+    background: white;
+    color: var(--taller-ink, #0b1225);
+    box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+  }
+
+  /* Búsqueda, filtros y actualizar en una fila. */
+  .work-order-board-page .work-order-board-tools {
+    flex-wrap: nowrap;
+  }
+  .work-order-board-tools .work-order-board-search {
+    flex: 1 1 auto;
+  }
+  .work-order-board-tools .work-order-board-search input {
+    min-height: 48px;
+  }
+  .work-order-board-page .ot-filter-button,
+  .work-order-board-page .ot-refresh {
+    flex: none;
+    width: 48px;
+    min-height: 48px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .ot-filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ot-filter-count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+  }
+
+  /* Indicadores como chips que filtran con un toque. */
+  .work-order-board-page .ot-indicators {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .work-order-board-page .ot-indicators button {
+    flex: none;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: white;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .work-order-board-page .ot-indicators strong {
+    font-size: 14px;
+    font-weight: 900;
+  }
+  .work-order-board-page .ot-indicators button[aria-pressed='true'] {
+    border-color: var(--taller-ink, #0b1225);
+    background: var(--taller-ink, #0b1225);
+    color: white;
+  }
+  .work-order-board-page .ot-indicators button[aria-pressed='true'] strong {
+    color: white;
+  }
+
+  /* La configuración se abre desde el popup de filtros. */
+  .ot-view-row .button-link {
+    display: none;
+  }
+  .ot-view-row {
+    justify-content: flex-end;
+  }
+  .ot-view-row .work-order-switch {
+    gap: 0;
+    padding: 3px;
+    border-radius: 12px;
+    background: #dfe6ef;
+  }
+  .ot-view-row .work-order-switch button {
+    min-height: 34px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ot-view-row .work-order-switch button[aria-pressed='true'] {
+    background: white;
+    color: var(--taller-ink, #0b1225);
+    box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+  }
+
+  /* Grupos por estado y tarjetas. */
+  .work-order-columns-board .work-order-column {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .work-order-column > h2 {
+    margin: 6px 0 8px;
+  }
+  .work-order-column > h2 .work-order-status {
+    position: relative;
+    padding: 0 0 0 14px;
+    background: none;
+    color: var(--taller-ink, #0b1225);
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .work-order-column > h2 .work-order-status::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 2px;
+    width: 5px;
+    height: 13px;
+    background: #4f9ef9;
+    transform: skewX(-24deg);
+  }
+  .work-order-columns-board .work-order-card {
+    position: relative;
+    padding: 14px;
+    border: 0;
+    border-radius: 14px;
+    background: white;
+    box-shadow: 0 1px 3px rgb(11 18 37 / 6%);
+  }
+  .work-order-columns-board .work-order-card .work-order-drag-handle {
+    display: none;
+  }
+  .work-order-columns-board .work-order-card a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
+  .work-order-columns-board .work-order-card a > * {
+    grid-column: 1 / -1;
+  }
+  .work-order-columns-board .work-order-card a > strong {
+    margin-right: 52px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .work-order-columns-board .work-order-card a > h3 {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    margin: 8px 0 0;
+    padding: 6px 8px 2px;
+    border: 2px solid var(--taller-ink, #0b1225);
+    border-radius: 5px;
+    background: linear-gradient(#1d4ed8 0 4px, white 4px);
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .work-order-columns-board .work-order-card a > b {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 8px;
+    font-size: 16px;
+  }
+  .work-order-columns-board .work-order-card a > .ot-person:first-of-type {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .work-order-columns-board .work-order-card .ot-actions {
+    margin-top: 12px;
+  }
+  .work-order-columns-board
+    .work-order-card
+    .ot-actions
+    > button:not(.ot-quick) {
+    flex: 1;
+  }
+  .work-order-columns-board .work-order-card .ot-quick {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    border: 0;
+    background: #f1f4f9;
+  }
+}
