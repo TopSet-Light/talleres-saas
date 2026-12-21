@@ -296,6 +296,14 @@ function WorkOrderDetails({
                 type="button"
                 key={tab}
                 aria-pressed={section === tab}
+                ref={(button) => {
+                  // En el celular las pestañas se desplazan: la activa queda a la vista.
+                  if (section === tab)
+                    button?.scrollIntoView?.({
+                      block: 'nearest',
+                      inline: 'nearest',
+                    });
+                }}
                 disabled={busy}
                 onClick={() => showSection(tab)}
               >
