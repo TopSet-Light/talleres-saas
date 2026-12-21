@@ -133,9 +133,12 @@ const billingSession = {
 };
 
 async function openBilling() {
-  const sections = await screen.findByRole('navigation', {
-    name: 'Secciones de la orden',
-  });
+  // En CI la página de la orden puede tardar más de 1 s en cargar.
+  const sections = await screen.findByRole(
+    'navigation',
+    { name: 'Secciones de la orden' },
+    { timeout: 5000 },
+  );
   fireEvent.click(
     within(sections).getByRole('button', { name: 'Liquidación y cobros' }),
   );
