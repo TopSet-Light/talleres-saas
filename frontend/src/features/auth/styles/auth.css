@@ -525,14 +525,17 @@ main.auth-split::after {
 }
 
 /* PC: titular y tarjeta lado a lado, centrados en la altura. Si el formulario es largo
-   (registro), la página crece y la marca acompaña. */
+   (registro), la página crece y la marca acompaña. El contenido no pasa de 1200 px y
+   queda centrado: en monitores anchos la marca y la tarjeta no se separan a los
+   bordes. El fondo y las franjas siguen ocupando toda la pantalla. */
 @media (min-width: 1024px) {
   main.auth-screen.auth-split {
+    --auth-gutter: max(clamp(48px, 8vw, 112px), calc((100% - 1200px) / 2));
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
     align-items: center;
     gap: clamp(48px, 7vw, 96px);
-    padding: 64px clamp(48px, 8vw, 112px);
+    padding: 64px var(--auth-gutter);
   }
   main.auth-screen-card.auth-split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
@@ -542,13 +545,15 @@ main.auth-split::after {
     top: -10%;
     height: 120%;
   }
+  /* Las franjas se ubican respecto del centro: en 1440 px quedan donde estaban
+     (30 % del ancho) y en pantallas más anchas acompañan al contenido. */
   main.auth-split::before {
-    left: 30%;
+    left: calc(50% - 288px);
     width: 120px;
     opacity: 0.08;
   }
   main.auth-split::after {
-    left: calc(30% + 160px);
+    left: calc(50% - 128px);
     width: 36px;
     opacity: 0.12;
   }
@@ -575,7 +580,7 @@ main.auth-split::after {
   .auth-footer {
     position: absolute;
     bottom: 24px;
-    left: clamp(48px, 8vw, 112px);
+    left: var(--auth-gutter);
     text-align: left;
   }
 }
