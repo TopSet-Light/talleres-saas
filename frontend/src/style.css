@@ -555,40 +555,11 @@ main.home-page {
 .home-date::first-letter {
   text-transform: uppercase;
 }
-.workspace-home .home-mobile-intake {
-  position: relative;
-  overflow: hidden;
-  margin: 0;
-  padding: 14px 16px;
-  background: var(--taller-ink);
-  color: white;
-  border: 0;
-}
-.workspace-home .home-mobile-intake::after {
-  content: '';
-  position: absolute;
-  top: -20px;
-  right: -34px;
-  width: 64px;
-  height: calc(100% + 40px);
-  background: var(--taller-sky);
-  transform: skewX(-24deg);
-  pointer-events: none;
-}
-.home-mobile-intake small,
 .home-desktop-nav small {
   text-transform: uppercase;
   font-size: 10px;
   font-weight: 700;
 }
-.home-mobile-intake h2 {
-  margin: 6px 0;
-}
-.home-mobile-intake p {
-  margin: 8px 0;
-  font-size: 14px;
-}
-.home-mobile-intake button:disabled,
 .home-desktop-intake:disabled {
   opacity: 1;
 }
@@ -599,8 +570,7 @@ main.home-page {
     grid-template-columns: 248px minmax(0, 1fr);
   }
   .home-mobile-bar,
-  .home-mobile-nav,
-  .workspace-home .home-mobile-intake {
+  .home-mobile-nav {
     display: none;
   }
 

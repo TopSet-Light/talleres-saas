@@ -82,7 +82,7 @@ describe('recorrido guiado en pantalla', () => {
     session();
     renderAt('/');
     expect(
-      await screen.findByRole('heading', { name: 'Inicio' }),
+      await screen.findByRole('heading', { name: 'Hoy en el taller.' }),
     ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

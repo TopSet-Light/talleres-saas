@@ -1,24 +1,115 @@
+/* Inicio · «Tu taller, a fondo» (artifact: «Inicio · celular» e «Inicio · escritorio»).
+   Celular: encabezado azul noche de borde a borde, pegado a la barra superior, con
+   «HOY EN EL TALLER.»; los indicadores se montan sobre él y las listas son tarjetas
+   con la patente a la izquierda. PC: título grande, «Vehículos en el taller» como
+   tarjeta oscura y «Para atender hoy» con columnas de hora y patente. */
+
 .workspace-dashboard {
-  background: #f6f8fa;
+  background: #eef2f7;
 }
 
 .workspace-dashboard .home-content {
+  gap: 20px;
   padding-inline: 16px;
 }
 
-.workspace-dashboard .home-mobile-intake {
-  border-radius: 12px;
+/* Encabezado */
+.workspace-dashboard .home-heading {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  overflow: hidden;
+  margin: -18px -16px 0;
+  padding: 8px 20px 64px;
+  background: var(--taller-ink);
+  color: white;
 }
 
-.workspace-dashboard .home-mobile-intake button {
-  background: white;
-  color: #0f172a;
+/* Dos franjas inclinadas a la derecha, como en el login. */
+.workspace-dashboard .home-heading::before,
+.workspace-dashboard .home-heading::after {
+  content: '';
+  position: absolute;
+  top: -30px;
+  height: calc(100% + 60px);
+  transform: skewX(-24deg);
+  pointer-events: none;
 }
 
+.workspace-dashboard .home-heading::before {
+  right: -50px;
+  width: 90px;
+  background: var(--taller-sky);
+}
+
+.workspace-dashboard .home-heading::after {
+  right: 58px;
+  width: 18px;
+  background: #1a2643;
+}
+
+.workspace-dashboard .home-heading > * {
+  position: relative;
+  z-index: 1;
+}
+
+.workspace-dashboard .home-date {
+  color: #b9c5da;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.workspace-dashboard .home-heading h1 {
+  margin: 6px 0 0;
+  font-size: 36px;
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.workspace-dashboard .home-heading h1 span {
+  display: block;
+  color: var(--taller-sky);
+}
+
+.home-mobile-intake-button {
+  justify-self: start;
+  min-width: 200px;
+  min-height: 48px;
+  padding-inline: 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--taller-sky);
+  color: var(--taller-ink);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.home-mobile-intake-button:hover {
+  background: #74b3fb;
+}
+
+/* Indicadores: se montan sobre el encabezado. */
 .home-indicators {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 10px;
+  grid-auto-flow: row dense;
+  gap: 10px;
+  margin-top: -60px;
+}
+
+/* Según los permisos cambia cuántos indicadores hay: si el último quedaría solo en
+   su fila, ocupa el ancho. Con el saldo (que ya ocupa una fila), cuenta al revés. */
+.home-indicators:has(> .dashboard-balance-metric)
+  > .home-indicator:last-child:nth-child(even),
+.home-indicators:not(:has(> .dashboard-balance-metric))
+  > .home-indicator:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .home-indicators:empty {
@@ -26,54 +117,78 @@
 }
 
 .home-indicator {
+  position: relative;
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: center;
-  gap: 4px;
-  min-height: 77px;
-  padding: 12px;
-  border: 1px solid var(--taller-line);
-  border-radius: 9px;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 92px;
+  padding: 20px 16px 14px;
+  border-radius: 14px;
   background: white;
+  box-shadow: 0 2px 8px rgb(11 18 37 / 8%);
   color: inherit;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 
+/* Firma: la barrita inclinada del login, arriba a la izquierda. */
+.home-indicator::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 32px;
+  height: 4px;
+  background: var(--taller-sky);
+  transform: skewX(-24deg);
+}
+
 .home-indicator > span {
   color: var(--taller-muted);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 16px;
 }
 
 .home-indicator strong {
-  font-size: 22px;
-  line-height: 1.4;
+  color: var(--taller-ink);
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
+.dashboard-balance-metric {
+  grid-column: 1 / -1;
+}
+
 .dashboard-balance-metric strong {
-  font-size: 17px;
+  font-size: 24px;
 }
 
 .home-indicator .dashboard-metric-state {
+  color: var(--taller-muted);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0;
 }
 
-.home-indicator:hover,
-.dashboard-row:hover {
-  border-color: var(--taller-primary);
+.home-indicator:hover {
+  box-shadow:
+    0 2px 8px rgb(11 18 37 / 8%),
+    inset 0 0 0 1px var(--taller-primary);
 }
 
+/* Secciones: cada una es una tarjeta blanca con el título adentro. */
 .workspace-dashboard .dashboard-section {
   display: grid;
-  gap: 14px;
+  gap: 6px;
   margin: 0;
-  padding: 0;
+  padding: 16px 16px 4px;
   border: 0;
-  background: transparent;
+  border-radius: 14px;
+  background: white;
   scroll-margin-top: 16px;
 }
 
@@ -82,7 +197,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .dashboard-section-heading h2,
@@ -91,100 +206,142 @@
 }
 
 .dashboard-section-heading h2 {
-  color: var(--taller-muted);
-  font-size: 12px;
-  line-height: 17px;
+  color: var(--taller-ink);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 900;
   text-transform: uppercase;
 }
 
 .dashboard-section-heading p {
-  margin-top: 3px;
   color: var(--taller-muted);
   font-size: 12px;
 }
 
+/* El enlace de la sección es texto, con la altura de un toque cómodo. */
+.dashboard-section-heading .button-link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--taller-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .dashboard-section .alert {
-  margin: 0;
+  margin: 0 0 12px;
 }
 
 .dashboard-section .alert p {
   margin: 0 0 10px;
 }
 
-.dashboard-message,
-.dashboard-statuses {
+.dashboard-message {
   display: block;
   margin: 0;
-  padding: 14px;
-  border: 1px solid var(--taller-line);
-  border-radius: 12px;
-  background: white;
+  padding: 6px 0 14px;
   color: var(--taller-muted);
   font-size: 13px;
 }
 
-.dashboard-list,
-.dashboard-statuses {
-  display: grid;
-  gap: 10px;
-}
-
 .dashboard-list {
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.dashboard-list > li {
+  border-top: 1px solid #e6ebf2;
+}
+
+/* Fila: referencia arriba, título y detalle. Con patente: patente a la izquierda y la
+   hora en la misma línea del título. */
 .dashboard-row {
   display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--taller-line);
-  border-radius: 12px;
-  background: white;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'ref'
+    'heading'
+    'detail';
+  gap: 2px;
+  padding: 12px 0;
   color: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.dashboard-row-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.dashboard-row-heading strong {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 21px;
+.dashboard-row[data-plate] {
+  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-areas:
+    'plate ref'
+    'plate heading'
+    'plate detail';
+  column-gap: 12px;
+  align-items: start;
 }
 
 .dashboard-row-reference {
-  display: block;
-  margin-bottom: 2px;
+  grid-area: ref;
   color: var(--taller-primary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
-.dashboard-row-chevron {
-  color: #64748b;
-  font-size: 22px;
-  line-height: 1;
+.dashboard-row-separator {
+  display: none;
+  white-space: pre;
+}
+
+.dashboard-row-plate {
+  grid-area: plate;
+  align-self: start;
+  min-width: 0;
+  margin-top: 1px;
+}
+
+.dashboard-row-heading {
+  grid-area: heading;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dashboard-row-heading strong {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
 }
 
 .dashboard-row-description {
-  grid-column: 1 / -1;
   color: var(--taller-muted);
   font-size: 12px;
   line-height: 17px;
 }
 
 .dashboard-row-detail {
+  grid-area: detail;
   color: var(--taller-muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-row-detail strong {
+  color: var(--taller-ink);
+  font-size: 14px;
+}
+
+.dashboard-row:hover .dashboard-row-heading strong {
+  text-decoration: underline;
+}
+
+.dashboard-statuses {
+  display: grid;
+  margin: 0;
+  padding: 0;
 }
 
 .dashboard-statuses > div {
@@ -192,283 +349,371 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid #e6ebf2;
 }
 
 .dashboard-statuses dd {
   margin: 0;
-  color: #0f172a;
-  font-weight: 700;
+  color: var(--taller-ink);
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-sections {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 .dashboard-list-note {
   margin: 0;
+  padding-bottom: 12px;
   color: var(--taller-muted);
   font-size: 12px;
   line-height: 17px;
 }
 
+/* Estados: en celular, texto en el color del estado (como el artifact); en PC,
+   etiqueta con fondo. */
 .dashboard-badge {
   display: inline-block;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #f1f5f9;
   color: #334155;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 17px;
   white-space: nowrap;
 }
 
 .dashboard-badge[data-tone='info'] {
-  background: #dbeafe;
-  color: #1e40af;
+  color: #1d4ed8;
 }
 
 .dashboard-badge[data-tone='success'] {
-  background: #dcfce7;
   color: #166534;
 }
 
 .dashboard-badge[data-tone='danger'] {
-  background: #fee2e2;
-  color: #991b1b;
+  color: #b91c1c;
+}
+
+.dashboard-statuses .work-order-status {
+  border-radius: 6px;
+  font-weight: 800;
 }
 
 .dashboard-more summary {
+  display: flex;
+  align-items: center;
   width: fit-content;
+  min-height: 44px;
   color: var(--taller-primary);
   cursor: pointer;
   font-size: 13px;
-  font-weight: 600;
-}
-
-.dashboard-more[open] .dashboard-list {
-  margin-top: 10px;
+  font-weight: 700;
 }
 
 @media (max-width: 899px) {
-  .workspace-dashboard .home-heading h1 {
-    font-size: 25px;
-    line-height: 35px;
-    letter-spacing: 0;
-  }
-
-  .workspace-dashboard .home-date {
-    line-height: 19px;
-  }
-
-  .workspace-dashboard .home-mobile-intake {
-    display: grid;
-    justify-items: start;
-    gap: 8px;
-  }
-
-  .home-mobile-intake small {
-    line-height: 14px;
-  }
-
-  .home-mobile-intake h2 {
-    margin: 0;
-    font-size: 20px;
-    line-height: 28px;
-  }
-
-  .home-mobile-intake p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 19px;
-  }
-
-  .workspace-dashboard .home-mobile-intake button {
-    min-height: 46px;
-  }
-
-  .dashboard-estimates-metric {
-    order: 1;
-  }
-
-  .dashboard-balance-metric {
-    order: 2;
-  }
-
-  .home-indicator[href='#alertas-stock'],
-  .home-indicator[href='#estados-ot'] {
-    order: 3;
-  }
-
   #para-atender-hoy .dashboard-section-heading p {
     display: none;
   }
 }
 
 @media (min-width: 900px) {
+  /* El contenido ocupa todo el ancho disponible. En pantallas anchas se suman
+     columnas (ver más abajo) en lugar de estirar las filas. */
   .workspace-dashboard .home-content {
-    padding-inline: 32px;
+    box-sizing: border-box;
+    width: 100%;
+    gap: 28px;
+    padding: 36px clamp(32px, 3vw, 56px);
+  }
+
+  .workspace-dashboard .home-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    color: var(--taller-ink);
+  }
+
+  .workspace-dashboard .home-heading::before,
+  .workspace-dashboard .home-heading::after,
+  .home-mobile-intake-button {
+    display: none;
+  }
+
+  .workspace-dashboard .home-date {
+    color: var(--taller-muted);
+    font-size: 14px;
   }
 
   .workspace-dashboard .home-heading h1 {
-    font-size: 32px;
+    font-size: clamp(40px, 3.6vw, 52px);
+  }
+
+  .workspace-dashboard .home-heading h1 span {
+    display: inline;
+    color: #2f7fe0;
+  }
+
+  .workspace-dashboard .home-desktop-intake {
+    min-height: 48px;
+    padding-inline: 22px;
+    border-radius: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
   }
 
   .home-indicators {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 22px 16px;
+    grid-template-columns: 1.2fr 1fr 1.2fr;
+    gap: 16px;
+    margin-top: 0;
+  }
+
+  .dashboard-balance-metric,
+  .home-indicators:has(> .dashboard-balance-metric)
+    > .home-indicator:last-child:nth-child(even),
+  .home-indicators:not(:has(> .dashboard-balance-metric))
+    > .home-indicator:last-child:nth-child(odd) {
+    grid-column: auto;
   }
 
   .home-indicator {
-    flex-direction: column;
-    justify-content: start;
-    gap: 8px;
-    min-height: 109px;
-    padding: 20px;
-    border-radius: 12px;
+    min-height: 132px;
+    padding: 26px 24px 22px;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 6%);
+  }
+
+  .home-indicator::before {
+    left: 24px;
+    width: 44px;
+    height: 5px;
   }
 
   .home-indicator > span {
     font-size: 13px;
-    font-weight: 600;
     line-height: 19px;
   }
 
   .home-indicator strong {
-    font-size: clamp(20px, 2.3vw, 28px);
+    margin-top: 8px;
+    font-size: 40px;
+    line-height: 44px;
+  }
+
+  .dashboard-balance-metric strong {
+    font-size: clamp(20px, 2vw, 32px);
+    white-space: nowrap;
+  }
+
+  /* El primer indicador (vehículos en el taller) es la tarjeta oscura destacada. */
+  .home-indicators > .home-indicator:first-child {
+    overflow: hidden;
+    background: var(--taller-ink);
+    color: white;
+  }
+
+  .home-indicators > .home-indicator:first-child::before {
+    top: -20px;
+    right: -30px;
+    left: auto;
+    width: 70px;
+    height: calc(100% + 40px);
+  }
+
+  .home-indicators > .home-indicator:first-child::after {
+    content: '';
+    position: absolute;
+    top: -20px;
+    right: 56px;
+    width: 14px;
+    height: calc(100% + 40px);
+    background: #1d2a48;
+    transform: skewX(-24deg);
+  }
+
+  .home-indicators > .home-indicator:first-child > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .home-indicators > .home-indicator:first-child > span {
+    color: #b9c5da;
+  }
+
+  .home-indicators > .home-indicator:first-child strong {
+    color: white;
+    font-size: 56px;
+    line-height: 56px;
+    letter-spacing: -0.04em;
   }
 
   .workspace-dashboard .dashboard-section {
-    padding: 20px;
-    border: 1px solid var(--taller-line);
-    border-radius: 12px;
-    background: white;
-  }
-
-  .dashboard-section-heading {
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--taller-line);
+    gap: 10px;
+    padding: 24px 28px;
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 6%);
   }
 
   .dashboard-section-heading h2 {
-    color: inherit;
-    font-size: 14px;
-    line-height: 20px;
-    text-transform: none;
+    font-size: 18px;
+    line-height: 24px;
+    letter-spacing: -0.01em;
+  }
+
+  .dashboard-section-heading .button-link {
+    min-height: 36px;
   }
 
   .dashboard-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'ref heading detail';
     align-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
+    column-gap: 0;
+    padding: 12px 0;
   }
 
-  .dashboard-row:hover .dashboard-row-heading strong {
-    text-decoration: underline;
+  .dashboard-row[data-plate] {
+    grid-template-columns: 64px 92px minmax(0, 1fr) auto;
+    grid-template-areas: 'ref plate heading detail';
+    column-gap: 16px;
+    align-items: center;
   }
 
-  .dashboard-row-heading {
-    gap: 3px;
-  }
-
-  .dashboard-row-heading strong,
   .dashboard-row-reference {
+    color: var(--taller-ink);
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 20px;
   }
 
-  .dashboard-row-reference {
+  .dashboard-row-separator {
     display: inline;
-    margin: 0;
-    color: inherit;
   }
 
-  .dashboard-row-reference .home-label-desktop {
-    white-space: pre;
+  .dashboard-row[data-plate] .dashboard-row-reference {
+    font-size: 15px;
+    font-weight: 900;
   }
 
-  .dashboard-row-chevron {
+  .dashboard-row[data-plate] .dashboard-row-separator {
     display: none;
   }
 
-  .dashboard-sections {
-    gap: 22px;
+  .dashboard-row-plate {
+    align-self: center;
+    margin-top: 0;
   }
 
-  /* Filas tipo tabla: separadores y hover para seguir la línea hasta el importe. */
-  .dashboard-list {
-    gap: 0;
-  }
-
-  .dashboard-list > li + li {
-    border-top: 1px solid var(--taller-line);
-  }
-
-  .dashboard-row {
-    padding: 10px 8px;
-    border-radius: 6px;
-  }
-
-  .dashboard-row:hover {
-    background: #f8fafc;
+  .dashboard-row-description {
+    font-size: 13px;
   }
 
   .dashboard-row-detail {
-    color: #0f172a;
+    padding-left: 16px;
+    color: var(--taller-ink);
     font-size: 14px;
-    font-variant-numeric: tabular-nums;
     text-align: right;
   }
 
+  .dashboard-badge {
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: #eef1f5;
+    font-weight: 800;
+  }
+
+  .dashboard-badge[data-tone='info'] {
+    background: #e8f1fe;
+  }
+
+  .dashboard-badge[data-tone='success'] {
+    background: #dcfce7;
+  }
+
+  .dashboard-badge[data-tone='danger'] {
+    background: #fee2e2;
+  }
+
   .dashboard-more summary {
-    margin-top: 8px;
-    padding-inline: 8px;
-  }
-
-  .dashboard-more[open] .dashboard-list {
-    margin-top: 6px;
-    border-top: 1px solid var(--taller-line);
-  }
-
-  .dashboard-list-note {
-    padding-inline: 8px;
+    min-height: 36px;
   }
 
   /* Cada estado con su número al lado, en tarjetas compactas. */
   .dashboard-statuses {
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 10px;
+    padding-top: 4px;
   }
 
   .dashboard-statuses > div {
+    min-height: 0;
     padding: 10px 12px;
     border: 1px solid var(--taller-line);
     border-radius: 10px;
   }
-
-  .dashboard-statuses dd {
-    font-size: 16px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .dashboard-message,
-  .dashboard-statuses {
-    padding: 0;
-    border: 0;
-  }
 }
 
+/* PC ancha: «Para atender hoy» y «Órdenes por estado» lado a lado, como el artifact;
+   el resto de las secciones sigue debajo en dos columnas. */
 @media (min-width: 1200px) {
   .dashboard-sections {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
     align-items: start;
   }
 
-  .dashboard-sections > #para-atender-hoy,
+  .dashboard-sections > #para-atender-hoy {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .dashboard-sections > #estados-ot {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dashboard-sections > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-sections #estados-ot .dashboard-statuses {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .dashboard-sections #estados-ot .dashboard-statuses > div {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid #e6ebf2;
+    border-radius: 0;
+  }
+}
+
+/* Monitores anchos: tres columnas. «Para atender hoy» ocupa dos junto a «Órdenes por
+   estado», y presupuestos, saldos y stock quedan en una fila debajo. */
+@media (min-width: 1680px) {
+  .dashboard-sections {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .dashboard-sections > #para-atender-hoy {
+    grid-column: 1 / span 2;
+  }
+
+  .dashboard-sections > #estados-ot {
+    grid-column: 3;
+  }
+
+  .dashboard-sections > #para-atender-hoy:last-child,
   .dashboard-sections > :only-child {
     grid-column: 1 / -1;
   }
