@@ -785,3 +785,21 @@ Pasaron las 227 pruebas de frontend, typecheck, lint, build de frontend y `git d
 - El ajuste posterior para móvil incorpora **Ver PDF** con el visor compartido de PDF.js y dispone las acciones de comprobantes y ajustes de cobro a ancho completo. Pasaron la compilación, lint y las 245 pruebas de frontend, incluidas la apertura del visor, el zoom, el ajuste al ancho y la descarga.
 - La selección del checklist desde **Registrar cobro** conserva la preferencia al abrir el comprobante en escritorio y móvil. Pasaron la compilación, lint y las 247 pruebas de frontend, incluidos los casos con un control revisado, con observaciones y sin checklist disponible.
 - Verificación final de la rama: compilación de frontend, lint, 247 pruebas de frontend y `git diff --check` aprobados. Se comprobó la selección en las tarjetas de **Nuevo cobro**, su modal inferior en móvil y el orden de las acciones de carga consecutiva de conceptos.
+
+### TS-78 · Ajustes de órdenes de trabajo
+
+- Pasaron typecheck y compilación de frontend, compilación TypeScript de backend, 258 pruebas de frontend, 44 de backend y 197 de integración en PostgreSQL descartable. La prueba HTTP de salud se repitió con acceso a loopback y pasó. Vite mantiene la advertencia de tamaño de paquetes.
+- Las pruebas verificaron la búsqueda de vehículos por marca y modelo con aislamiento entre talleres, los cambios directos de estado, los permisos y la entrega directa con historial y fecha de finalización. En frontend se comprobaron las acciones del resumen y los menús de Activas e Historial, incluido el patrón de modal inferior.
+- Queda pendiente probar visualmente los formularios en un dispositivo móvil físico, especialmente el campo de fecha y hora.
+- En la segunda revisión pasaron las 260 pruebas de frontend, typecheck, compilación Vite y lint. Se comprobó que Cambiar estado abre el selector directamente, la asignación conserva el resumen y Nuevo ingreso desde Inicio abre el modal y navega a la OT después de guardar.
+- Chromium con datos ficticios verificó a 320, 390 y 1440 px la ubicación inferior o centrada del modal de ingreso, las acciones apiladas, la apertura del modal de asignación y el campo de fecha estimada de recepción dentro de su panel. Queda pendiente Safari en un iPhone físico.
+- En la tercera revisión pasaron 261 pruebas de frontend, typecheck, compilación y lint. El botón Finalizar orden del resumen y de Activas confirma el paso a Entregado. Se cubrieron también el botón de tres puntos sin texto visible, la selección de etapas intermedias y el aviso de cancelación con icono.
+- Los selectores de Órdenes reutilizan el estilo de Clientes, incluidos los de los formularios y el ingreso desde Inicio. En Chromium a 320, 390 y 1440 px se verificó la apertura del selector de estado debajo de su campo y la selección de Entregado mediante toque o clic después de desplazar las opciones. También se comprobó el estilo del selector de combustible y de mecánico. En navegadores sin soporte para el desplegable personalizable se utiliza el selector nativo.
+
+### TS-78 · Selectores de Presupuestos
+
+Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificó que Estado, Vigencia, Tipo de descuento y Tipo de concepto usan el mismo desplegable personalizable que Clientes y Órdenes, incluida la selección por toque o clic. El modal de conceptos abre las opciones debajo del campo. También se comprobó la selección de cantidad por página en escritorio.
+
+### TS-78 · Selectores de Liquidaciones y cobros
+
+Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificaron los desplegables de saldo, medio de pago, fecha, tipo de concepto, descuento y sentido de corrección, incluida la selección por toque o clic. En escritorio se comprobó también la paginación.

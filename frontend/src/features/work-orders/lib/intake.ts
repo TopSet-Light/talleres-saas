@@ -13,5 +13,5 @@ export const vehicleLabel = (vehicle: IntakeVehicle) =>
   `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`;
 
 export async function listActiveVehicles(query: string) {
-  return (await listVehicles(query)).filter(({ active }) => active);
+  return (await listVehicles(query, true)).filter(({ active }) => active);
 }

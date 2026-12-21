@@ -508,14 +508,14 @@ Referencias de Figma [listado de escritorio](https://www.figma.com/design/WpCWUi
 
 Las rutas resuelven el taller desde la sesión. Dueño/Administrador, Recepción y Mecánico pueden consultar con `customers.read`. Dueño/Administrador y Recepción pueden registrar y editar con `customers.write`.
 
-| Método y ruta                     | Resultado                                                                                                                                                                                                 |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/vehicles`              | Devuelve 201 con la ficha. El único campo obligatorio es `customerId`, de un cliente del taller.                                                                                                          |
-| `GET /api/vehicles?q=...`         | Devuelve fichas con coincidencias parciales por patente o VIN/chasis. Sin `q` lista el taller completo. Incluye vehículos inactivos después de los activos. Una búsqueda sin coincidencias devuelve `[]`. |
-| `GET /api/vehicles/:id`           | Devuelve 200 con la ficha.                                                                                                                                                                                |
-| `PATCH /api/vehicles/:id`         | Aplica los campos enviados y devuelve 200 con la ficha actualizada.                                                                                                                                       |
-| `PATCH /api/vehicles/:id/archive` | Devuelve 200 con `active: false`. Requiere `customers.write`, admite reintentos y conserva la titularidad y el historial.                                                                                 |
-| `GET /api/vehicles/:id/history`   | Devuelve 200 con `vehicleId` y `workOrders`.                                                                                                                                                              |
+| Método y ruta                     | Resultado                                                                                                                                                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/vehicles`              | Devuelve 201 con la ficha. El único campo obligatorio es `customerId`, de un cliente del taller.                                                                                                                                                           |
+| `GET /api/vehicles?q=...`         | Devuelve fichas con coincidencias parciales por patente o VIN/chasis. Con `byModel=true` busca también marca y modelo. Sin `q` lista el taller completo. Incluye vehículos inactivos después de los activos. Una búsqueda sin coincidencias devuelve `[]`. |
+| `GET /api/vehicles/:id`           | Devuelve 200 con la ficha.                                                                                                                                                                                                                                 |
+| `PATCH /api/vehicles/:id`         | Aplica los campos enviados y devuelve 200 con la ficha actualizada.                                                                                                                                                                                        |
+| `PATCH /api/vehicles/:id/archive` | Devuelve 200 con `active: false`. Requiere `customers.write`, admite reintentos y conserva la titularidad y el historial.                                                                                                                                  |
+| `GET /api/vehicles/:id/history`   | Devuelve 200 con `vehicleId` y `workOrders`.                                                                                                                                                                                                               |
 
 La ficha usa los mismos campos que `GET /api/customers/:id/vehicles`: `id`, `customerId`, `plate`, `brand`, `model`, `year`, `vin`, `mileage` y `active`. Los campos editables son `plate`, `brand`, `model`, `year`, `vin` y `mileage`. Todos admiten `null`; los textos en blanco también se guardan como `null`. El cambio de titular corresponde a VEH-07.
 
@@ -556,7 +556,7 @@ TS-34 usa `VehiclesService.recordIntake` para actualizar la ficha y persistir la
 
 ## Ingreso y ficha de órdenes de trabajo
 
-Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo activo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos activos por patente o VIN. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla. La API rechaza el alta si el vehículo elegido se archivó antes de confirmar.
+Dueño/Administrador y Recepción pueden abrir **Nuevo ingreso** desde Inicio o desde la ficha de un vehículo activo. Desde la ficha se precargan el vehículo y su titular. El formulario busca clientes por nombre, teléfono o DNI/CUIT y vehículos activos por patente, VIN, marca o modelo. También permite cargar ambas fichas dentro del ingreso y conservar los datos si el guardado falla. La API rechaza el alta si el vehículo elegido se archivó antes de confirmar.
 
 Al confirmar, la aplicación abre la ficha de la OT con el número que asignó la API, el estado **Ingresado**, el cliente, el vehículo, la fecha, el kilometraje y el problema informado. La orden aparece en **Órdenes de trabajo** dentro de **Ingresado**.
 
@@ -574,7 +574,7 @@ El selector **Todas** solo ofrece los estados habilitados en el taller, tanto en
 
 Entregar una OT con deuda la quita de Activas y mantiene el saldo en Cobros pendientes. La grilla no muestra datos financieros. Se mantienen las transiciones del taller, incluida la vuelta de Listo para entregar a reparación cuando está habilitada. Entregado y Cancelado siguen siendo estados finales.
 
-En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Las transiciones omiten las etapas desactivadas. Si se desactiva Listo para entregar, la entrega registra la finalización en ese momento. La liquidación está disponible desde el ingreso. Se mantienen los permisos de gestión.
+En **Configurar órdenes**, el Dueño/Administrador elige las etapas intermedias del taller y los puntos del control general. También se accede desde **Configuración → Órdenes**. Ingresado, Entregado y Cancelado son fijos. Para desactivar una etapa primero hay que mover sus órdenes. Desde TS-78 se puede avanzar directamente a cualquier etapa habilitada según el rol. Las transiciones omiten las etapas desactivadas. Al entregar directamente desde otra etapa, la entrega registra la finalización en ese momento. La liquidación está disponible desde el ingreso. Se mantienen los permisos de gestión.
 
 Podés agregar, quitar o restablecer controles. Una lista vacía oculta el control general. Cada orden sin revisión usa la plantilla vigente hasta el primer guardado. A partir de entonces conserva sus puntos, incluso si cambian los del taller.
 
@@ -590,7 +590,7 @@ Referencias de Figma para el [tablero de escritorio](https://www.figma.com/desig
 
 Desde la ficha podés guardar el diagnóstico y las observaciones, consultar el historial de estados y agregar servicios o repuestos con descripción, código opcional y cantidad. Dueño/Administrador y Recepción pueden asignar como responsable a un Mecánico o Dueño/Administrador activo del taller. El dueño también puede asignarse a sí mismo. La API de la OT admite también el consumo con un producto del catálogo.
 
-**Finalizar orden** mueve la orden a **Listo para entregar**. Dueño/Administrador y Recepción pueden usar **Registrar entrega** para moverla a **Entregado**. Si se rechaza una transición, la pantalla conserva el estado que estaba mostrando e informa el motivo. Cuando otra persona cambió el estado, usá **Recargar estado** para consultar la versión actual.
+**Finalizar orden** mueve la orden directamente a **Entregado**, con el permiso de gestión de Dueño/Administrador o Recepción. **Listo para entregar** se puede elegir desde Cambiar estado cuando está habilitado. Si se rechaza una transición, la pantalla conserva el estado que estaba mostrando e informa el motivo. Cuando otra persona cambió el estado, usá **Recargar estado** para consultar la versión actual.
 
 ### Editar una orden (TS-70)
 
@@ -632,6 +632,10 @@ Aplicá la migración `202612080001_work_orders` con el procedimiento de [migrac
 `PATCH /api/work-orders/:id` requiere `workOrders.open`, `version` (el `editVersion` de la ficha), `reason` de 1 a 500 caracteres y al menos un cambio efectivo. Admite `customerId`, `vehicleId`, `receivedAt`, `mileage`, `reportedIssue`, `estimatedDeliveryAt` y `mechanicId`. Usá fechas ISO con zona horaria y `null` para quitar la entrega o el mecánico. Devuelve la ficha actualizada. El campo `identityLock` explica el bloqueo del cliente y vehículo, o vale `null` si están habilitados. Las acciones individuales de recepción y asignación también aceptan `editVersion`.
 
 El servidor responde 400 por datos inválidos, 403 por falta de permiso, 404 por OT ajena o inexistente y 409 por versión desactualizada, estado o vínculos incompatibles. En `GET /api/work-orders/:id/history`, los eventos de edición incluyen `reason` y `changes` con `field`, `before`, `after` y las etiquetas de las fichas vinculadas.
+
+### Ajustes de órdenes en escritorio y móvil (TS-78)
+
+Nuevo ingreso desde Inicio u Órdenes, Editar orden, Asignar mecánico y los menús de acciones y estado se abren desde abajo en móvil y centrados en escritorio. La ficha muestra Finalizar orden y Cancelar orden cuando están permitidos, con Cambiar estado y Asignar mecánico dentro del botón de tres puntos. El selector de estado se abre directamente desde las acciones del tablero y de la lista. Los desplegables de Órdenes reutilizan el estilo de Clientes en navegadores compatibles, con las opciones del cambio de estado debajo del campo y desplazamiento cuando falta espacio. La cancelación muestra un aviso informativo con icono y exige motivo. En Activas el menú de cada orden ofrece estado, mecánico, acceso a la ficha, edición, entrega y cancelación según permisos. En Historial se accede a la orden y sus documentos.
 
 ### Gestión operativa (TS-36)
 
@@ -958,7 +962,7 @@ TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y
 
 - Podés guardar un borrador para un cliente registrado o un contacto sin ficha. En TS-69 podés elegir una ficha de vehículo y consultar sus datos en solo lectura o completar marca, modelo, patente y año manualmente. Los cuatro campos son independientes y opcionales. El listado, la ficha, las versiones nuevas y el PDF muestran los datos informados.
 - El editor permite agregar, editar y quitar conceptos, y aplicar un descuento global en porcentaje o pesos. El precio unitario muestra el signo $ y separa los miles mientras escribís. Al salir del campo completa los centavos, por ejemplo `$ 290.000,50`. La ficha muestra los importes confirmados por la API. Si falla un guardado, el editor conserva los cambios e identifica qué operaciones ya se completaron para poder reintentar.
-- TS-69 unifica el buscador y los filtros de estado y vigencia en móvil y escritorio. El listado resalta los vencimientos, muestra la cantidad de resultados y permite **Limpiar filtros**.
+- TS-69 unifica el buscador y los filtros de estado y vigencia en móvil y escritorio. El listado resalta los vencimientos, muestra la cantidad de resultados y permite **Limpiar filtros**. Los desplegables de Presupuestos comparten el estilo de Clientes y Órdenes, también en el editor, la paginación y el modal de conceptos.
 - En el listado, **Volver al menú** solo aparece en móvil. El botón de regreso conserva la búsqueda y los filtros al volver de la ficha. Desde la edición iniciada en la ficha, versiones, PDF y WhatsApp vuelve a la ficha. Desde un alta vuelve al listado o a la OT de origen. Si hay cambios sin guardar, el editor abre un modal con **Seguir editando**, **Descartar cambios** y **Guardar cambios** antes de salir. Al guardar desde el modal continúa a la pantalla elegida si el guardado se completa.
 - TS-72 pagina el listado de a 10 presupuestos. En escritorio podés elegir 10, 25 o 50. El pie muestra el rango y el total, con páginas numeradas y botones para avanzar o retroceder. La API busca y filtra sobre todos los presupuestos del taller salvo los eliminados. Cambiar un filtro o el tamaño vuelve a la primera página. La URL conserva la página al volver de consultar o editar. Si eliminás el único borrador de la última página, volvés a la anterior.
 - TS-72 agrega **Acciones** al final de la tabla y abajo a la derecha de las tarjetas móviles. Solo los borradores muestran el lápiz y el cesto. Al editar desde el listado, guardar o cancelar devuelve al listado con la búsqueda y los filtros. Para eliminar, confirmá el número y el contacto en el diálogo. Al terminar se muestra un único aviso de éxito. Los enviados mantienen el flujo de nuevas versiones.
@@ -972,7 +976,7 @@ TS-44 incorpora el listado, la ficha y el editor de presupuestos en escritorio y
 Desde la ficha de un borrador, **Marcar como enviado** pide confirmar la emisión. Desde un Enviado, Dueño y Recepción pueden registrar la aceptación de la versión vigente o el rechazo con un motivo opcional. La ficha se actualiza cuando la API confirma la operación.
 
 - **Convertir en OT** aparece en los presupuestos aceptados que pueden generar una orden. El formulario conserva el cliente y el vehículo registrados y pide los datos de ingreso. La confirmación aparece una sola vez al convertir. Se puede abrir la OT desde el presupuesto convertido y volver a la cotización original desde la orden con el permiso de Presupuestos.
-- **Nuevo presupuesto desde OT** inicia un borrador con el cliente y el vehículo de una orden abierta. La API carga el diagnóstico o el problema informado como observaciones. Una vez guardado, se pueden editar los conceptos o volver a la OT de origen.
+- La ruta de creación de presupuesto desde OT inicia un borrador con el cliente y el vehículo de una orden abierta. La API carga el diagnóstico o el problema informado como observaciones. Una vez guardado, se pueden editar los conceptos o volver a la OT de origen.
 
 ### Historial de versiones en el frontend (TS-46)
 
@@ -999,7 +1003,7 @@ En la ficha de una orden, Dueño y Recepción pueden abrir **Liquidación y cobr
 
 ### Panel de liquidaciones y cobros (TS-71 · EP-06)
 
-Dueño y Recepción acceden desde la barra lateral o desde **Menú** en móvil. El buscador y los filtros de saldo, medio y fecha se conservan al volver desde la ficha y la OT. El listado muestra 10 órdenes por página y en escritorio se puede elegir 25 o 50.
+Dueño y Recepción acceden desde la barra lateral o desde **Menú** en móvil. El buscador y los filtros de saldo, medio y fecha se conservan al volver desde la ficha y la OT. El listado muestra 10 órdenes por página y en escritorio se puede elegir 25 o 50. Los desplegables de Liquidaciones y cobros reutilizan el estilo de Clientes, Órdenes y Presupuestos, incluidos los filtros, la paginación y los formularios de cobro y ajustes.
 
 **Por cobrar** reúne las órdenes sin liquidar (incluidos los anticipos) y las que tienen saldo pendiente. **Historial** muestra las saldadas, las que tienen crédito y las canceladas con liquidación o movimientos. Si un adicional o una devolución vuelve a generar deuda en una orden no cancelada, reaparece en **Por cobrar**. El estado operativo de la OT se mantiene.
 

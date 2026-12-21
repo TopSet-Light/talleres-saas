@@ -21,7 +21,6 @@ import { WorkOrderPdf } from './WorkOrderPdf';
 import { useBoardDrag } from '../hooks/useBoardDrag';
 import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { isClosed, statusConfirmation, statusLabels } from '../lib/status';
-import { whatsappLink, whatsappNumber } from '../../estimates/lib/whatsapp';
 export const sorts = {
   recent: 'Último cambio',
   number: 'OT',
@@ -84,7 +83,6 @@ export function BoardOrders({
     order: WorkOrderCard;
     action: 'edit' | 'menu' | 'mechanic' | 'pdf';
   }>();
-  const phone = whatsappNumber(quick?.order.customer.phone);
   const [selection, setSelection] = useState<{
     id: string;
     target?: WorkOrderStatus;
@@ -153,7 +151,7 @@ export function BoardOrders({
   }
   function manageStatus(order: WorkOrderCard) {
     return (
-      order.allowedTransitions.length > 0 && (
+      order.allowedTransitions.some((status) => status !== 'CANCELLED') && (
         <button
           type="button"
           className="secondary"
@@ -265,27 +263,15 @@ export function BoardOrders({
       {quick && quick.action !== 'edit' && (
         <Modal
           title={'Acciones de ' + quick.order.number}
+          dockedForm
           busy={busy}
           onDismiss={() => setQuick(undefined)}
         >
           {quick.action === 'menu' ? (
             <div className="work-order-main">
-              <Link
-                to={orderPath(quick.order.id)}
-                state={{ ...linkState, returnOrder: quick.order.id }}
-              >
-                Ver orden
-              </Link>
-              {!isClosed(quick.order.status) &&
-                me?.permissions.includes('workOrders.open') && (
-                  <button
-                    className="secondary"
-                    onClick={() => setQuick({ ...quick, action: 'edit' })}
-                  >
-                    Editar orden
-                  </button>
-                )}
-              {quick.order.allowedTransitions.length > 0 && (
+              {quick.order.allowedTransitions.some(
+                (status) => status !== 'CANCELLED',
+              ) && (
                 <button
                   onClick={() => {
                     setQuick(undefined);
@@ -304,29 +290,45 @@ export function BoardOrders({
                     Asignar mecánico
                   </button>
                 )}
-              {phone ? (
-                <a
-                  href={whatsappLink(
-                    phone,
-                    'Hola, te contactamos por la orden ' +
-                      quick.order.number +
-                      '.',
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Contactar por WhatsApp
-                </a>
-              ) : (
-                <small>Sin número válido para WhatsApp</small>
-              )}
-              {(me?.permissions.includes('estimates.manage') ||
-                me?.permissions.includes('pricing.manage')) && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  void navigate(orderPath(quick.order.id), {
+                    state: { ...linkState, returnOrder: quick.order.id },
+                  })
+                }
+              >
+                Ver orden
+              </button>
+              {!isClosed(quick.order.status) &&
+                me?.permissions.includes('workOrders.open') && (
+                  <button
+                    className="secondary"
+                    onClick={() => setQuick({ ...quick, action: 'edit' })}
+                  >
+                    Editar orden
+                  </button>
+                )}
+              {history &&
+                (me?.permissions.includes('estimates.manage') ||
+                  me?.permissions.includes('pricing.manage')) && (
+                  <button
+                    className="secondary"
+                    onClick={() => setQuick({ ...quick, action: 'pdf' })}
+                  >
+                    Ver y descargar PDF
+                  </button>
+                )}
+              {quick.order.allowedTransitions.includes('DELIVERED') && (
                 <button
                   className="secondary"
-                  onClick={() => setQuick({ ...quick, action: 'pdf' })}
+                  onClick={() => {
+                    setQuick(undefined);
+                    openStatus(quick.order, 'DELIVERED');
+                  }}
                 >
-                  Ver y descargar PDF
+                  Finalizar orden
                 </button>
               )}
               {quick.order.allowedTransitions.includes('CANCELLED') && (
@@ -385,12 +387,14 @@ export function BoardOrders({
         <Modal
           key={`${selected.id}:${selection?.target ?? ''}`}
           title={`Estado de ${selected.number}`}
+          dockedForm
           busy={busy}
           onDismiss={() => setSelection(undefined)}
         >
           <WorkOrderStatusActions
             order={selected}
             initialTarget={selection?.target}
+            onDismiss={() => setSelection(undefined)}
             onChanged={update}
             onReload={retry}
             onPending={onPending}

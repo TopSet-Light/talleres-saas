@@ -2,6 +2,7 @@ import { RecordPageDto } from '../../common/record-page';
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -87,6 +88,10 @@ export class ChangeVehicleOwnerDto {
 }
 
 export class ListVehiclesDto extends RecordPageDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  byModel?: string;
+
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
   @IsString({ message: 'Ingresá una patente o un VIN para buscar.' })

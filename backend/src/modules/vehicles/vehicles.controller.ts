@@ -55,6 +55,7 @@ export class VehiclesController {
       ? this.vehicles.listPage(access, query)
       : this.vehicles.list(access, query.q, undefined, {
           active: recordStatus(query.status),
+          byModel: query.byModel === 'true',
         });
   }
 

@@ -456,9 +456,11 @@ test('inicia el borrador desde una OT abierta y ofrece volver a la orden de orig
     ...linkedRecords,
   });
   const router = renderAt('/ordenes/o1');
-  fireEvent.click(
-    await screen.findByRole('link', { name: 'Nuevo presupuesto desde OT' }),
-  );
+  await screen.findByRole('button', { name: 'Resumen' });
+  expect(
+    screen.queryByRole('link', { name: 'Nuevo presupuesto desde OT' }),
+  ).toBeNull();
+  await router.navigate('/presupuestos/desde-orden/o1');
   expect(await screen.findByLabelText('Contacto vinculado')).toHaveValue(
     customer.name,
   );

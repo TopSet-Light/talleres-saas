@@ -114,7 +114,15 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
         diagnosisBy: null,
         items: [],
         photos: [],
-        allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
+        allowedTransitions: [
+          'IN_DIAGNOSIS',
+          'AWAITING_APPROVAL',
+          'IN_REPAIR',
+          'IN_TESTING',
+          'READY_FOR_DELIVERY',
+          'DELIVERED',
+          'CANCELLED',
+        ],
       });
       assert.ok(order.receptionUpdatedAt);
       assert.equal(new Date(order.createdAt).toISOString(), order.createdAt);
@@ -129,7 +137,12 @@ test('TS-34 · Ingreso de vehículos y órdenes en dos talleres', async (t) => {
       delete expected.identityLock;
       assert.deepEqual(read.body, {
         ...expected,
-        allowedTransitions: ['IN_DIAGNOSIS'],
+        allowedTransitions: [
+          'IN_DIAGNOSIS',
+          'IN_REPAIR',
+          'IN_TESTING',
+          'READY_FOR_DELIVERY',
+        ],
       });
       assert.equal((await anonymous.get(url)).status, 401);
       const missing = await other.get(`${route}/${randomUUID()}`);

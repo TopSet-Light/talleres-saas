@@ -364,7 +364,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
 
       // Transición inválida, estado esperado viejo, rol sin permiso y cancelación sin motivo.
       const before = await snapshot();
-      const invalid = await move(owner, order, 'RECEIVED', 'DELIVERED');
+      const invalid = await move(owner, order, 'RECEIVED', 'RECEIVED');
       assert.equal(invalid.status, 409);
       assert.equal(invalid.body.code, 'INVALID_TRANSITION');
       const stale = await move(owner, order, 'IN_REPAIR', 'IN_TESTING');
@@ -399,10 +399,17 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         name: 'Mecánico Uno',
       });
       // Las opciones dependen del rol de quien consulta.
-      assert.deepEqual(current.allowedTransitions, ['IN_REPAIR']);
+      assert.deepEqual(current.allowedTransitions, [
+        'IN_REPAIR',
+        'IN_TESTING',
+        'READY_FOR_DELIVERY',
+      ]);
       assert.deepEqual((await ok(reception.get(url))).allowedTransitions, [
         'IN_REPAIR',
         'AWAITING_APPROVAL',
+        'IN_TESTING',
+        'READY_FOR_DELIVERY',
+        'DELIVERED',
         'CANCELLED',
       ]);
       assert.equal(
@@ -524,6 +531,21 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       }
       assert.deepEqual(await snapshot(), closed);
 
+      // TS-78: entrega directa, con los permisos e historial de una entrega normal.
+      const direct = await open();
+      assert.equal(
+        (await move(mechanic, direct, 'RECEIVED', 'DELIVERED')).status,
+        403,
+      );
+      const delivered = await ok(move(owner, direct, 'RECEIVED', 'DELIVERED'));
+      assert.equal(delivered.status, 'DELIVERED');
+      assert.ok(delivered.finishedAt);
+      assert.equal(delivered.finishedAt, delivered.deliveredAt);
+      assert.deepEqual(
+        (await historyOf(owner, direct)).map((event) => event.toStatus),
+        ['RECEIVED', 'DELIVERED'],
+      );
+
       // Cancelar exige motivo y lo guarda.
       const cancelled = await open();
       const result = await ok(
@@ -618,7 +640,15 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
         mechanic: { id: ids.mechanic, name: 'Mecánico Uno' },
         vehicle: { id: vehicle.id, plate: 'AB036CD', brand: null, model: null },
         customer: { id: customer.id, name: null, phone: '0000-0036' },
-        allowedTransitions: ['IN_DIAGNOSIS', 'CANCELLED'],
+        allowedTransitions: [
+          'IN_DIAGNOSIS',
+          'AWAITING_APPROVAL',
+          'IN_REPAIR',
+          'IN_TESTING',
+          'READY_FOR_DELIVERY',
+          'DELIVERED',
+          'CANCELLED',
+        ],
       });
       // Ninguna orden de otro taller.
       const foreignBoard = await ok(other.get(route));
@@ -629,7 +659,7 @@ test('TS-36 · Gestión operativa, tablero e historial de estados', async (t) =>
       const mechanicCards = (await ok(mechanic.get(route))).items;
       assert.deepEqual(
         mechanicCards.find((order) => order.id === mine.id).allowedTransitions,
-        ['IN_DIAGNOSIS'],
+        ['IN_DIAGNOSIS', 'IN_REPAIR', 'IN_TESTING', 'READY_FOR_DELIVERY'],
       );
       const mechanicBoard = mechanicCards.map((o) => o.id);
       assert.ok(mechanicBoard.includes(mine.id));
