@@ -135,22 +135,23 @@ function WorkOrderDetails({
     vehicle.result.status === 'success' ? vehicle.result.data : undefined;
   const vehicleUrl = `/vehiculos/${encodeURIComponent(order.vehicleId)}`;
   const customerUrl = `/clientes/${encodeURIComponent(order.customerId)}`;
-  const title = car ? `${order.number} · ${vehicleName(car)}` : order.number;
   const canOpenPdf = canEstimate || canReadBilling;
-  const heading =
-    section === 'summary' ? (
-      <>
-        <span className="ot-hero-number">{order.number}</span>
-        {car && (
-          <>
-            <span className="ot-hero-separator"> · </span>
-            <span className="ot-hero-vehicle">{vehicleName(car)}</span>
-          </>
-        )}
-      </>
-    ) : (
-      sectionTitle
-    );
+  /* La cabecera es la misma en todas las pestañas, como en el artifact; la
+     sección se anuncia solo para lectores de pantalla. */
+  const heading = (
+    <>
+      {section !== 'summary' && (
+        <span className="ot-hero-separator">{sectionTitle} · </span>
+      )}
+      <span className="ot-hero-number">{order.number}</span>
+      {car && (
+        <>
+          <span className="ot-hero-separator"> · </span>
+          <span className="ot-hero-vehicle">{vehicleName(car)}</span>
+        </>
+      )}
+    </>
+  );
 
   function saved(updated: WorkOrderDetail, message: string) {
     setOrder(updated);
@@ -215,11 +216,7 @@ function WorkOrderDetails({
         </span>
         <div className="ot-hero-identity">
           {car && <VehiclePlate plate={car.plate} className="ot-hero-plate" />}
-          <p>
-            {[section !== 'summary' && title, car?.year, client]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <p>{[car?.year, client].filter(Boolean).join(' · ')}</p>
         </div>
         <WorkOrderProgress status={order.status} />
         {open && has('workOrders.open') && (
