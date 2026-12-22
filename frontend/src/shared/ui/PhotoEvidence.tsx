@@ -12,12 +12,18 @@ export function PhotoUpload({
   disabled,
   className,
   actionsClassName,
+  label = '+ Adjuntar fotos',
+  visibleHint = false,
 }: Readonly<{
   upload: (photo: File) => Promise<void>;
   onPending?: (pending: boolean) => void;
   disabled?: boolean;
   className: string;
   actionsClassName: string;
+  /** Texto del botón que abre el selector de archivos. */
+  label?: string;
+  /** Muestra los formatos admitidos debajo del botón. */
+  visibleHint?: boolean;
 }>) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -69,6 +75,12 @@ export function PhotoUpload({
     }
   }
 
+  const hint = (
+    <p className="field-hint" id={`${id}-hint`}>
+      JPEG, PNG o WebP, hasta {maxPhotoKb} KB por foto.
+    </p>
+  );
+
   return (
     <form className={className} onSubmit={submit}>
       <div className="field visually-hidden">
@@ -83,9 +95,7 @@ export function PhotoUpload({
           aria-describedby={`${id}-hint`}
           onChange={(event) => select(event.currentTarget.files?.[0])}
         />
-        <p className="field-hint" id={`${id}-hint`}>
-          JPEG, PNG o WebP, hasta {maxPhotoKb} KB por foto.
-        </p>
+        {!visibleHint && hint}
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       {uploaded && <Alert tone="success">Foto adjuntada.</Alert>}
@@ -97,7 +107,7 @@ export function PhotoUpload({
           aria-describedby={`${id}-hint`}
           onClick={() => input.current?.click()}
         >
-          {photo ? 'Elegir otra foto' : '+ Adjuntar fotos'}
+          {photo ? 'Elegir otra foto' : label}
         </button>
         {photo && (
           <button type="submit" disabled={disabled || uploading}>
@@ -110,6 +120,7 @@ export function PhotoUpload({
         )}
       </div>
       {photo && <p className="muted">{photo.name}</p>}
+      {visibleHint && hint}
     </form>
   );
 }

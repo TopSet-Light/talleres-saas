@@ -224,6 +224,38 @@ test('TS-30 · API de vehículos y transacciones con dos talleres', async (t) =>
       }
       assert.deepEqual((await search(a, '%')).body, []);
 
+      // El listado encuentra por titular, sin tildes ni mayúsculas y sin cruzar talleres.
+      const { name: ownerName } = await prisma.customer.update({
+        where: { id: customerId },
+        data: { name: 'Ñandú Gómez del Sur' },
+      });
+      await prisma.customer.update({
+        where: { id: foreignCustomerId },
+        data: { name: ownerName },
+      });
+      const byOwner = (browser, q, extra = {}) =>
+        browser.get(
+          '/vehicles?' +
+            new URLSearchParams({ page: '1', q, byOwner: 'true', ...extra }),
+        );
+      const owned = await prisma.vehicle.findMany({ where: { customerId } });
+      const found = (await byOwner(a, 'nandu gomez')).body;
+      assert.equal(found.total, owned.length);
+      assert.deepEqual(
+        found.items.map(({ id }) => id).sort(),
+        owned.map(({ id }) => id).sort(),
+      );
+      assert.equal(
+        (await byOwner(a, 'nandu gomez', { status: 'active' })).body.total,
+        owned.filter(({ active }) => active).length,
+      );
+      assert.deepEqual(
+        (await byOwner(b, 'nandu gomez')).body.items.map(({ id }) => id),
+        [foreign.body.id],
+      );
+      assert.equal((await byOwner(a, '%')).body.total, 0);
+      assert.equal((await a.get('/vehicles?page=1&q=nandu')).body.total, 0);
+
       const legacy = await prisma.vehicle.create({
         data: { workshopId, customerId, vin: ' Chasis_50%X ' },
       });

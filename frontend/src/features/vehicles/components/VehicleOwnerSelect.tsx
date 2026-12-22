@@ -50,6 +50,12 @@ export function VehicleOwnerSelect({
         options={options}
         selected={current}
         display={(customer) => customerName(customer) + ' · ' + customer.phone}
+        renderOption={(customer) => (
+          <span className="vehicle-owner-option">
+            <b>{customerName(customer)}</b> <i>·</i>{' '}
+            <span>{customer.phone}</span>
+          </span>
+        )}
         search={search}
         onSearch={setSearch}
         onSelect={(customer) => {

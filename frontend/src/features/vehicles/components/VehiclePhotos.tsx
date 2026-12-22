@@ -5,7 +5,7 @@ import {
   listVehiclePhotos,
   vehiclePhotoUrl,
 } from '../api/vehicles';
-import { VehicleQueryError } from './VehicleQueryError';
+import { VehicleLoadError } from './VehicleLoadError';
 
 export function VehiclePhotos({
   vehicleId,
@@ -14,10 +14,14 @@ export function VehiclePhotos({
   const { result, retry } = useQuery(listVehiclePhotos, vehicleId);
 
   return (
-    <div className="vehicle-evidence">
+    <section
+      className="vehicle-card vehicle-photos"
+      aria-labelledby="vehicle-photos-title"
+    >
+      <h2 id="vehicle-photos-title">Fotos</h2>
       {result.status === 'loading' && <output>Cargando fotografías…</output>}
       {result.status === 'error' && (
-        <VehicleQueryError
+        <VehicleLoadError
           title="No pudimos cargar las fotografías."
           message={result.message}
           retry={retry}
@@ -41,14 +45,16 @@ export function VehiclePhotos({
         ))}
       {canWrite && (
         <PhotoUpload
-          className="vehicle-detail-form"
-          actionsClassName="vehicle-actions"
+          className="vehicle-photo-form"
+          actionsClassName="vehicle-photo-actions"
+          label="Adjuntar foto"
+          visibleHint
           upload={async (photo) => {
             await addVehiclePhoto(vehicleId, photo);
             retry();
           }}
         />
       )}
-    </div>
+    </section>
   );
 }

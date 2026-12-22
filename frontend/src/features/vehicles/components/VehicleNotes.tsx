@@ -1,103 +1,173 @@
 import { type SubmitEvent, useState } from 'react';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
-import { Alert } from '../../../shared/ui/Alert';
+import { useSuccessNotice } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import { getVehicleNotes, updateVehicleNotes } from '../api/vehicles';
-import { VehicleQueryError } from './VehicleQueryError';
+import { VehicleLoadError } from './VehicleLoadError';
+
+const maxNotes = 2000;
 
 export function VehicleNotes({
   vehicleId,
+  vehicleLabel,
   canWrite,
-}: Readonly<{ vehicleId: string; canWrite: boolean }>) {
+}: Readonly<{ vehicleId: string; vehicleLabel: string; canWrite: boolean }>) {
   const { result, retry } = useQuery(getVehicleNotes, vehicleId);
-  const notes = result.status === 'success' ? result.data.notes : null;
+  const notify = useSuccessNotice();
+  const [saved, setSaved] = useState<{ notes: string | null }>();
+  const [editing, setEditing] = useState(false);
+  const loaded = result.status === 'success' ? result.data : undefined;
+  const current = saved ?? loaded;
+  const notes = current?.notes ?? '';
+
   return (
-    <div className="vehicle-evidence">
-      {result.status === 'loading' && <output>Cargando observaciones…</output>}
-      {result.status === 'error' && (
-        <VehicleQueryError
-          title="No pudimos cargar las observaciones."
-          message={result.message}
-          retry={retry}
+    <>
+      <section
+        className="vehicle-card vehicle-notes"
+        aria-labelledby="vehicle-notes-title"
+      >
+        <h2 id="vehicle-notes-title">Observaciones</h2>
+        {!current && result.status === 'loading' && (
+          <output>Cargando observaciones…</output>
+        )}
+        {!current && result.status === 'error' && (
+          <VehicleLoadError
+            title="No pudimos cargar las observaciones."
+            message={result.message}
+            retry={retry}
+          />
+        )}
+        {current && (
+          <>
+            {notes ? (
+              <p className="vehicle-note-text">{notes}</p>
+            ) : (
+              <p className="vehicle-caption">
+                {canWrite
+                  ? 'Anotá lo que el equipo tiene que saber antes de trabajar en este vehículo.'
+                  : 'Sin observaciones registradas.'}
+              </p>
+            )}
+            {canWrite && (
+              <button
+                type="button"
+                className="secondary"
+                aria-haspopup="dialog"
+                data-empty={notes ? undefined : true}
+                onClick={() => setEditing(true)}
+              >
+                {notes ? 'Editar observaciones' : 'Agregar observaciones'}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+      {editing && (
+        <NotesDialog
+          vehicleId={vehicleId}
+          vehicleLabel={vehicleLabel}
+          initialNotes={notes}
+          onDismiss={() => setEditing(false)}
+          onSaved={(value) => {
+            setSaved(value);
+            setEditing(false);
+            notify('Observaciones guardadas.');
+          }}
         />
       )}
-      {result.status === 'success' &&
-        (canWrite ? (
-          <details className="vehicle-notes-disclosure">
-            <summary>Editar observaciones</summary>
-            <NotesEditor vehicleId={vehicleId} initialNotes={notes ?? ''} />
-          </details>
-        ) : (
-          <p className="vehicle-note-text">
-            {notes ?? 'Sin observaciones registradas.'}
-          </p>
-        ))}
-    </div>
+    </>
   );
 }
 
-function NotesEditor({
+function NotesDialog({
   vehicleId,
+  vehicleLabel,
   initialNotes,
-}: Readonly<{ vehicleId: string; initialNotes: string }>) {
+  onDismiss,
+  onSaved,
+}: Readonly<{
+  vehicleId: string;
+  vehicleLabel: string;
+  initialNotes: string;
+  onDismiss: () => void;
+  onSaved: (value: { notes: string | null }) => void;
+}>) {
   const [notes, setNotes] = useState(initialNotes);
-  const [saved, setSaved] = useState(initialNotes);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const changed = notes !== initialNotes;
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || notes === saved) return;
+    if (saving || !changed) return;
     const value = notes.trim();
-    if ([...value].length > 2000) {
+    if ([...value].length > maxNotes) {
       setError('Las observaciones admiten hasta 2000 caracteres.');
       return;
     }
     setSaving(true);
-    setNotice('');
     setError('');
     try {
-      const result = await updateVehicleNotes(vehicleId, value || null);
-      setNotes(result.notes ?? '');
-      setSaved(result.notes ?? '');
-      setNotice('Observaciones guardadas.');
+      onSaved(await updateVehicleNotes(vehicleId, value || null));
     } catch (failure) {
       const api = toApiError(failure);
       setError(api.fields.notes ?? api.message);
-    } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form className="vehicle-detail-form" onSubmit={save}>
-      <div className="field">
-        <label className="visually-hidden" htmlFor="vehicle-notes">
-          Observaciones del vehículo
-        </label>
-        <textarea
-          id="vehicle-notes"
-          rows={4}
-          value={notes}
-          disabled={saving}
-          placeholder="Agregá una observación del vehículo"
-          aria-describedby="vehicle-notes-hint"
-          onChange={(event) => {
-            setNotes(event.target.value);
-            setNotice('');
-            setError('');
-          }}
-        />
-        <p className="field-hint" id="vehicle-notes-hint">
-          Hasta 2000 caracteres.
-        </p>
-      </div>
-      {error && <Alert tone="error">{error}</Alert>}
-      {notice && <Alert tone="success">{notice}</Alert>}
-      <button type="submit" disabled={saving || notes === saved}>
-        {saving ? 'Guardando…' : 'Guardar observaciones'}
-      </button>
-    </form>
+    <Modal
+      title={initialNotes ? 'Editar observaciones' : 'Agregar observaciones'}
+      eyebrow="Vehículos"
+      description={vehicleLabel}
+      busy={saving}
+      hasDraft={changed}
+      onDismiss={onDismiss}
+    >
+      {(requestDismiss) => (
+        <form className="vehicle-dialog-form" onSubmit={save} noValidate>
+          <div className="field">
+            <label htmlFor="vehicle-notes">Observaciones del vehículo</label>
+            <textarea
+              id="vehicle-notes"
+              rows={7}
+              value={notes}
+              disabled={saving}
+              aria-describedby="vehicle-notes-hint"
+              onChange={(event) => {
+                setNotes(event.target.value);
+                setError('');
+              }}
+            />
+            <p className="field-hint" id="vehicle-notes-hint">
+              <span>Hasta 2000 caracteres.</span>
+              <span>
+                {[...notes].length} / {maxNotes}
+              </span>
+            </p>
+          </div>
+          {error && (
+            <p role="alert" className="alert alert-error">
+              {error}
+            </p>
+          )}
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={saving}
+              onClick={requestDismiss}
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={saving || !changed}>
+              {saving ? 'Guardando…' : 'Guardar'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

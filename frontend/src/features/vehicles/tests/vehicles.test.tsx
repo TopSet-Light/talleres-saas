@@ -56,8 +56,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** La PC y el celular dibujan el listado y las acciones de otra manera. */
+function useDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: /^\(min-width: (900|1360)px\)$/.test(query),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
 describe('TS-33 vehicle evidence and ownership', () => {
-  it('preserves unsaved notes when upload fails and restores saved evidence on return', async () => {
+  it('keeps the photo after a failed upload and the notes after a failed save', async () => {
     const photo = {
       id: 'photo-a',
       size: 3,
@@ -66,6 +75,7 @@ describe('TS-33 vehicle evidence and ownership', () => {
     };
     let attempts = 0;
     let notes = 'Observaciones anteriores';
+    let saves = 0;
     const fetchMock = mockApi({
       ...session,
       [`GET ${vehiclePath}`]: () => json(200, vehicle),
@@ -74,6 +84,7 @@ describe('TS-33 vehicle evidence and ownership', () => {
         json(200, { items: [{ ...vehicle, customer }], hasNext: false }),
       [`GET ${notesPath}`]: () => json(200, { notes }),
       [`PUT ${notesPath}`]: (body) => {
+        if (++saves === 1) return json(503, { message: 'Sin conexión.' });
         notes = (body as { notes: string }).notes;
         return json(200, { notes });
       },
@@ -87,15 +98,8 @@ describe('TS-33 vehicle evidence and ownership', () => {
       },
     });
     const router = renderAt(`/vehiculos/${vehicle.id}`);
-    const evidence = await screen.findByRole('region', {
-      name: 'Fotos y observaciones',
-    });
-    fireEvent.click(await within(evidence).findByText('Editar observaciones'));
-    const editor = await screen.findByRole('textbox', {
-      name: 'Observaciones del vehículo',
-    });
+    await screen.findByRole('region', { name: 'Fotos' });
     const fileInput = screen.getByLabelText('Elegí una foto');
-    fireEvent.change(editor, { target: { value: 'Observaciones nuevas' } });
     fireEvent.change(fileInput, {
       target: {
         files: [
@@ -109,7 +113,7 @@ describe('TS-33 vehicle evidence and ownership', () => {
       'La foto puede pesar hasta 500 KB.',
     );
     expect(
-      screen.queryByRole('button', { name: 'Adjuntar foto' }),
+      screen.queryByRole('button', { name: 'Elegir otra foto' }),
     ).not.toBeInTheDocument();
     fireEvent.change(fileInput, {
       target: {
@@ -124,18 +128,41 @@ describe('TS-33 vehicle evidence and ownership', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'R2 no responde.',
     );
-    expect(editor).toHaveValue('Observaciones nuevas');
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }));
     const image = await screen.findByRole('img', {
       name: 'Foto 1 del vehículo',
     });
     expect(image).toHaveAttribute('src', `${photosPath}/${photo.id}`);
-    expect(editor).toHaveValue('Observaciones nuevas');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Guardar observaciones' }),
+
+    const section = within(
+      screen.getByRole('region', { name: 'Observaciones' }),
     );
+    expect(section.getByText('Observaciones anteriores')).toBeVisible();
+    fireEvent.click(
+      section.getByRole('button', { name: 'Editar observaciones' }),
+    );
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Editar observaciones' }),
+    );
+    expect(dialog.getByText('Fiat Cronos · AB 123 CD')).toBeVisible();
+    expect(dialog.getByText('24 / 2000')).toBeVisible();
+    const save = dialog.getByRole('button', { name: 'Guardar' });
+    expect(save).toBeDisabled();
+    const editor = dialog.getByRole('textbox', {
+      name: 'Observaciones del vehículo',
+    });
+    fireEvent.change(editor, { target: { value: 'Observaciones nuevas' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+    fireEvent.click(save);
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Sin conexión.');
+    expect(editor).toHaveValue('Observaciones nuevas');
+    fireEvent.click(save);
     await screen.findByText('Observaciones guardadas.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(section.getByText('Observaciones nuevas')).toBeVisible();
     expect(calls(fetchMock, `PUT ${notesPath}`)).toEqual([
+      { notes: 'Observaciones nuevas' },
       { notes: 'Observaciones nuevas' },
     ]);
     await act(async () => {
@@ -144,15 +171,43 @@ describe('TS-33 vehicle evidence and ownership', () => {
     await act(async () => {
       await router.navigate(`/vehiculos/${vehicle.id}`);
     });
-    fireEvent.click(await screen.findByText('Editar observaciones'));
-    expect(
-      await screen.findByRole('textbox', {
-        name: 'Observaciones del vehículo',
-      }),
-    ).toHaveValue('Observaciones nuevas');
+    expect(await screen.findByText('Observaciones nuevas')).toBeVisible();
     expect(
       await screen.findByRole('img', { name: 'Foto 1 del vehículo' }),
     ).toBeInTheDocument();
+  });
+
+  it('invites to write the first notes and deletes them when emptied', async () => {
+    const fetchMock = mockApi({
+      ...session,
+      [`GET ${vehiclePath}`]: () => json(200, vehicle),
+      [`GET ${historyPath}`]: () => json(200, { workOrders: unavailable }),
+      [`PUT ${notesPath}`]: (body) => json(200, body),
+    });
+    renderAt(`/vehiculos/${vehicle.id}`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Agregar observaciones' }),
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Observaciones del vehículo' }),
+      { target: { value: 'Embrague corto' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Editar observaciones' }),
+    );
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Observaciones del vehículo' }),
+      { target: { value: '' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(
+      await screen.findByRole('button', { name: 'Agregar observaciones' }),
+    ).toBeVisible();
+    expect(calls(fetchMock, `PUT ${notesPath}`)).toEqual([
+      { notes: 'Embrague corto' },
+      { notes: null },
+    ]);
   });
 
   it('confirms both owners, keeps the old one on failure, and refreshes both customer lists after success', async () => {
@@ -214,34 +269,35 @@ describe('TS-33 vehicle evidence and ownership', () => {
     fireEvent.click(
       await within(ownership).findByRole('button', { name: 'Cambiar titular' }),
     );
-    fireEvent.focus(
-      within(ownership).getByRole('combobox', { name: 'Nuevo titular' }),
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Cambiar titular' }),
     );
+    const confirm = dialog.getByRole('button', { name: 'Confirmar cambio' });
+    expect(confirm).toBeDisabled();
+    fireEvent.focus(dialog.getByRole('combobox', { name: 'Nuevo titular' }));
     fireEvent.click(
-      await within(ownership).findByRole('option', { name: /Titular nuevo/ }),
+      await dialog.findByRole('option', { name: /Titular nuevo/ }),
     );
-    expect(within(ownership).getByText('Titular actual:')).toHaveTextContent(
-      customer.name,
+    expect(dialog.getByText('Titular actual').parentElement).toHaveTextContent(
+      `${customer.name}Desde el 05/11/2026`,
     );
-    expect(within(ownership).getByText('Nuevo titular:')).toHaveTextContent(
-      next.name,
-    );
+    expect(
+      dialog.getByText('Nuevo titular', { selector: 'span' }).parentElement,
+    ).toHaveTextContent(next.name + next.phone);
     expect(calls(fetchMock, `PUT ${ownershipPath}`)).toEqual([]);
-    fireEvent.click(
-      within(ownership).getByRole('button', { name: 'Confirmar cambio' }),
-    );
-    expect(await within(ownership).findByRole('alert')).toHaveTextContent(
+    fireEvent.click(confirm);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
       'Revisá el cliente elegido.',
     );
     expect(
       within(ownership).getByRole('link', { name: customer.name }),
     ).toBeInTheDocument();
-    fireEvent.click(
-      within(ownership).getByRole('button', { name: 'Confirmar cambio' }),
-    );
+    fireEvent.click(confirm);
     expect(
       await within(ownership).findByRole('link', { name: next.name }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Titular actualizado.')).toBeVisible();
     expect(
       await within(ownership).findByRole('heading', {
         name: 'Titulares anteriores',
@@ -299,7 +355,7 @@ describe('TS-33 vehicle evidence and ownership', () => {
       await screen.findByRole('link', { name: customer.name }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('textbox', { name: 'Observaciones del vehículo' }),
+      screen.queryByRole('button', { name: /observaciones/ }),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Elegí una foto')).not.toBeInTheDocument();
     expect(
@@ -310,6 +366,7 @@ describe('TS-33 vehicle evidence and ownership', () => {
 
 describe('TS-31 · Vehículos', () => {
   it('abre el alta en un modal y permite editar o archivar desde la grilla', async () => {
+    useDesktop();
     let current: Vehicle | undefined;
     const fetchMock = mockApi({
       ...session,
@@ -338,8 +395,9 @@ describe('TS-31 · Vehículos', () => {
       },
     });
     const router = renderAt('/vehiculos');
+    await screen.findByText('No hay vehículos activos.');
     fireEvent.click(
-      await screen.findByRole('button', { name: '+ Nuevo vehículo' }),
+      screen.getAllByRole('button', { name: 'Nuevo vehículo' })[0],
     );
     const dialog = within(
       screen.getByRole('dialog', { name: 'Nuevo vehículo' }),
@@ -386,9 +444,11 @@ describe('TS-31 · Vehículos', () => {
     expect(
       screen.queryByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
     ).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Estado del vehículo'), {
-      target: { value: 'archivados' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Archivados' }));
+    expect(screen.getByRole('button', { name: 'Archivados' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(
       await screen.findByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
     ).toBeVisible();
@@ -421,19 +481,15 @@ describe('TS-31 · Vehículos', () => {
   });
 
   it('busca por patente o VIN, distingue los estados y conserva la búsqueda al abrir una ficha', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(min-width: 900px)',
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
+    useDesktop();
     let attempts = 0;
     mockApi({
       ...session,
       'GET /api/vehicles?page=1&status=active': () =>
         json(200, { items: [{ ...vehicle, customer }], hasNext: false }),
-      'GET /api/vehicles?page=1&status=active&q=AB+123': () =>
+      'GET /api/vehicles?page=1&status=active&q=AB+123&byOwner=true': () =>
         json(200, { items: [], hasNext: false }),
-      'GET /api/vehicles?page=1&status=active&q=testvin': () =>
+      'GET /api/vehicles?page=1&status=active&q=testvin&byOwner=true': () =>
         attempts++ === 0
           ? json(503, { message: 'Volvé a intentar.' })
           : json(200, { items: [{ ...vehicle, customer }], hasNext: false }),
@@ -442,7 +498,7 @@ describe('TS-31 · Vehículos', () => {
     });
     renderAt('/vehiculos');
     const search = await screen.findByRole('searchbox', {
-      name: 'Buscar patente o VIN',
+      name: 'Buscar patente, VIN o titular',
     });
     expect(
       within(screen.getByRole('main')).queryByRole('link', { name: /Volver/ }),
@@ -461,7 +517,12 @@ describe('TS-31 · Vehículos', () => {
       await screen.findByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
     );
     expect(
-      await screen.findByRole('heading', { name: 'Fiat Cronos · AB 123 CD' }),
+      await screen.findByRole('heading', { name: 'Fiat Cronos' }),
+    ).toBeVisible();
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Datos del vehículo' }),
+      ).getByText('AB 123 CD'),
     ).toBeVisible();
     expect(
       await screen.findByText(/El historial estará disponible/),
@@ -473,14 +534,9 @@ describe('TS-31 · Vehículos', () => {
     expect(back).toHaveClass('back-button');
     fireEvent.click(back);
     expect(
-      await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
-    ).toHaveValue('testvin');
-    fireEvent.click(screen.getByRole('link', { name: 'Buscar patente o VIN' }));
-    expect(
-      await screen.findByRole('searchbox', { name: 'Buscar patente o VIN' }),
-    ).toHaveFocus();
-    expect(
-      screen.getByRole('searchbox', { name: 'Buscar patente o VIN' }),
+      await screen.findByRole('searchbox', {
+        name: 'Buscar patente, VIN o titular',
+      }),
     ).toHaveValue('testvin');
   });
 
@@ -802,10 +858,9 @@ describe('TS-31 · Vehículos', () => {
     expect(within(history).getByText('Entregado')).toBeVisible();
     expect(within(history).getByText(/65\.000 km/)).toBeVisible();
     expect(
-      await within(history).findByText(
-        /Cliente registrado: Titular de la reparación/,
-      ),
+      await within(history).findByText('Titular de la reparación'),
     ).toBeVisible();
+    expect(within(history).getByText('1 orden')).toBeVisible();
     expect(within(history).getByText('06/11/2026')).toHaveAttribute(
       'datetime',
       '2026-11-06T14:30:00.000Z',
@@ -835,6 +890,7 @@ describe('TS-31 · Vehículos', () => {
   });
 
   it('archives a vehicle from the profile menu after confirmation', async () => {
+    useDesktop();
     const fetchMock = mockApi({
       ...session,
       [`GET ${vehiclePath}`]: () => json(200, vehicle),
@@ -920,7 +976,93 @@ describe('TS-31 · Vehículos', () => {
   });
 });
 
+it('en el celular abre las acciones en una hoja y pagina con Anterior y Siguiente', async () => {
+  const items = [
+    { ...vehicle, customer },
+    {
+      ...vehicle,
+      id: 'sin-patente',
+      model: 'Uno',
+      plate: null,
+      vin: null,
+      active: false,
+      customer,
+    },
+  ];
+  const requests = mockApi({
+    ...session,
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items, total: 12, page: 1 }),
+    'GET /api/vehicles?page=2&status=active': () =>
+      json(200, { items, total: 12, page: 2 }),
+    [`PATCH ${vehiclePath}/archive`]: () =>
+      json(200, { ...vehicle, active: false }),
+  });
+  renderAt('/vehiculos');
+  const more = await screen.findByRole('button', {
+    name: 'Más acciones de Fiat Cronos · AB 123 CD',
+  });
+  expect(screen.getByRole('link', { name: 'Volver al menú' })).toHaveAttribute(
+    'href',
+    '/mas',
+  );
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.getByText('Mostrando 1–2 de 12 vehículos')).toBeVisible();
+  expect(screen.getByText(/VIN pendiente/)).toBeVisible();
+
+  // Un archivado se puede editar y eliminar, pero no volver a archivar.
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Más acciones de Fiat Uno · Sin patente',
+    }),
+  );
+  let sheet = within(screen.getByRole('dialog', { name: 'Fiat Uno' }));
+  expect(sheet.getByRole('button', { name: /Editar vehículo/ })).toBeVisible();
+  expect(sheet.getByRole('button', { name: /Eliminar/ })).toBeVisible();
+  expect(sheet.queryByRole('button', { name: /Archivar/ })).toBeNull();
+  fireEvent.click(sheet.getByRole('button', { name: 'Cerrar' }));
+
+  fireEvent.click(more);
+  sheet = within(screen.getByRole('dialog', { name: 'Fiat Cronos' }));
+  fireEvent.click(sheet.getByRole('button', { name: /Archivar/ }));
+  const confirmation = within(
+    screen.getByRole('dialog', { name: '¿Archivar este vehículo?' }),
+  );
+  expect(calls(requests, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
+  fireEvent.click(
+    confirmation.getByRole('button', { name: 'Archivar vehículo' }),
+  );
+  expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
+
+  expect(await screen.findByText('Página 1 de 2')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(await screen.findByText('Página 2 de 2')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+});
+
+it('muestra el listado sin acciones a quien solo puede leer', async () => {
+  mockApi({
+    ...session,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...reception,
+        role: 'MECHANIC',
+        permissions: ['customers.read'],
+      }),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [{ ...vehicle, customer }], total: 1, page: 1 }),
+  });
+  renderAt('/vehiculos');
+  expect(
+    await screen.findByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Más acciones/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Nuevo vehículo' })).toBeNull();
+});
+
 it('pages vehicles and deletes only after explicit confirmation', async () => {
+  useDesktop();
   const item = { ...vehicle, customer };
   const firstPage = Array.from({ length: 10 }, (_, index) => ({
     ...item,
@@ -944,9 +1086,6 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
     },
   });
   const router = renderAt('/vehiculos');
-  expect(
-    await screen.findByRole('link', { name: 'Volver al menú' }),
-  ).toHaveAttribute('href', '/mas');
   fireEvent.click(
     await screen.findByRole('button', { name: 'Página siguiente' }),
   );

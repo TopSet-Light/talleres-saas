@@ -13,6 +13,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
+import { customerNameMatches } from './customer-name';
 import { vehicleProfile } from '../vehicles/vehicle-profile';
 import type {
   CreateCustomerDto,
@@ -69,23 +70,11 @@ async function readHistory(
   return { status: 'available', items } as const;
 }
 
-// Búsqueda sin distinguir tildes ni mayúsculas: «sofia» encuentra «Sofía».
-const ACCENTED = 'áàäâãéèëêíìïîóòöôõúùüûñç';
-const PLAIN = 'aaaaaeeeeiiiiooooouuuunc';
-const fold = (text: string) =>
-  text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .normalize('NFC');
-
 function customerSearchFilter(
   workshopId: string,
   query: string,
   active?: boolean,
 ) {
-  // Escapar los comodines de LIKE para buscar el texto literalmente.
-  const namePattern = `%${fold(query).replace(/[\\%_]/g, '\\$&')}%`;
   const digits = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
   const numberPattern = `%${digits}%`;
   // También encuentra teléfonos y documentos guardados con formato en registros previos.
@@ -96,7 +85,7 @@ function customerSearchFilter(
   return Prisma.sql`
     taller_id = ${workshopId}::uuid
     ${active === undefined ? Prisma.empty : Prisma.sql`AND active = ${active}`}
-    AND (translate(lower(name), ${ACCENTED}, ${PLAIN}) LIKE ${namePattern} ${numberFilter})
+    AND (${customerNameMatches(query)} ${numberFilter})
   `;
 }
 

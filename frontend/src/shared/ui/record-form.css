@@ -91,8 +91,7 @@
 }
 
 .record-form-actions
-  > :is(button.secondary:enabled, a.button-link):is(:hover, :focus-visible),
-.vehicle-detail-form .vehicle-actions button.secondary:enabled:hover {
+  > :is(button.secondary:enabled, a.button-link):is(:hover, :focus-visible) {
   background: #fef2f2;
   border-color: #ef4444;
   color: #b91c1c;

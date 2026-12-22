@@ -10,10 +10,14 @@ type FormControls = {
 
 export function ProfileFormModal({
   title,
+  eyebrow,
+  description,
   onDismiss,
   children,
 }: Readonly<{
   title: string;
+  eyebrow?: string;
+  description?: ReactNode;
   onDismiss: () => void;
   children: (controls: FormControls) => ReactNode;
 }>) {
@@ -22,6 +26,8 @@ export function ProfileFormModal({
   return createPortal(
     <Modal
       title={title}
+      eyebrow={eyebrow}
+      description={description}
       size="form"
       dockedForm
       busy={busy}
