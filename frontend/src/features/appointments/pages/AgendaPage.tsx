@@ -535,13 +535,28 @@ export function AgendaPage() {
       back={{ to: '/mas', label: 'Volver al menú' }}
       mobileBack
       action={
-        <Link
-          className="button-link primary agenda-new"
-          to={'/agenda?fecha=' + date + '&nuevo=1'}
+        <div
+          className="agenda-actions"
+          role="group"
+          aria-label="Acciones de agenda"
         >
-          <Add fontSize="small" aria-hidden="true" />
-          Nuevo turno
-        </Link>
+          <Link
+            className="button-link primary agenda-new"
+            to={'/agenda?fecha=' + date + '&nuevo=1'}
+          >
+            <Add fontSize="small" aria-hidden="true" />
+            Nuevo turno
+          </Link>
+          {owner && (
+            <Link
+              className="button-link secondary agenda-hours-link"
+              to="/configuracion/horarios"
+            >
+              <ScheduleOutlined fontSize="small" aria-hidden="true" />
+              Horarios y cupos
+            </Link>
+          )}
+        </div>
       }
     >
       <div className="agenda-toolbar">
@@ -575,31 +590,17 @@ export function AgendaPage() {
             </strong>
           )}
         </div>
-        <div className="agenda-tools">
-          {desktop && (
-            <ul className="agenda-legend" aria-label="Estados del turno">
-              {(['SCHEDULED', 'RECEIVED', 'NO_SHOW', 'CANCELLED'] as const).map(
-                (status) => (
-                  <li key={status} data-status={status}>
-                    {labels[status]}
-                  </li>
-                ),
-              )}
-            </ul>
-          )}
-          {owner && (
-            <Link
-              className="button-link agenda-hours-link"
-              to="/configuracion/horarios"
-            >
-              {!desktop && (
-                <ScheduleOutlined fontSize="small" aria-hidden="true" />
-              )}
-              Horarios y cupos
-              {desktop && <span aria-hidden="true"> →</span>}
-            </Link>
-          )}
-        </div>
+        {desktop && (
+          <ul className="agenda-legend" aria-label="Estados del turno">
+            {(['SCHEDULED', 'RECEIVED', 'NO_SHOW', 'CANCELLED'] as const).map(
+              (status) => (
+                <li key={status} data-status={status}>
+                  {labels[status]}
+                </li>
+              ),
+            )}
+          </ul>
+        )}
       </div>
       {[result, schedule.result].map(
         (r, i) =>

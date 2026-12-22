@@ -1,5 +1,5 @@
-import useAutocomplete from '@mui/material/useAutocomplete';
-import { useId, useState } from 'react';
+import { RecordCombo } from '../../../shared/ui/RecordCombo';
+import { useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import {
   searchActiveCustomers,
@@ -13,18 +13,19 @@ export function VehicleOwnerSelect({
   onChange,
   error,
   label = 'Titular',
+  required = true,
   excludeCustomerId,
 }: Readonly<{
   value: string;
   onChange: (id: string, customer?: CustomerSummary) => void;
   error?: string;
   label?: string;
+  required?: boolean;
   excludeCustomerId?: string;
 }>) {
-  const id = useId();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<CustomerSummary>();
-  const current = selected?.id === value ? selected : null;
+  const current = selected?.id === value ? selected : undefined;
   const query = current ? '' : search.trim();
   const { result, retry } = useQuery(
     searchActiveCustomers,
@@ -37,72 +38,42 @@ export function VehicleOwnerSelect({
           (customer) => customer.active && customer.id !== excludeCustomerId,
         )
       : [];
-  const {
-    getRootProps,
-    getInputProps,
-    getListboxProps,
-    getOptionProps,
-    popupOpen,
-  } = useAutocomplete<CustomerSummary>({
-    id,
-    options,
-    value: current,
-    inputValue: search,
-    openOnFocus: true,
-    clearOnBlur: false,
-    selectOnFocus: true,
-    filterOptions: (items) => items,
-    getOptionKey: (customer) => customer.id,
-    getOptionLabel: (customer) =>
-      customerName(customer) + ' · ' + customer.phone,
-    isOptionEqualToValue: (a, b) => a.id === b.id,
-    onInputChange: (_, text, reason) => {
-      setSearch(text);
-      if (reason === 'input' && current) {
-        setSelected(undefined);
-        onChange('');
-      }
-    },
-    onChange: (_, customer) => {
-      setSelected(customer ?? undefined);
-      onChange(customer?.id ?? '', customer ?? undefined);
-    },
-  });
+
   return (
-    <div className="field vehicle-owner-picker" {...getRootProps()}>
-      <label htmlFor={id}>{label}</label>
-      <input
-        {...getInputProps()}
+    <>
+      <RecordCombo
+        label={label}
         placeholder="Buscar por nombre o teléfono"
         maxLength={160}
-        aria-required="true"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? id + '-error' : undefined}
+        required={required}
+        error={error}
+        options={options}
+        selected={current}
+        display={(customer) => customerName(customer) + ' · ' + customer.phone}
+        search={search}
+        onSearch={setSearch}
+        onSelect={(customer) => {
+          setSelected(customer);
+          onChange(customer?.id ?? '', customer);
+        }}
+        hint={
+          result.status === 'success' && result.data.hasNext
+            ? 'Hay más resultados. Precisá el nombre o teléfono.'
+            : undefined
+        }
+        loading={result.status === 'loading' ? 'Cargando clientes…' : undefined}
+        empty={
+          result.status !== 'success'
+            ? undefined
+            : query
+              ? 'No encontramos clientes activos para esta búsqueda.'
+              : excludeCustomerId
+                ? 'No hay otro cliente activo para seleccionar.'
+                : required
+                  ? 'Registrá un cliente activo para asociarle el vehículo.'
+                  : 'No hay clientes activos.'
+        }
       />
-      {popupOpen && options.length > 0 && (
-        <ul
-          {...getListboxProps()}
-          aria-label="Clientes activos"
-          className="vehicle-owner-options"
-        >
-          {options.map((option, index) => {
-            const { key, ...props } = getOptionProps({ option, index });
-            return (
-              <li key={key} {...props}>
-                {customerName(option)} · {option.phone}
-              </li>
-            );
-          })}
-          {result.status === 'success' && result.data.hasNext && (
-            <li role="presentation" className="vehicle-owner-hint">
-              Hay más resultados. Precisá el nombre o teléfono.
-            </li>
-          )}
-        </ul>
-      )}
-      {popupOpen && result.status === 'loading' && (
-        <output>Cargando clientes…</output>
-      )}
       {result.status === 'error' && (
         <VehicleQueryError
           title="No pudimos cargar los clientes."
@@ -110,20 +81,6 @@ export function VehicleOwnerSelect({
           retry={retry}
         />
       )}
-      {popupOpen && result.status === 'success' && !options.length && (
-        <output>
-          {query
-            ? 'No encontramos clientes activos para esta búsqueda.'
-            : excludeCustomerId
-              ? 'No hay otro cliente activo para seleccionar.'
-              : 'Registrá un cliente activo para asociarle el vehículo.'}
-        </output>
-      )}
-      {error && (
-        <p id={`${id}-error`} className="field-error">
-          {error}
-        </p>
-      )}
-    </div>
+    </>
   );
 }

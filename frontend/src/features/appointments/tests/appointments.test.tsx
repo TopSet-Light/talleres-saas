@@ -73,13 +73,26 @@ it('navega por semana y por día y vuelve a hoy', async () => {
   await waitFor(() => expect(calls(http, week)).toHaveLength(2));
   fireEvent.click(screen.getByRole('button', { name: 'Hoy' }));
   expect(router.state.location.search).toBe('?fecha=' + today());
+  expect(screen.queryByRole('button', { name: 'Mañana' })).toBeNull();
 });
 it('refresca horarios y conserva la reserva si otra persona toma el cupo', async () => {
   let count = 0;
   const http = mockApi({
     ...base,
     [week]: () => json(200, [item]),
-    'GET /api/customers?q=prueba': () => json(200, [customer]),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [vehicle], hasNext: false }),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, {
+        items: [
+          customer,
+          { ...customer, id: 'a', name: 'Alex', phone: '11111' },
+          { ...customer, id: 'b', name: 'Alex', phone: '22222' },
+        ],
+        hasNext: false,
+      }),
+    'GET /api/customers?page=1&status=active&q=prueba': () =>
+      json(200, { items: [customer], hasNext: false }),
     'GET /api/customers/cliente/vehicles': () =>
       json(200, [
         vehicle,
@@ -105,13 +118,25 @@ it('refresca horarios y conserva la reserva si otra persona toma el cupo', async
   fireEvent.change(screen.getByLabelText('Fecha'), {
     target: { value: '2026-12-16' },
   });
-  fireEvent.change(screen.getByLabelText('Cliente'), {
+  fireEvent.click(screen.getByRole('button', { name: 'Cliente registrado' }));
+  const picker = screen.getByRole('combobox', { name: 'Cliente' });
+  expect(picker).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.focus(picker);
+  expect(
+    await screen.findByRole('option', { name: 'Cliente prueba · 000' }),
+  ).toBeVisible();
+  expect(screen.getByRole('option', { name: 'Alex · 11111' })).toBeVisible();
+  expect(screen.getByRole('option', { name: 'Alex · 22222' })).toBeVisible();
+  fireEvent.change(picker, {
     target: { value: 'prueba' },
   });
   fireEvent.click(
-    await screen.findByRole('button', { name: /Cliente prueba/ }),
+    await screen.findByRole('option', { name: 'Cliente prueba · 000' }),
   );
-  const car = await screen.findByRole('button', { name: /Ford/ });
+  expect(picker).toHaveValue('Cliente prueba · 000');
+  const vehiclePicker = screen.getByRole('combobox', { name: 'Vehículo' });
+  fireEvent.focus(vehiclePicker);
+  const car = await screen.findByRole('option', { name: /Ford/ });
   expect(screen.queryByText(/Archivado/)).toBeNull();
   fireEvent.click(car);
   fireEvent.change(screen.getByLabelText('Motivo de la visita'), {
@@ -377,17 +402,17 @@ it('reserva con contacto provisorio y vincula después las fichas sin cambiar de
     },
   });
   renderAt('/agenda/nuevo?fecha=2026-12-16');
-  await screen.findByLabelText('Cliente');
+  await screen.findByLabelText('Nombre');
   expect(screen.queryByLabelText('Nombre de contacto')).toBeNull();
   expect(screen.queryByLabelText('Marca')).toBeNull();
   expect(screen.queryByLabelText('Modelo')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Cliente'), {
+  fireEvent.change(screen.getByLabelText('Nombre'), {
     target: { value: 'Lucía' },
   });
   fireEvent.change(screen.getByLabelText('Teléfono'), {
     target: { value: '0000' },
   });
-  expect(screen.getByPlaceholderText('Buscar cliente')).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: 'Cliente' })).toBeNull();
   for (const [label, value] of Object.entries({
     Vehículo: 'Ford Ka',
     Patente: 'abc123',
@@ -458,4 +483,156 @@ it('separa la patente de la descripción de un turno anterior al ingresar', asyn
   fireEvent.click(await screen.findByText('Nuevo ingreso'));
   expect(screen.getByLabelText('Modelo')).toHaveValue('Etios');
   expect(screen.getByLabelText('Patente')).toHaveValue('AB 123 CD');
+});
+
+const reminderDetail = {
+  ...detail,
+  workshop: {
+    name: 'Taller A & B',
+    address: 'San Martín 123',
+    locality: 'Rosario',
+  },
+  customer: { ...customer, phone: '11 1234 5678' },
+};
+it.each([
+  {
+    customer: reminderDetail.customer,
+    contactName: null,
+    contactPhone: null,
+    expected: 'Cliente prueba',
+    number: '5491112345678',
+  },
+  {
+    customer: null,
+    contactName: 'María',
+    contactPhone: '+54 9 11 8765 4321',
+    expected: 'María',
+    number: '5491187654321',
+  },
+])(
+  'prepares a manual WhatsApp reminder for $expected',
+  async ({ customer, contactName, contactPhone, number, expected }) => {
+    mockApi({
+      ...base,
+      [detailRequest]: () =>
+        json(200, { ...reminderDetail, customer, contactName, contactPhone }),
+    });
+    renderAt(detailPath);
+    const link = await screen.findByRole('link', {
+      name: 'Recordar por WhatsApp',
+    });
+    const url = new URL(link.getAttribute('href')!);
+    expect(url.origin + url.pathname).toBe('https://wa.me/' + number);
+    const message = url.searchParams.get('text');
+    for (const part of [
+      '¡Hola, ' + expected + '!\n',
+      'Taller A & B',
+      '5 de enero de 2099',
+      '09:00',
+      'Dirección: San Martín 123, Rosario',
+      'Ford Ka',
+    ])
+      expect(message).toContain(part);
+    expect(message).not.toMatch(/[\uFFFD\p{Extended_Pictographic}]/u);
+    expect(message).not.toContain(item.reason);
+    expect(link).toHaveAttribute('target', '_blank');
+  },
+);
+it.each([
+  { status: 'CANCELLED' },
+  { status: 'NO_SHOW' },
+  { status: 'RECEIVED' },
+  { date: '2000-01-01' },
+  { customer },
+  { workshop: { ...reminderDetail.workshop, address: null } },
+])('does not offer an invalid reminder %j', async (change) => {
+  mockApi({
+    ...base,
+    [detailRequest]: () => json(200, { ...reminderDetail, ...change }),
+  });
+  renderAt(detailPath);
+  await screen.findByRole('heading', { name: 'Contacto' });
+  expect(
+    screen.queryByRole('link', { name: 'Recordar por WhatsApp' }),
+  ).toBeNull();
+});
+
+it('keeps the contact draft separate and requires an explicit record selection', async () => {
+  const http = mockApi({
+    ...base,
+    [week]: () => json(200, []),
+    'GET /api/appointments/availability?date=2026-12-16&duration=60': () =>
+      json(200, []),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [vehicle], hasNext: false }),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, { items: [], hasNext: false }),
+  });
+  renderAt('/agenda/nuevo?fecha=2026-12-16');
+  const name = await screen.findByLabelText('Nombre');
+  fireEvent.change(name, { target: { value: 'Ana' } });
+  fireEvent.change(screen.getByLabelText('Patente'), {
+    target: { value: 'abc123' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Cliente registrado' }));
+  expect(screen.queryByLabelText('Nombre')).toBeNull();
+  expect(screen.getByLabelText('Patente')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button', { name: 'Reservar turno' }));
+  expect(
+    await screen.findByText('Seleccioná un cliente registrado o su vehículo.'),
+  ).toBeVisible();
+  expect(calls(http, 'POST /api/appointments')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Contacto sin ficha' }));
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Ana');
+  expect(screen.getByLabelText('Patente')).toHaveValue('ABC123');
+});
+
+it('filters the vehicle combo by plate and clears the selection on customer change', async () => {
+  mockApi({
+    ...base,
+    [week]: () => json(200, []),
+    'GET /api/appointments/availability?date=2026-12-16&duration=60': () =>
+      json(200, []),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, {
+        items: [customer, { ...customer, id: 'other', name: 'Ana' }],
+        hasNext: false,
+      }),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [vehicle], hasNext: false }),
+    'GET /api/vehicles?page=1&status=active&q=ABC': () =>
+      json(200, { items: [vehicle], hasNext: false }),
+    'GET /api/customers/cliente/vehicles': () => json(200, [vehicle]),
+    'GET /api/customers/other/vehicles': () => json(200, []),
+  });
+  renderAt('/agenda/nuevo?fecha=2026-12-16');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Cliente registrado' }),
+  );
+  const car = screen.getByRole('combobox', { name: 'Vehículo' });
+  fireEvent.focus(car);
+  fireEvent.change(car, { target: { value: 'ABC' } });
+  await screen.findByRole('option', { name: /Ford/ });
+  fireEvent.keyDown(car, { key: 'ArrowDown' });
+  fireEvent.keyDown(car, { key: 'Enter' });
+  expect(car).toHaveValue('Ford Ka · ABC 123');
+  expect(screen.getByText(/Se vinculará también/)).toBeVisible();
+  fireEvent.change(car, { target: { value: '' } });
+  fireEvent.blur(car);
+  const client = screen.getByRole('combobox', { name: 'Cliente' });
+  fireEvent.focus(client);
+  fireEvent.click(
+    await screen.findByRole('option', { name: /Cliente prueba/ }),
+  );
+  fireEvent.focus(car);
+  fireEvent.click(await screen.findByRole('option', { name: /Ford/ }));
+  expect(car).toHaveValue('Ford Ka · ABC 123');
+  fireEvent.focus(client);
+  fireEvent.click(await screen.findByRole('option', { name: /Ana/ }));
+  expect(car).toHaveValue('');
+  fireEvent.focus(car);
+  expect(
+    await screen.findByText('No hay vehículos activos que coincidan.'),
+  ).toBeVisible();
+  expect(screen.queryByRole('option', { name: /Ford/ })).toBeNull();
 });

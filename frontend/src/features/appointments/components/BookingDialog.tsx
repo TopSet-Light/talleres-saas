@@ -25,15 +25,22 @@ export function BookingDialog({
   const slot = useSlot(initialDate);
   const { date, start, duration, valid } = slot;
   const [reason, setReason] = useState('');
+  const [registered, setRegistered] = useState(false);
+  const [selectionRequired, setSelectionRequired] = useState(false);
   const records = useRecords();
   const { customer, vehicle } = records;
   const [contactName, setName] = useState('');
   const [contactPhone, setPhone] = useState('');
-  const [vehicleText, setVehicleText] = useState('');
+  const [contactVehicle, setContactVehicle] = useState('');
+  const [registeredVehicle, setRegisteredVehicle] = useState('');
+  const vehicleText = registered ? registeredVehicle : contactVehicle;
   const [first, ...rest] = vehicleText.trim().split(/\s+/);
   const brand = rest.length && first.length <= 80 ? first : '';
   const model = brand ? rest.join(' ') : vehicleText.trim();
-  const [plate, setPlate] = useState('');
+  const [contactPlate, setContactPlate] = useState('');
+  const [registeredPlate, setRegisteredPlate] = useState('');
+  const plate = registered ? registeredPlate : contactPlate;
+  const setPlate = registered ? setRegisteredPlate : setContactPlate;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const hasDraft = Boolean(
@@ -42,8 +49,10 @@ export function BookingDialog({
     vehicle ||
     contactName ||
     contactPhone ||
-    vehicleText ||
-    plate ||
+    contactVehicle ||
+    registeredVehicle ||
+    contactPlate ||
+    registeredPlate ||
     start ||
     date !== initialDate,
   );
@@ -51,6 +60,12 @@ export function BookingDialog({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (registered && !customer && !vehicle) {
+      setError('');
+      setSelectionRequired(true);
+      return;
+    }
+    setSelectionRequired(false);
     if (!reason.trim()) {
       setError('Ingresá el motivo de la visita.');
       return;
@@ -99,28 +114,72 @@ export function BookingDialog({
       {(requestDismiss) => (
         <form onSubmit={submit} noValidate className="agenda-dialog-form">
           <fieldset disabled={busy} className="agenda-form">
-            <div className="agenda-pair agenda-records">
-              <RecordFields
-                records={records}
-                draft={{
-                  name: contactName,
-                  setName,
-                  vehicle: vehicleText,
-                  setVehicle: setVehicleText,
-                }}
-              />
+            <div
+              role="group"
+              aria-label="Tipo de contacto"
+              className="agenda-contact-mode"
+            >
+              {['Contacto sin ficha', 'Cliente registrado'].map(
+                (label, index) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={registered === (index === 1)}
+                    onClick={() => {
+                      if (registered === (index === 1)) return;
+                      setRegistered(index === 1);
+                      setSelectionRequired(false);
+                      records.setSelected(undefined);
+                      records.setVehicle(undefined);
+                      setError('');
+                    }}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
             </div>
+            {registered ? (
+              <div className="agenda-pair agenda-records">
+                <RecordFields
+                  records={records}
+                  draft={{
+                    vehicle: registeredVehicle,
+                    setVehicle: setRegisteredVehicle,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="agenda-pair">
+                <Field
+                  label="Nombre"
+                  name="contactName"
+                  value={contactName}
+                  maxLength={160}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Opcional"
+                />
+                <Field
+                  label="Teléfono"
+                  name="contactPhone"
+                  type="tel"
+                  maxLength={40}
+                  value={contactPhone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Opcional"
+                />
+              </div>
+            )}
             {!vehicle && (
-              <div className={customer ? undefined : 'agenda-pair'}>
-                {!customer && (
+              <div className={registered ? undefined : 'agenda-pair'}>
+                {!registered && (
                   <Field
-                    label="Teléfono"
-                    name="contactPhone"
-                    type="tel"
-                    maxLength={40}
-                    value={contactPhone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Opcional"
+                    label="Vehículo"
+                    name="vehicle"
+                    maxLength={100}
+                    value={contactVehicle}
+                    onChange={(e) => setContactVehicle(e.target.value)}
+                    placeholder="Ej. Ford Ka"
                   />
                 )}
                 <Field
@@ -151,6 +210,11 @@ export function BookingDialog({
                 <CalendarMonthOutlined fontSize="small" aria-hidden="true" />
                 <span>{slotSummary(slot)}</span>
               </p>
+            )}
+            {selectionRequired && !customer && !vehicle && (
+              <Alert tone="error">
+                Seleccioná un cliente registrado o su vehículo.
+              </Alert>
             )}
             {error && <Alert tone="error">{error}</Alert>}
           </fieldset>

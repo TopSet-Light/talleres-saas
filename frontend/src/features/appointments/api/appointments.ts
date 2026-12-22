@@ -26,6 +26,7 @@ export type Appointment = Range & {
   workOrderId: string | null;
 };
 export type AppointmentDetail = Appointment & {
+  workshop: { name: string; address: string | null; locality: string | null };
   history: {
     action:
       | 'LINKED'

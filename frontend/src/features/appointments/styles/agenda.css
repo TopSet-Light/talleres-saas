@@ -75,15 +75,33 @@ main.agenda .agenda-strong {
   display: none;
 }
 
-/* Semana: anterior, Hoy, siguiente y Horarios y cupos. */
+.agenda-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+main.agenda .agenda-hours-link:is(:hover, :focus-visible) {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+@media (max-width: 599px) {
+  .agenda-heading:has(.agenda-hours-link) {
+    flex-wrap: wrap;
+  }
+  .agenda-actions:has(.agenda-hours-link) {
+    flex-basis: 100%;
+  }
+}
+
+/* Navegación semanal y estados. */
 .agenda-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.agenda-nav,
-.agenda-tools {
+.agenda-nav {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -699,9 +717,6 @@ main.agenda .appointment-history li p {
   .appointment-pair {
     grid-template-columns: minmax(0, 1fr);
   }
-  main.agenda .agenda-hours-link {
-    padding: 0 10px;
-  }
 }
 
 /* PC: la semana entera a todo el ancho, con la duración real de cada turno. */
@@ -776,9 +791,6 @@ main.agenda .appointment-history li p {
   .agenda-month::first-letter {
     text-transform: uppercase;
   }
-  .agenda-tools {
-    gap: 18px;
-  }
   .agenda-legend {
     display: flex;
     gap: 14px;
@@ -801,13 +813,9 @@ main.agenda .appointment-history li p {
     background: var(--agenda-tag);
     transform: skewX(-24deg);
   }
-  main.agenda .agenda-tools .agenda-hours-link {
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: #1d4ed8;
-    font-weight: 700;
+  main.agenda .agenda-hours-link {
+    min-height: 48px;
+    border-radius: 10px;
   }
 
   /* Grilla de la semana. */
@@ -1103,4 +1111,48 @@ main.agenda .appointment-history li p {
   main.agenda .agenda-heading .agenda-intake {
     border-radius: 10px;
   }
+}
+
+.agenda-contact-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agenda-contact-mode button {
+  min-height: 44px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  background: white;
+  color: #475569;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.agenda-contact-mode button[aria-pressed='true'] {
+  border-color: #dbeafe;
+  background: #dbeafe;
+  color: #1e40af;
+}
+.agenda-records {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+main.agenda .appointment-actions .appointment-reminder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #edfdf4;
+  border: 1px solid #86cda4;
+  color: #11613a;
+}
+main.agenda .appointment-actions .appointment-reminder:hover {
+  background: #d6f7e4;
+}
+.appointment-reminder-warning {
+  align-self: center;
+  color: var(--taller-muted);
 }
