@@ -1,27 +1,28 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router';
 import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
+import { Modal } from '../../../shared/ui/Modal';
 import { toApiError } from '../../../shared/api/http';
-import { RecordFields, useRecords } from '../components/RecordFields';
-import { customerName } from '../../customers/lib/format';
-import { vehicleName } from '../../vehicles/lib/format';
-import { SlotFields, useSlot } from '../components/SlotFields';
-import { book } from '../api/appointments';
-import { AgendaLayout } from '../components/AgendaLayout';
-import {
-  selectedDay,
-  minutes,
-  clock,
-  dayLabel,
-  durationHours,
-} from '../lib/calendar';
+import { book, type Appointment } from '../api/appointments';
+import { RecordFields, useRecords } from './RecordFields';
+import { SlotFields, slotSummary, useSlot } from './SlotFields';
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 
-export function BookingPage() {
+/**
+ * Popup «Nuevo turno» (tableros «Nuevo turno · popup» y «Nuevo turno ·
+ * celular»). Ante un error queda abierto con todo lo cargado.
+ */
+export function BookingDialog({
+  date: initialDate,
+  onClose,
+  onBooked,
+}: Readonly<{
+  date: string;
+  onClose: () => void;
+  onBooked: (saved: Appointment) => void;
+}>) {
   const notify = useSuccessNotice();
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const slot = useSlot(selectedDay(params.get('fecha')));
+  const slot = useSlot(initialDate);
   const { date, start, duration, valid } = slot;
   const [reason, setReason] = useState('');
   const records = useRecords();
@@ -35,10 +36,25 @@ export function BookingPage() {
   const [plate, setPlate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const back = '/agenda?fecha=' + date;
+  const hasDraft = Boolean(
+    reason ||
+    customer ||
+    vehicle ||
+    contactName ||
+    contactPhone ||
+    vehicleText ||
+    plate ||
+    start ||
+    date !== initialDate,
+  );
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (!reason.trim()) {
+      setError('Ingresá el motivo de la visita.');
+      return;
+    }
     if (!valid) {
       setError('Elegí un horario disponible.');
       return;
@@ -61,34 +77,39 @@ export function BookingPage() {
         reason: reason.trim(),
       });
       notify('Turno agendado.');
-      navigate('/agenda?fecha=' + saved.date, { replace: true });
+      onBooked(saved);
     } catch (err) {
       const failure = toApiError(err);
       setError(Object.values(failure.fields)[0] || failure.message);
-      if (failure.code === 'SLOT_UNAVAILABLE') {
-        slot.refresh();
-      }
+      if (failure.code === 'SLOT_UNAVAILABLE') slot.refresh();
       setBusy(false);
     }
   }
+
   return (
-    <AgendaLayout
+    <Modal
       title="Nuevo turno"
-      subtitle="Podés vincular las fichas ahora o después de reservar."
-      back={back}
+      eyebrow="Agenda"
+      description="Podés vincular las fichas ahora o después de reservar."
+      size="form"
+      busy={busy}
+      hasDraft={hasDraft}
+      onDismiss={onClose}
     >
-      <div className="agenda-columns">
-        <form onSubmit={submit}>
-          <fieldset disabled={busy} className="agenda-card">
-            <RecordFields
-              records={records}
-              draft={{
-                name: contactName,
-                setName,
-                vehicle: vehicleText,
-                setVehicle: setVehicleText,
-              }}
-            />
+      {(requestDismiss) => (
+        <form onSubmit={submit} noValidate className="agenda-dialog-form">
+          <fieldset disabled={busy} className="agenda-form">
+            <div className="agenda-pair agenda-records">
+              <RecordFields
+                records={records}
+                draft={{
+                  name: contactName,
+                  setName,
+                  vehicle: vehicleText,
+                  setVehicle: setVehicleText,
+                }}
+              />
+            </div>
             {!vehicle && (
               <div className={customer ? undefined : 'agenda-pair'}>
                 {!customer && (
@@ -118,55 +139,36 @@ export function BookingPage() {
               name="reason"
               required
               maxLength={500}
-              pattern=".*\S.*"
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError('');
+              }}
             />
             <SlotFields slot={slot} onChange={() => setError('')} />
+            {date && (
+              <p className="agenda-slot-summary">
+                <CalendarMonthOutlined fontSize="small" aria-hidden="true" />
+                <span>{slotSummary(slot)}</span>
+              </p>
+            )}
             {error && <Alert tone="error">{error}</Alert>}
-            <div className="agenda-row">
-              <Link className="button-link" to={back}>
-                Volver
-              </Link>
-              <button disabled={busy}>
-                {busy ? 'Guardando…' : 'Reservar turno'}
-              </button>
-            </div>
           </fieldset>
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={requestDismiss}
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={busy} className="agenda-strong">
+              {busy ? 'Guardando…' : 'Reservar turno'}
+            </button>
+          </div>
         </form>
-        <aside className="agenda-card agenda-desktop">
-          <h2>Resumen de la reserva</h2>
-          {date && (
-            <strong>
-              {dayLabel(date, {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-              })}
-            </strong>
-          )}
-          {valid && (
-            <b>
-              {start} a {clock(minutes(start) + duration)} ·{' '}
-              {durationHours(duration)} h
-            </b>
-          )}
-          <span>
-            {customer
-              ? customerName(customer)
-              : vehicle
-                ? 'Titular del vehículo'
-                : contactName || contactPhone || 'Sin cliente vinculado'}
-          </span>
-          <span>
-            {vehicle
-              ? vehicleName(vehicle)
-              : [brand, model, plate].filter(Boolean).join(' ') ||
-                'Sin vehículo vinculado'}
-          </span>
-          <p>{reason}</p>
-        </aside>
-      </div>
-    </AgendaLayout>
+      )}
+    </Modal>
   );
 }

@@ -43,15 +43,6 @@
   display: none;
 }
 
-.products-back {
-  color: var(--product-brand);
-  font-size: 13px;
-  font-weight: 700;
-  justify-self: start;
-  padding-block: 8px 0;
-  text-decoration: none;
-}
-
 /* ---------- Encabezado ---------- */
 
 .products-heading {
@@ -639,8 +630,7 @@ a.product-code:focus-visible {
     padding: 30px 40px 36px;
   }
 
-  .products-page .products-mobile,
-  .products-page .products-back {
+  .products-page .products-mobile {
     display: none;
   }
 

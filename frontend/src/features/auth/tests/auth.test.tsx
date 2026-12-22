@@ -50,18 +50,121 @@ it('abre Menú como pantalla y reserva el acceso a Configuración para el dueño
   expect(
     navigation.querySelectorAll('.mobile-nav-icon[aria-hidden="true"] svg'),
   ).toHaveLength(4);
-  const rows = screen.getByRole('list', { name: 'Módulos del taller' });
-  for (const row of rows.children) {
+  const main = screen.getByRole('main');
+  const rows = main.querySelectorAll('.more-module');
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
     const icon = row.querySelector('.more-module-icon[aria-hidden="true"]');
     expect(icon).toBeInTheDocument();
     expect(icon?.firstChild).not.toBeNull();
   }
-  expect(
-    screen.getByText('Configuración').closest('[aria-disabled]'),
-  ).toHaveAttribute('aria-disabled', 'true');
+  const settings = within(
+    screen.getByRole('list', { name: 'Taller' }),
+  ).getByText('Configuración');
+  expect(settings.closest('[aria-disabled]')).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  expect(settings.closest('li')).toHaveTextContent('Sin permiso');
   expect(
     screen.queryByRole('link', { name: /Configuración/ }),
   ).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole('list', { name: 'Operación' })).getByRole('link', {
+      name: /Clientes/,
+    }),
+  ).toHaveAttribute('href', '/clientes');
+});
+
+it('en el celular se llega a todo lo que ofrece la barra lateral del escritorio', async () => {
+  mockApi({
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...owner,
+        permissions: [
+          ...owner.permissions,
+          'appointments.manage',
+          'workOrders.read',
+          'customers.read',
+          'estimates.manage',
+          'pricing.manage',
+          'products.read',
+        ],
+      }),
+  });
+  renderAt('/mas');
+  await screen.findByRole('heading', { name: 'Menú' });
+  const desktop = new Set(
+    within(screen.getByRole('complementary'))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  );
+  const mobile = new Set(
+    [
+      ...within(
+        screen.getByRole('navigation', { name: 'Principal' }),
+      ).getAllByRole('link'),
+      ...within(screen.getByRole('main')).getAllByRole('link'),
+      ...within(screen.getByRole('banner', { name: 'Taller' })).getAllByRole(
+        'link',
+      ),
+    ].map((link) => link.getAttribute('href')),
+  );
+  expect([...desktop].sort()).toEqual([
+    '/',
+    '/agenda',
+    '/cerrar-sesion',
+    '/clientes',
+    '/configuracion',
+    '/liquidaciones',
+    '/ordenes',
+    '/perfil',
+    '/presupuestos',
+    '/productos',
+    '/vehiculos',
+  ]);
+  for (const path of desktop) expect(mobile).toContain(path);
+  // El recorrido guiado también está en la barra superior del celular.
+  expect(
+    within(screen.getByRole('banner', { name: 'Taller' })).getByRole('button', {
+      name: 'Ver recorrido guiado',
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('main')).toHaveTextContent(
+    'Taller ficticio Norte · Sucursal única',
+  );
+  expect(
+    screen.getByRole('link', { name: /Dueña Norte.*Mi perfil y sesión/ }),
+  ).toHaveAttribute('href', '/perfil');
+});
+
+it('Mi perfil y Cerrar sesión vuelven al menú con el mismo botón de volver', async () => {
+  mockApi({ 'GET /api/auth/me': () => json(200, owner) });
+  const router = renderAt('/perfil');
+  const title = await screen.findByRole('heading', { name: 'Mi perfil' });
+  const main = title.closest('main') as HTMLElement;
+  const back = within(main).getByRole('link', { name: 'Volver al menú' });
+  expect(back).toHaveClass('back-button');
+  expect(back).toHaveAttribute('href', '/mas');
+  expect(main).not.toHaveTextContent('‹');
+  expect(
+    within(main).getByRole('region', { name: 'Mi cuenta' }),
+  ).toHaveTextContent('duena@example.invalid');
+  fireEvent.click(within(main).getByRole('link', { name: 'Cerrar sesión' }));
+  const confirm = await screen.findByRole('heading', { name: 'Cerrar sesión' });
+  expect(router.state.location.pathname).toBe('/cerrar-sesion');
+  const page = confirm.closest('main') as HTMLElement;
+  expect(
+    within(page).getByRole('link', { name: 'Volver al menú' }),
+  ).toHaveClass('back-button');
+  expect(page).not.toHaveTextContent('‹');
+  expect(
+    within(page).getByRole('button', { name: 'Cerrar sesión' }),
+  ).toBeInTheDocument();
+  expect(within(page).getByRole('link', { name: 'Cancelar' })).toHaveAttribute(
+    'href',
+    '/',
+  );
 });
 
 it('sin sesión redirige al login', async () => {
@@ -540,7 +643,8 @@ it('TS-68 · mantiene la barra contraída al navegar y deja la salida en Menú',
     '/configuracion',
   );
   fireEvent.click(screen.getByRole('link', { name: 'Menú' }));
-  const menu = await screen.findByRole('list', { name: 'Módulos del taller' });
+  await screen.findByRole('heading', { name: 'Menú' });
+  const menu = screen.getByRole('main');
   const expand = sidebar.getByRole('button', {
     name: 'Expandir barra lateral',
   });

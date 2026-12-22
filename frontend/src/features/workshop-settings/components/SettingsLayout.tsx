@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useMe } from '../../auth/providers/session';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { SettingsNav } from './SettingsNav';
 import '../styles/settings-layout.css';
 
@@ -41,20 +42,22 @@ export function SettingsLayout({
         </Link>
       </div>
       <main className={`settings-page${className ? ` ${className}` : ''}`}>
-        {back ? (
-          <Link className="settings-back" to={back.to} state={back.state}>
-            <span aria-hidden="true">‹</span> {back.label}
-          </Link>
-        ) : (
-          <Link className="settings-back settings-mobile-only" to="/mas">
-            <span aria-hidden="true">‹</span> Menú
-          </Link>
-        )}
         <header className="settings-heading">
-          <div>
-            <span className="settings-eyebrow">Configuración</span>
-            <h1>{section}</h1>
-            <p>{description}</p>
+          <div className="heading-with-back">
+            {back ? (
+              <BackButton to={back.to} state={back.state} label={back.label} />
+            ) : (
+              <BackButton
+                className="settings-mobile-only"
+                to="/mas"
+                label="Volver al menú"
+              />
+            )}
+            <div>
+              <span className="settings-eyebrow">Configuración</span>
+              <h1>{section}</h1>
+              <p>{description}</p>
+            </div>
           </div>
           {action && <div className="settings-heading-action">{action}</div>}
         </header>

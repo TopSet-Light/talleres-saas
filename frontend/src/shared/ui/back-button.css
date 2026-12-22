@@ -3,21 +3,23 @@
   align-items: center;
   gap: 12px;
 }
-.heading-with-back .back-button {
+.button-link.back-button {
   flex: none;
   width: 44px;
   min-height: 44px;
   padding: 0;
   justify-content: center;
+  border-color: #cfd8e3;
+  border-radius: 12px;
   color: var(--taller-ink);
   background: white;
   gap: 8px;
 }
-.heading-with-back .back-button:hover {
+.button-link.back-button:hover {
   color: var(--taller-primary);
   border-color: currentColor;
 }
-.heading-with-back .back-button:focus-visible {
+.button-link.back-button:focus-visible {
   outline: 3px solid var(--taller-primary);
   outline-offset: 2px;
 }
@@ -39,7 +41,7 @@
     align-items: flex-start;
     gap: 14px;
   }
-  .heading-with-back .back-button {
+  .button-link.back-button {
     width: auto;
     min-height: 38px;
     padding: 6px 12px;

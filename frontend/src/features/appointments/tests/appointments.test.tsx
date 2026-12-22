@@ -1,5 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { mockApi, owner, json, renderAt, calls } from '../../../test-utils';
 import { today } from '../lib/calendar';
 
@@ -62,9 +68,7 @@ it('navega por semana y por día y vuelve a hoy', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Jue.*17/ }));
   expect(await screen.findByText('Jueves 17')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
-  expect(
-    await screen.findByText('Sin turnos esta semana.'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText('Sin turnos este día.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Semana anterior' }));
   await waitFor(() => expect(calls(http, week)).toHaveLength(2));
   fireEvent.click(screen.getByRole('button', { name: 'Hoy' }));
@@ -209,7 +213,8 @@ it('reprograma excluyendo el propio turno y recupera el detalle tras un conflict
   );
   fireEvent.click(await screen.findByRole('button', { name: '11:00' }));
   fireEvent.click(screen.getByText('Confirmar cambio'));
-  expect(await screen.findByText(/11:00 a 12:00/)).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByText('a 12:00 · 1 h')).toBeVisible();
   expect(calls(http, availability)).toHaveLength(2);
   expect(
     calls(http, 'PATCH /api/appointments/turno/reschedule').at(-1),
@@ -248,13 +253,15 @@ it('exige un motivo al cancelar y muestra el historial actualizado', async () =>
   fireEvent.click(
     await screen.findByRole('button', { name: 'Cancelar turno' }),
   );
-  const reason = screen.getByLabelText('Motivo de cancelación');
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('Cliente prueba · Lun 5 ene, 09:00')).toBeVisible();
+  const reason = dialog.getByLabelText('Motivo de cancelación');
   fireEvent.change(reason, { target: { value: '  ' } });
-  fireEvent.click(screen.getByText('Confirmar cancelación'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar turno' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Ingresá un motivo');
   expect(calls(http, 'PATCH /api/appointments/turno/cancel')).toHaveLength(0);
   fireEvent.change(reason, { target: { value: 'Cambio de planes' } });
-  fireEvent.click(screen.getByText('Confirmar cancelación'));
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar turno' }));
   expect(await screen.findByText('Cancelado')).toBeVisible();
   expect(screen.getByText('Cambio de planes')).toBeVisible();
   expect(screen.queryByText('Nuevo ingreso')).toBeNull();
@@ -426,8 +433,12 @@ it('reserva con contacto provisorio y vincula después las fichas sin cambiar de
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'auto' } });
   fireEvent.click(screen.getByText('Guardar vínculo'));
   expect(
-    await screen.findByText('Ford Ka · ABC 123', { selector: 'p' }),
-  ).toBeVisible();
+    await screen.findByRole('link', { name: 'Ver vehículo' }),
+  ).toHaveAttribute('href', '/vehiculos/auto');
+  expect(screen.getByRole('link', { name: 'Ver cliente' })).toHaveAttribute(
+    'href',
+    '/clientes/cliente',
+  );
   expect(calls(http, 'PATCH /api/appointments/turno/records')).toEqual([
     { customerId: 'cliente', vehicleId: 'auto' },
   ]);

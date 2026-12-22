@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { pesos } from '../../estimates/lib/format';
 import { listProducts, type Product } from '../api/products';
 import { ProductDialog } from '../components/ProductForm';
@@ -140,20 +141,26 @@ export function ProductsPage() {
 
   return (
     <main className="products-page products-list">
-      <Link className="products-back products-mobile" to="/mas">
-        ‹ Más
-      </Link>
       <header className="products-heading">
-        {result.status === 'success' && (
-          <p className="products-eyebrow">
-            {plural(catalog.length, 'producto', 'productos')} · {low.length}{' '}
-            bajo mínimo · {out.length} sin stock
-          </p>
-        )}
-        <h1>
-          Productos <span className="products-accent">y stock</span>
-          <span aria-hidden="true">.</span>
-        </h1>
+        <div className="heading-with-back">
+          <BackButton
+            className="products-mobile"
+            to="/mas"
+            label="Volver al menú"
+          />
+          <div>
+            {result.status === 'success' && (
+              <p className="products-eyebrow">
+                {plural(catalog.length, 'producto', 'productos')} · {low.length}{' '}
+                bajo mínimo · {out.length} sin stock
+              </p>
+            )}
+            <h1>
+              Productos <span className="products-accent">y stock</span>
+              <span aria-hidden="true">.</span>
+            </h1>
+          </div>
+        </div>
       </header>
       <div className="products-heading-actions">
         <label className="products-search">

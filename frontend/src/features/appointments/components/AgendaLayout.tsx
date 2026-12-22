@@ -1,54 +1,46 @@
-import { Link } from 'react-router';
 import type { ReactNode } from 'react';
-import { useMe } from '../../auth/providers/session';
+import {
+  BackButton,
+  type BackDestination,
+} from '../../../shared/ui/BackButton';
 import '../styles/agenda.css';
 
+/**
+ * Encabezado de Agenda según los tableros «Agenda» y «Detalle del turno» del
+ * artifact «Tu taller, a fondo»: línea de contexto, título en mayúsculas con
+ * la palabra final en celeste y la acción principal a la derecha.
+ */
 export function AgendaLayout({
   title,
-  subtitle,
+  eyebrow,
   back,
+  mobileBack,
   action,
   children,
 }: Readonly<{
-  title: string;
-  subtitle: string;
-  back: string;
+  /** Las partes con «agenda-title-rest» solo se ven en la PC. */
+  title: ReactNode;
+  eyebrow?: ReactNode;
+  back: BackDestination;
+  /** Solo en el celular: en la PC la barra lateral ya lleva a la sección. */
+  mobileBack?: boolean;
   action?: ReactNode;
   children: ReactNode;
 }>) {
-  const me = useMe();
   return (
-    <>
-      <div className="home-toolbar agenda-toolbar">
-        <p>
-          {me?.workshop.name} / Recepción
-          {' / '}
-          {title}
-        </p>
-        <Link className="home-search" to="/buscar">
-          ⌕ Buscar patente, cliente u OT
-        </Link>
-      </div>
-      <main className="agenda">
-        <Link className="agenda-mobile" to={back}>
-          ‹ {back === '/mas' ? 'Menú' : 'Agenda'}
-        </Link>
-        <div className="agenda-row">
-          <div>
-            <span className="agenda-desktop eyebrow">RECEPCIÓN</span>
-            <h1>{title}</h1>
-            <p>{subtitle}</p>
-          </div>
-          <div className="agenda-desktop">
-            {action ?? (
-              <Link className="button-link" to={back}>
-                ‹ Volver a Agenda
-              </Link>
-            )}
-          </div>
+    <main className="agenda">
+      <header className="agenda-heading">
+        <BackButton
+          {...back}
+          className={mobileBack ? 'agenda-mobile-only' : undefined}
+        />
+        <div className="agenda-title">
+          {eyebrow && <p className="agenda-eyebrow">{eyebrow}</p>}
+          <h1>{title}</h1>
         </div>
-        {children}
-      </main>
-    </>
+        {action}
+      </header>
+      {children}
+    </main>
   );
 }

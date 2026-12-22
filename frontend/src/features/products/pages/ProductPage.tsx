@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
+import { BackButton } from '../../../shared/ui/BackButton';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useMe } from '../../auth/providers/session';
 import { pesos } from '../../estimates/lib/format';
@@ -46,9 +47,13 @@ export function ProductPage() {
 
   return (
     <main className="products-page product-detail">
-      <Link className="products-back" to={`/productos${search}`}>
-        ‹ Productos
-      </Link>
+      {!product && (
+        <BackButton
+          className="products-mobile"
+          to={`/productos${search}`}
+          label="Volver a productos"
+        />
+      )}
       {result.status === 'loading' && <output>Cargando producto…</output>}
       {result.status === 'error' && (
         <ProductQueryError message={result.message} retry={retry} />
@@ -57,16 +62,25 @@ export function ProductPage() {
         <>
           <div className="product-detail-heading">
             <header className="products-heading">
-              <p className="products-eyebrow">
-                {[product.code, product.category, product.brand]
-                  .filter(Boolean)
-                  .join(' · ')}{' '}
-                · <StockBadge product={product} />
-              </p>
-              <h1>
-                {product.name}
-                <span aria-hidden="true">.</span>
-              </h1>
+              <div className="heading-with-back">
+                <BackButton
+                  className="products-mobile"
+                  to={`/productos${search}`}
+                  label="Volver a productos"
+                />
+                <div>
+                  <p className="products-eyebrow">
+                    {[product.code, product.category, product.brand]
+                      .filter(Boolean)
+                      .join(' · ')}{' '}
+                    · <StockBadge product={product} />
+                  </p>
+                  <h1>
+                    {product.name}
+                    <span aria-hidden="true">.</span>
+                  </h1>
+                </div>
+              </div>
             </header>
             {(canAdjust || canEdit || canReceive) && (
               <div className="product-heading-actions">

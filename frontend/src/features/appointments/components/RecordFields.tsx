@@ -207,22 +207,38 @@ export function LinkRecords({
   return (
     <Modal
       size="form"
+      eyebrow="Turnos"
       title={item.customer ? 'Vincular vehículo' : 'Vincular fichas'}
+      description={
+        [item.contactName, item.contactPhone, item.vehicleDescription]
+          .filter(Boolean)
+          .join(' · ') || item.reason
+      }
       busy={busy}
+      hasDraft={Boolean(records.selected || records.vehicle)}
       onDismiss={close}
     >
-      <form onSubmit={submit}>
-        <fieldset disabled={busy} className="agenda-card">
-          <p>
-            {[item.contactName, item.contactPhone, item.vehicleDescription]
-              .filter(Boolean)
-              .join(' · ') || item.reason}
-          </p>
-          <RecordFields records={records} />
-          {error && <Alert tone="error">{error}</Alert>}
-          <button>Guardar vínculo</button>
-        </fieldset>
-      </form>
+      {(requestDismiss) => (
+        <form onSubmit={submit} className="agenda-dialog-form">
+          <fieldset disabled={busy} className="agenda-form">
+            <RecordFields records={records} />
+            {error && <Alert tone="error">{error}</Alert>}
+          </fieldset>
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={requestDismiss}
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={busy} className="agenda-strong">
+              {busy ? 'Guardando…' : 'Guardar vínculo'}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }
