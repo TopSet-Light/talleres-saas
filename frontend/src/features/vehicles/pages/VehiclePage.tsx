@@ -1,9 +1,9 @@
-import { useNavigate } from 'react-router';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { deleteVehicle } from '../api/vehicles';
 import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
 import { VehicleForm } from './VehicleFormPage';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
@@ -22,10 +22,12 @@ import {
   type Vehicle,
   type VehicleRepair,
 } from '../api/vehicles';
-import { VehicleQueryError } from '../components/VehicleQueryError';
+import { VehicleHeading } from '../components/VehicleHeading';
+import { VehicleLoadError } from '../components/VehicleLoadError';
 import { VehicleNotes } from '../components/VehicleNotes';
 import { VehicleOwnership } from '../components/VehicleOwnership';
 import { VehiclePhotos } from '../components/VehiclePhotos';
+import { VehiclePlate } from '../components/VehiclePlate';
 import { vehicleMileage, vehicleName, vehiclePlate } from '../lib/format';
 import { orderPath } from '../../work-orders/api/work-orders';
 import { WorkOrderStatusBadge } from '../../work-orders/components/WorkOrderHeader';
@@ -58,7 +60,8 @@ export function VehiclePage() {
       )}
       {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
-        <VehicleQueryError
+        <VehicleLoadError
+          card
           title="No pudimos cargar la ficha."
           message={result.message}
           retry={retry}
@@ -76,6 +79,7 @@ function VehicleDetail({
   back,
 }: Readonly<{ vehicle: Vehicle; back: BackDestination }>) {
   const me = useMe();
+  const desktop = useMediaQuery('(min-width: 900px)');
   const { search, state } = useLocation();
   const canWrite = me?.permissions.includes('customers.write') ?? false;
   const [updated, setUpdated] = useState<Vehicle>();
@@ -91,14 +95,47 @@ function VehicleDetail({
     if (archived) heading.current?.focus();
   }, [archived]);
   const name = vehicleName(vehicle);
-  const plate = vehiclePlate(vehicle.plate);
-  const facts = [
-    vehicle.year,
-    vehicleMileage(vehicle.mileage),
-    vehicle.vin ? `VIN ${vehicle.vin}` : 'VIN pendiente',
-    !active && 'Archivado',
-  ];
-  const canOpen = me?.permissions.includes('workOrders.open');
+  const label = `${name} · ${vehiclePlate(vehicle.plate)}`;
+  const canOpen =
+    active && (me?.permissions.includes('workOrders.open') ?? false);
+  const actions = (canWrite || canOpen) && (
+    <>
+      {canWrite && (
+        <ProfileActions
+          archive={
+            active
+              ? {
+                  label: 'Archivar vehículo',
+                  onClick: () => setConfirming(true),
+                }
+              : undefined
+          }
+          remove={{
+            label: 'Eliminar vehículo',
+            onClick: () => setRemoving(true),
+          }}
+        />
+      )}
+      {canWrite && (
+        <button
+          type="button"
+          className="secondary vehicle-edit"
+          aria-haspopup="dialog"
+          onClick={() => setEditing(true)}
+        >
+          Editar vehículo
+        </button>
+      )}
+      {canOpen && (
+        <Link
+          className="vehicle-strong"
+          to={`/vehiculos/${vehicle.id}/ingreso${search}`}
+        >
+          Nuevo ingreso
+        </Link>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -106,7 +143,7 @@ function VehicleDetail({
         <ArchiveDialog
           permanent
           record="vehículo"
-          label={name + ' · ' + plate}
+          label={label}
           message="Esta acción es definitiva y no se puede deshacer."
           archive={() => deleteVehicle(vehicle.id)}
           onDismiss={() => setRemoving(false)}
@@ -118,6 +155,8 @@ function VehicleDetail({
       {editing && canWrite && (
         <ProfileFormModal
           title="Editar vehículo"
+          eyebrow="Vehículos"
+          description={label}
           onDismiss={() => setEditing(false)}
         >
           {(controls) => (
@@ -135,68 +174,27 @@ function VehicleDetail({
           )}
         </ProfileFormModal>
       )}
+      <VehicleHeading
+        title={vehicle.brand || (vehicle.model ? undefined : name)}
+        accent={vehicle.model ?? undefined}
+        eyebrow="Ficha del vehículo"
+        back={back}
+        headingRef={heading}
+      >
+        {desktop && actions}
+      </VehicleHeading>
+      {archived && <Alert tone="success">Vehículo archivado.</Alert>}
       {(updated || state?.vehicleSaved) && (
-        <output className="vehicle-panel">
+        <output className="vehicle-notice">
           {!updated && state?.vehicleSaved === 'created'
             ? 'Vehículo guardado correctamente.'
             : 'Cambios guardados correctamente.'}
         </output>
       )}
-      <header className="vehicle-heading profile-heading">
-        <div>
-          <div className="heading-with-back">
-            <BackButton {...back} />
-            <div>
-              <p className="vehicle-eyebrow">Vehículos / Ficha</p>
-              <h1 ref={heading} tabIndex={-1}>
-                {name}
-                <span className="vehicle-desktop"> · {plate}</span>
-              </h1>
-            </div>
-          </div>
-          <p>
-            <span className="vehicle-mobile">{plate} · </span>
-            {facts.filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        <ProfileActions
-          remove={
-            canWrite
-              ? { label: 'Eliminar vehículo', onClick: () => setRemoving(true) }
-              : undefined
-          }
-          edit={
-            canWrite
-              ? {
-                  onClick: () => setEditing(true),
-                  label: 'Editar vehículo',
-                }
-              : undefined
-          }
-          archive={
-            canWrite && active
-              ? {
-                  label: 'Archivar vehículo',
-                  onClick: () => setConfirming(true),
-                }
-              : undefined
-          }
-        >
-          {canOpen && active && (
-            <Link
-              className="button-link"
-              to={`/vehiculos/${vehicle.id}/ingreso${search}`}
-            >
-              Nuevo ingreso
-            </Link>
-          )}
-        </ProfileActions>
-      </header>
-      {archived && <Alert tone="success">Vehículo archivado.</Alert>}
       {confirming && canWrite && active && (
         <ArchiveDialog
           record="vehículo"
-          label={`${name} · ${plate}`}
+          label={label}
           message="La ficha quedará disponible en Archivados, junto con sus órdenes e historial."
           archive={() => archiveVehicle(vehicle.id)}
           onDismiss={() => setConfirming(false)}
@@ -206,23 +204,57 @@ function VehicleDetail({
           }}
         />
       )}
-      <div className="vehicle-detail-grid">
-        <div className="vehicle-detail-primary">
-          <VehicleHistory id={vehicle.id} />
+      <div className="vehicle-detail">
+        <div className="vehicle-column">
           <section
-            className="vehicle-panel vehicle-evidence"
-            aria-labelledby="vehicle-evidence-title"
+            className="vehicle-card vehicle-data"
+            aria-label="Datos del vehículo"
           >
-            <h2 id="vehicle-evidence-title">Fotos y observaciones</h2>
-            <VehiclePhotos vehicleId={vehicle.id} canWrite={canWrite} />
-            <VehicleNotes vehicleId={vehicle.id} canWrite={canWrite} />
+            <VehiclePlate plate={vehicle.plate} />
+            <dl>
+              <div>
+                <dt>Año</dt>
+                <dd>{vehicle.year ?? 'Sin dato'}</dd>
+              </div>
+              <div>
+                <dt>Kilometraje</dt>
+                <dd>{vehicleMileage(vehicle.mileage)}</dd>
+              </div>
+              <div className="vehicle-vin">
+                <dt>VIN</dt>
+                <dd>{vehicle.vin || 'Pendiente'}</dd>
+              </div>
+              {!active && (
+                <div>
+                  <dt>Estado</dt>
+                  <dd>
+                    <span className="vehicle-status" data-archived>
+                      Archivado
+                    </span>
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {!desktop && actions && (
+              <div className="vehicle-data-actions">{actions}</div>
+            )}
           </section>
+          <VehicleNotes
+            vehicleId={vehicle.id}
+            vehicleLabel={label}
+            canWrite={canWrite}
+          />
+          <VehicleHistory id={vehicle.id} />
         </div>
-        <VehicleOwnership
-          vehicleId={vehicle.id}
-          customerId={vehicle.customerId}
-          canWrite={canWrite}
-        />
+        <div className="vehicle-column">
+          <VehicleOwnership
+            vehicleId={vehicle.id}
+            vehicleLabel={label}
+            customerId={vehicle.customerId}
+            canWrite={canWrite}
+          />
+          <VehiclePhotos vehicleId={vehicle.id} canWrite={canWrite} />
+        </div>
       </div>
     </>
   );
@@ -235,13 +267,21 @@ function VehicleHistory({ id }: Readonly<{ id: string }>) {
 
   return (
     <section
-      className="vehicle-history"
+      className="vehicle-card vehicle-history"
       aria-labelledby="vehicle-history-title"
     >
-      <h2 id="vehicle-history-title">Historial de reparaciones</h2>
+      <div className="vehicle-card-head">
+        <h2 id="vehicle-history-title">Historial de reparaciones</h2>
+        {orders?.status === 'available' && orders.items.length > 0 && (
+          <span>
+            {orders.items.length}{' '}
+            {orders.items.length === 1 ? 'orden' : 'órdenes'}
+          </span>
+        )}
+      </div>
       {result.status === 'loading' && <output>Cargando historial…</output>}
       {result.status === 'error' && (
-        <VehicleQueryError
+        <VehicleLoadError
           title="No pudimos cargar el historial."
           message={result.message}
           retry={retry}
@@ -275,7 +315,7 @@ function RepairList({ items }: Readonly<{ items: VehicleRepair[] }>) {
   return (
     <>
       {result.status === 'error' && (
-        <VehicleQueryError
+        <VehicleLoadError
           title="No pudimos cargar los clientes del historial."
           message={result.message}
           retry={retry}
@@ -284,31 +324,35 @@ function RepairList({ items }: Readonly<{ items: VehicleRepair[] }>) {
       <ul className="vehicle-repairs">
         {items.map((repair) => (
           <li key={repair.id}>
-            <Link to={orderPath(repair.id)}>
-              <strong>{repair.number}</strong>
-            </Link>
-            <WorkOrderStatusBadge status={repair.status} />
-            <p className="vehicle-caption">
+            <Link to={orderPath(repair.id)}>{repair.number}</Link>
+            <p className="vehicle-repair-date">
               <time dateTime={repair.receivedAt}>
                 {repairDate.format(new Date(repair.receivedAt))}
               </time>
-              {' · '}
-              {vehicleMileage(repair.mileage)}
-              {repair.inspectionSummary && (
-                <span>
-                  {' '}
-                  · Control {repair.inspectionSummary.reviewed}/
-                  {repair.inspectionSummary.total ?? 8} ·{' '}
-                  {repair.inspectionSummary.observed} observados ·{' '}
-                  {repair.inspectionSummary.critical} críticos
-                </span>
-              )}
-              {' · Cliente registrado: '}
-              {names.get(repair.customerId) ?? 'Cliente no disponible'}
+              <small>{vehicleMileage(repair.mileage)}</small>
             </p>
+            <p className="vehicle-repair-customer">
+              <span className="visually-hidden">Cliente registrado: </span>
+              <span>
+                {names.get(repair.customerId) ?? 'Cliente no disponible'}
+              </span>
+              {repair.inspectionSummary && (
+                <small>
+                  Control {repair.inspectionSummary.reviewed}/
+                  {repair.inspectionSummary.total ?? 8} ·{' '}
+                  {count(repair.inspectionSummary.observed, 'observado')} ·{' '}
+                  {count(repair.inspectionSummary.critical, 'crítico')}
+                </small>
+              )}
+            </p>
+            <WorkOrderStatusBadge status={repair.status} />
           </li>
         ))}
       </ul>
     </>
   );
+}
+
+function count(total: number, singular: string) {
+  return `${total} ${singular}${total === 1 ? '' : 's'}`;
 }

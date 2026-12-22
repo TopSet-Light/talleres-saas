@@ -1,5 +1,5 @@
 import useAutocomplete from '@mui/material/useAutocomplete';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import './record-combo.css';
 
 export function RecordCombo<T extends { id: string }>({
@@ -8,6 +8,7 @@ export function RecordCombo<T extends { id: string }>({
   options,
   selected,
   display,
+  renderOption = display,
   search,
   onSearch,
   onSelect,
@@ -23,6 +24,8 @@ export function RecordCombo<T extends { id: string }>({
   options: T[];
   selected?: T;
   display: (item: T) => string;
+  /** Cómo se ve cada resultado; por defecto, igual que al elegirlo. */
+  renderOption?: (item: T) => ReactNode;
   search: string;
   onSearch: (text: string) => void;
   onSelect: (item?: T) => void;
@@ -83,7 +86,7 @@ export function RecordCombo<T extends { id: string }>({
             const { key, ...props } = getOptionProps({ option, index });
             return (
               <li key={key} {...props}>
-                {display(option)}
+                {renderOption(option)}
               </li>
             );
           })}

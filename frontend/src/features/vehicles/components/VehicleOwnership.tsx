@@ -2,7 +2,9 @@ import { type SubmitEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
-import { Alert } from '../../../shared/ui/Alert';
+import { initials } from '../../../shared/lib/format';
+import { useSuccessNotice } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import {
   getCustomer,
   listCustomers,
@@ -15,7 +17,7 @@ import {
   type VehicleOwnershipPeriod,
 } from '../api/vehicles';
 import { VehicleOwnerSelect } from './VehicleOwnerSelect';
-import { VehicleQueryError } from './VehicleQueryError';
+import { VehicleLoadError } from './VehicleLoadError';
 
 const periodDate = new Intl.DateTimeFormat('es-AR', {
   day: '2-digit',
@@ -26,10 +28,17 @@ const periodDate = new Intl.DateTimeFormat('es-AR', {
 
 export function VehicleOwnership({
   vehicleId,
+  vehicleLabel,
   customerId,
   canWrite,
-}: Readonly<{ vehicleId: string; customerId: string; canWrite: boolean }>) {
+}: Readonly<{
+  vehicleId: string;
+  vehicleLabel: string;
+  customerId: string;
+  canWrite: boolean;
+}>) {
   const [changedOwner, setChangedOwner] = useState<CustomerSummary>();
+  const notify = useSuccessNotice();
   const [editing, setEditing] = useState(false);
   const { result: loadedOwner, retry: retryOwner } = useQuery(
     getCustomer,
@@ -55,97 +64,101 @@ export function VehicleOwnership({
       : undefined;
 
   return (
-    <section
-      className="vehicle-panel vehicle-owner vehicle-evidence"
-      aria-labelledby="vehicle-owner-title"
-    >
-      <h2 id="vehicle-owner-title">Titularidad</h2>
-      {owner ? (
-        <div>
-          <Link
-            className="vehicle-card-link"
-            to={`/clientes/${encodeURIComponent(owner.id)}#vehiculos`}
-          >
-            {customerName(owner)}
-            <span className="vehicle-mobile vehicle-chevron" aria-hidden="true">
-              ›
+    <>
+      <section
+        className="vehicle-card vehicle-owner"
+        aria-labelledby="vehicle-owner-title"
+      >
+        <h2 id="vehicle-owner-title">Titularidad</h2>
+        {owner ? (
+          <div className="vehicle-owner-current">
+            <span className="vehicle-owner-avatar" aria-hidden="true">
+              {initials(customerName(owner))}
             </span>
-          </Link>
-          <p className="vehicle-caption">
-            Titular actual
-            {current && (
-              <>
-                {' '}
-                desde <PeriodDate date={current.startedAt} />
-              </>
-            )}
-          </p>
-        </div>
-      ) : loadedOwner.status === 'error' ? (
-        <VehicleQueryError
-          title="No pudimos cargar el titular."
-          message={loadedOwner.message}
-          retry={retryOwner}
-        />
-      ) : (
-        <output>Cargando titular…</output>
-      )}
-
-      {periods.status === 'loading' && (
-        <output>Cargando períodos de titularidad…</output>
-      )}
-      {periods.status === 'error' && (
-        <VehicleQueryError
-          title="No pudimos cargar los períodos de titularidad."
-          message={periods.message}
-          retry={retryPeriods}
-        />
-      )}
-      {periods.status === 'success' &&
-        (previous.length ? (
-          <PreviousOwnership periods={previous} />
-        ) : (
-          <p className="vehicle-caption">Sin titulares anteriores.</p>
-        ))}
-
-      {canWrite &&
-        owner &&
-        (editing ? (
-          <ChangeOwnerForm
-            vehicleId={vehicleId}
-            owner={owner}
-            onCancel={() => setEditing(false)}
-            onChanged={(customer) => {
-              setChangedOwner(customer);
-              setEditing(false);
-              retryPeriods();
-            }}
+            <div>
+              <Link to={`/clientes/${encodeURIComponent(owner.id)}#vehiculos`}>
+                {customerName(owner)}
+              </Link>
+              <p className="vehicle-caption">
+                {current ? (
+                  <>
+                    Titular desde el <PeriodDate date={current.startedAt} />
+                  </>
+                ) : (
+                  'Titular actual'
+                )}
+              </p>
+            </div>
+          </div>
+        ) : loadedOwner.status === 'error' ? (
+          <VehicleLoadError
+            title="No pudimos cargar el titular."
+            message={loadedOwner.message}
+            retry={retryOwner}
           />
         ) : (
+          <output>Cargando titular…</output>
+        )}
+        {canWrite && owner && (
           <button
             className="secondary"
             type="button"
+            aria-haspopup="dialog"
             onClick={() => setEditing(true)}
           >
             Cambiar titular
           </button>
-        ))}
-      {changedOwner && !editing && (
-        <Alert tone="success">Titular actualizado.</Alert>
+        )}
+
+        {periods.status === 'loading' && (
+          <output>Cargando períodos de titularidad…</output>
+        )}
+        {periods.status === 'error' && (
+          <VehicleLoadError
+            title="No pudimos cargar los períodos de titularidad."
+            message={periods.message}
+            retry={retryPeriods}
+          />
+        )}
+        {periods.status === 'success' &&
+          (previous.length ? (
+            <PreviousOwnership periods={previous} />
+          ) : (
+            <p className="vehicle-caption">Sin titulares anteriores.</p>
+          ))}
+      </section>
+      {editing && owner && (
+        <ChangeOwnerDialog
+          vehicleId={vehicleId}
+          vehicleLabel={vehicleLabel}
+          owner={owner}
+          since={current?.startedAt}
+          onDismiss={() => setEditing(false)}
+          onChanged={(customer) => {
+            setChangedOwner(customer);
+            setEditing(false);
+            notify('Titular actualizado.');
+            retryPeriods();
+          }}
+        />
       )}
-    </section>
+    </>
   );
 }
 
-function ChangeOwnerForm({
+function ChangeOwnerDialog({
   vehicleId,
+  vehicleLabel,
   owner,
-  onCancel,
+  since,
+  onDismiss,
   onChanged,
 }: Readonly<{
   vehicleId: string;
+  vehicleLabel: string;
   owner: CustomerSummary;
-  onCancel: () => void;
+  since?: string;
+  onDismiss: () => void;
   onChanged: (customer: CustomerSummary) => void;
 }>) {
   const [selected, setSelected] = useState<CustomerSummary>();
@@ -167,39 +180,96 @@ function ChangeOwnerForm({
     }
   }
 
+  const currentOwner = (
+    <div className="vehicle-transfer-party">
+      <span>Titular actual</span>
+      <strong>{customerName(owner)}</strong>
+      {since && (
+        <small>
+          Desde el <PeriodDate date={since} />
+        </small>
+      )}
+    </div>
+  );
+
   return (
-    <form className="vehicle-detail-form" onSubmit={confirm}>
-      <fieldset disabled={saving}>
-        <VehicleOwnerSelect
-          label="Nuevo titular"
-          value={selected?.id ?? ''}
-          excludeCustomerId={owner.id}
-          onChange={(_id, customer) => {
-            setSelected(customer);
-            setError('');
-          }}
-        />
-        {selected && (
-          <div className="vehicle-transfer-summary">
-            <p>
-              Titular actual: <strong>{customerName(owner)}</strong>
+    <Modal
+      title="Cambiar titular"
+      eyebrow="Vehículos"
+      description={vehicleLabel}
+      busy={saving}
+      hasDraft={Boolean(selected)}
+      onDismiss={onDismiss}
+    >
+      {(requestDismiss) => (
+        <form className="vehicle-dialog-form" onSubmit={confirm} noValidate>
+          {!selected && currentOwner}
+          <fieldset disabled={saving}>
+            <VehicleOwnerSelect
+              label="Nuevo titular"
+              value={selected?.id ?? ''}
+              excludeCustomerId={owner.id}
+              onChange={(_id, customer) => {
+                setSelected(customer);
+                setError('');
+              }}
+            />
+          </fieldset>
+          {!selected && (
+            <p className="field-hint">
+              Buscá por nombre o teléfono entre los clientes activos.
             </p>
-            <p>
-              Nuevo titular: <strong>{customerName(selected)}</strong>
+          )}
+          {selected && (
+            <>
+              <div className="vehicle-transfer">
+                {currentOwner}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+                <div className="vehicle-transfer-party" data-next>
+                  <span>Nuevo titular</span>
+                  <strong>{customerName(selected)}</strong>
+                  <small>{selected.phone}</small>
+                </div>
+              </div>
+              <p className="workspace-modal-message">
+                Las órdenes ya cargadas conservan su cliente.{' '}
+                {customerName(owner)} queda en «Titulares anteriores».
+              </p>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="alert alert-error">
+              {error}
             </p>
+          )}
+          <div className="workspace-modal-actions">
+            <button
+              className="secondary"
+              type="button"
+              disabled={saving}
+              onClick={requestDismiss}
+            >
+              Cancelar
+            </button>
+            <button type="submit" disabled={!selected || saving}>
+              {saving ? 'Cambiando…' : 'Confirmar cambio'}
+            </button>
           </div>
-        )}
-        {error && <Alert tone="error">{error}</Alert>}
-        <div className="vehicle-actions">
-          <button type="submit" disabled={!selected}>
-            {saving ? 'Cambiando…' : 'Confirmar cambio'}
-          </button>
-          <button className="secondary" type="button" onClick={onCancel}>
-            Cancelar
-          </button>
-        </div>
-      </fieldset>
-    </form>
+        </form>
+      )}
+    </Modal>
   );
 }
 
@@ -213,9 +283,9 @@ function PreviousOwnership({
       : undefined;
   return (
     <div className="vehicle-ownership-periods">
-      <h3 className="visually-hidden">Titulares anteriores</h3>
+      <h3>Titulares anteriores</h3>
       {result.status === 'error' && (
-        <VehicleQueryError
+        <VehicleLoadError
           title="No pudimos cargar los nombres de los titulares."
           message={result.message}
           retry={retry}
@@ -232,10 +302,10 @@ function PreviousOwnership({
                 {customer ? customerName(customer) : 'Ver cliente'}
               </Link>
               <p className="vehicle-caption">
-                Titular anterior · Desde <PeriodDate date={startedAt} />
+                Del <PeriodDate date={startedAt} />
                 {endedAt && (
                   <>
-                    {' hasta '}
+                    {' al '}
                     <PeriodDate date={endedAt} />
                   </>
                 )}

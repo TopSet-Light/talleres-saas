@@ -8,7 +8,6 @@ import {
 } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
-import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { BackButton } from '../../../shared/ui/BackButton';
 import {
@@ -17,6 +16,7 @@ import {
   updateVehicle,
   type Vehicle,
 } from '../api/vehicles';
+import { VehicleHeading } from '../components/VehicleHeading';
 import { VehicleQueryError } from '../components/VehicleQueryError';
 import { CurrentVehicleOwner } from '../components/CurrentVehicleOwner';
 import {
@@ -211,47 +211,28 @@ export function VehicleForm({
   return (
     <Container className={modal ? 'record-form-shell' : 'vehicle-page'}>
       {!modal && (
-        <>
-          <header className="vehicle-heading">
-            <div>
-              <div className="heading-with-back">
-                <BackButton
-                  to={cancel}
-                  state={state}
-                  label={
-                    vehicle
-                      ? 'Volver al vehículo'
-                      : sourceCustomerId
-                        ? 'Volver al cliente'
-                        : 'Volver a vehículos'
-                  }
-                />
-                <div>
-                  <p className="vehicle-eyebrow">Gestión / Formulario</p>
-                  <h1>{vehicle ? 'Editar vehículo' : 'Nuevo vehículo'}</h1>
-                </div>
-              </div>
-              {vehicle ? (
-                <p>
-                  {vehicleName(vehicle)} · {vehiclePlate(vehicle.plate)}
-                </p>
-              ) : (
-                <p>
-                  <span className="vehicle-mobile">
-                    Vinculalo con un cliente del taller.
-                  </span>
-                  <span className="vehicle-desktop">
-                    Podés registrar un vehículo sin patente ni VIN.
-                  </span>
-                </p>
-              )}
-            </div>
-          </header>
-        </>
+        <VehicleHeading
+          title={vehicle ? 'Editar' : 'Nuevo'}
+          accent="vehículo"
+          eyebrow={
+            vehicle
+              ? `${vehicleName(vehicle)} · ${vehiclePlate(vehicle.plate)}`
+              : 'Vinculalo con un cliente del taller.'
+          }
+          back={{
+            to: cancel,
+            state,
+            label: vehicle
+              ? 'Volver al vehículo'
+              : sourceCustomerId
+                ? 'Volver al cliente'
+                : 'Volver a vehículos',
+          }}
+        />
       )}
       <form
         ref={form}
-        className={`vehicle-panel vehicle-form record-form${modal ? ' record-form-modal' : ''}${vehicle ? ' vehicle-form-edit' : ''}`}
+        className={`vehicle-form record-form${modal ? ' record-form-modal' : ' vehicle-card'}`}
         onSubmit={submit}
         onChange={(event) => {
           const target = event.target;
@@ -267,7 +248,7 @@ export function VehicleForm({
         noValidate
       >
         <div className="record-form-content">
-          <h2>Datos del vehículo</h2>
+          {!modal && <h2>Datos del vehículo</h2>}
           <fieldset disabled={saving}>
             <div className="vehicle-form-owner">
               {vehicle || fixedOwnerId ? (
@@ -297,35 +278,8 @@ export function VehicleForm({
                 defaultValue={vehicle?.plate ? vehiclePlate(vehicle.plate) : ''}
                 error={fields.plate}
                 hint={
-                  vehicle ? undefined : (
-                    <span className="vehicle-mobile">
-                      Podés guardar el vehículo sin patente.
-                    </span>
-                  )
+                  vehicle ? undefined : 'Podés guardar el vehículo sin patente.'
                 }
-              />
-            </div>
-            <div className="vehicle-form-identification">
-              <Field
-                label="Marca"
-                name="brand"
-                defaultValue={vehicle?.brand ?? ''}
-                maxLength={80}
-                error={fields.brand}
-              />
-              <Field
-                label="Modelo"
-                name="model"
-                defaultValue={vehicle?.model ?? ''}
-                maxLength={100}
-                error={fields.model}
-              />
-              <Field
-                label="Año"
-                name="year"
-                inputMode="numeric"
-                defaultValue={vehicle?.year ?? ''}
-                error={fields.year}
               />
             </div>
             <div className="vehicle-form-vin">
@@ -335,28 +289,51 @@ export function VehicleForm({
                 error={fields.vin}
               />
             </div>
-            <div className="vehicle-form-mileage">
-              <Field
-                label="Kilometraje"
-                name="mileage"
-                inputMode="numeric"
-                defaultValue={vehicle?.mileage ?? ''}
-                error={fields.mileage}
-              />
-            </div>
+            <Field
+              label="Marca"
+              name="brand"
+              defaultValue={vehicle?.brand ?? ''}
+              maxLength={80}
+              error={fields.brand}
+            />
+            <Field
+              label="Modelo"
+              name="model"
+              defaultValue={vehicle?.model ?? ''}
+              maxLength={100}
+              error={fields.model}
+            />
+            <Field
+              label="Año"
+              name="year"
+              inputMode="numeric"
+              defaultValue={vehicle?.year ?? ''}
+              error={fields.year}
+            />
+            <Field
+              label="Kilometraje"
+              name="mileage"
+              inputMode="numeric"
+              defaultValue={vehicle?.mileage ?? ''}
+              error={fields.mileage}
+            />
           </fieldset>
-          {error && <Alert tone="error">{error}</Alert>}
-          {duplicatePlate && (
-            <Link
-              to={`/vehiculos?${new URLSearchParams({ q: duplicatePlate, estado: 'activos' })}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Buscar vehículo existente (abre otra pestaña)
-            </Link>
-          )}
-          {Object.keys(fields).length > 0 && !error && (
-            <Alert tone="error">Revisá los campos indicados.</Alert>
+          {(error || Object.values(fields).some(Boolean)) && (
+            <div role="alert" className="alert alert-error">
+              {error || 'Revisá los campos indicados.'}
+              {duplicatePlate && (
+                <>
+                  {' '}
+                  <Link
+                    to={`/vehiculos?${new URLSearchParams({ q: duplicatePlate, estado: 'activos' })}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Buscar vehículo existente (abre otra pestaña)
+                  </Link>
+                </>
+              )}
+            </div>
           )}
         </div>
         <div className="record-form-actions">

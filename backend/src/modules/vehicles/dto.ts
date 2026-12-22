@@ -92,9 +92,15 @@ export class ListVehiclesDto extends RecordPageDto {
   @IsIn(['true', 'false'])
   byModel?: string;
 
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  byOwner?: string;
+
   @Transform(({ value }: { value: unknown }) => trimText(value))
   @IsOptional()
-  @IsString({ message: 'Ingresá una patente o un VIN para buscar.' })
+  @IsString({
+    message: 'Ingresá una patente, un VIN o un titular para buscar.',
+  })
   @NotContains('\u0000', {
     message: 'La búsqueda contiene un carácter inválido.',
   })

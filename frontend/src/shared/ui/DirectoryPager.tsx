@@ -33,7 +33,10 @@ export function useDirectory<T>(
           ? 'all'
           : 'active',
   });
-  if (query.trim()) search.set('q', query.trim());
+  if (query.trim()) {
+    search.set('q', query.trim());
+    if (resource === 'vehicles') search.set('byOwner', 'true');
+  }
   if (limit !== 10) search.set('limit', String(limit));
 
   const { result, retry } = useQuery(
@@ -81,5 +84,17 @@ export function useDirectory<T>(
         onSize={onSize}
       />
     ) : null;
-  return { items, result, retry, pager, desktop };
+  /** Datos de la página para pantallas que dibujan su propia paginación. */
+  const paging =
+    data && data.total > 0
+      ? {
+          page: current,
+          pages: Math.ceil(data.total / limit),
+          first: (current - 1) * limit + 1,
+          last: (current - 1) * limit + items.length,
+          total: data.total,
+          goToPage,
+        }
+      : null;
+  return { items, result, retry, pager, paging, desktop };
 }

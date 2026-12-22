@@ -16,6 +16,7 @@ import { Prisma, type WorkOrderStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
+import { customerNameMatches } from '../customers/customer-name';
 import { MAX_MILEAGE, normalizePlate } from './dto';
 import type {
   CreateVehicleDto,
@@ -52,6 +53,7 @@ function vehicleFilter(
   query?: string,
   active?: boolean,
   byModel = false,
+  ownerIds: string[] = [],
 ): Prisma.VehicleWhereInput {
   const plate = query && normalizePlate(query);
   const words = byModel && query ? query.split(/\s+/).filter(Boolean) : [];
@@ -62,6 +64,7 @@ function vehicleFilter(
       ? [
           ...(plate ? [{ plate: { contains: literalSearch(plate) } }] : []),
           { vin: { contains: literalSearch(query), mode: 'insensitive' } },
+          ...(ownerIds.length ? [{ customerId: { in: ownerIds } }] : []),
           ...(words.length
             ? [
                 {
@@ -188,11 +191,17 @@ export class VehiclesService {
       byModel = false,
       skip,
       active,
-    }: { byModel?: boolean; skip?: number; active?: boolean } = {},
+      ownerIds,
+    }: {
+      byModel?: boolean;
+      skip?: number;
+      active?: boolean;
+      ownerIds?: string[];
+    } = {},
     db: Prisma.TransactionClient = this.prisma,
   ) {
     return db.vehicle.findMany({
-      where: vehicleFilter(workshopId, query, active, byModel),
+      where: vehicleFilter(workshopId, query, active, byModel, ownerIds),
       skip,
       select: {
         ...vehicleProfile,
@@ -205,16 +214,32 @@ export class VehiclesService {
     });
   }
 
-  listPage(access: Access, dto: ListVehiclesDto) {
+  /** `byOwner` también encuentra los vehículos por el nombre de su titular actual. */
+  async listPage(access: Access, dto: ListVehiclesDto) {
     const active = recordStatus(dto.status);
     const byModel = dto.byModel === 'true';
-    const where = vehicleFilter(access.workshopId, dto.q, active, byModel);
+    const owners =
+      dto.byOwner === 'true' && dto.q
+        ? await this.prisma.$queryRaw<{ id: string }[]>`
+            SELECT id FROM cliente
+            WHERE taller_id = ${access.workshopId}::uuid
+              AND ${customerNameMatches(dto.q)}
+          `
+        : [];
+    const ownerIds = owners.map(({ id }) => id);
+    const where = vehicleFilter(
+      access.workshopId,
+      dto.q,
+      active,
+      byModel,
+      ownerIds,
+    );
     return readRecordPage(
       this.prisma,
       dto,
       (db) => db.vehicle.count({ where }),
       (db, skip, take) =>
-        this.list(access, dto.q, take, { skip, active, byModel }, db),
+        this.list(access, dto.q, take, { skip, active, byModel, ownerIds }, db),
     );
   }
 
