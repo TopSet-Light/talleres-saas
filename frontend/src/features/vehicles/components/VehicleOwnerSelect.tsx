@@ -13,15 +13,22 @@ export function VehicleOwnerSelect({
   onChange,
   error,
   label = 'Titular',
+  variant = 'dropdown',
   excludeCustomerId,
 }: Readonly<{
   value: string;
   onChange: (id: string, customer?: CustomerSummary) => void;
   error?: string;
   label?: string;
+  variant?: 'dropdown' | 'rows';
   excludeCustomerId?: string;
 }>) {
   const id = useId();
+  const rows = variant === 'rows';
+  const display = (customer: CustomerSummary) =>
+    rows && customer.name
+      ? customer.name
+      : customerName(customer) + ' · ' + customer.phone;
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<CustomerSummary>();
   const current = selected?.id === value ? selected : null;
@@ -53,8 +60,7 @@ export function VehicleOwnerSelect({
     selectOnFocus: true,
     filterOptions: (items) => items,
     getOptionKey: (customer) => customer.id,
-    getOptionLabel: (customer) =>
-      customerName(customer) + ' · ' + customer.phone,
+    getOptionLabel: display,
     isOptionEqualToValue: (a, b) => a.id === b.id,
     onInputChange: (_, text, reason) => {
       setSearch(text);
@@ -73,6 +79,7 @@ export function VehicleOwnerSelect({
       <label htmlFor={id}>{label}</label>
       <input
         {...getInputProps()}
+        type={rows ? 'search' : 'text'}
         placeholder="Buscar por nombre o teléfono"
         maxLength={160}
         aria-required="true"
@@ -83,13 +90,20 @@ export function VehicleOwnerSelect({
         <ul
           {...getListboxProps()}
           aria-label="Clientes activos"
-          className="vehicle-owner-options"
+          className={rows ? 'record-lookup-results' : 'vehicle-owner-options'}
         >
           {options.map((option, index) => {
             const { key, ...props } = getOptionProps({ option, index });
             return (
               <li key={key} {...props}>
-                {customerName(option)} · {option.phone}
+                {display(option)}
+                {rows &&
+                  option.name &&
+                  options.some(
+                    (other) =>
+                      other.id !== option.id && other.name === option.name,
+                  ) &&
+                  ' · ' + option.phone}
               </li>
             );
           })}

@@ -388,3 +388,7 @@ TS-65 incorpora [el detalle del turno y el ingreso](../README.md#detalle-del-tur
 - Seeds y fixtures: datos ficticios con dos talleres separados; no datos reales de clientes. Los fixtures de pruebas no son configuración inicial obligatoria de producción.
 - Decisiones de arquitectura: crear `docs/decisiones/` cuando se registren decisiones concretas. Guías operativas de despliegue, backups y restauración podrán ir en `docs/operacion/` al abordar esas tareas.
 - CI (parte de TEC-08) está configurado en `.github/workflows/ci.yml` y sus controles se describen en la [sección de CI del README](../README.md#ci-y-pull-requests-en-github). El despliegue, los backups y el monitoreo (TEC-08 a TEC-10) siguen pendientes.
+
+### TS-75 · Recordatorio manual de turnos
+
+El detalle de Agenda incluye nombre, dirección y localidad del taller autenticado para Dueño y Recepción. `frontend/src/features/appointments/lib/reminder.ts` prepara el enlace usando el formato telefónico existente de WhatsApp. El envío queda a cargo del usuario.

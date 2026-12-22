@@ -1,4 +1,6 @@
+import WhatsApp from '@mui/icons-material/WhatsApp';
 import { useEffect, useState } from 'react';
+import { reminderLink } from '../lib/reminder';
 import { Link, useParams } from 'react-router';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -149,6 +151,10 @@ function Detail({
     Date.parse(date + 'T00:00:00-03:00') + minutes(end) * 60000,
   );
 
+  const started = useEnded(
+    Date.parse(date + 'T00:00:00-03:00') + minutes(start) * 60000,
+  );
+  const reminder = scheduled && !started ? reminderLink(item) : null;
   const intakeButton = scheduled && (
     <button
       type="button"
@@ -161,6 +167,22 @@ function Detail({
   const actions = scheduled && (
     <div className="appointment-actions">
       {!desktop && intakeButton}
+      {reminder &&
+        ('href' in reminder ? (
+          <a
+            className="button-link appointment-reminder"
+            href={reminder.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <WhatsApp fontSize="small" aria-hidden="true" /> Recordar por
+            WhatsApp
+          </a>
+        ) : (
+          <small className="appointment-reminder-warning">
+            {reminder.error}
+          </small>
+        ))}
       {!vehicle && (
         <button className="secondary" onClick={() => setLinking(true)}>
           {customer ? 'Vincular vehículo' : 'Vincular fichas'}

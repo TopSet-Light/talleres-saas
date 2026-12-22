@@ -137,8 +137,20 @@ export class AppointmentsService {
       },
     });
     if (!row) throw new NotFoundException('Turno inexistente.');
+    const { name, settings } = await this.prisma.workshop.findUniqueOrThrow({
+      where: { id: workshopId },
+      select: {
+        name: true,
+        settings: { select: { address: true, locality: true } },
+      },
+    });
     return {
       ...view(row),
+      workshop: {
+        name,
+        address: settings?.address ?? null,
+        locality: settings?.locality ?? null,
+      },
       history: row.history.map(({ actor, ...event }) => ({
         ...event,
         userName: actor.user.name,

@@ -39,6 +39,7 @@ test('TS-62 · Agenda del taller', async (t) => {
   t.after(() => api.app.close());
   const { browser: owner } = await registerOwner(api, {
     workshopName: 'Agenda A',
+    extra: { address: 'Calle Taller 123', locality: 'Rosario' },
     ownerName: 'Dueño A',
     email: 'agenda-a@example.test',
   });
@@ -109,7 +110,13 @@ test('TS-62 · Agenda del taller', async (t) => {
         owner.patch(route + '/reschedule', { ...slot, start: '09:30' }),
         409,
       );
-      assert.equal((await check(reception.get(route))).start, '09:00');
+      const appointment = await check(reception.get(route));
+      assert.equal(appointment.start, '09:00');
+      assert.deepEqual(appointment.workshop, {
+        name: 'Agenda A',
+        address: 'Calle Taller 123',
+        locality: 'Rosario',
+      });
     },
   );
   await t.test('historial, cancelación y recuperación del cupo', async () => {

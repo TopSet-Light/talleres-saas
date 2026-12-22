@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { VehicleOwnerSelect } from '../../vehicles/components/VehicleOwnerSelect';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
@@ -50,8 +51,6 @@ export function RecordFields({
 }: Readonly<{
   records: ReturnType<typeof useRecords>;
   draft?: {
-    name: string;
-    setName: (name: string) => void;
     vehicle: string;
     setVehicle: (value: string) => void;
   };
@@ -68,7 +67,20 @@ export function RecordFields({
   } = records;
   return (
     <>
-      {fixed ? (
+      {draft ? (
+        (!vehicle || selected) && (
+          <VehicleOwnerSelect
+            variant="rows"
+            label="Cliente"
+            value={selected?.id ?? ''}
+            onChange={(_, next) => {
+              setSelected(next);
+              setVehicle(undefined);
+              draft.setVehicle('');
+            }}
+          />
+        )
+      ) : fixed ? (
         <strong>
           {customerName(fixed)} · {fixed.phone}
         </strong>
@@ -77,13 +89,6 @@ export function RecordFields({
           <RecordLookup
             label="Cliente"
             placeholder="Buscar cliente"
-            draft={
-              draft && {
-                value: draft.name,
-                onChange: draft.setName,
-                maxLength: 160,
-              }
-            }
             search={customers}
             selected={selected}
             display={(c) => customerName(c) + ' · ' + c.phone}

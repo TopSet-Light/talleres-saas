@@ -1104,3 +1104,67 @@ main.agenda .appointment-history li p {
     border-radius: 10px;
   }
 }
+
+.agenda-contact-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agenda-contact-mode button {
+  min-height: 44px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  background: white;
+  color: #475569;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.agenda-contact-mode button[aria-pressed='true'] {
+  border-color: #dbeafe;
+  background: #dbeafe;
+  color: #1e40af;
+}
+.agenda-records {
+  grid-template-columns: minmax(0, 1fr);
+}
+.agenda-records [role='option'] {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: white;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.agenda-records
+  [role='option']:is(:hover, .Mui-focused, [aria-selected='true']) {
+  border-color: #2563eb;
+  color: #2563eb;
+}
+
+main.agenda .appointment-actions .appointment-reminder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #edfdf4;
+  border: 1px solid #86cda4;
+  color: #11613a;
+}
+main.agenda .appointment-actions .appointment-reminder:hover {
+  background: #d6f7e4;
+}
+.appointment-reminder-warning {
+  align-self: center;
+  color: var(--taller-muted);
+}

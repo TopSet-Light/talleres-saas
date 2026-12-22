@@ -284,7 +284,9 @@ it('en el celular reprograma eligiendo el día en la tira y un horario libre', a
   expect(dialog.getByRole('button', { name: 'Miércoles 7' })).toHaveAttribute(
     'data-current',
   );
-  expect(dialog.getByRole('button', { name: 'Sábado 10' })).toBeDisabled();
+  await waitFor(() =>
+    expect(dialog.getByRole('button', { name: 'Sábado 10' })).toBeDisabled(),
+  );
   fireEvent.click(dialog.getByRole('button', { name: 'Jueves 8' }));
   expect(dialog.getByText('Horarios libres del jueves 8')).toBeInTheDocument();
   fireEvent.click(await dialog.findByRole('button', { name: '14:00' }));
