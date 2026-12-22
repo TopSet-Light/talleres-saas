@@ -53,6 +53,12 @@ type VehicleNotes = { notes: string | null };
 
 const vehiclePath = (id: string) => `/vehicles/${encodeURIComponent(id)}`;
 
+export function searchActiveVehicles(query: string) {
+  const params = new URLSearchParams({ page: '1', status: 'active' });
+  if (query) params.set('q', query);
+  return request<{ items: Vehicle[]; hasNext: boolean }>('/vehicles?' + params);
+}
+
 export function listVehicles(query: string, byModel = false) {
   const search = query
     ? `?${new URLSearchParams({ q: query, ...(byModel ? { byModel: 'true' } : {}) })}`

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { VehicleOwnerSelect } from '../../vehicles/components/VehicleOwnerSelect';
+import { RecordCombo } from '../../../shared/ui/RecordCombo';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
@@ -11,7 +12,11 @@ import {
   type CustomerSummary,
 } from '../../customers/api/customers';
 import { customerName } from '../../customers/lib/format';
-import { listVehicles, type Vehicle } from '../../vehicles/api/vehicles';
+import {
+  listVehicles,
+  searchActiveVehicles,
+  type Vehicle,
+} from '../../vehicles/api/vehicles';
 import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
 import { linkRecords, type Appointment } from '../api/appointments';
 
@@ -45,15 +50,79 @@ export function useRecords(fixed?: Appointment['customer']) {
   };
 }
 
+type VehicleDraft = { vehicle: string; setVehicle: (value: string) => void };
+
+function BookingVehicle({
+  records,
+  draft,
+}: Readonly<{ records: ReturnType<typeof useRecords>; draft: VehicleDraft }>) {
+  const { customer, active, vehicle, setVehicle, query } = records;
+  const term = draft.vehicle.trim();
+  const directory = useQuery(
+    searchActiveVehicles,
+    customer ? null : term,
+    term ? 250 : 0,
+  );
+  const result = customer ? query.result : directory.result;
+  const normalized = term.toLowerCase().replace(/\s/g, '');
+  const options = customer
+    ? active.filter((v) =>
+        (vehicleLabel(v) + ' ' + (v.vin ?? ''))
+          .toLowerCase()
+          .replace(/\s/g, '')
+          .includes(normalized),
+      )
+    : directory.result.status === 'success'
+      ? directory.result.data.items.filter((v) => v.active)
+      : [];
+  return (
+    <>
+      <RecordCombo
+        label="Vehículo"
+        placeholder={
+          customer ? 'Buscar o escribir vehículo' : 'Buscar por patente o VIN'
+        }
+        maxLength={100}
+        selected={vehicle}
+        onSelect={setVehicle}
+        search={draft.vehicle}
+        onSearch={draft.setVehicle}
+        display={vehicleLabel}
+        options={options}
+        loading={
+          result.status === 'loading' ? 'Cargando vehículos…' : undefined
+        }
+        empty={
+          result.status === 'success'
+            ? 'No hay vehículos activos que coincidan.'
+            : undefined
+        }
+        hint={
+          !customer &&
+          directory.result.status === 'success' &&
+          directory.result.data.hasNext
+            ? 'Hay más resultados. Precisá la patente o el VIN.'
+            : undefined
+        }
+      />
+      {!customer && directory.result.status === 'error' && (
+        <Alert tone="error">
+          {directory.result.message}{' '}
+          <button type="button" onClick={directory.retry}>
+            Reintentar
+          </button>
+        </Alert>
+      )}
+    </>
+  );
+}
+
 export function RecordFields({
   records,
   draft,
 }: Readonly<{
   records: ReturnType<typeof useRecords>;
-  draft?: {
-    vehicle: string;
-    setVehicle: (value: string) => void;
-  };
+  draft?: VehicleDraft;
 }>) {
   const {
     fixed,
@@ -70,7 +139,7 @@ export function RecordFields({
       {draft ? (
         (!vehicle || selected) && (
           <VehicleOwnerSelect
-            variant="rows"
+            required={false}
             label="Cliente"
             value={selected?.id ?? ''}
             onChange={(_, next) => {
@@ -101,46 +170,17 @@ export function RecordFields({
       )}
       {!customer || draft ? (
         <>
-          <RecordLookup
-            label="Vehículo"
-            placeholder={
-              draft ? 'Ej. Ford Ka' : 'Buscar vehículo por patente o VIN'
-            }
-            draft={
-              draft && {
-                value: draft.vehicle,
-                onChange: draft.setVehicle,
-                maxLength: 100,
-              }
-            }
-            search={customer ? undefined : vehicles}
-            selected={vehicle}
-            display={vehicleLabel}
-            onSelect={setVehicle}
-          />
-          {customer && !vehicle && active.length > 0 && (
-            <ul
-              className="record-lookup-results"
-              aria-label="Vehículos del cliente"
-            >
-              {active
-                .filter((v) =>
-                  vehicleLabel(v)
-                    .toLowerCase()
-                    .includes(draft?.vehicle.trim().toLowerCase() ?? ''),
-                )
-                .map((v) => (
-                  <li key={v.id}>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => setVehicle(v)}
-                    >
-                      {vehicleLabel(v)}
-                    </button>
-                  </li>
-                ))}
-            </ul>
+          {draft ? (
+            <BookingVehicle records={records} draft={draft} />
+          ) : (
+            <RecordLookup
+              label="Vehículo"
+              placeholder="Buscar vehículo por patente o VIN"
+              search={vehicles}
+              selected={vehicle}
+              display={vehicleLabel}
+              onSelect={setVehicle}
+            />
           )}
           {!customer && vehicle && (
             <p>Se vinculará también al titular actual del vehículo.</p>

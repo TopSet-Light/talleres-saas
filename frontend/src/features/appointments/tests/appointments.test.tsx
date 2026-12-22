@@ -80,6 +80,8 @@ it('refresca horarios y conserva la reserva si otra persona toma el cupo', async
   const http = mockApi({
     ...base,
     [week]: () => json(200, [item]),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [vehicle], hasNext: false }),
     'GET /api/customers?page=1&status=active': () =>
       json(200, {
         items: [
@@ -118,10 +120,10 @@ it('refresca horarios y conserva la reserva si otra persona toma el cupo', async
   });
   fireEvent.click(screen.getByRole('button', { name: 'Cliente registrado' }));
   const picker = screen.getByRole('combobox', { name: 'Cliente' });
-  expect(picker).toHaveAttribute('type', 'search');
+  expect(picker).toHaveAttribute('aria-expanded', 'false');
   fireEvent.focus(picker);
   expect(
-    await screen.findByRole('option', { name: 'Cliente prueba' }),
+    await screen.findByRole('option', { name: 'Cliente prueba · 000' }),
   ).toBeVisible();
   expect(screen.getByRole('option', { name: 'Alex · 11111' })).toBeVisible();
   expect(screen.getByRole('option', { name: 'Alex · 22222' })).toBeVisible();
@@ -129,10 +131,12 @@ it('refresca horarios y conserva la reserva si otra persona toma el cupo', async
     target: { value: 'prueba' },
   });
   fireEvent.click(
-    await screen.findByRole('option', { name: 'Cliente prueba' }),
+    await screen.findByRole('option', { name: 'Cliente prueba · 000' }),
   );
-  expect(picker).toHaveValue('Cliente prueba');
-  const car = await screen.findByRole('button', { name: /Ford/ });
+  expect(picker).toHaveValue('Cliente prueba · 000');
+  const vehiclePicker = screen.getByRole('combobox', { name: 'Vehículo' });
+  fireEvent.focus(vehiclePicker);
+  const car = await screen.findByRole('option', { name: /Ford/ });
   expect(screen.queryByText(/Archivado/)).toBeNull();
   fireEvent.click(car);
   fireEvent.change(screen.getByLabelText('Motivo de la visita'), {
@@ -559,6 +563,8 @@ it('keeps the contact draft separate and requires an explicit record selection',
     [week]: () => json(200, []),
     'GET /api/appointments/availability?date=2026-12-16&duration=60': () =>
       json(200, []),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [vehicle], hasNext: false }),
     'GET /api/customers?page=1&status=active': () =>
       json(200, { items: [], hasNext: false }),
   });
@@ -579,4 +585,54 @@ it('keeps the contact draft separate and requires an explicit record selection',
   fireEvent.click(screen.getByRole('button', { name: 'Contacto sin ficha' }));
   expect(screen.getByLabelText('Nombre')).toHaveValue('Ana');
   expect(screen.getByLabelText('Patente')).toHaveValue('ABC123');
+});
+
+it('filters the vehicle combo by plate and clears the selection on customer change', async () => {
+  mockApi({
+    ...base,
+    [week]: () => json(200, []),
+    'GET /api/appointments/availability?date=2026-12-16&duration=60': () =>
+      json(200, []),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, {
+        items: [customer, { ...customer, id: 'other', name: 'Ana' }],
+        hasNext: false,
+      }),
+    'GET /api/vehicles?page=1&status=active': () =>
+      json(200, { items: [vehicle], hasNext: false }),
+    'GET /api/vehicles?page=1&status=active&q=ABC': () =>
+      json(200, { items: [vehicle], hasNext: false }),
+    'GET /api/customers/cliente/vehicles': () => json(200, [vehicle]),
+    'GET /api/customers/other/vehicles': () => json(200, []),
+  });
+  renderAt('/agenda/nuevo?fecha=2026-12-16');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Cliente registrado' }),
+  );
+  const car = screen.getByRole('combobox', { name: 'Vehículo' });
+  fireEvent.focus(car);
+  fireEvent.change(car, { target: { value: 'ABC' } });
+  await screen.findByRole('option', { name: /Ford/ });
+  fireEvent.keyDown(car, { key: 'ArrowDown' });
+  fireEvent.keyDown(car, { key: 'Enter' });
+  expect(car).toHaveValue('Ford Ka · ABC 123');
+  expect(screen.getByText(/Se vinculará también/)).toBeVisible();
+  fireEvent.change(car, { target: { value: '' } });
+  fireEvent.blur(car);
+  const client = screen.getByRole('combobox', { name: 'Cliente' });
+  fireEvent.focus(client);
+  fireEvent.click(
+    await screen.findByRole('option', { name: /Cliente prueba/ }),
+  );
+  fireEvent.focus(car);
+  fireEvent.click(await screen.findByRole('option', { name: /Ford/ }));
+  expect(car).toHaveValue('Ford Ka · ABC 123');
+  fireEvent.focus(client);
+  fireEvent.click(await screen.findByRole('option', { name: /Ana/ }));
+  expect(car).toHaveValue('');
+  fireEvent.focus(car);
+  expect(
+    await screen.findByText('No hay vehículos activos que coincidan.'),
+  ).toBeVisible();
+  expect(screen.queryByRole('option', { name: /Ford/ })).toBeNull();
 });

@@ -1,0 +1,36 @@
+.record-combo-picker {
+  position: relative;
+  min-width: 0;
+}
+.record-combo-options {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 3;
+  background: white;
+  border: 1px solid var(--taller-line);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px #0f172a1a;
+  padding: 4px;
+  margin: 0;
+  list-style: none;
+  max-height: min(200px, 32dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.record-combo-options li[role='option'] {
+  padding: 12px;
+  cursor: pointer;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.record-combo-options
+  li[role='option']:is(:hover, .Mui-focused, [aria-selected='true']) {
+  color: #1744bf;
+  background: #edf3ff;
+}
+
+.record-combo-hint {
+  padding: 8px 12px;
+  color: var(--taller-muted);
+  font-size: 13px;
+}

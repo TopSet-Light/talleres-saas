@@ -161,6 +161,15 @@ it('en la PC muestra la semana con estados, leyenda y turnos superpuestos lado a
     screen.getByText(/5 – 11 ene 2099 · 3 turnos · 2 por atender/),
   ).toBeVisible();
   expect(screen.getByText('enero de 2099')).toBeVisible();
+  const actions = within(
+    screen.getByRole('group', { name: 'Acciones de agenda' }),
+  );
+  const hours = actions.getByRole('link', { name: 'Horarios y cupos' });
+  expect(hours).toHaveAttribute('href', '/configuracion/horarios');
+  expect(actions.getAllByRole('link')).toEqual([
+    actions.getByRole('link', { name: 'Nuevo turno' }),
+    hours,
+  ]);
   const legend = within(
     screen.getByRole('list', { name: 'Estados del turno' }),
   );

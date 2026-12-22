@@ -391,4 +391,6 @@ TS-65 incorpora [el detalle del turno y el ingreso](../README.md#detalle-del-tur
 
 ### TS-75 · Recordatorio manual de turnos
 
+En Nuevo turno, Cliente y Vehículo usan el mismo desplegable de búsqueda (`frontend/src/shared/ui/RecordCombo.tsx`). Sin cliente seleccionado se consulta la primera página de vehículos activos. Al elegir un cliente se filtran sus vehículos y se limpia la selección anterior.
+
 El detalle de Agenda incluye nombre, dirección y localidad del taller autenticado para Dueño y Recepción. `frontend/src/features/appointments/lib/reminder.ts` prepara el enlace usando el formato telefónico existente de WhatsApp. El envío queda a cargo del usuario.
