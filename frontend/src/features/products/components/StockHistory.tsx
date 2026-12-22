@@ -3,15 +3,45 @@ import { Link } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
-import { listStockMovements } from '../api/movements';
-import { units } from '../lib/stock';
+import { listStockMovements, type StockMovement } from '../api/movements';
+import { quantity } from '../lib/stock';
 
-const labels = {
-  ENTRY: 'Entrada',
-  CONSUMPTION: 'Consumo',
-  ADJUSTMENT: 'Ajuste',
-  RETURN: 'Devolución',
+const labels: Record<StockMovement['type'], string> = {
+  ENTRY: 'Entrada de stock',
+  CONSUMPTION: 'Consumo en orden',
+  ADJUSTMENT: 'Ajuste de stock',
+  RETURN: 'Devolución de consumo',
 };
+
+function signed(value: string) {
+  return `${value.startsWith('-') ? '−' : '+'}${quantity(value.replace(/^-/, ''))}`;
+}
+
+/** Origen del movimiento: la OT que lo generó o el motivo informado. */
+function Origin({ movement }: Readonly<{ movement: StockMovement }>) {
+  return (
+    <>
+      {movement.workOrder && (
+        <Link to={`/ordenes/${encodeURIComponent(movement.workOrder.id)}`}>
+          {movement.workOrder.number}
+        </Link>
+      )}
+      {movement.reason && (
+        <span className="product-sub">
+          {movement.type === 'ADJUSTMENT' ? 'Motivo: ' : ''}«{movement.reason}»
+        </span>
+      )}
+      {movement.negativeOverride && (
+        <span className="product-sub product-override">
+          Sin stock autorizado · {movement.negativeStockReason}
+        </span>
+      )}
+      {!movement.workOrder &&
+        !movement.reason &&
+        !movement.negativeOverride && <span className="product-muted">—</span>}
+    </>
+  );
+}
 
 export function StockHistory({ productId }: Readonly<{ productId: string }>) {
   const [pages, setPages] = useState(['']);
@@ -35,42 +65,55 @@ export function StockHistory({ productId }: Readonly<{ productId: string }>) {
       )}
       {result.status === 'success' &&
         (result.data.items.length ? (
-          <ul className="product-movements">
-            {result.data.items.map((movement) => (
-              <li key={movement.id}>
-                <strong>
-                  {movement.quantity.startsWith('-') ? '' : '+'}
-                  {units(movement.quantity)} · {labels[movement.type]}
-                </strong>
-                <p>
-                  <time dateTime={movement.createdAt}>
-                    {formatArgentinaDateTime(movement.createdAt)}
-                  </time>
-                  {' · '}
-                  {movement.user.name}
-                  {movement.workOrder && (
-                    <>
-                      {' '}
-                      ·{' '}
-                      <Link
-                        to={`/ordenes/${encodeURIComponent(movement.workOrder.id)}`}
-                      >
-                        {movement.workOrder.number}
-                      </Link>
-                    </>
-                  )}
-                </p>
-                {movement.reason && <p>{movement.reason}</p>}
-                {movement.negativeOverride && (
-                  <p>
-                    Stock negativo autorizado · {movement.negativeStockReason}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <table
+            className="product-movements"
+            aria-label="Movimientos de stock"
+          >
+            <thead>
+              <tr>
+                <th scope="col" className="product-number">
+                  Cant.
+                </th>
+                <th scope="col">Movimiento</th>
+                <th scope="col">Origen</th>
+                <th scope="col">Fecha y usuario</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.data.items.map((movement) => (
+                <tr key={movement.id}>
+                  <td
+                    className={`product-number product-delta ${
+                      movement.quantity.startsWith('-')
+                        ? 'product-delta-out'
+                        : 'product-delta-in'
+                    }`}
+                  >
+                    {signed(movement.quantity)}
+                  </td>
+                  <td>
+                    <strong>{labels[movement.type]}</strong>
+                    <span className="product-sub">
+                      Saldo {quantity(movement.balanceAfter)}
+                    </span>
+                  </td>
+                  <td>
+                    <Origin movement={movement} />
+                  </td>
+                  <td>
+                    <time dateTime={movement.createdAt}>
+                      {formatArgentinaDateTime(movement.createdAt)}
+                    </time>
+                    <span className="product-sub">{movement.user.name}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
-          <p>Todavía no hay movimientos registrados.</p>
+          <p className="product-muted">
+            Todavía no hay movimientos registrados.
+          </p>
         ))}
       {(pages.length > 1 || next) && (
         <div className="product-actions">

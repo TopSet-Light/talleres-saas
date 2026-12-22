@@ -2117,16 +2117,28 @@ it('busca un repuesto, conserva el consumo rechazado y reutiliza el UUID despué
       name: /FR-021 · Pastillas delanteras/,
     }),
   );
+  expect(
+    screen.getByText('Quedan 1 unidad en stock después de guardar.'),
+  ).toBeVisible();
   fireEvent.change(screen.getByLabelText('Cantidad'), {
     target: { value: '3' },
   });
+  // Sin permiso de excepción, se avisa antes de guardar y la API decide.
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Hay 2 unidades y pediste 3.',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Autorizar consumo sin stock' }),
+  ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'La existencia no alcanza',
   );
-  expect(screen.getByLabelText('Repuesto del catálogo')).toHaveValue(
-    'FR-021 · Pastillas delanteras · 2 unidades en stock',
-  );
+  expect(
+    screen.getByRole('button', {
+      name: 'FR-021 · Pastillas delanteras · 2 disponibles',
+    }),
+  ).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByLabelText('Cantidad')).toHaveValue('3');
   fireEvent.change(screen.getByLabelText('Cantidad'), {
     target: { value: '2' },
@@ -2136,7 +2148,8 @@ it('busca un repuesto, conserva el consumo rechazado y reutiliza el UUID despué
     'No pudimos conectar',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar carga' }));
-  expect(await screen.findByText('Pastillas delanteras')).toBeVisible();
+  expect(await screen.findByText('Del catálogo · −2 stock')).toBeVisible();
+  expect(screen.getByText('Pastillas delanteras')).toBeVisible();
   const [rejected, sent, replay] = calls(http, path);
   expect(rejected).toMatchObject({
     productId: 'pastillas',
@@ -2152,6 +2165,107 @@ it('busca un repuesto, conserva el consumo rechazado y reutiliza el UUID despué
   expect(sent).not.toHaveProperty('description');
   expect(sent).not.toEqual(rejected);
   expect(replay).toEqual(sent);
+});
+
+it('TS-76 · el Dueño autoriza consumir sin stock desde el selector del catálogo', async () => {
+  let current = detail;
+  const path = 'POST /api/work-orders/order/items';
+  const http = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...managedSession,
+        permissions: [
+          ...managedSession.permissions,
+          'products.read',
+          'inventory.allowNegative',
+        ],
+      }),
+    'GET /api/work-orders/order': () => json(200, current),
+    'GET /api/products?q=bujia': () =>
+      json(200, [
+        {
+          id: 'bujia',
+          code: 'BJ-IR22',
+          name: 'Bujía de iridio',
+          brand: 'NGK',
+          currentStock: '0',
+          minimumStock: '8',
+        },
+      ]),
+    [path]: (body) => {
+      current = {
+        ...detail,
+        items: [
+          {
+            id: 'consumo',
+            type: 'PART',
+            productId: 'bujia',
+            description: 'Bujía de iridio',
+            code: 'BJ-IR22',
+            quantity: '2',
+            returnedQuantity: '0',
+            loadedBy: null,
+            voidedAt: null,
+            voidReason: null,
+          },
+          {
+            id: 'libre',
+            type: 'PART',
+            productId: null,
+            description: 'Abrazadera de escape',
+            code: null,
+            quantity: '1',
+            returnedQuantity: '0',
+            loadedBy: null,
+            voidedAt: null,
+            voidReason: null,
+          },
+        ],
+      } as WorkOrderDetail;
+      return json(201, { ...current.items[0], request: body });
+    },
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Repuestos y servicios' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Agregar servicio o repuesto' }),
+  );
+  fireEvent.click(screen.getByRole('radio', { name: 'Repuesto' }));
+  fireEvent.change(
+    screen.getByRole('searchbox', { name: 'Repuesto del catálogo' }),
+    { target: { value: 'bujia' } },
+  );
+  const option = await screen.findByRole('button', {
+    name: 'BJ-IR22 · Bujía de iridio · 0 disponibles',
+  });
+  expect(option).toHaveTextContent('Sin stock');
+  fireEvent.click(option);
+  fireEvent.click(screen.getByRole('button', { name: 'Sumar uno' }));
+  expect(screen.getByLabelText('Cantidad')).toHaveValue('2');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Hay 0 unidades y pediste 2.',
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Autorizar consumo sin stock' }),
+  );
+  fireEvent.change(screen.getByLabelText('Motivo de la excepción'), {
+    target: { value: 'Llega mañana con la factura' },
+  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Autorizar y descontar' }),
+  );
+  expect(await screen.findByText('Del catálogo · −2 stock')).toBeVisible();
+  expect(screen.getByText('Fuera de catálogo · no mueve stock')).toBeVisible();
+  expect(calls(http, path)[0]).toMatchObject({
+    type: 'PART',
+    productId: 'bujia',
+    quantity: '2',
+    negativeStockReason: 'Llega mañana con la factura',
+    operationId: expect.any(String),
+  });
 });
 
 it('repone el saldo de un consumo anulado en una OT cerrada y muestra la devolución', async () => {
