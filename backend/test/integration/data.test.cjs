@@ -147,6 +147,7 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
             '202612160007_quick_settlement_breakdown',
             '202612160008_payment_receipt_counter',
             '202612160008_vehicle_delete',
+            '202612220001_google_invitation',
           ],
         );
       },
@@ -390,6 +391,20 @@ test('punto 07: migraciones e integridad en PostgreSQL real', async (t) => {
           codeVerifier: 'verificador',
           expiresAt: new Date(Date.now() + 600000),
         };
+        await rejects(
+          prisma.googleLoginAttempt.create({
+            data: { ...attempt, invitationTokenHash: 'a'.repeat(64) },
+          }),
+        );
+        await rejects(
+          prisma.googleLoginAttempt.create({
+            data: {
+              ...attempt,
+              registration: false,
+              invitationTokenHash: 'z'.repeat(64),
+            },
+          }),
+        );
         await prisma.googleLoginAttempt.create({ data: attempt });
         // En main_upgrade hay usuarios existentes; las referencias deben ser válidas
         // para comprobar específicamente la nueva restricción de propósito.

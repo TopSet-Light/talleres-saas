@@ -77,7 +77,7 @@ El historial presenta los campos de cada movimiento cuando vienen informados. Us
 
 Acceso, Clientes, Empleados y Configuración del taller agrupan sus pantallas en `pages/`, sus operaciones HTTP en `api/`, sus estilos en `styles/` y sus pruebas en `tests/`. Acceso conserva el proveedor y los hooks de sesión en `providers/session.tsx`. Clientes reúne sus etiquetas y el formato en `lib/format.ts`.
 
-En Acceso, `pages/local/` agrupa el ingreso por email y contraseña, el registro, la verificación del correo y la recuperación. `pages/google/` contiene el paso para completar el alta con Google. `pages/account/` reúne Mi perfil y la confirmación de cierre de sesión. `pages/invitations/` contiene la aceptación de invitaciones. El botón compartido de Google vive en `components/GoogleAccess.tsx` y aparece tanto en el ingreso como en el registro.
+En Acceso, `pages/local/` agrupa el ingreso por email y contraseña, el registro, la verificación del correo y la recuperación. `pages/google/` contiene el paso para completar el alta con Google. `pages/account/` reúne Mi perfil y la confirmación de cierre de sesión. `pages/invitations/` contiene la aceptación de invitaciones. El botón compartido de Google vive en `components/GoogleAccess.tsx` y aparece en el ingreso, el registro y la aceptación de invitaciones (TS-79).
 
 Órdenes, Presupuestos y Liquidaciones integran sus lectores mediante `CUSTOMER_HISTORY_READERS`. Clientes verifica la ficha con el taller de la sesión antes de invocar a cada lector. El lector de pagos consulta los movimientos de las órdenes ingresadas a nombre del cliente y aplica el permiso `pricing.manage`.
 

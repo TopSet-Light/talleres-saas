@@ -8,7 +8,12 @@ import googleIcon from '../assets/google.svg';
 export function GoogleAccess({
   register = false,
   first = false,
-}: Readonly<{ register?: boolean; first?: boolean }>) {
+  invitationToken,
+}: Readonly<{
+  register?: boolean;
+  first?: boolean;
+  invitationToken?: string;
+}>) {
   const divider = (
     <div className="auth-divider" aria-hidden="true">
       {first ? 'o con tu email' : 'o'}
@@ -17,17 +22,31 @@ export function GoogleAccess({
   return (
     <>
       {!first && divider}
-      <a
-        className="button-link google-button"
-        href={
-          register
-            ? '/api/auth/google/register/start'
-            : '/api/auth/google/start'
-        }
-      >
-        <img src={googleIcon} width={18} height={18} alt="" /> Continuar con
-        Google
-      </a>
+      {invitationToken ? (
+        <form
+          className="google-invitation-form"
+          action="/api/auth/google/invitation/start"
+          method="post"
+        >
+          <input type="hidden" name="token" value={invitationToken} />
+          <button className="button-link google-button" type="submit">
+            <img src={googleIcon} width={18} height={18} alt="" /> Continuar con
+            Google
+          </button>
+        </form>
+      ) : (
+        <a
+          className="button-link google-button"
+          href={
+            register
+              ? '/api/auth/google/register/start'
+              : '/api/auth/google/start'
+          }
+        >
+          <img src={googleIcon} width={18} height={18} alt="" /> Continuar con
+          Google
+        </a>
+      )}
       {first && divider}
     </>
   );
@@ -46,6 +65,10 @@ const messages: Record<string, string> = {
   disabled: 'Consultá con la persona administradora de tu taller.',
   unavailable:
     'El acceso con Google todavía no está configurado para este entorno. Podés continuar con tu email.',
+  'invitation-email':
+    'Elegí la cuenta de Google que coincide con el email de la invitación.',
+  'invitation-unavailable':
+    'No pudimos aceptar la invitación con Google. Revisá el enlace o continuá con tu email.',
   conflict: 'La cuenta de Google o tu usuario ya tienen otro vínculo.',
   error: 'No pudimos completar el acceso con Google. Volvé a intentar.',
 };

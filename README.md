@@ -360,7 +360,7 @@ Recorrido local:
 1. En **/registro**, cargar el nombre del taller, el del dueño/administrador y el email. No se pide contraseña ni se crea la cuenta todavía.
 2. Abrir el email en la casilla usada para el registro y seguir el enlace. Ahí se elige la contraseña (12 a 128 caracteres) y recién entonces se crean el taller y la cuenta. Al confirmarla se inicia la sesión y se entra al inicio, como en el alta con Google. El enlace vence a las 24 horas; registrarse de nuevo envía otro sin anular los anteriores, hasta 3 por hora por email.
 3. En **/empleados** (también desde **Configuración → Equipo y accesos**), el dueño invita por email con un rol, cambia roles, desactiva y reactiva accesos y revoca invitaciones pendientes.
-4. La persona invitada abre el enlace del email (**/invitacion**) y elige nombre y contraseña. Al aceptar se inicia su sesión en el taller.
+4. La persona invitada abre el enlace del email (**/invitacion**) y puede elegir nombre y contraseña o **Continuar con Google** (TS-79). Google debe acreditar el mismo email que recibió la invitación. Al aceptar se inicia su sesión con el taller y rol de la invitación, y puede volver a ingresar con Google.
 
 `POST /api/auth/registration/complete` y `POST /api/invitations/accept` responden `201` con el mismo cuerpo que `POST /api/auth/login` y emiten la cookie de sesión. La recuperación de contraseña no inicia sesión: cierra todas las sesiones abiertas y lleva al ingreso.
 
@@ -374,6 +374,7 @@ Recorrido local:
 | `POST /api/auth/password/forgot`, `/password/reset/preview`, `/password/reset`         | Públicas, con límite por IP (TS-20, AUTH-05)                                           |
 | `GET /api/auth/options`                                                                | Pública: `{ "google": true \| false }`                                                 |
 | `GET /api/auth/google/start`, `/google/register/start`, `/google/callback`             | Navegación completa del navegador, con límite por IP                                   |
+| `POST /api/auth/google/invitation/start`                                               | Pública, con el token de la invitación y límite por IP (TS-79)                         |
 | `GET` y `POST /api/auth/google/registration`                                           | Validar el registro pendiente y completar el alta, con cookie temporal y límite por IP |
 | `GET /api/auth/google/link/start`, `DELETE /api/auth/google/link`                      | Sesión iniciada: vincular (navegación completa) y desvincular Google                   |
 
