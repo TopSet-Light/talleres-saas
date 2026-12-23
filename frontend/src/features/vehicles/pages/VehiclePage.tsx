@@ -22,8 +22,8 @@ import {
   type Vehicle,
   type VehicleRepair,
 } from '../api/vehicles';
-import { VehicleHeading } from '../components/VehicleHeading';
-import { VehicleLoadError } from '../components/VehicleLoadError';
+import { RecordHeading } from '../../../shared/ui/RecordHeading';
+import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
 import { VehicleNotes } from '../components/VehicleNotes';
 import { VehicleOwnership } from '../components/VehicleOwnership';
 import { VehiclePhotos } from '../components/VehiclePhotos';
@@ -52,7 +52,7 @@ export function VehiclePage() {
     : { to: `/vehiculos${search}`, label: 'Volver a vehículos' };
 
   return (
-    <main className="vehicle-page">
+    <main className="record-page">
       {result.status !== 'success' && (
         <div className="heading-with-back">
           <BackButton {...back} />
@@ -60,7 +60,7 @@ export function VehiclePage() {
       )}
       {result.status === 'loading' && <output>Cargando ficha…</output>}
       {result.status === 'error' && (
-        <VehicleLoadError
+        <RecordLoadError
           card
           title="No pudimos cargar la ficha."
           message={result.message}
@@ -128,7 +128,7 @@ function VehicleDetail({
       )}
       {canOpen && (
         <Link
-          className="vehicle-strong"
+          className="record-strong"
           to={`/vehiculos/${vehicle.id}/ingreso${search}`}
         >
           Nuevo ingreso
@@ -174,7 +174,7 @@ function VehicleDetail({
           )}
         </ProfileFormModal>
       )}
-      <VehicleHeading
+      <RecordHeading
         title={vehicle.brand || (vehicle.model ? undefined : name)}
         accent={vehicle.model ?? undefined}
         eyebrow="Ficha del vehículo"
@@ -182,10 +182,10 @@ function VehicleDetail({
         headingRef={heading}
       >
         {desktop && actions}
-      </VehicleHeading>
+      </RecordHeading>
       {archived && <Alert tone="success">Vehículo archivado.</Alert>}
       {(updated || state?.vehicleSaved) && (
-        <output className="vehicle-notice">
+        <output className="record-notice">
           {!updated && state?.vehicleSaved === 'created'
             ? 'Vehículo guardado correctamente.'
             : 'Cambios guardados correctamente.'}
@@ -204,10 +204,10 @@ function VehicleDetail({
           }}
         />
       )}
-      <div className="vehicle-detail">
-        <div className="vehicle-column">
+      <div className="record-detail">
+        <div className="record-column">
           <section
-            className="vehicle-card vehicle-data"
+            className="record-card vehicle-data"
             aria-label="Datos del vehículo"
           >
             <VehiclePlate plate={vehicle.plate} />
@@ -228,7 +228,7 @@ function VehicleDetail({
                 <div>
                   <dt>Estado</dt>
                   <dd>
-                    <span className="vehicle-status" data-archived>
+                    <span className="record-status" data-archived>
                       Archivado
                     </span>
                   </dd>
@@ -246,7 +246,7 @@ function VehicleDetail({
           />
           <VehicleHistory id={vehicle.id} />
         </div>
-        <div className="vehicle-column">
+        <div className="record-column">
           <VehicleOwnership
             vehicleId={vehicle.id}
             vehicleLabel={label}
@@ -267,10 +267,10 @@ function VehicleHistory({ id }: Readonly<{ id: string }>) {
 
   return (
     <section
-      className="vehicle-card vehicle-history"
+      className="record-card vehicle-history"
       aria-labelledby="vehicle-history-title"
     >
-      <div className="vehicle-card-head">
+      <div className="record-card-head">
         <h2 id="vehicle-history-title">Historial de reparaciones</h2>
         {orders?.status === 'available' && orders.items.length > 0 && (
           <span>
@@ -281,7 +281,7 @@ function VehicleHistory({ id }: Readonly<{ id: string }>) {
       </div>
       {result.status === 'loading' && <output>Cargando historial…</output>}
       {result.status === 'error' && (
-        <VehicleLoadError
+        <RecordLoadError
           title="No pudimos cargar el historial."
           message={result.message}
           retry={retry}
@@ -315,7 +315,7 @@ function RepairList({ items }: Readonly<{ items: VehicleRepair[] }>) {
   return (
     <>
       {result.status === 'error' && (
-        <VehicleLoadError
+        <RecordLoadError
           title="No pudimos cargar los clientes del historial."
           message={result.message}
           retry={retry}

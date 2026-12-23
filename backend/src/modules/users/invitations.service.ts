@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Invitation } from '@prisma/client';
+import type { Invitation, Prisma } from '@prisma/client';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
 import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../../mail/mail.service';
@@ -42,7 +42,7 @@ const UNAVAILABLE = {
     'No se puede aceptar esta invitación con ese email. Consultá con el taller que te invitó.',
 };
 
-function assertPending(
+export function assertPending(
   invitation: Invitation | null,
   now: Date,
 ): asserts invitation is Invitation {
@@ -53,7 +53,7 @@ function assertPending(
       statusCode: 400,
       code: 'INVITATION_USED',
       message:
-        'Si ya configuraste tu cuenta, ingresá con tu email y contraseña.',
+        'Si ya configuraste tu cuenta, iniciá sesión con tu método habitual.',
     });
   if (invitation.expiresAt <= now)
     throw new BadRequestException({
@@ -72,6 +72,36 @@ function toInvitation(invitation: Invitation) {
     createdAt: invitation.createdAt,
     expiresAt: invitation.expiresAt,
   };
+}
+
+// Crea la pertenencia y consume la invitación dentro de la transacción de alta.
+export async function createInvitedMember(
+  tx: Prisma.TransactionClient,
+  invitation: Invitation,
+  name: string,
+  now: Date,
+) {
+  const user = await tx.user.create({
+    data: { email: invitation.email, name },
+  });
+  await tx.membership.create({
+    data: {
+      workshopId: invitation.workshopId,
+      userId: user.id,
+      role: invitation.role,
+    },
+  });
+  const used = await tx.invitation.updateMany({
+    where: {
+      id: invitation.id,
+      usedAt: null,
+      revokedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: { usedAt: now, acceptedById: user.id },
+  });
+  if (used.count !== 1) throw new BadRequestException(INVALID);
+  return user;
 }
 
 @Injectable()
@@ -152,7 +182,7 @@ export class InvitationsService {
         greeting: 'Hola:',
         intro: [
           `${access.name} te invitó a sumarte a ${access.workshopName} con el rol ${ROLE_NAMES[dto.role]}.`,
-          'Al aceptar vas a elegir tu nombre y tu contraseña, y vas a ingresar directamente al taller.',
+          'Al aceptar podés continuar con Google o elegir tu nombre y contraseña para ingresar al taller.',
         ],
         action: { label: 'Aceptar invitación', url: link },
         notes: [
@@ -212,30 +242,10 @@ export class InvitationsService {
     let session: { token: string; expiresAt: Date };
     try {
       session = await this.prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({
-          data: { email: invitation.email, name: dto.name },
-        });
-        // El enlace llegó a ese buzón: el email queda verificado.
+        const user = await createInvitedMember(tx, invitation, dto.name, now);
         await tx.credential.create({
           data: { userId: user.id, passwordHash, emailVerifiedAt: now },
         });
-        await tx.membership.create({
-          data: {
-            workshopId: invitation.workshopId,
-            userId: user.id,
-            role: invitation.role,
-          },
-        });
-        const used = await tx.invitation.updateMany({
-          where: {
-            id: invitation.id,
-            usedAt: null,
-            revokedAt: null,
-            expiresAt: { gt: now },
-          },
-          data: { usedAt: now, acceptedById: user.id },
-        });
-        if (used.count !== 1) throw new BadRequestException(INVALID);
         // La persona eligió su contraseña desde el enlace de su buzón: entra directo al taller.
         return this.sessions.issue(tx, user.id, now);
       });

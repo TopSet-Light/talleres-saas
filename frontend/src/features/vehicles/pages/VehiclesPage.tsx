@@ -1,6 +1,13 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
+import {
+  DirectoryCount,
+  DirectoryFilters,
+  DirectoryMoreButton,
+  DirectoryPages,
+  RecordActionsSheet,
+} from '../../../shared/ui/DirectoryControls';
 import { useDirectory } from '../../../shared/ui/DirectoryPager';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
@@ -10,21 +17,17 @@ import {
   RecordActions,
   type RecordAction,
 } from '../../../shared/ui/RecordActions';
+import { RecordIcon } from '../../../shared/ui/RecordIcon';
+import { RecordStatus } from '../../../shared/ui/RecordStatus';
 import { useMe } from '../../auth/providers/session';
 
 import { customerName } from '../../customers/lib/format';
 import { archiveVehicle, deleteVehicle, type Vehicle } from '../api/vehicles';
-import { VehicleHeading } from '../components/VehicleHeading';
-import { VehicleLoadError } from '../components/VehicleLoadError';
+import { RecordHeading } from '../../../shared/ui/RecordHeading';
+import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
 import { VehiclePlate } from '../components/VehiclePlate';
 import { vehicleMileage, vehicleName, vehiclePlate } from '../lib/format';
 import { VehicleEditor, VehicleForm } from './VehicleFormPage';
-
-const filters = [
-  { value: 'activos', label: 'Activos' },
-  { value: 'archivados', label: 'Archivados' },
-  { value: 'todos', label: 'Todos' },
-];
 
 const emptyMessages = {
   activos: 'No hay vehículos activos.',
@@ -89,8 +92,8 @@ export function VehiclesPage() {
   };
 
   return (
-    <main className="vehicle-page">
-      <VehicleHeading
+    <main className="record-page">
+      <RecordHeading
         title="Vehículos"
         eyebrow={desktop && 'Fichas e historial'}
         back={desktop ? undefined : { to: '/mas', label: 'Volver al menú' }}
@@ -98,51 +101,27 @@ export function VehiclesPage() {
         {canWrite && (
           <button
             type="button"
-            className="vehicle-strong"
+            className="record-strong"
             aria-haspopup="dialog"
             aria-label="Nuevo vehículo"
             onClick={() => setDialog({ kind: 'create' })}
           >
-            <Icon>
-              <path d="M12 5v14M5 12h14" />
-            </Icon>
+            <RecordIcon name="add" />
             {desktop ? 'Nuevo vehículo' : 'Nuevo'}
           </button>
         )}
-      </VehicleHeading>
-      <div className="vehicle-filters">
-        <label className="vehicle-search">
-          <Icon>
-            <circle cx="11" cy="11" r="7" />
-            <path d="M20 20l-4-4" />
-          </Icon>
-          <input
-            type="search"
-            aria-label="Buscar patente, VIN o titular"
-            placeholder="Buscar patente, VIN o titular"
-            value={searchText.value}
-            maxLength={160}
-            autoComplete="off"
-            onChange={(event) => searchText.onChange(event.target.value)}
-          />
-        </label>
-        <div
-          className="vehicle-segments"
-          role="group"
-          aria-label="Estado del vehículo"
-        >
-          {filters.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={filter === value}
-              onClick={() => setFilter('estado', value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      </RecordHeading>
+      <DirectoryFilters
+        search={{
+          label: 'Buscar patente, VIN o titular',
+          placeholder: 'Buscar patente, VIN o titular',
+          value: searchText.value,
+          onChange: searchText.onChange,
+        }}
+        statusLabel="Estado del vehículo"
+        status={filter}
+        onStatusChange={(value) => setFilter('estado', value)}
+      />
       {notice && (
         <Alert tone="success">
           {notice.message}{' '}
@@ -151,7 +130,7 @@ export function VehiclesPage() {
       )}
       {result.status === 'loading' && <output>Buscando vehículos…</output>}
       {result.status === 'error' && (
-        <VehicleLoadError
+        <RecordLoadError
           card
           title="No pudimos buscar vehículos."
           message={result.message}
@@ -159,7 +138,7 @@ export function VehiclesPage() {
         />
       )}
       {result.status === 'success' && !vehicles.length && (
-        <div className="vehicle-card vehicle-message">
+        <div className="record-card record-message">
           <output>
             <strong>
               {query.trim()
@@ -198,11 +177,11 @@ export function VehiclesPage() {
         </div>
       )}
       {!desktop && paging && (
-        <p className="vehicle-count">
-          Mostrando {paging.first}–{paging.last} de{' '}
-          {paging.total.toLocaleString('es-AR')}{' '}
-          {paging.total === 1 ? 'vehículo' : 'vehículos'}
-        </p>
+        <DirectoryCount
+          paging={paging}
+          singular="vehículo"
+          plural="vehículos"
+        />
       )}
       {vehicles.length > 0 &&
         (wide ? (
@@ -228,34 +207,23 @@ export function VehiclesPage() {
         ))}
       {desktop
         ? pager
-        : paging &&
-          paging.pages > 1 && (
-            <nav className="vehicle-pages" aria-label="Páginas de vehículos">
-              <button
-                type="button"
-                className="secondary"
-                disabled={paging.page === 1}
-                onClick={() => paging.goToPage(paging.page - 1)}
-              >
-                Anterior
-              </button>
-              <span>
-                Página {paging.page} de {paging.pages}
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                disabled={paging.page === paging.pages}
-                onClick={() => paging.goToPage(paging.page + 1)}
-              >
-                Siguiente
-              </button>
-            </nav>
-          )}
+        : paging && <DirectoryPages paging={paging} plural="vehículos" />}
       {dialog?.kind === 'more' && canWrite && (
-        <VehicleActionsSheet
-          vehicle={dialog.vehicle}
-          onAction={(kind, vehicle) => setDialog({ kind, vehicle })}
+        <RecordActionsSheet
+          title={vehicleName(dialog.vehicle)}
+          eyebrow="Vehículos"
+          description={[
+            vehiclePlate(dialog.vehicle.plate),
+            customerName(dialog.vehicle.customer),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          edit={{
+            label: 'Editar vehículo',
+            detail: 'Patente, modelo, VIN y kilometraje',
+          }}
+          active={dialog.vehicle.active}
+          onAction={(kind) => setDialog({ kind, vehicle: dialog.vehicle })}
           onDismiss={() => setDialog(undefined)}
         />
       )}
@@ -335,7 +303,10 @@ function VehicleTable({
   onAction?: OnAction;
 }>) {
   return (
-    <table className="vehicle-table" aria-label="Resultados de vehículos">
+    <table
+      className="record-table vehicle-table"
+      aria-label="Resultados de vehículos"
+    >
       <thead>
         <tr>
           <th scope="col">Patente</th>
@@ -373,7 +344,7 @@ function VehicleTable({
                 {vehicleMileage(vehicle.mileage)}
               </td>
               <td>
-                <VehicleStatus active={vehicle.active} />
+                <RecordStatus active={vehicle.active} />
               </td>
               {onAction && (
                 <td>
@@ -408,7 +379,7 @@ function VehicleCards({
   onMore?: (vehicle: ListedVehicle) => void;
 }>) {
   return (
-    <ul className="vehicle-cards" aria-label="Resultados de vehículos">
+    <ul className="record-cards" aria-label="Resultados de vehículos">
       {vehicles.map((vehicle) => (
         <li key={vehicle.id}>
           <Link
@@ -429,112 +400,18 @@ function VehicleCards({
                   .filter(Boolean)
                   .join(' · ')}
               </small>
-              {!vehicle.active && <VehicleStatus active={false} />}
+              {!vehicle.active && <RecordStatus active={false} />}
             </span>
           </Link>
           {onMore && (
-            <button
-              type="button"
-              className="vehicle-more"
-              aria-haspopup="dialog"
-              aria-label={`Más acciones de ${vehicleLabel(vehicle)}`}
+            <DirectoryMoreButton
+              label={vehicleLabel(vehicle)}
               onClick={() => onMore(vehicle)}
-            >
-              <Icon>
-                <circle cx="5" cy="12" r="1.2" />
-                <circle cx="12" cy="12" r="1.2" />
-                <circle cx="19" cy="12" r="1.2" />
-              </Icon>
-            </button>
+            />
           )}
         </li>
       ))}
     </ul>
-  );
-}
-
-function VehicleActionsSheet({
-  vehicle,
-  onAction,
-  onDismiss,
-}: Readonly<{
-  vehicle: ListedVehicle;
-  onAction: OnAction;
-  onDismiss: () => void;
-}>) {
-  return (
-    <Modal
-      title={vehicleName(vehicle)}
-      eyebrow="Vehículos"
-      description={[vehiclePlate(vehicle.plate), customerName(vehicle.customer)]
-        .filter(Boolean)
-        .join(' · ')}
-      busy={false}
-      onDismiss={onDismiss}
-    >
-      <div className="vehicle-sheet-actions">
-        <button type="button" onClick={() => onAction('edit', vehicle)}>
-          <Icon>
-            <path d="M13.5 6.5l4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11z" />
-          </Icon>
-          <span>
-            <strong>Editar vehículo</strong>
-            <small>Patente, modelo, VIN y kilometraje</small>
-          </span>
-        </button>
-        {vehicle.active && (
-          <button type="button" onClick={() => onAction('archive', vehicle)}>
-            <Icon>
-              <rect x="3" y="4" width="18" height="5" rx="1" />
-              <path d="M5 9v11h14V9M12 12v5m-2-2 2 2 2-2" />
-            </Icon>
-            <span>
-              <strong>Archivar</strong>
-              <small>Queda en Archivados, con su historial</small>
-            </span>
-          </button>
-        )}
-        <button
-          type="button"
-          data-danger
-          onClick={() => onAction('delete', vehicle)}
-        >
-          <Icon>
-            <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />
-          </Icon>
-          <span>
-            <strong>Eliminar</strong>
-            <small>Definitivo; pide confirmación</small>
-          </span>
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-function VehicleStatus({ active }: Readonly<{ active: boolean }>) {
-  return (
-    <span className="vehicle-status" data-archived={!active || undefined}>
-      {active ? 'Activo' : 'Archivado'}
-    </span>
-  );
-}
-
-function Icon({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </svg>
   );
 }
 

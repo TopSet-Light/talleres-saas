@@ -18,6 +18,7 @@ import { NoticeProvider } from '../../shared/ui/Alert';
 import { modules } from './navigation';
 import { OnboardingProvider } from '../../features/onboarding/components/OnboardingProvider';
 import { TourButton } from '../../features/onboarding/components/TourButton';
+import '../../shared/ui/record-select.css';
 
 const mobileLinks = [
   { path: '/', label: 'Inicio', icon: HomeFilledIcon },

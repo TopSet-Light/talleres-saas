@@ -818,3 +818,10 @@ Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --
 - Pendiente la construcción de la imagen de backup y la restauración con PostgreSQL real: el daemon local de Docker no se encontraba disponible. No se accedió a producción ni se usaron credenciales reales de R2. También quedan pendientes la configuración de R2, las tareas de Coolify, su ejecución efectiva y la entrega del correo de prueba.
 
 En la primera ejecución de producción, las capturas de Coolify y R2 aportadas por el usuario muestran una copia de 194.399 bytes y el estado `Success` tras un reintento por HTTP 501. Las pruebas con herramientas sustituidas de la corrección verifican la comparación del objeto remoto con el dump y el fallo ante diferencias o errores de lectura. Pendientes el redepliegue de la corrección, la confirmación de una ejecución sin el 501 y la restauración real.
+
+## TS-79 · Aceptación de invitaciones con Google — 22 de diciembre de 2026
+
+- `pnpm build` aprobado (TypeScript, Vite y Prisma). Frontend: 292 pruebas aprobadas, incluidas las 26 de acceso. Backend: 44 pruebas aprobadas al repetir con acceso al servidor HTTP local.
+- Integración contra PostgreSQL descartable de Docker: 198 pruebas aprobadas, incluida la nueva migración, la aceptación con el email correcto, el rechazo de otro email, el taller y rol conservados, el uso único de la invitación y el ingreso posterior con Google.
+- El intercambio de Google se sustituyó en las pruebas. Quedan pendientes verificar el recorrido con una cuenta de Google real y aplicar la migración en el entorno que corresponda.
+- Aplicación local posterior: Docker Compose levantó PostgreSQL conservando el volumen, compiló la API y aplicó únicamente `202612220001_google_invitation`. `prisma migrate status` confirmó las 46 migraciones al día. Los tres servicios quedaron activos. Desde el frontend local, `/api/health` devolvió 200 con `{"status":"ok","database":"ok"}`, `/api/auth/options` informó `{"google":true}` y `/invitacion` devolvió 200. Pendiente la aceptación con una cuenta real de Google.

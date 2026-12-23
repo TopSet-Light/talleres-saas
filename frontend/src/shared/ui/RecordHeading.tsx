@@ -1,11 +1,8 @@
 import type { ReactNode, Ref } from 'react';
-import {
-  BackButton,
-  type BackDestination,
-} from '../../../shared/ui/BackButton';
+import { BackButton, type BackDestination } from './BackButton';
 
-/** Encabezado de los tableros de Vehículos: contexto, título y acciones. */
-export function VehicleHeading({
+/** Encabezado de los listados y las fichas: contexto, título y acciones. */
+export function RecordHeading({
   title,
   accent,
   eyebrow,
@@ -22,20 +19,20 @@ export function VehicleHeading({
   children?: ReactNode;
 }>) {
   return (
-    <header className="vehicle-heading">
+    <header className="record-heading">
       {back && <BackButton {...back} />}
-      <div className="vehicle-title">
-        <p className="vehicle-eyebrow">{eyebrow}</p>
+      <div className="record-title">
+        <p className="record-eyebrow">{eyebrow}</p>
         <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
           {title}
           {title && accent && ' '}
-          {accent && <span className="vehicle-title-accent">{accent}</span>}
-          <span className="vehicle-title-accent vehicle-title-dot" aria-hidden>
+          {accent && <span className="record-title-accent">{accent}</span>}
+          <span className="record-title-accent record-title-dot" aria-hidden>
             .
           </span>
         </h1>
       </div>
-      {children && <div className="vehicle-heading-actions">{children}</div>}
+      {children && <div className="record-heading-actions">{children}</div>}
     </header>
   );
 }
