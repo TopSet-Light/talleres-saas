@@ -26,9 +26,8 @@ function viewport(width: number) {
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 
-function openMenu(name: string) {
-  press('Más acciones de ' + name);
-  return within(screen.getByRole('menu', { name: 'Acciones de ' + name }));
+function rowActions(name: string) {
+  return within(screen.getByRole('group', { name: 'Acciones de ' + name }));
 }
 
 const summaryCard = () =>
@@ -71,6 +70,8 @@ const overview = {
   customerName: 'Sofía Ríos',
   credit: '0.00',
   vehicle: 'Fiat Cronos AB123CD',
+  vehicleName: 'Fiat Cronos',
+  vehiclePlate: 'AB123CD',
   canSettle: false,
   hasPayments: false,
   cancelled: false,
@@ -83,7 +84,7 @@ const overview = {
 
 it('confirma el restablecimiento desde Historial y vuelve a mostrar la misma OT sin cobros', async () => {
   viewport(1440);
-  const action = { name: 'Restablecer liquidación y cobros' };
+  const action = { name: /^Restablecer liquidación y cobros/ };
   const resetPath = 'POST /api/work-orders/order/billing/reset';
   let attempts = 0;
   const http = mockApi({
@@ -120,10 +121,20 @@ it('confirma el restablecimiento desde Historial y vuelve a mostrar la misma OT 
   });
   renderAt('/liquidaciones?tab=history');
   await screen.findByRole('table');
-  fireEvent.click(openMenu('LIQ-0042').getByRole('menuitem', action));
+  const row = screen.getByRole('group', { name: 'Acciones de LIQ-0042' });
+  expect(row.lastElementChild).toHaveAccessibleName(
+    'Restablecer liquidación y cobros LIQ-0042',
+  );
+  fireEvent.click(rowActions('LIQ-0042').getByRole('button', action));
   let dialog = screen.getByRole('dialog', {
     name: 'Restablecer cobros',
   });
+  expect(dialog).toHaveClass('workspace-modal-confirm');
+  const actions = within(dialog.querySelector('.billing-confirm-actions')!);
+  expect(actions.getAllByRole('button')).toEqual([
+    actions.getByRole('button', { name: 'Restablecer' }),
+    actions.getByRole('button', { name: 'Cancelar' }),
+  ]);
   expect(
     within(dialog).getByText(/Se borran todas las liquidaciones/),
   ).toBeVisible();
@@ -131,7 +142,7 @@ it('confirma el restablecimiento desde Historial y vuelve a mostrar la misma OT 
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(calls(http, resetPath)).toEqual([]);
 
-  fireEvent.click(openMenu('LIQ-0042').getByRole('menuitem', action));
+  fireEvent.click(rowActions('LIQ-0042').getByRole('button', action));
   dialog = screen.getByRole('dialog');
   const confirm = within(dialog).getByRole('button', {
     name: 'Restablecer',
@@ -153,7 +164,7 @@ it('confirma el restablecimiento desde Historial y vuelve a mostrar la misma OT 
       'Se restablecieron la liquidación y los cobros de OT-0042.',
     ),
   ).toBeVisible();
-  expect(openMenu('OT-0042').queryByRole('menuitem', action)).toBeNull();
+  expect(rowActions('OT-0042').queryByRole('button', action)).toBeNull();
   expect(calls(http, resetPath)).toHaveLength(2);
   const [first, second] = calls(http, resetPath);
   expect(first).toEqual({ operationId: expect.any(String) });
@@ -173,9 +184,9 @@ it('oculta a Recepción el restablecimiento aun cuando la orden tiene un anticip
   renderAt('/liquidaciones');
   const table = await screen.findByRole('table');
   expect(within(table).getByText('Con anticipos')).toBeVisible();
-  const menu = openMenu('OT-0042');
-  expect(menu.getByRole('menuitem', { name: 'Ver detalle' })).toBeVisible();
-  expect(menu.queryByRole('menuitem', { name: /Restablecer/ })).toBeNull();
+  const actions = rowActions('OT-0042');
+  expect(actions.getByRole('link', { name: 'Ver OT-0042' })).toBeVisible();
+  expect(actions.queryByRole('button', { name: /Restablecer/ })).toBeNull();
 });
 
 it('TS-71 separa Por cobrar de Historial y conserva el contador al cambiar de pestaña', async () => {
@@ -280,6 +291,7 @@ it('registra el primer anticipo desde el panel móvil y actualiza los importes d
     'href',
     '/mas',
   );
+  expect(within(list).getByText('AB 123 CD')).toHaveClass('vehicle-plate');
   fireEvent.click(within(list).getByRole('link', { name: 'Cobrar OT-0042' }));
   expect(
     await screen.findByRole('heading', { name: 'Registrar cobro' }),
@@ -300,7 +312,18 @@ it('registra el primer anticipo desde el panel móvil y actualiza los importes d
     'Elegí efectivo o transferencia.',
   );
   expect(screen.queryByRole('dialog')).toBeNull();
-  press('Transferencia');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'TRANSFER' },
+  });
+  fireEvent.click(
+    screen.getByRole('link', { name: 'Volver a liquidaciones y cobros' }),
+  );
+  const unsaved = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  expect(unsaved.getByText(/Tenés cambios sin guardar/)).toBeVisible();
+  fireEvent.click(unsaved.getByRole('button', { name: 'Seguir editando' }));
+  expect(screen.getByLabelText('Importe a cobrar (ARS)')).toHaveValue('50,25');
   expect(screen.queryByRole('alert')).toBeNull();
   press(/^Registrar anticipo · \$\s50,25$/);
   const confirmation = within(
@@ -312,9 +335,8 @@ it('registra el primer anticipo desde el panel móvil y actualiza los importes d
   fireEvent.click(confirmation.getByRole('button', { name: 'Cancelar' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByLabelText('Importe a cobrar (ARS)')).toHaveValue('50,25');
-  expect(screen.getByRole('button', { name: 'Transferencia' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
+  expect(screen.getByRole('combobox', { name: 'Medio de pago' })).toHaveValue(
+    'TRANSFER',
   );
   expect(calls(http, 'POST /api/work-orders/order/payments')).toHaveLength(0);
   press(/^Registrar anticipo/);
@@ -429,7 +451,9 @@ it('abre una liquidación con cobros previos y registra un pago con saldo', asyn
   expect(screen.getByRole('alert')).toHaveTextContent('debe ser menor');
   expect(calls(http, 'POST /api/work-orders/order/payments')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Cobro total' }));
-  press('Efectivo');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'CASH' },
+  });
   press(/^Cobrar \$\s50,00$/);
   const confirmation = within(
     screen.getByRole('dialog', { name: 'Confirmar cobro' }),
@@ -554,8 +578,12 @@ it('TS-71 muestra el resumen global, permite filtrar sin liquidar y vuelve a los
   expect(
     screen.getByRole('button', { name: 'Confirmar liquidación' }),
   ).toBeVisible();
-  expect(screen.queryByRole('group', { name: 'Medio de pago' })).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Medio de pago' })).toBeNull();
   fireEvent.click(screen.getByRole('link', { name: 'Ver orden de trabajo' }));
+  const unsaved = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(unsaved.getByRole('button', { name: 'Descartar cambios' }));
   await screen.findByText('Actividad de la orden');
   fireEvent.click(
     screen.getByRole('link', { name: 'Volver a la liquidación' }),
@@ -645,19 +673,26 @@ it.each([true, false])(
       renderAt('/liquidaciones/order#registrar-cobro');
       // Espera el formulario completo: mientras carga puede volver a dibujarse
       // y el interruptor tomado antes deja de ser el que está en pantalla.
-      await screen.findByRole('group', { name: 'Medio de pago' });
+      await screen.findByRole('combobox', { name: 'Medio de pago' });
       const checklistSwitch = () =>
         screen.getByRole('switch', { name: /Incluir el checklist/ });
       const toggle = checklistSwitch();
       expect(toggle).toBeChecked();
       expect(
         toggle.compareDocumentPosition(
-          screen.getByLabelText(/Descripción del trabajo finalizado/),
+          screen.getByLabelText(
+            desktop
+              ? /Descripción del trabajo finalizado/
+              : /Descripción de trabajo realizado/,
+          ),
         ) & Node.DOCUMENT_POSITION_PRECEDING,
       ).toBeTruthy();
       fireEvent.click(toggle);
       await waitFor(() => expect(checklistSwitch()).not.toBeChecked());
-      press('Efectivo');
+      fireEvent.change(
+        screen.getByRole('combobox', { name: 'Medio de pago' }),
+        { target: { value: 'CASH' } },
+      );
       press(/^Cobrar/);
       press(desktop ? 'Confirmar cobro' : 'Confirmar');
       await screen.findByText(/Cobro completado/);
@@ -758,16 +793,17 @@ it('TS-71 permite cobrar el total de una OT entregada sin ítems y descuenta el 
   expect(
     screen.getByText('Saldo a cobrar').nextElementSibling,
   ).toHaveTextContent('$ 150,25');
-  fireEvent.change(
-    screen.getByLabelText(/Descripción del trabajo finalizado/),
-    { target: { value: '  Verificación completa  ' } },
-  );
+  fireEvent.change(screen.getByLabelText(/Descripción de trabajo realizado/), {
+    target: { value: '  Verificación completa  ' },
+  });
   expect(screen.getByLabelText('Importe a cobrar')).toHaveTextContent(
     '$ 150,25',
   );
   expect(calls(http, manualPath)).toHaveLength(0);
   expect(calls(http, payPath)).toHaveLength(0);
-  press('Efectivo');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'CASH' },
+  });
   press(/^Cobrar \$\s150,25$/);
   press('Confirmar');
   expect(
@@ -858,8 +894,8 @@ it('TS-71 agrega una complementaria a una OT en reparación, reutiliza el intent
     screen.getByRole('button', { name: /^Órdenes saldadas/ }),
   ).toHaveTextContent('Órdenes saldadas 1');
   fireEvent.click(
-    openMenu('LIQ-0001').getByRole('menuitem', {
-      name: 'Agregar complementaria',
+    rowActions('LIQ-0001').getByRole('link', {
+      name: 'Agregar complementaria LIQ-0001',
     }),
   );
   expect(
@@ -918,6 +954,7 @@ it('TS-71 ofrece cobro parcial desde el ingreso y no permite cobrar ni sumar car
     ...overview,
     id: 'cancel',
     number: 'OT-0043',
+    vehiclePlate: null,
     status: 'CANCELLED',
     cancelled: true,
     canRegisterPayment: false,
@@ -939,30 +976,54 @@ it('TS-71 ofrece cobro parcial desde el ingreso y no permite cobrar ni sumar car
     'href',
     '/liquidaciones/order#registrar-cobro',
   );
-  const options = () =>
-    screen.getAllByRole('menuitem').map((item) => item.textContent);
-  openMenu('OT-0042');
-  expect(options()).toEqual(['Ver detalle', 'Agregar liquidación']);
-  // Se recorre con las flechas y Escape devuelve el foco al botón.
-  const menu = screen.getByRole('menu');
-  expect(screen.getByRole('menuitem', { name: 'Ver detalle' })).toHaveFocus();
-  fireEvent.keyDown(menu, { key: 'ArrowUp' });
+  expect(table.getByText('AB 123 CD')).toHaveClass('vehicle-plate');
+  expect(table.getByText('Sin patente')).toHaveAttribute('data-empty', 'true');
   expect(
-    screen.getByRole('menuitem', { name: 'Agregar liquidación' }),
-  ).toHaveFocus();
-  fireEvent.keyDown(menu, { key: 'Escape' });
-  expect(screen.queryByRole('menu')).toBeNull();
+    table.getByRole('link', { name: 'Cobrar OT-0042' }).querySelector('svg'),
+  ).toBeVisible();
+  const activeActions = rowActions('OT-0042');
+  expect(activeActions.getAllByRole('link')).toHaveLength(2);
+  expect(activeActions.getAllByRole('button')).toHaveLength(1);
+  expect(activeActions.getByTestId('AttachMoneyRoundedIcon')).toBeVisible();
   expect(
-    screen.getByRole('button', { name: 'Más acciones de OT-0042' }),
-  ).toHaveFocus();
+    Array.from(
+      screen.getByRole('group', { name: 'Acciones de OT-0042' }).children,
+    ).map((action) => action.getAttribute('aria-label')),
+  ).toEqual(['Cobrar OT-0042', 'Agregar liquidación OT-0042', 'Ver OT-0042']);
+  for (const action of [
+    activeActions.getByRole('link', { name: 'Cobrar OT-0042' }),
+    activeActions.getByRole('link', { name: 'Ver OT-0042' }),
+    activeActions.getByRole('button', { name: 'Agregar liquidación OT-0042' }),
+  ]) {
+    expect(action.querySelector('svg')).toBeVisible();
+  }
 
   expect(table.queryByRole('link', { name: 'Cobrar OT-0043' })).toBeNull();
   expect(table.getByRole('link', { name: 'Ver OT-0043' })).toHaveAttribute(
     'href',
     '/liquidaciones/cancel#historial',
   );
-  openMenu('OT-0043');
-  expect(options()).toEqual(['Ver detalle']);
+  const cancelledActions = rowActions('OT-0043');
+  expect(cancelledActions.getAllByRole('link')).toHaveLength(1);
+  expect(cancelledActions.queryByRole('button')).toBeNull();
+});
+
+it('conserva los datos del vehículo cuando la API anterior todavía no separa la patente', async () => {
+  viewport(1440);
+  mockApi({
+    'GET /api/auth/me': () => json(200, reception),
+    'GET /api/billing?limit=10&tab=active': () =>
+      json(200, {
+        items: [
+          { ...overview, vehicleName: undefined, vehiclePlate: undefined },
+        ],
+        total: 1,
+      }),
+  });
+  renderAt('/liquidaciones');
+  const table = within(await screen.findByRole('table'));
+  expect(table.getByText('Fiat Cronos AB123CD')).toBeVisible();
+  expect(table.queryByText('Sin patente')).toBeNull();
 });
 
 it('TS-71 liquida y cobra en una operación desde la tarjeta móvil con anticipos previos', async () => {
@@ -1038,6 +1099,16 @@ it('TS-71 liquida y cobra en una operación desde la tarjeta móvil con anticipo
   });
   fireEvent.click(dialog.getByRole('button', { name: 'Guardar concepto' }));
   expect(screen.queryByRole('dialog', { name: 'Agregar concepto' })).toBeNull();
+  const methodField = screen.getByRole('combobox', { name: 'Medio de pago' });
+  const discountField = screen.getByLabelText('Tipo de descuento');
+  expect(
+    screen.getByText('Filtro').compareDocumentPosition(methodField) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    methodField.compareDocumentPosition(discountField) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Tipo de descuento'), {
     target: { value: 'PERCENT' },
   });
@@ -1048,7 +1119,9 @@ it('TS-71 liquida y cobra en una operación desde la tarjeta móvil con anticipo
   fireEvent.change(screen.getByLabelText('Descuento (%)'), {
     target: { value: '10' },
   });
-  press('Transferencia');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'TRANSFER' },
+  });
   const summary = summaryCard();
   expect(summary.getByText('Subtotal').nextElementSibling).toHaveTextContent(
     '$ 100,00',
@@ -1132,17 +1205,11 @@ it('TS-71 ofrece un único acceso al detalle de cada liquidación saldada', asyn
     'href',
     detail + '#historial',
   );
-  const menu = openMenu('OT-0042');
-  expect(menu.getAllByRole('menuitem')).toHaveLength(2);
-  expect(menu.getByRole('menuitem', { name: 'Ver detalle' })).toHaveAttribute(
-    'href',
-    detail + '#historial',
-  );
+  const actions = rowActions('OT-0042');
+  expect(actions.getAllByRole('link')).toHaveLength(2);
   expect(
-    menu.getByRole('menuitem', { name: 'Agregar complementaria' }),
+    actions.getByRole('link', { name: 'Agregar complementaria OT-0042' }),
   ).toHaveAttribute('href', detail + '#complementaria');
-  fireEvent.pointerDown(document.body);
-  expect(screen.queryByRole('menu')).toBeNull();
 });
 
 it('TS-71 Nuevo cobro busca órdenes activas desde Historial y conserva el regreso', async () => {
@@ -1162,6 +1229,8 @@ it('TS-71 Nuevo cobro busca órdenes activas desde Historial y conserva el regre
             number: 'OT-0043',
             customerName: 'María Ríos',
             vehicle: 'Fiat Toro AC123BD',
+            vehicleName: 'Fiat Toro',
+            vehiclePlate: 'AC123BD',
             settlementNumber: 'LIQ-0002',
             total: '100.00',
             totalPaid: '30.00',
@@ -1186,7 +1255,8 @@ it('TS-71 Nuevo cobro busca órdenes activas desde Historial y conserva el regre
   );
   const advance = within(first);
   expect(advance.getByText('Sofía Ríos')).toBeVisible();
-  expect(advance.getByText('OT-0042 · Fiat Cronos AB123CD')).toBeVisible();
+  expect(advance.getByText('OT-0042 · Fiat Cronos')).toBeVisible();
+  expect(advance.getByText('AB 123 CD')).toHaveClass('vehicle-plate');
   expect(advance.getByText('Total por definir')).toBeVisible();
   expect(advance.getByText('Con anticipos')).toBeVisible();
   const second = dialog.getByRole('link', { name: /OT-0043/ });
@@ -1196,7 +1266,8 @@ it('TS-71 Nuevo cobro busca órdenes activas desde Historial y conserva el regre
   );
   const partial = within(second);
   expect(partial.getByText('María Ríos')).toBeVisible();
-  expect(partial.getByText('OT-0043 · Fiat Toro AC123BD')).toBeVisible();
+  expect(partial.getByText('OT-0043 · Fiat Toro')).toBeVisible();
+  expect(partial.getByText('AC 123 BD')).toHaveClass('vehicle-plate');
   expect(partial.getByText('Pago parcial')).toBeVisible();
   expect(partial.getByText('$ 70,00')).toBeVisible();
 });
@@ -1225,6 +1296,11 @@ it('TS-71 liquida por importe sin cobrar y actualiza el listado tras descontar a
   const modal = screen.getByRole('dialog', { name: 'Agregar liquidación' });
   const dialog = within(modal);
   const confirm = dialog.getByRole('button', { name: 'Confirmar liquidación' });
+  const actions = within(modal.querySelector('.billing-confirm-actions')!);
+  expect(actions.getAllByRole('button')).toEqual([
+    confirm,
+    actions.getByRole('button', { name: 'Cancelar' }),
+  ]);
   fireEvent.click(confirm);
   const amount = dialog.getByLabelText('Importe total (ARS)');
   expect(dialog.getByText(/mayor que cero/)).toBeVisible();
@@ -1295,7 +1371,9 @@ it('TS-71 exige desglosar el importe original solo cuando se agregan conceptos',
   expect(screen.getByText(/Podés cobrar sin detallar/)).toHaveTextContent(
     'el total con descuento tiene que ser de $ 90,00',
   );
-  press('Efectivo');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'CASH' },
+  });
   const confirm = screen.getByRole('button', { name: /^Cobrar/ });
   expect(confirm).toBeEnabled();
   async function add(price: string) {
@@ -1461,23 +1539,34 @@ it('restablece desde el detalle solo con permiso y vuelve a consultar la cuenta'
 });
 
 it.each([
-  ['#comprobante', 'Comprobante de cobro'],
-  ['#complementaria', 'Liquidación complementaria'],
-])('abre %s en un popup sobre el detalle', async (hash, name) => {
-  viewport(1440);
-  mockApi({
-    ...orderEndpoints,
-    'GET /api/work-orders/order/payments/payment/receipt': () =>
-      json(503, { message: 'El comprobante no está disponible.' }),
-  });
-  renderAt('/liquidaciones/order' + hash);
-  const dialog = await screen.findByRole('dialog', { name });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(
-    screen.getByRole('region', { name: 'Historial de cobros' }),
-  ).toBeVisible();
-});
+  ['#comprobante', 'Comprobante de cobro', 1440],
+  ['#complementaria', 'Liquidación complementaria', 1440],
+  ['#complementaria', 'Liquidación complementaria', 375],
+] as const)(
+  'abre %s en un popup sobre el detalle (%s a %i px)',
+  async (hash, name, width) => {
+    viewport(width);
+    mockApi({
+      ...orderEndpoints,
+      'GET /api/work-orders/order/payments/payment/receipt': () =>
+        json(503, { message: 'El comprobante no está disponible.' }),
+    });
+    renderAt('/liquidaciones/order' + hash);
+    const dialog = await screen.findByRole('dialog', { name });
+    if (hash === '#complementaria') {
+      const actions = within(dialog.querySelector('.billing-confirm-actions')!);
+      expect(actions.getAllByRole('button')).toEqual([
+        actions.getByRole('button', { name: 'Confirmar' }),
+        actions.getByRole('button', { name: 'Cancelar' }),
+      ]);
+    }
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Historial de cobros' }),
+    ).toBeVisible();
+  },
+);
 
 it('una orden cancelada muestra la cuenta sin ofrecer cargos ni cobros', async () => {
   mockApi({

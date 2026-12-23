@@ -2,6 +2,7 @@ import { type ReactNode, type SubmitEvent, useState } from 'react';
 import type { ApiError } from '../../../shared/api/http';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
 import { Modal } from '../../../shared/ui/Modal';
+import { useBillingDraft } from '../../billing/components/useBillingDraft';
 import { BillingSum } from '../../billing/components/BillingSum';
 import type { EstimateItemInput } from '../../estimates/api/estimates';
 import { ConceptList } from '../../estimates/components/ConceptList';
@@ -446,10 +447,10 @@ export function useSettlementFields(
     />
   );
   const hasDraft =
+    editing !== null ||
     rows.length > 0 ||
-    (manual
-      ? !!(values.description || values.manualTotal)
-      : items.some((item) => !!values[item.id]));
+    !!(draft.discountType || draft.discountValue) ||
+    Object.values(values).some(Boolean);
   return {
     fields,
     discountFields,
@@ -478,6 +479,7 @@ type FormProps = Readonly<{
   error?: ApiError;
   onSubmit: (input: SettlementInput) => void;
   onCancel: () => void;
+  onDraftChange?: (dirty: boolean) => void;
 }>;
 
 /** Fija los precios cuando el usuario puede liquidar pero no cobrar. */
@@ -488,6 +490,7 @@ export function SettlementForm({
   error,
   onSubmit,
   onCancel,
+  onDraftChange,
 }: FormProps & Readonly<{ items: WorkOrderItem[] }>) {
   const {
     fields,
@@ -498,7 +501,14 @@ export function SettlementForm({
     due,
     dialog,
     manual,
+    hasDraft,
   } = useSettlementFields(items, paid);
+  const draftGuard = useBillingDraft(
+    hasDraft,
+    pending,
+    onCancel,
+    onDraftChange,
+  );
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = pending ? undefined : read();
@@ -531,12 +541,17 @@ export function SettlementForm({
           <button type="submit" className="billing-strong">
             {pending ? 'Guardando…' : 'Confirmar liquidación'}
           </button>
-          <button type="button" className="billing-button" onClick={onCancel}>
+          <button
+            type="button"
+            className="billing-button"
+            onClick={draftGuard.cancel}
+          >
             Cancelar
           </button>
         </fieldset>
       </form>
       {dialog}
+      {draftGuard.dialog}
     </section>
   );
 }
@@ -560,6 +575,7 @@ export function SupplementDialog({
     dialog,
     hasDraft,
   } = useSettlementFields([], paid, previousTotal);
+  const draftGuard = useBillingDraft(hasDraft, pending, onCancel);
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = pending ? undefined : read();
@@ -597,7 +613,10 @@ export function SupplementDialog({
               />
               <WorkOrderMutationError error={error} />
             </fieldset>
-            <div className="workspace-modal-actions">
+            <div className="workspace-modal-actions billing-confirm-actions">
+              <button type="submit" disabled={pending}>
+                {pending ? 'Guardando…' : 'Confirmar'}
+              </button>
               <button
                 type="button"
                 className="secondary"
@@ -606,14 +625,12 @@ export function SupplementDialog({
               >
                 Cancelar
               </button>
-              <button type="submit" disabled={pending}>
-                {pending ? 'Guardando…' : 'Confirmar'}
-              </button>
             </div>
           </form>
         )}
       </Modal>
       {dialog}
+      {draftGuard.dialog}
     </>
   );
 }

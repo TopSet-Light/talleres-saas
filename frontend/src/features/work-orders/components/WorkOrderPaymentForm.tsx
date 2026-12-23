@@ -6,6 +6,7 @@ import { Modal } from '../../../shared/ui/Modal';
 import { paymentMethods } from '../../billing/components/BillingDialogs';
 import { BillingSum, type SumRow } from '../../billing/components/BillingSum';
 import { Segments } from '../../billing/components/Segments';
+import { useBillingDraft } from '../../billing/components/useBillingDraft';
 import { EstimatePriceField } from '../../estimates/components/EstimatePriceField';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
 import type {
@@ -68,6 +69,7 @@ export function WorkOrderPaymentForm({
   onSubmit,
   onSettle,
   onCancel,
+  onDraftChange,
 }: Readonly<{
   billing: WorkOrderBilling;
   full: boolean;
@@ -84,6 +86,7 @@ export function WorkOrderPaymentForm({
   onSubmit: (values: PaymentValues) => void;
   onSettle: (initial: SettlementInput) => void;
   onCancel: () => void;
+  onDraftChange?: (dirty: boolean) => void;
 }>) {
   const { balance, totalPaid, canSettle, settlement } = billing;
   const desktop = useMediaQuery('(min-width: 900px)');
@@ -128,6 +131,14 @@ export function WorkOrderPaymentForm({
     limit !== null && amount !== null ? limit - scaledDecimal(amount, 2) : null;
   const [validation, setValidation] = useState('');
   const [confirmation, setConfirmation] = useState<PaymentValues>();
+  const draftGuard = useBillingDraft(
+    hasDraft ||
+      !!(entered || description || method) ||
+      totalChoice !== undefined,
+    pending,
+    onCancel,
+    onDraftChange,
+  );
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -218,6 +229,30 @@ export function WorkOrderPaymentForm({
         ? 'pending'
         : 'matched';
 
+  const methodField = !covered && (
+    <label className="field">
+      <span>Medio de pago</span>
+      <select
+        value={method ?? ''}
+        onChange={(event) => {
+          setMethod(
+            (event.target.value || undefined) as
+              WorkOrderPaymentMethod | undefined,
+          );
+          setValidation('');
+        }}
+        disabled={pending}
+      >
+        <option value="">Seleccioná un medio de pago</option>
+        {paymentMethods.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <>
       <div
@@ -270,6 +305,8 @@ export function WorkOrderPaymentForm({
                 <h2>{manual ? 'Total del trabajo' : 'Precios del trabajo'}</h2>
                 <fieldset disabled={pending}>
                   {fields}
+                  {methodField}
+                  {discountFields}
                   <p className="billing-note">
                     Los precios quedan definitivos al confirmar. Los conceptos
                     que agregues acá no modifican la orden ni el stock.
@@ -306,6 +343,7 @@ export function WorkOrderPaymentForm({
                 </p>
                 <fieldset disabled={pending}>
                   {fields}
+                  {methodField}
                   {discountFields}
                 </fieldset>
                 {detailing && (
@@ -333,10 +371,19 @@ export function WorkOrderPaymentForm({
                 )}
               </section>
             )}
+            {!combined && !quick && !covered && (
+              <section className="charge-card charge-pricing">
+                {methodField}
+              </section>
+            )}
             {!covered && (
               <section className="charge-card charge-description">
                 <label className="field">
-                  <span>Descripción del trabajo finalizado (opcional)</span>
+                  <span>
+                    {desktop
+                      ? 'Descripción del trabajo finalizado (opcional)'
+                      : 'Descripción de trabajo realizado (opcional)'}
+                  </span>
                   <textarea
                     name="workDescription"
                     value={description}
@@ -382,7 +429,6 @@ export function WorkOrderPaymentForm({
                   onMode(value);
                 }}
               />
-              {combined && discountFields}
               <BillingSum live rows={rows} />
               {mismatch && (
                 <p className="billing-note">
@@ -403,18 +449,6 @@ export function WorkOrderPaymentForm({
                       onChange={setEntered}
                     />
                   )}
-                  <div className="billing-choice">
-                    <span>Medio de pago</span>
-                    <Segments
-                      label="Medio de pago"
-                      options={paymentMethods}
-                      value={method}
-                      onChange={(value) => {
-                        setMethod(value);
-                        setValidation('');
-                      }}
-                    />
-                  </div>
                   {!full && remaining !== null && remaining >= 0n && (
                     <p className="charge-remaining" aria-live="polite">
                       Saldo después del cobro{' '}
@@ -461,7 +495,7 @@ export function WorkOrderPaymentForm({
                   <button
                     type="button"
                     className="billing-button"
-                    onClick={onCancel}
+                    onClick={draftGuard.cancel}
                   >
                     Cancelar
                   </button>
@@ -516,6 +550,7 @@ export function WorkOrderPaymentForm({
         </Modal>
       )}
       {dialog}
+      {draftGuard.dialog}
     </>
   );
 }

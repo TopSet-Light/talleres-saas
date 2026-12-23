@@ -24,6 +24,7 @@ import { getCustomer } from '../../customers/api/customers';
 import { customerName } from '../../customers/lib/format';
 import { pesos } from '../../estimates/lib/format';
 import { getVehicle } from '../../vehicles/api/vehicles';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import { vehicleName } from '../../vehicles/lib/format';
 import {
   getWorkOrder,
@@ -457,7 +458,13 @@ function BillingResults({
                 <FinancialStatus item={item} />
               </span>
               <strong>{item.customerName || 'Sin cliente'}</strong>
-              <small>{item.vehicle}</small>
+              <small>{(item.vehicleName ?? item.vehicle) || 'Vehículo'}</small>
+              {item.vehiclePlate !== undefined && (
+                <VehiclePlate
+                  plate={item.vehiclePlate}
+                  className="billing-plate"
+                />
+              )}
               <small>
                 Orden: {statusLabels[item.status]}
                 {item.needsBreakdown && ' · Sin desglose'}
@@ -517,7 +524,13 @@ function BillingResults({
             </th>
             <td>
               <strong>{item.customerName || 'Sin cliente'}</strong>
-              <small>{item.vehicle}</small>
+              <small>{(item.vehicleName ?? item.vehicle) || 'Vehículo'}</small>
+              {item.vehiclePlate !== undefined && (
+                <VehiclePlate
+                  plate={item.vehiclePlate}
+                  className="billing-plate"
+                />
+              )}
             </td>
             <td>
               <FinancialStatus item={item} />

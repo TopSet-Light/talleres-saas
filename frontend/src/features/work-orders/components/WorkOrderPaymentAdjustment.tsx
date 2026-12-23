@@ -199,7 +199,10 @@ export function WorkOrderPaymentAdjustmentDialog({
               )}
             </>
           )}
-          <div className="workspace-modal-actions">
+          <div className="workspace-modal-actions billing-confirm-actions">
+            <button type="submit" disabled={pending}>
+              {pending ? 'Guardando…' : review ? 'Confirmar' : 'Revisar'}
+            </button>
             <button
               type="button"
               className="secondary"
@@ -212,9 +215,6 @@ export function WorkOrderPaymentAdjustmentDialog({
               }}
             >
               {review ? 'Editar ajuste' : 'Cancelar'}
-            </button>
-            <button type="submit" disabled={pending}>
-              {pending ? 'Guardando…' : review ? 'Confirmar' : 'Revisar'}
             </button>
           </div>
         </form>

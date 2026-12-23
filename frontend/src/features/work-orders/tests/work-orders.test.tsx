@@ -307,7 +307,15 @@ it('reviews and retries a refund using the same operation ID, then displays the 
   renderAt('/ordenes/order');
   await openBilling();
   fireEvent.click(await screen.findByRole('button', { name: 'Devolver' }));
-  expect(screen.getByRole('dialog', { name: 'Devolver cobro' })).toBeVisible();
+  const refundDialog = screen.getByRole('dialog', { name: 'Devolver cobro' });
+  expect(refundDialog).toBeVisible();
+  const refundActions = within(
+    refundDialog.querySelector('.billing-confirm-actions')!,
+  );
+  expect(refundActions.getAllByRole('button')).toEqual([
+    refundActions.getByRole('button', { name: 'Revisar' }),
+    refundActions.getByRole('button', { name: 'Cancelar' }),
+  ]);
   expect(
     screen.getByText('Cobro original').nextElementSibling,
   ).toHaveTextContent('$ 100,00');
@@ -319,9 +327,17 @@ it('reviews and retries a refund using the same operation ID, then displays the 
   });
   press('Revisar');
   expect(calls(mock, path)).toHaveLength(0);
-  expect(
-    screen.getByRole('dialog', { name: 'Revisar devolución' }),
-  ).toBeVisible();
+  const reviewDialog = screen.getByRole('dialog', {
+    name: 'Revisar devolución',
+  });
+  expect(reviewDialog).toBeVisible();
+  const reviewActions = within(
+    reviewDialog.querySelector('.billing-confirm-actions')!,
+  );
+  expect(reviewActions.getAllByRole('button')).toEqual([
+    reviewActions.getByRole('button', { name: 'Confirmar' }),
+    reviewActions.getByRole('button', { name: 'Editar ajuste' }),
+  ]);
   expect(screen.getByText('-$ 12,25')).toBeVisible();
   expect(screen.getByText('Pago duplicado')).toBeVisible();
   press('Confirmar');
@@ -376,6 +392,16 @@ it('offers only available correction directions and submits a reduction as a neg
   await openBilling();
   // El segundo cobro ya se devolvió completo: no admite reducciones.
   fireEvent.click(await screen.findByRole('button', { name: 'Corregir' }));
+  const correctionDialog = screen.getByRole('dialog', {
+    name: 'Corregir cobro',
+  });
+  const correctionActions = within(
+    correctionDialog.querySelector('.billing-confirm-actions')!,
+  );
+  expect(correctionActions.getAllByRole('button')).toEqual([
+    correctionActions.getByRole('button', { name: 'Revisar' }),
+    correctionActions.getByRole('button', { name: 'Cancelar' }),
+  ]);
   expect(screen.getAllByRole('button', { name: 'Devolver' })).toHaveLength(1);
   const directions = within(
     screen.getByRole('group', { name: 'Sentido de la corrección' }),
@@ -496,16 +522,22 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
   const amount = screen.getByRole('textbox', {
     name: 'Importe a cobrar (ARS)',
   });
-  const method = screen.getByRole('button', { name: 'Transferencia' });
+  const method = screen.getByRole('combobox', { name: 'Medio de pago' });
   fireEvent.change(amount, { target: { value: '100000,00' } });
-  fireEvent.click(method);
+  fireEvent.change(method, { target: { value: 'TRANSFER' } });
+  press('Resumen');
+  const unsaved = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(unsaved.getByRole('button', { name: 'Seguir editando' }));
+  expect(amount).toHaveValue('100.000,00');
   press(/^Registrar anticipo/);
   press('Confirmar');
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se confirmó el anticipo.',
   );
   expect(amount).toHaveValue('100.000,00');
-  expect(method).toHaveAttribute('aria-pressed', 'true');
+  expect(method).toHaveValue('TRANSFER');
   press(/^Registrar anticipo/);
   press('Confirmar');
   const saving = screen.getByRole('button', { name: 'Guardando…' });
@@ -664,7 +696,9 @@ it('generates a settlement using active order items and renders the server balan
     screen.getByRole('textbox', { name: 'Importe a cobrar (ARS)' }),
     { target: { value: '50000,01' } },
   );
-  press('Efectivo');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
+    target: { value: 'CASH' },
+  });
   press(/^Cobrar/);
   press('Confirmar');
   expect(await screen.findByText('Cobro · $ 50.000,01')).toBeVisible();
@@ -2918,7 +2952,11 @@ it.each([
     });
     renderAt('/ordenes/order');
     await openBilling();
-    fireEvent.click(await screen.findByRole('button', { name: 'Comprobante' }));
+    const receiptButton = await screen.findByRole('button', {
+      name: 'Comprobante',
+    });
+    expect(receiptButton).toHaveClass('billing-strong');
+    fireEvent.click(receiptButton);
     const toggle = await screen.findByRole('switch', {
       name: 'Incluir el checklist de la orden en el PDF',
     });
@@ -2944,6 +2982,12 @@ it.each([
         screen.getByRole('link', { name: 'Ver comprobante-COB-000123.pdf' }),
       ).toHaveAttribute('target', '_blank');
       const link = screen.getByRole('link', { name: 'Abrir WhatsApp' });
+      const actions = link.parentElement!;
+      expect(actions).toHaveClass('billing-confirm-actions');
+      expect(Array.from(actions.children)).toEqual([
+        link,
+        within(actions).getByRole('button', { name: 'Cancelar' }),
+      ]);
       const url = new URL(link.getAttribute('href')!);
       expect(url.pathname).toBe('/5493515551234');
       expect(url.searchParams.get('text')).toBe(prepared);
@@ -2954,7 +2998,12 @@ it.each([
       expect(screen.getByLabelText(/Teléfono para WhatsApp/)).toHaveValue(
         '3515551234',
       );
-      expect(screen.getByText(/el PDF se adjunta a mano/)).toBeVisible();
+      const note = screen.getByText(
+        /primero descargá el PDF y después adjuntalo manualmente/,
+      );
+      expect(note).toBeVisible();
+      const alert = note.closest<HTMLElement>('.alert-info')!;
+      expect(within(alert).getByTestId('InfoOutlinedIcon')).toBeVisible();
     } else {
       expect(
         screen.queryByRole('link', { name: 'Ver comprobante-COB-000123.pdf' }),
@@ -2965,7 +3014,11 @@ it.each([
       expect(screen.getByTitle('Vista previa del comprobante')).toBeVisible();
       expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
       expect(screen.queryByLabelText(/Teléfono para WhatsApp/)).toBeNull();
-      expect(screen.queryByText(/el PDF se adjunta a mano/)).toBeNull();
+      expect(
+        screen.queryByText(
+          /primero descargá el PDF y después adjuntalo manualmente/,
+        ),
+      ).toBeNull();
       if (nativeShare) {
         fireEvent.click(screen.getByRole('button', { name: 'Compartir PDF' }));
         expect(share).toHaveBeenCalledWith({
@@ -2985,8 +3038,8 @@ it.each([
           screen.queryByRole('button', { name: 'Compartir PDF' }),
         ).toBeNull();
         expect(
-          screen.getByText('Descargá el PDF para compartirlo manualmente.'),
-        ).toBeVisible();
+          screen.queryByText('Descargá el PDF para compartirlo manualmente.'),
+        ).toBeNull();
       }
     }
     expect(calls(mock, 'POST /api/work-orders/order/payments')).toHaveLength(0);

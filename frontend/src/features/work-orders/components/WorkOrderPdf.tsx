@@ -2,9 +2,11 @@ import { EstimatePdfViewer } from '../../estimates/components/EstimatePdfViewer'
 import '../../estimates/styles/estimates.css';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import WhatsApp from '@mui/icons-material/WhatsApp';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { whatsappLink, whatsappNumber } from '../../estimates/lib/whatsapp';
 import '../../billing/styles/billing.css';
 import { Modal } from '../../../shared/ui/Modal';
+import { Alert } from '../../../shared/ui/Alert';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
@@ -385,6 +387,9 @@ function useShare(files: File[], text: string) {
   return { canShare, share, failure };
 }
 
+const desktopShareNote =
+  'Para compartir el comprobante por WhatsApp, primero descargá el PDF y después adjuntalo manualmente al chat.';
+
 const shareFailure =
   'No pudimos compartir el archivo. Descargá el PDF para adjuntarlo manualmente.';
 
@@ -409,7 +414,7 @@ export function ReceiptButton({
     <>
       <button
         type="button"
-        className={primary ? 'billing-strong' : 'billing-button'}
+        className="billing-strong"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -522,16 +527,17 @@ function ReceiptDialogBody({
             desktop={desktop}
           />
         )}
-        {desktop && billing.contact && (
-          <p className="billing-note">
-            {recipient
-              ? 'WhatsApp se abre con el mensaje listo; el PDF se adjunta a mano.'
-              : 'Ingresá un número válido con código de área para abrir WhatsApp.'}
-          </p>
+        {desktop && (
+          <Alert tone="info">
+            <div className="workspace-modal-info">
+              <InfoOutlined fontSize="small" aria-hidden="true" />
+              <span>{desktopShareNote}</span>
+            </div>
+          </Alert>
         )}
-        {!desktop && result.status === 'success' && !canShare && (
+        {desktop && billing.contact && !recipient && (
           <p className="billing-note">
-            Descargá el PDF para compartirlo manualmente.
+            Ingresá un número válido con código de área para abrir WhatsApp.
           </p>
         )}
         {failure && (
@@ -540,10 +546,7 @@ function ReceiptDialogBody({
           </p>
         )}
       </div>
-      <div className="workspace-modal-actions">
-        <button type="button" className="secondary" onClick={close}>
-          Cancelar
-        </button>
+      <div className="workspace-modal-actions billing-confirm-actions">
         {desktop &&
           billing.contact &&
           (recipient ? (
@@ -565,6 +568,9 @@ function ReceiptDialogBody({
             Compartir PDF
           </button>
         )}
+        <button type="button" className="secondary" onClick={close}>
+          Cancelar
+        </button>
       </div>
     </>
   );
@@ -671,12 +677,7 @@ function ReceiptDocument({
         filename={filename}
         mobilePreview={!desktop}
       />
-      {desktop && (
-        <p className="muted">
-          En escritorio, descargá el PDF y adjuntalo manualmente en WhatsApp. El
-          mensaje se abrirá listo para revisar.
-        </p>
-      )}
+      {desktop && <Alert tone="info">{desktopShareNote}</Alert>}
       {desktop && phone && (
         <a
           className="button-link whatsapp-link"
@@ -694,9 +695,6 @@ function ReceiptDocument({
         <button type="button" onClick={() => void share()}>
           Compartir PDF
         </button>
-      )}
-      {!desktop && !canShare && (
-        <p className="muted">Descargá el PDF para compartirlo manualmente.</p>
       )}
       {failure && <p role="alert">{shareFailure}</p>}
     </>

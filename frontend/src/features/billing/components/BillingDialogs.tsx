@@ -7,6 +7,7 @@ import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Modal } from '../../../shared/ui/Modal';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import { moneyInput } from '../../work-orders/lib/billing';
 import { FinancialStatus } from '../../work-orders/components/FinancialStatus';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../api/billing';
 import { BillingSum } from './BillingSum';
 import { Segments } from './Segments';
+import { useBillingDraft } from './useBillingDraft';
 
 type DialogProps = { close: () => void };
 
@@ -53,13 +55,16 @@ export function ResetBillingDialog({
   return (
     <Modal
       title="Restablecer cobros"
-      eyebrow="Cobros"
-      description={[item.number, item.customerName].filter(Boolean).join(' · ')}
+      confirm={{
+        tone: 'danger',
+        subject: [item.number, item.customerName].filter(Boolean).join(' · '),
+      }}
+      hideCloseButton
       busy={busy}
       onDismiss={close}
     >
       <form className="billing-dialog" onSubmit={submit}>
-        <p>
+        <p className="workspace-modal-message" data-tone="danger">
           Se borran todas las liquidaciones, los cobros y sus ajustes de esta
           orden.
         </p>
@@ -69,7 +74,10 @@ export function ResetBillingDialog({
             {error}
           </p>
         )}
-        <div className="workspace-modal-actions">
+        <div className="workspace-modal-actions billing-confirm-actions">
+          <button type="submit" className="danger-solid" disabled={busy}>
+            {busy ? 'Restableciendo…' : 'Restablecer'}
+          </button>
           <button
             type="button"
             className="secondary"
@@ -77,9 +85,6 @@ export function ResetBillingDialog({
             onClick={close}
           >
             Cancelar
-          </button>
-          <button type="submit" className="danger-solid" disabled={busy}>
-            {busy ? 'Restableciendo…' : 'Restablecer'}
           </button>
         </div>
       </form>
@@ -226,8 +231,15 @@ export function NewPaymentDialog({
                   <span>
                     <strong>{row.customerName || 'Sin cliente'}</strong>
                     <small>
-                      {row.number} · {row.vehicle || 'Vehículo sin datos'}
+                      {row.number} ·{' '}
+                      {(row.vehicleName ?? row.vehicle) || 'Vehículo sin datos'}
                     </small>
+                    {row.vehiclePlate !== undefined && (
+                      <VehiclePlate
+                        plate={row.vehiclePlate}
+                        className="billing-plate"
+                      />
+                    )}
                   </span>
                   <span>
                     <strong>
@@ -277,6 +289,7 @@ export function QuickSettlementDialog({
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const draftGuard = useBillingDraft(!!amount, busy, close);
   const total = moneyInput(amount);
   const paid = scaledDecimal(item.totalPaid, 2);
   const remaining = total ? scaledDecimal(total, 2) - paid : null;
@@ -305,70 +318,73 @@ export function QuickSettlementDialog({
     }
   }
   return (
-    <Modal
-      title="Agregar liquidación"
-      eyebrow="Cobros"
-      description={[
-        item.number,
-        item.customerName || 'Sin cliente',
-        item.vehicle,
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-      busy={busy}
-      hasDraft={!!amount}
-      onDismiss={close}
-    >
-      {(dismiss) => (
-        <form className="billing-dialog" onSubmit={submit} noValidate>
-          <EstimatePriceField
-            label="Importe total (ARS)"
-            name="total"
-            value={amount}
-            disabled={busy}
-            error={error || undefined}
-            onChange={(value) => {
-              setAmount(value);
-              setError('');
-            }}
-          />
-          {paid > 0n && (
-            <BillingSum
-              live
-              rows={[
-                { label: 'Anticipos', value: '−' + pesos(paid) },
-                {
-                  label:
-                    remaining !== null && remaining < 0n
-                      ? 'Saldo a favor'
-                      : 'Saldo pendiente',
-                  value:
-                    remaining === null
-                      ? '—'
-                      : pesos(remaining < 0n ? -remaining : remaining),
-                  due: true,
-                },
-              ]}
-            />
-          )}
-          <p className="billing-note">
-            Fija el total sin desglosar los ítems ni registrar un pago.
-          </p>
-          <div className="workspace-modal-actions">
-            <button
-              className="secondary"
-              type="button"
+    <>
+      <Modal
+        title="Agregar liquidación"
+        eyebrow="Cobros"
+        description={[
+          item.number,
+          item.customerName || 'Sin cliente',
+          item.vehicle,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        busy={busy}
+        hasDraft={!!amount}
+        onDismiss={close}
+      >
+        {(dismiss) => (
+          <form className="billing-dialog" onSubmit={submit} noValidate>
+            <EstimatePriceField
+              label="Importe total (ARS)"
+              name="total"
+              value={amount}
               disabled={busy}
-              onClick={dismiss}
-            >
-              Cancelar
-            </button>
-            <button type="submit" disabled={busy}>
-              {busy ? 'Guardando…' : 'Confirmar liquidación'}
-            </button>
-          </div>
-        </form>
-      )}
-    </Modal>
+              error={error || undefined}
+              onChange={(value) => {
+                setAmount(value);
+                setError('');
+              }}
+            />
+            {paid > 0n && (
+              <BillingSum
+                live
+                rows={[
+                  { label: 'Anticipos', value: '−' + pesos(paid) },
+                  {
+                    label:
+                      remaining !== null && remaining < 0n
+                        ? 'Saldo a favor'
+                        : 'Saldo pendiente',
+                    value:
+                      remaining === null
+                        ? '—'
+                        : pesos(remaining < 0n ? -remaining : remaining),
+                    due: true,
+                  },
+                ]}
+              />
+            )}
+            <p className="billing-note">
+              Fija el total sin desglosar los ítems ni registrar un pago.
+            </p>
+            <div className="workspace-modal-actions billing-confirm-actions">
+              <button type="submit" disabled={busy}>
+                {busy ? 'Guardando…' : 'Confirmar liquidación'}
+              </button>
+              <button
+                className="secondary"
+                type="button"
+                disabled={busy}
+                onClick={dismiss}
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+      {draftGuard.dialog}
+    </>
   );
 }

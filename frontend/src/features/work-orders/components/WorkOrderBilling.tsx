@@ -42,6 +42,7 @@ type Props = Readonly<{
   canAdjustPayment: boolean;
   paymentOperations: RefObject<Map<string, string>>;
   onPending?: (pending: boolean) => void;
+  onDraftChange?: (dirty: boolean) => void;
   /** Encabezado y datos propios de Cobros; la orden ya muestra los suyos. */
   identity?: {
     customer?: string;
@@ -124,6 +125,7 @@ function BillingDetails({
   paymentOperations,
   intent = '',
   onPending,
+  onDraftChange,
 }: Props & Readonly<{ initial: WorkOrderBilling }>) {
   const desktop = useMediaQuery('(min-width: 900px)');
   const cancelled = order.status === 'CANCELLED';
@@ -396,6 +398,7 @@ function BillingDetails({
           onSubmit={pay}
           onSettle={settle}
           onCancel={() => choose(null)}
+          onDraftChange={onDraftChange}
           listUrl={identity?.listUrl}
         />
       </>
@@ -487,6 +490,7 @@ function BillingDetails({
               error={error}
               onSubmit={settle}
               onCancel={() => choose(null)}
+              onDraftChange={onDraftChange}
             />
           )}
           {history}
