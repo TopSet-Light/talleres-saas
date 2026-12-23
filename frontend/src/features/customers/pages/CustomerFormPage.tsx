@@ -361,6 +361,16 @@ export function CustomerForm({
           </fieldset>
         </div>
         <div className="record-form-actions">
+          <button
+            type="submit"
+            disabled={saving || (Boolean(stored) && !hasChanges)}
+          >
+            {saving
+              ? 'Guardando…'
+              : stored
+                ? 'Guardar cambios'
+                : 'Guardar cliente'}
+          </button>
           {modal ? (
             <button
               type="button"
@@ -378,16 +388,6 @@ export function CustomerForm({
               Cancelar
             </Link>
           )}
-          <button
-            type="submit"
-            disabled={saving || (Boolean(stored) && !hasChanges)}
-          >
-            {saving
-              ? 'Guardando…'
-              : stored
-                ? 'Guardar cambios'
-                : 'Guardar cliente'}
-          </button>
         </div>
       </form>
     </>
