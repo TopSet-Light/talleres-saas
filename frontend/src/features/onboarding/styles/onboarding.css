@@ -132,8 +132,9 @@ html:has(.tour-dialog[open]) {
   color: var(--taller-muted);
 }
 
-.tour-card .tour-close:hover {
-  background: #f1f5f9;
+.tour-card .tour-close:enabled:is(:hover, :focus-visible) {
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
 .tour-progress {

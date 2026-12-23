@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { deleteVehicle } from '../api/vehicles';
 import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
@@ -58,7 +59,9 @@ export function VehiclePage() {
           <BackButton {...back} />
         </div>
       )}
-      {result.status === 'loading' && <output>Cargando ficha…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando ficha…" variant="profile" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           card
@@ -282,7 +285,9 @@ function VehicleHistory({ id }: Readonly<{ id: string }>) {
           </span>
         )}
       </div>
-      {result.status === 'loading' && <output>Cargando historial…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando historial…" variant="rows" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           title="No pudimos cargar el historial."

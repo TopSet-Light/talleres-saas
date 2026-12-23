@@ -837,15 +837,15 @@ describe('TS-31 · Vehículos', () => {
     await act(async () => {
       await router.navigate(`/vehiculos/${vehicle.id}/ingreso`);
     });
-    const intake = await screen.findByRole('spinbutton', {
+    const intake = await screen.findByRole('textbox', {
       name: 'Kilometraje de la visita',
     });
     expect(intake).toHaveAccessibleDescription(
       'Último kilometraje registrado: 69.000 km.',
     );
-    expect(intake).toHaveValue(null);
+    expect(intake).toHaveValue('');
     fireEvent.change(intake, { target: { value: '69500' } });
-    expect(intake).toHaveValue(69500);
+    expect(intake).toHaveValue('69.500');
     expect(
       screen.getByRole('button', { name: 'Confirmar ingreso' }),
     ).toBeEnabled();
@@ -1188,4 +1188,17 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
     ).toHaveLength(2);
     expect(screen.getByText('Mostrando 1–10 de 10 vehículos')).toBeVisible();
   });
+});
+it('keeps the archived empty state free of redundant actions', async () => {
+  mockApi({
+    ...session,
+    'GET /api/vehicles?page=1&status=archived': () =>
+      json(200, { items: [], hasNext: false }),
+  });
+  renderAt('/vehiculos?estado=archivados');
+  expect(await screen.findByText('No hay vehículos archivados.')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Ver activos' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Activos' })).toBeEnabled();
 });

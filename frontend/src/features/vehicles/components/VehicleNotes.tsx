@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { type SubmitEvent, useId, useState } from 'react';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -29,7 +30,7 @@ export function VehicleNotes({
       >
         <h2 id="vehicle-notes-title">Observaciones</h2>
         {!current && result.status === 'loading' && (
-          <output>Cargando observaciones…</output>
+          <RecordSkeleton label="Cargando observaciones…" variant="compact" />
         )}
         {!current && result.status === 'error' && (
           <RecordLoadError

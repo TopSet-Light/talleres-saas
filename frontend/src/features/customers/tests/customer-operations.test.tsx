@@ -387,19 +387,21 @@ it('recorre las pestañas del historial con el teclado', async () => {
   const orders = await screen.findByRole('tab', { name: 'Órdenes 2' });
   expect(screen.getByRole('heading', { name: 'Vehículos' })).toHaveFocus();
   const tabs = historySection().getAllByRole('tab');
+  const tablist = historySection().getByRole('tablist');
   expect(orders).toHaveAttribute('aria-selected', 'true');
   expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
   orders.focus();
-  for (const [key, index] of [
-    ['ArrowRight', 1],
-    ['End', 2],
-    ['ArrowRight', 0],
-    ['ArrowLeft', 2],
-    ['Home', 0],
+  for (const [key, index, direction] of [
+    ['ArrowRight', 1, 'forward'],
+    ['End', 2, 'forward'],
+    ['ArrowRight', 0, 'backward'],
+    ['ArrowLeft', 2, 'forward'],
+    ['Home', 0, 'backward'],
   ] as const) {
     fireEvent.keyDown(document.activeElement!, { key });
     expect(tabs[index]).toHaveFocus();
     expect(tabs[index]).toHaveAttribute('aria-selected', 'true');
+    expect(tablist).toHaveAttribute('data-direction', direction);
     expect(historySection().getByRole('tabpanel')).toHaveAttribute(
       'aria-labelledby',
       tabs[index].id,

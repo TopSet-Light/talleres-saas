@@ -71,6 +71,8 @@ TS-26 agrega `backend/src/modules/customers/` para el alta, la búsqueda, la fic
 
 TS-27 agrega `frontend/src/features/customers/` con el listado, la ficha y el formulario de alta y edición. Las rutas `/clientes` usan el layout autenticado y los permisos de lectura y escritura de la sesión. Los pedidos a TS-26 usan el cliente HTTP compartido.
 
+Clientes y Vehículos comparten los esqueletos de carga en `shared/ui/RecordSkeleton.tsx` y los estilos de transiciones en `shared/ui/record-page.css`. Las transiciones de vista nativas son progresivas y respetan la preferencia de movimiento reducido.
+
 TS-29 suma el historial, el archivado y la revisión de duplicados al módulo de Clientes usando TS-28. El formulario conserva los datos al revisar coincidencias y continúa sobre el identificador devuelto por el guardado. Los componentes de historial y revisión viven en `components/` y usan `styles/customer-operations.css`.
 
 El historial presenta los campos de cada movimiento cuando vienen informados. Usa el número o título como encabezado y el identificador como respaldo. El detalle admite descripción, fecha, estado e importe.
@@ -189,7 +191,7 @@ El restablecimiento de liquidaciones y cobros comparte el bloqueo de la OT en `S
 
 ## Frontend
 
-TS-68 comparte los módulos, permisos e íconos MUI entre el sidebar y Menú en `frontend/src/app/layouts/navigation.ts`. El proveedor de `shared/ui/Alert.tsx` se monta en `AppLayout`. Usá `Alert` para el resultado de la pantalla y `useSuccessNotice` para confirmaciones que deben continuar tras cerrar un modal o cambiar de ruta.
+TS-68 comparte los módulos, permisos e íconos MUI entre el sidebar y Menú en `frontend/src/app/layouts/navigation.ts`. El indicador del menú lateral se desplaza hacia el módulo activo y respeta la preferencia de movimiento reducido. El proveedor de `shared/ui/Alert.tsx` se monta en `AppLayout`. Usá `Alert` para el resultado de la pantalla y `useSuccessNotice` para confirmaciones que deben continuar tras cerrar un modal o cambiar de ruta.
 
 ```text
 frontend/
