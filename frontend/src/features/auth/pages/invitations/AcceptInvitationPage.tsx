@@ -14,6 +14,7 @@ import {
   previewInvitation,
 } from '../../api/auth';
 import { PASSWORD_HINT } from '../../lib/password';
+import { GoogleAccess, GoogleFeedback } from '../../components/GoogleAccess';
 import { AuthScreen } from '../../components/AuthScreen';
 import { useSession } from '../../providers/session';
 
@@ -23,15 +24,17 @@ type State =
   | { kind: 'ready'; invitation: InvitationPreview };
 
 export function AcceptInvitationPage() {
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   const token = tokenFromHash(hash);
-  return <InvitationForm key={token ?? ''} token={token} />;
+  return <InvitationForm key={token ?? ''} token={token} search={search} />;
 }
 
 function InvitationForm({
   token,
+  search,
 }: Readonly<{
   token: ReturnType<typeof tokenFromHash>;
+  search: string;
 }>) {
   const [state, setState] = useState<State>(
     token
@@ -160,7 +163,9 @@ function InvitationForm({
             el rol <strong>{ROLE_LABELS[state.invitation.role]}</strong>. La
             invitación vence el {formatDateTime(state.invitation.expiresAt)}.
           </p>
+          <GoogleFeedback search={search} />
           {error && <Alert tone="error">{error.message}</Alert>}
+          {token && <GoogleAccess first invitationToken={token} />}
           <form className="auth-form" onSubmit={onSubmit} noValidate>
             <Field
               label="Email"
