@@ -1,0 +1,613 @@
+/* Listados y fichas de los tableros «Tu taller, a fondo»: lo que dibujan igual
+   Clientes y Vehículos, en celular y escritorio. */
+.workspace-layout main.record-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: none;
+  margin: 0;
+  padding: 18px 16px 24px;
+  color: var(--taller-ink, #0b1225);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.record-page :where(h1, h2, h3, p, ul, dl, dd, .alert, .field-hint) {
+  margin: 0;
+}
+.record-page small {
+  display: block;
+  margin-top: 3px;
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Encabezado: volver, título en mayúsculas y las acciones. */
+.record-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.record-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  gap: 6px;
+  min-width: 0;
+}
+.record-eyebrow {
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 600;
+}
+.record-eyebrow:empty {
+  display: none;
+}
+.workspace-layout main.record-page h1 {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.record-page h1:focus {
+  outline: none;
+}
+.record-title-dot {
+  display: none;
+}
+.record-heading-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+/* Botones: la acción principal en noche; el resto, blancos con borde. */
+.record-page .record-strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--taller-ink, #0b1225);
+  border-radius: 12px;
+  background: var(--taller-ink, #0b1225);
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.record-page
+  :is(.record-card, .record-heading-actions, .record-pages)
+  button.secondary:not(.profile-more-panel button) {
+  min-height: 48px;
+  padding: 0 16px;
+  border-color: #cfd8e3;
+  border-radius: 12px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  font-size: 14px;
+  font-weight: 800;
+}
+.record-page
+  :is(.record-card, .record-heading-actions, .record-pages)
+  button.secondary:enabled:hover {
+  border-color: var(--taller-ink, #0b1225);
+}
+
+/* Tarjetas con la franja celeste. */
+.workspace-layout .record-card {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 18px 16px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(11 18 37 / 6%);
+  overflow-wrap: anywhere;
+}
+.record-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 32px;
+  height: 4px;
+  background: #4f9ef9;
+  transform: skewX(-24deg);
+}
+.record-card h2 {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.record-caption {
+  color: #4b5a73;
+  font-size: 13px;
+}
+.record-notice {
+  display: block;
+  padding: 14px 16px;
+  border: 1px solid #b7e4c7;
+  border-radius: 10px;
+  background: #effaf3;
+  color: #166534;
+  font-weight: 700;
+}
+.record-message strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.record-message [role='alert'] strong {
+  color: #b91c1c;
+}
+.record-message p {
+  margin-top: 6px;
+  color: #4b5a73;
+}
+.record-message button {
+  margin-top: 14px;
+}
+.record-status {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.record-status[data-archived] {
+  background: #e8edf4;
+  color: #3b4a63;
+}
+
+/* Listado: búsqueda y estado. */
+.record-filters {
+  display: grid;
+  gap: 12px;
+}
+.record-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid #cfd8e3;
+  border-radius: 12px;
+  background: white;
+  color: #4b5a73;
+}
+.record-search svg {
+  flex: none;
+}
+.record-search:focus-within {
+  border-color: #4f9ef9;
+  box-shadow: 0 0 0 3px #4f9ef933;
+}
+.record-page .record-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--taller-ink, #0b1225);
+  font-size: 16px;
+}
+.record-search input::placeholder {
+  color: #4b5a73;
+}
+.record-segments {
+  display: flex;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 12px;
+  background: #dfe6ef;
+}
+.record-page .record-segments button {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+}
+.record-page
+  .record-segments
+  button:is([aria-pressed='true'], [aria-selected='true']) {
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+}
+
+/* Las mismas opciones dentro de un formulario, con radios nativos. */
+.record-segments label {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.record-segments label:has(:checked) {
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+}
+.record-segments label:has(:focus-visible) {
+  outline: 3px solid var(--taller-sky, #4f9ef9);
+  outline-offset: 2px;
+}
+.record-segments label input {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* Listado en el celular: una tarjeta por vehículo. */
+.record-count {
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 600;
+}
+.record-cards {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.record-cards li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px 14px 14px;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(11 18 37 / 6%);
+}
+.record-cards a {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.record-cards a > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record-cards strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.record-cards .record-status {
+  height: 24px;
+  margin-top: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.record-page .record-more {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #f1f4f9;
+  color: var(--taller-ink, #0b1225);
+}
+.record-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 700;
+}
+.record-page .record-pages button.secondary {
+  min-height: 44px;
+}
+.record-page .record-pages button:disabled {
+  color: #64748b;
+}
+.record-sheet-actions {
+  display: grid;
+  gap: 14px;
+}
+.workspace-modal .record-sheet-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  text-align: start;
+}
+.workspace-modal .record-sheet-actions button[data-danger] {
+  color: #b91c1c;
+}
+.record-sheet-actions :is(strong, small) {
+  display: block;
+}
+.record-sheet-actions strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+.record-sheet-actions small {
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.record-detail {
+  display: grid;
+  gap: 12px;
+}
+.record-column {
+  display: contents;
+}
+.record-page .profile-more {
+  width: 100%;
+  min-inline-size: 0;
+}
+.record-page .profile-more-panel button {
+  border-color: transparent;
+}
+.record-page .record-card .profile-more-panel button {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.record-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--taller-ink, #0b1225);
+  color: white;
+  font-size: 14px;
+  font-weight: 900;
+}
+.record-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.record-card-head span {
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .workspace-layout main.record-page {
+    gap: 20px;
+    padding: 32px 40px;
+  }
+  .record-heading {
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 0;
+  }
+  .record-heading .button-link.back-button {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 10px;
+  }
+  .record-heading .back-button span {
+    display: none;
+  }
+  .record-title {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .record-eyebrow {
+    font-size: 14px;
+  }
+  .workspace-layout main.record-page h1 {
+    font-size: clamp(36px, 3.4vw, 48px);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
+  .record-title-accent {
+    color: #2f7fe0;
+  }
+  .record-title-dot {
+    display: inline;
+  }
+  .record-page .record-strong {
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: 10px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .record-page
+    :is(.record-card, .record-heading-actions)
+    button.secondary:not(.profile-more-panel button) {
+    border-radius: 10px;
+  }
+  .record-page .record-card button.secondary:not(.profile-more-panel button) {
+    min-height: 44px;
+  }
+  .workspace-layout .record-card {
+    padding: 22px 24px 20px;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 7%);
+  }
+  .record-card::before {
+    left: 24px;
+    width: 40px;
+    height: 5px;
+  }
+  .workspace-layout .record-card.record-message {
+    padding: 28px 24px;
+  }
+  .record-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .record-page .record-search input {
+    font-size: 15px;
+  }
+  .record-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: 14px;
+    background: white;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 7%);
+    table-layout: fixed;
+  }
+  .record-table th[scope='col'] {
+    padding: 14px 12px 12px;
+    border-bottom: 2px solid #d5dde8;
+    color: #4b5a73;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-align: start;
+    text-transform: uppercase;
+  }
+  .record-table tbody :is(td, th) {
+    box-sizing: border-box;
+    height: 62px;
+    padding: 6px 12px;
+    border-bottom: 1px solid #e6ebf2;
+    font-weight: 500;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .record-table tbody tr:last-child :is(td, th) {
+    border-bottom: 0;
+  }
+  .record-table tr > :first-child {
+    padding-left: 24px;
+  }
+  .record-table tr > :last-child {
+    padding-right: 20px;
+  }
+  .record-table tbody a {
+    display: inline-flex;
+    text-decoration: none;
+  }
+  .record-table strong {
+    font-weight: 800;
+  }
+  .record-table td[data-empty] {
+    color: #4b5a73;
+  }
+  .record-table .record-actions {
+    justify-content: flex-end;
+  }
+  .record-page .record-table .record-actions button.secondary {
+    border: 1px solid #dbe3ec;
+    border-radius: 10px;
+    background: white;
+    color: var(--taller-ink, #0b1225);
+  }
+  .record-page
+    .record-table
+    .record-actions
+    button.secondary:not(.record-edit, .record-archive) {
+    color: #b91c1c;
+  }
+  .record-page .record-table .record-actions button.secondary:hover {
+    border-color: currentColor;
+  }
+  .record-page .record-pagination {
+    gap: 16px;
+    color: #4b5a73;
+    font-size: 14px;
+  }
+  .record-page .record-pagination nav {
+    gap: 6px;
+  }
+  .record-page .record-pagination :is(select, button) {
+    border-color: #cfd8e3;
+    border-radius: 10px;
+    background-color: white;
+    color: var(--taller-ink, #0b1225);
+    font-weight: 800;
+  }
+  .record-page .record-pagination button:disabled {
+    color: #64748b;
+  }
+  .record-page .record-pagination button[aria-current] {
+    border-color: var(--taller-ink, #0b1225);
+    background: var(--taller-ink, #0b1225);
+    color: white;
+  }
+  .record-detail {
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: 20px;
+  }
+  .record-column {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+}
+
+/* Con la barra lateral a la vista no entran dos columnas ni la tabla. */
+@media (min-width: 900px) and (max-width: 1359px) {
+  .record-heading {
+    flex-wrap: wrap;
+  }
+  .record-heading:has(.back-button) .record-title {
+    flex-basis: calc(100% - 60px);
+  }
+  .record-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  }
+  .record-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .record-column {
+    display: contents;
+  }
+}

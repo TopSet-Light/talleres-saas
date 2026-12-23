@@ -449,19 +449,21 @@ Contrato de `GET` y `PUT /api/workshop-settings`. El `PUT` reemplaza todo y reci
 
 ## Clientes en la aplicación
 
-En escritorio, abrí **Clientes** en el menú lateral. En móvil, abrí **Menú → Clientes**. Buscá por nombre o razón social, teléfono, DNI o CUIT y seleccioná un resultado para abrir su ficha y consultar los vehículos asociados.
+En escritorio, abrí **Clientes** en el menú lateral. En móvil, abrí **Menú → Clientes**. Buscá por nombre o razón social, teléfono, DNI o CUIT y seleccioná un resultado para abrir su ficha y consultar los vehículos asociados. Los botones **Activos**, **Archivados** y **Todos** filtran el listado.
 
-Desde una ficha, el alta o la edición, **Volver a clientes** regresa al listado con la búsqueda y el filtro seleccionados.
+En ventanas de 1360 px o más, el listado es una tabla con tipo, teléfono, estado, acciones y **Ver vehículos**, que abre la ficha en esa sección. En las más angostas y en el celular muestra una tarjeta por cliente, con sus acciones en el botón **⋯**.
 
-Dueño/Administrador y Recepción pueden usar **Nuevo cliente** para registrar un contacto con solo el teléfono en un modal sobre el listado. El lápiz de cada fila abre otro modal con los datos de la ficha. Al guardar, la grilla se actualiza y conserva la búsqueda y el filtro. En móvil, **Más datos** despliega los campos adicionales. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
+Desde una ficha o el alta, **Volver a clientes** regresa al listado con la búsqueda y el filtro seleccionados. Desde la edición en pantalla completa, **Volver al cliente** regresa a la ficha.
+
+Dueño/Administrador y Recepción pueden usar **Nuevo cliente** para registrar un contacto con solo el teléfono en un modal sobre el listado. El lápiz de cada fila, o **Editar cliente** dentro de **⋯**, abre otro modal con los datos de la ficha. Al guardar, la grilla se actualiza y conserva la búsqueda y el filtro. El tipo se elige con los botones **Particular** y **Empresa**. En móvil, **Más datos** despliega DNI/CUIT, email, dirección y notas. Los errores de validación aparecen junto al campo y conservan el formulario. Las consultas de ficha y vehículos tienen estados y reintentos separados.
 
 En la ficha, **Editar cliente** abre un modal sobre la ficha y actualiza los datos al guardar. Para archivar un cliente activo, abrí **Más acciones** y elegí **Archivar cliente**. La ficha pide confirmación antes de guardar el cambio.
 
 En los formularios de Clientes y Vehículos, **Guardar** y **Cancelar** quedan visibles al desplazarse por los campos. En móvil, los formularios que se abren desde el listado aparecen como un panel inferior.
 
-TS-29 incorpora el **Historial** de órdenes de trabajo, presupuestos y pagos a la ficha. Cada categoría indica si tiene movimientos, está vacía o su módulo aún no está disponible. Una falla de consulta permite reintentar el historial desde la ficha. En esta versión, los tres módulos comerciales informan que aún no están disponibles.
+TS-29 incorpora el **Historial** de órdenes de trabajo, presupuestos y pagos a la ficha. Las pestañas **Órdenes**, **Presupuestos** y **Pagos** muestran la cantidad de movimientos y se recorren con las flechas del teclado. Cada una indica si está vacía, si el rol no tiene acceso o si su módulo aún no está disponible. Los pagos abren la orden a la que pertenecen. Una falla de consulta permite reintentar el historial desde la ficha.
 
-El listado abre en **Activos**. Dueño/Administrador y Recepción pueden archivar con el icono de archivo de la fila o desde la ficha. Los usuarios con acceso de lectura pueden seguir consultando la ficha y sus vínculos desde **Archivados** o **Todos**. Si se detectan posibles duplicados al guardar, la pantalla muestra las coincidencias y permite abrir las fichas existentes en otra pestaña o volver a editar los datos ingresados. El siguiente guardado actualiza la ficha guardada.
+El listado abre en **Activos**. Dueño/Administrador y Recepción pueden archivar con el icono de archivo de la fila o desde la ficha. Los usuarios con acceso de lectura pueden seguir consultando la ficha y sus vínculos desde **Archivados** o **Todos**. Si se detectan posibles duplicados al guardar, un popup muestra las coincidencias y permite abrir las fichas existentes en otra pestaña, **Volver a editar** los datos ingresados o **Ver ficha guardada**. El siguiente guardado actualiza la ficha guardada.
 
 ## API de clientes
 

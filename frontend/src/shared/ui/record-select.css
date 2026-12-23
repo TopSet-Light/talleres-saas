@@ -1,0 +1,85 @@
+/* El selector nativo conserva su comportamiento donde no se admite base-select. */
+@supports (appearance: base-select) {
+  :is(
+      .record-page,
+      .work-order-page,
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
+    )
+    select,
+  :is(
+      .record-page,
+      .work-order-page,
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
+    )
+    select::picker(select) {
+    appearance: base-select;
+  }
+
+  :is(
+      .record-page,
+      .work-order-page,
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
+    )
+    select {
+    align-items: center;
+  }
+
+  :is(
+      .record-page,
+      .work-order-page,
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
+    )
+    select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--taller-line);
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 6px 18px #0f172a1a;
+  }
+
+  :is(
+      .record-page,
+      .work-order-page,
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
+    )
+    option {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  :is(
+      .record-page,
+      .work-order-page,
+      .work-order-intake-modal,
+      .estimate-page,
+      .billing-page
+    )
+    option:is(:checked, :hover, :focus-visible) {
+    color: #1744bf;
+    background: #edf3ff;
+  }
+}
+
+@supports (appearance: base-select) and
+  (position-area: block-end span-inline-end) {
+  .work-order-status-form select::picker(select),
+  .estimate-page .workspace-modal select::picker(select),
+  .billing-page .workspace-modal select:not([name='method'])::picker(select) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: none;
+    max-block-size: calc(100% - 8px);
+    overflow-y: auto;
+  }
+}
