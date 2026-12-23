@@ -1,5 +1,15 @@
 /* Vehículos según los tableros del artifact «Tu taller, a fondo»: listado,
    ficha y popups, en celular y escritorio. */
+/* Solo el alta desde el listado usa mayúsculas. */
+.record-page .record-strong.vehicle-new {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.record-page .record-strong.vehicle-intake {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 /* La patente, más grande que en el resto de la app. */
 :is(.record-cards, .vehicle-table) .vehicle-plate {
   flex: none;
@@ -85,8 +95,6 @@
   order: -2;
   grid-column: 1 / -1;
   min-height: 48px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 .vehicle-data-actions .vehicle-edit {
   order: -1;
@@ -301,12 +309,6 @@
   border-color: #4f9ef9;
   outline: 0;
   box-shadow: 0 0 0 3px #4f9ef933;
-}
-.workspace-modal
-  :is(.vehicle-dialog-form, .vehicle-form)
-  button[type='submit'] {
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 /* Los resultados empujan el popup en lugar de quedar cortados. */
 .vehicle-dialog-form .record-combo-options {

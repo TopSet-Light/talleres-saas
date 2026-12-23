@@ -355,6 +355,16 @@ export function IntakeForm({
     ? customerDraft.name.trim() || customerDraft.phone.trim()
     : customer && customerName(customer);
 
+  const cancelButton = modal?.onCancel && (
+    <button
+      type="button"
+      className="secondary"
+      disabled={saving}
+      onClick={modal.onCancel}
+    >
+      Cancelar
+    </button>
+  );
   const { state } = useLocation();
   const Container = modal ? 'div' : 'main';
   return (
@@ -695,16 +705,7 @@ export function IntakeForm({
             El número se asigna al confirmar el ingreso.
           </p>
           <div className="intake-actions">
-            {modal?.onCancel && (
-              <button
-                type="button"
-                className="secondary"
-                disabled={saving}
-                onClick={modal.onCancel}
-              >
-                Cancelar
-              </button>
-            )}
+            {!appointment && cancelButton}
             <button type="submit" disabled={saving}>
               {saving
                 ? 'Confirmando…'
@@ -712,6 +713,7 @@ export function IntakeForm({
                   ? 'Crear orden'
                   : 'Confirmar ingreso'}
             </button>
+            {appointment && cancelButton}
           </div>
         </aside>
       </form>

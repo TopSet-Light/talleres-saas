@@ -53,6 +53,7 @@ function groupMileage(input: HTMLInputElement, event: Event) {
 }
 
 type VehicleFormModal = {
+  formId?: string;
   onSaved: (vehicle: Vehicle) => void;
   onPending: (pending: boolean) => void;
   onDraftChange: (hasDraft: boolean) => void;
@@ -256,6 +257,7 @@ export function VehicleForm({
         />
       )}
       <form
+        id={modal?.formId}
         ref={form}
         className={`vehicle-form record-form${modal ? ' record-form-modal' : ' record-card'}`}
         onSubmit={submit}

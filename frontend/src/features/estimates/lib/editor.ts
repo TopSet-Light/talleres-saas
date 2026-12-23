@@ -43,7 +43,16 @@ export function initialHeader(estimate?: Estimate): DraftHeader {
     recipient: estimate?.customer ? 'customer' : 'contact',
     contact: estimate?.contact ?? { name: '', phone: null, email: null },
     customer: estimate?.customer ?? undefined,
-    vehicleMode: estimate?.vehicle ? 'registered' : 'text',
+    vehicleMode:
+      estimate?.vehicle ||
+      (estimate?.customer &&
+        !estimate.vehicleDescription &&
+        !estimate.vehicleBrand &&
+        !estimate.vehicleModel &&
+        !estimate.vehicleYear &&
+        !estimate.vehiclePlate)
+        ? 'registered'
+        : 'text',
     vehicle: estimate?.vehicle ?? undefined,
     vehicleDescription: estimate?.vehicleDescription ?? '',
     vehicleBrand: estimate?.vehicleBrand ?? '',

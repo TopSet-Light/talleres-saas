@@ -25,7 +25,7 @@ export function ArchiveDialog({
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const confirmFirst = permanent && record === 'cliente';
+  const confirmFirst = permanent || record === 'vehículo';
 
   async function confirm() {
     if (pending.current) return;

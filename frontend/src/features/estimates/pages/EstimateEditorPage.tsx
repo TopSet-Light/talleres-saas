@@ -20,7 +20,7 @@ import {
 } from '../components/EstimateContactFields';
 import { EstimateItemDialog } from '../components/EstimateItemDialog';
 import { EstimateItemsEditor } from '../components/EstimateItemsEditor';
-import { UnsavedEstimateDialog } from '../components/UnsavedEstimateDialog';
+import { DiscardChangesDialog } from '../../../shared/ui/DiscardChangesDialog';
 import {
   EstimateError,
   EstimateLayout,
@@ -35,6 +35,7 @@ import {
   estimateTotals,
   initialHeader,
   initialItems,
+  MAX_ESTIMATE_ITEMS,
   type DraftHeader,
   type DraftItem,
 } from '../lib/editor';
@@ -80,7 +81,11 @@ export function EstimateEditorPage({
   const changeForm = (patch: Partial<DraftHeader>) =>
     setForm((current) => ({ ...current, ...patch }));
 
-  function saveItem(input: EstimateItemInput) {
+  function saveItem(
+    input: EstimateItemInput,
+    _data: FormData,
+    keepOpen: boolean,
+  ) {
     if (!itemDialog) return;
     if (itemDialog === 'new') {
       const key = 'new-' + itemCounter.current++;
@@ -93,7 +98,7 @@ export function EstimateEditorPage({
         ),
       );
     }
-    setItemDialog(null);
+    if (!keepOpen) setItemDialog(null);
   }
 
   function remove(row: DraftItem) {
@@ -295,7 +300,17 @@ export function EstimateEditorPage({
               rows={rows}
               onEdit={setItemDialog}
               onRemove={remove}
-            />
+            >
+              <DiscountFields
+                typeLabel="Descuento"
+                form={form}
+                setForm={changeForm}
+                error={
+                  error?.fields['discount.value'] ??
+                  (form.discountValue ? totals.error || undefined : undefined)
+                }
+              />
+            </EstimateItemsEditor>
             <EstimateTermsFields
               form={form}
               change={changeForm}
@@ -305,15 +320,6 @@ export function EstimateEditorPage({
           </div>
           <section className="quote-card quote-summary">
             <h2>Resumen</h2>
-            <DiscountFields
-              typeLabel="Descuento"
-              form={form}
-              setForm={changeForm}
-              error={
-                error?.fields['discount.value'] ??
-                (form.discountValue ? totals.error || undefined : undefined)
-              }
-            />
             <EstimateTotals
               className="quote-totals"
               subtotal={totals.subtotal}
@@ -356,13 +362,17 @@ export function EstimateEditorPage({
         <EstimateItemDialog
           dockedForm
           forEstimate
+          showCancel={false}
+          canAddAnother={
+            itemDialog === 'new' && rows.length + 1 < MAX_ESTIMATE_ITEMS
+          }
           initial={itemDialog === 'new' ? undefined : itemDialog.input}
           onSave={saveItem}
           onClose={() => setItemDialog(null)}
         />
       )}
       {blocker.state === 'blocked' && (
-        <UnsavedEstimateDialog
+        <DiscardChangesDialog
           busy={busy}
           formId={formId}
           onKeepEditing={blocker.reset}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { itemAmount, MAX_ESTIMATE_ITEMS, type DraftItem } from '../lib/editor';
 import { estimateItemTypes, itemQuantity, pesos } from '../lib/format';
 import { EstimateIcon } from './EstimateIcons';
@@ -8,8 +9,10 @@ export function EstimateItemsEditor({
   rows,
   onEdit,
   onRemove,
+  children,
 }: Readonly<{
   rows: DraftItem[];
+  children?: ReactNode;
   onEdit: (item: DraftItem | 'new') => void;
   onRemove: (item: DraftItem) => void;
 }>) {
@@ -85,6 +88,7 @@ export function EstimateItemsEditor({
         <p className="quote-muted quote-no-items">Todavía no hay conceptos.</p>
       )}
       {!desktop && add}
+      {children}
     </section>
   );
 }

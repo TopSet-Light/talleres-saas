@@ -11,7 +11,7 @@ import {
   RecordPagination,
   usePageSize,
 } from '../../../shared/ui/RecordPagination';
-import { vehiclePlate } from '../../vehicles/lib/format';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import {
   deleteEstimate,
   listEstimates,
@@ -26,7 +26,6 @@ import {
   estimateUrl,
   useEstimateList,
 } from '../components/EstimateLayout';
-import { EstimateRows } from '../components/EstimateRows';
 import { dateOnly, estimateVehicle, localDate, pesos } from '../lib/format';
 
 const filters = [
@@ -157,7 +156,7 @@ export function EstimatesPage() {
       back={desktop ? null : { to: '/mas', label: 'Volver al menú' }}
       actions={
         <EstimateLink
-          className="quote-strong"
+          className="quote-strong quote-new-estimate"
           to="nuevo"
           aria-label="Nuevo presupuesto"
         >
@@ -330,8 +329,12 @@ function EstimateTable({ estimates, onAction }: RowsProps) {
                 <strong>{nameOf(estimate)}</strong>
               </td>
               <td data-empty={vehicle ? undefined : true}>
-                {vehicle?.title ?? 'Sin vehículo'}
-                {vehicle?.plate && <small>{vehiclePlate(vehicle.plate)}</small>}
+                <span className="quote-vehicle-name">
+                  {vehicle?.title ?? 'Sin vehículo'}
+                </span>
+                {vehicle?.plate && (
+                  <VehiclePlate plate={vehicle.plate} className="quote-plate" />
+                )}
               </td>
               <td>{pesos(estimate.total)}</td>
               <td>
@@ -372,16 +375,10 @@ function EstimateCards({ estimates, onAction }: RowsProps) {
                 <EstimateStatusBadge status={estimate.status} />
               </span>{' '}
               <strong>{nameOf(estimate)}</strong>{' '}
-              <small>
-                {vehicle
-                  ? [
-                      vehicle.title,
-                      vehicle.plate && vehiclePlate(vehicle.plate),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Sin vehículo'}
-              </small>{' '}
+              <small>{vehicle?.title ?? 'Sin vehículo'}</small>{' '}
+              {vehicle?.plate && (
+                <VehiclePlate plate={vehicle.plate} className="quote-plate" />
+              )}{' '}
               <span className="quote-card-line">
                 <strong>{pesos(estimate.total)}</strong>{' '}
                 <Validity date={estimate.validUntil} prefix="Vence el " />
@@ -492,31 +489,23 @@ function DeleteDraft({
   return (
     <Modal
       title="Eliminar borrador"
-      eyebrow="Presupuestos"
-      description="Esta acción no se puede deshacer."
+      confirm={{
+        tone: 'danger',
+        subject: `${estimate.number} · ${nameOf(estimate)}`,
+      }}
       busy={busy}
+      hideCloseButton
       onDismiss={onCancel}
     >
-      <EstimateRows
-        rows={[
-          ['Presupuesto', estimate.number],
-          ['Contacto', nameOf(estimate)],
-        ]}
-      />
+      <p className="workspace-modal-message" data-tone="danger">
+        Esta acción no se puede deshacer.
+      </p>
       {error && (
         <Alert tone="error" persistent>
           {error}
         </Alert>
       )}
-      <div className="workspace-modal-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={onCancel}
-        >
-          Cancelar
-        </button>
+      <div className="workspace-modal-actions workspace-modal-actions-primary-first">
         <button
           type="button"
           className="danger-solid"
@@ -524,6 +513,14 @@ function DeleteDraft({
           onClick={() => void confirm()}
         >
           {busy ? 'Eliminando…' : 'Eliminar borrador'}
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancelar
         </button>
       </div>
     </Modal>

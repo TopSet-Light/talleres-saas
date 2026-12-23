@@ -1,7 +1,9 @@
 import WhatsApp from '@mui/icons-material/WhatsApp';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Field } from '../../../shared/ui/Field';
+import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { useMe } from '../../auth/providers/session';
 import {
@@ -17,7 +19,7 @@ import {
 } from '../lib/format';
 import { whatsappLink, whatsappNumber } from '../lib/whatsapp';
 import { EstimatePdfDownload, pdfFilename } from './EstimateDocuments';
-import { EstimateError } from './EstimateLayout';
+import { EstimateError, useDesktop } from './EstimateLayout';
 
 function estimateMessage(estimate: Estimate, workshop: string) {
   const recipient = estimate.customer ?? estimate.contact;
@@ -34,19 +36,23 @@ function estimateMessage(estimate: Estimate, workshop: string) {
   );
 }
 
-function ShareEstimatePdf({
-  estimate,
-  message,
-}: Readonly<{ estimate: Estimate; message: string }>) {
+function useShareEstimatePdf(
+  estimate: Estimate,
+  message: string,
+  enabled: boolean,
+) {
   const { id, number, version } = estimate;
   const readPdf = useCallback(
-    (key: string) =>
+    () =>
       version === null
-        ? getEstimatePdf(key)
-        : getEstimateVersionPdf(key, version),
-    [version],
+        ? getEstimatePdf(id)
+        : getEstimateVersionPdf(id, version),
+    [id, version],
   );
-  const { result, retry } = useQuery(readPdf, id);
+  const { result, retry } = useQuery(
+    readPdf,
+    enabled ? `${id}/${version ?? 'draft'}` : null,
+  );
   const pdf = result.status === 'success' ? result.data : undefined;
   const file = useMemo(
     () =>
@@ -60,10 +66,12 @@ function ShareEstimatePdf({
   const [error, setError] = useState('');
 
   const shareData = file ? { files: [file], text: message } : undefined;
-  const canShare = shareData && navigator.canShare(shareData);
+  const canShare = Boolean(
+    enabled && shareData && navigator.canShare(shareData),
+  );
 
   async function share() {
-    if (!shareData || busy) return;
+    if (!canShare || !shareData || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -79,35 +87,7 @@ function ShareEstimatePdf({
     }
   }
 
-  if (result.status === 'loading') return <output>Preparando PDF…</output>;
-  if (result.status === 'error')
-    return (
-      <EstimateError
-        title="No pudimos preparar el PDF."
-        message={result.message}
-        retry={retry}
-      />
-    );
-  if (!canShare) return null;
-
-  return (
-    <div className="quote-share">
-      <button
-        className="secondary"
-        type="button"
-        disabled={busy}
-        onClick={() => void share()}
-      >
-        Compartir PDF y mensaje
-      </button>
-      <p className="field-hint">
-        Elegí WhatsApp y el contacto en el menú de compartir de tu dispositivo.
-      </p>
-      {error && (
-        <EstimateError title="No pudimos compartir el PDF." message={error} />
-      )}
-    </div>
-  );
+  return { result, retry, canShare, share, busy, error };
 }
 
 export function EstimateWhatsAppDialog({
@@ -115,10 +95,16 @@ export function EstimateWhatsAppDialog({
   onDismiss,
 }: Readonly<{ estimate: Estimate; onDismiss: () => void }>) {
   const me = useMe();
+  const desktop = useDesktop();
   const message = estimateMessage(estimate, me?.workshop.name ?? 'tu taller');
   const [phone, setPhone] = useState(() => estimatePhone(estimate));
   const number = whatsappNumber(phone);
   const version = estimate.version ?? undefined;
+  const shareSupported =
+    !desktop &&
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function';
+  const sharing = useShareEstimatePdf(estimate, message, shareSupported);
 
   return (
     <Modal
@@ -133,24 +119,25 @@ export function EstimateWhatsAppDialog({
           <h3>Mensaje preparado</h3>
           <p className="quote-bubble">{message}</p>
         </div>
-        <Field
-          label="Teléfono"
-          name="whatsappPhone"
-          type="tel"
-          value={phone}
-          placeholder="Ej. 351 555 0123"
-          hint="Con código de área. El cambio solo se usa para este envío."
-          error={
-            phone && !number
-              ? 'Revisá el código de área y el número.'
-              : undefined
-          }
-          onChange={(event) => setPhone(event.target.value)}
-        />
+        {desktop && (
+          <Field
+            label="Teléfono"
+            name="whatsappPhone"
+            type="tel"
+            value={phone}
+            placeholder="Ej. 351 555 0123"
+            hint="Con código de área. El cambio solo se usa para este envío."
+            error={
+              phone && !number
+                ? 'Revisá el código de área y el número.'
+                : undefined
+            }
+            onChange={(event) => setPhone(event.target.value)}
+          />
+        )}
         <div className="quote-file">
           <span>
             <strong>{pdfFilename(estimate.number, version)}</strong>
-            <small>Descargalo y adjuntalo en el chat.</small>
           </span>
           <EstimatePdfDownload
             id={estimate.id}
@@ -159,20 +146,62 @@ export function EstimateWhatsAppDialog({
             label="Descargar"
           />
         </div>
-        {typeof navigator.share === 'function' &&
-          typeof navigator.canShare === 'function' && (
-            <ShareEstimatePdf
-              key={estimate.version}
-              estimate={estimate}
-              message={message}
-            />
-          )}
+        {desktop && (
+          <Alert tone="info">
+            <div className="workspace-modal-info">
+              <InfoOutlined fontSize="small" aria-hidden="true" />
+              <span>
+                Para compartir el presupuesto por WhatsApp, primero descargá el
+                PDF y después adjuntalo manualmente al chat.
+              </span>
+            </div>
+          </Alert>
+        )}
+        {!desktop && (
+          <>
+            {shareSupported && sharing.result.status === 'loading' && (
+              <output>Preparando PDF…</output>
+            )}
+            {shareSupported && sharing.result.status === 'error' && (
+              <EstimateError
+                title="No pudimos preparar el PDF."
+                message={sharing.result.message}
+                retry={sharing.retry}
+              />
+            )}
+            {sharing.canShare && (
+              <p className="field-hint">
+                Elegí WhatsApp y el contacto en el menú de compartir de tu
+                dispositivo.
+              </p>
+            )}
+            {(!shareSupported ||
+              (sharing.result.status === 'success' && !sharing.canShare)) && (
+              <p className="field-hint">
+                Descargá el PDF para enviarlo manualmente si tu dispositivo no
+                permite compartir archivos.
+              </p>
+            )}
+            {sharing.error && (
+              <EstimateError
+                title="No pudimos compartir el PDF."
+                message={sharing.error}
+              />
+            )}
+          </>
+        )}
       </div>
-      <div className="workspace-modal-actions">
-        <button type="button" className="secondary" onClick={onDismiss}>
-          Cancelar
-        </button>
-        {number ? (
+      <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+        {!desktop ? (
+          <button
+            type="button"
+            className="quote-strong"
+            disabled={!sharing.canShare || sharing.busy}
+            onClick={() => void sharing.share()}
+          >
+            Compartir PDF y mensaje
+          </button>
+        ) : number ? (
           <a
             className="quote-strong"
             href={whatsappLink(number, message)}
@@ -187,6 +216,9 @@ export function EstimateWhatsAppDialog({
             Abrir WhatsApp
           </button>
         )}
+        <button type="button" className="secondary" onClick={onDismiss}>
+          Cancelar
+        </button>
       </div>
     </Modal>
   );

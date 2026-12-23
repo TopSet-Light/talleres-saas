@@ -1,10 +1,17 @@
+import { useId } from 'react';
+import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import { TextAreaField } from '../../../shared/ui/TextAreaField';
-import { listCustomers } from '../../customers/api/customers';
+import {
+  listCustomers,
+  listCustomerVehicles,
+} from '../../customers/api/customers';
 import { listVehicles } from '../../vehicles/api/vehicles';
 import type { DraftHeader } from '../lib/editor';
 import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import type { EstimateVehicle } from '../api/estimates';
 import { localDate } from '../lib/format';
 import { EstimateIcon } from './EstimateIcons';
 import { useDesktop } from './EstimateLayout';
@@ -21,6 +28,78 @@ async function activeCustomers(query: string) {
 
 async function activeVehicles(query: string) {
   return (await listVehicles(query)).filter((vehicle) => vehicle.active);
+}
+
+function vehicleLabel({ year, ...vehicle }: EstimateVehicle) {
+  return (
+    [vehicleName(vehicle), year].filter(Boolean).join(' ') +
+    (vehicle.plate ? ' · ' + vehiclePlate(vehicle.plate) : '')
+  );
+}
+
+function CustomerVehicleSelect({
+  customerId,
+  selected,
+  onSelect,
+  error,
+}: Readonly<{
+  customerId: string;
+  selected?: EstimateVehicle;
+  onSelect: (vehicle?: EstimateVehicle) => void;
+  error?: string;
+}>) {
+  const id = useId();
+  const { result, retry } = useQuery(listCustomerVehicles, customerId);
+  const vehicles: EstimateVehicle[] =
+    result.status === 'success'
+      ? result.data.filter((vehicle) => vehicle.active)
+      : [];
+  // Conservar el vínculo histórico si el vehículo cambió de titular o se archivó.
+  if (selected && !vehicles.some((vehicle) => vehicle.id === selected.id)) {
+    vehicles.unshift(selected);
+  }
+  return (
+    <div className="field">
+      <label htmlFor={id}>Vehículo (opcional)</label>
+      <select
+        id={id}
+        value={selected?.id ?? ''}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? id + '-error' : undefined}
+        onChange={(event) =>
+          onSelect(
+            vehicles.find((vehicle) => vehicle.id === event.target.value),
+          )
+        }
+      >
+        <option value="">
+          {result.status === 'loading'
+            ? 'Cargando vehículos…'
+            : result.status === 'success' && !vehicles.length
+              ? 'Sin vehículos activos'
+              : 'Seleccionar vehículo'}
+        </option>
+        {vehicles.map((vehicle) => (
+          <option key={vehicle.id} value={vehicle.id}>
+            {vehicleLabel(vehicle)}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <p className="field-error" id={id + '-error'}>
+          {error}
+        </p>
+      )}
+      {result.status === 'error' && (
+        <Alert tone="error">
+          {result.message}{' '}
+          <button type="button" className="secondary" onClick={retry}>
+            Reintentar
+          </button>
+        </Alert>
+      )}
+    </div>
+  );
 }
 
 export function EstimateContactFields({
@@ -45,6 +124,8 @@ export function EstimateContactFields({
       : !form.vehicle;
     change({
       recipient,
+      ...(recipient === 'customer' &&
+        form.recipient !== recipient && { vehicle: undefined }),
       ...(untouched && {
         vehicleMode: recipient === 'customer' ? 'registered' : 'text',
       }),
@@ -115,7 +196,7 @@ export function EstimateContactFields({
               label="Cliente"
               placeholder="Buscar por nombre o teléfono"
               selected={form.customer}
-              onSelect={(customer) => change({ customer })}
+              onSelect={(customer) => change({ customer, vehicle: undefined })}
               search={activeCustomers}
               display={(customer) => customer.name ?? customer.phone}
               error={fields.customerId}
@@ -175,6 +256,13 @@ export function EstimateContactFields({
                 }
               />
             </>
+          ) : form.recipient === 'customer' && form.customer && !hasSource ? (
+            <CustomerVehicleSelect
+              customerId={form.customer.id}
+              selected={form.vehicle}
+              onSelect={(vehicle) => change({ vehicle })}
+              error={fields.vehicleId}
+            />
           ) : (
             <RecordLookup
               label="Vehículo (opcional)"
@@ -182,10 +270,7 @@ export function EstimateContactFields({
               selected={form.vehicle}
               onSelect={(vehicle) => change({ vehicle })}
               search={activeVehicles}
-              display={({ year, ...vehicle }) =>
-                [vehicleName(vehicle), year].filter(Boolean).join(' ') +
-                (vehicle.plate ? ' · ' + vehiclePlate(vehicle.plate) : '')
-              }
+              display={vehicleLabel}
               error={fields.vehicleId}
             />
           )}

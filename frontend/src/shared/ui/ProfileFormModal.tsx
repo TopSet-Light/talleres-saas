@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useState, type ReactNode } from 'react';
-import { Modal } from './Modal';
+import { DraftFormModal } from './DraftFormModal';
 
 type FormControls = {
   onCancel: () => void;
@@ -12,19 +12,22 @@ export function ProfileFormModal({
   title,
   eyebrow,
   description,
+  draftFormId,
   onDismiss,
   children,
 }: Readonly<{
   title: string;
   eyebrow?: string;
   description?: ReactNode;
+  draftFormId?: string;
   onDismiss: () => void;
   children: (controls: FormControls) => ReactNode;
 }>) {
   const [busy, onPending] = useState(false);
   const [hasDraft, onDraftChange] = useState(false);
   return createPortal(
-    <Modal
+    <DraftFormModal
+      formId={draftFormId}
       title={title}
       eyebrow={eyebrow}
       description={description}
@@ -35,7 +38,7 @@ export function ProfileFormModal({
       onDismiss={onDismiss}
     >
       {(onCancel) => children({ onCancel, onPending, onDraftChange })}
-    </Modal>,
+    </DraftFormModal>,
     document.body,
   );
 }

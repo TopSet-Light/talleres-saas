@@ -571,7 +571,9 @@ test('al cerrar el popup de presupuesto desde OT vuelve a la orden y cuida las o
     'Cotizar con repuesto original',
   );
   fireEvent.click(popup.getByRole('button', { name: 'Cancelar' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Descartar cambios' }),
+  );
   await waitFor(() =>
     expect(router.state.location.pathname).toBe('/ordenes/o1'),
   );

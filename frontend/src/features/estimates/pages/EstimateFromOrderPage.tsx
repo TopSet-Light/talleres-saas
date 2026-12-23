@@ -23,7 +23,7 @@ import {
   estimateUrl,
 } from '../components/EstimateLayout';
 import { vehicleLabel } from '../lib/format';
-import { UnsavedEstimateDialog } from '../components/UnsavedEstimateDialog';
+import { DiscardChangesDialog } from '../../../shared/ui/DiscardChangesDialog';
 
 /** El popup se abre desde la orden: al cerrarlo se vuelve a ella. */
 function FromOrderDialog({
@@ -267,7 +267,7 @@ function EstimateFromOrderForm({
             </div>
           </form>
           {blocker.state === 'blocked' && (
-            <UnsavedEstimateDialog
+            <DiscardChangesDialog
               busy={busy}
               formId={formId}
               onKeepEditing={blocker.reset}
