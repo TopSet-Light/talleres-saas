@@ -715,7 +715,13 @@
     box-shadow: 0 1px 3px rgb(11 18 37 / 6%);
   }
   .work-order-columns-board .work-order-card .work-order-drag-handle {
-    display: none;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    width: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+    background: #f1f4f9;
   }
   .work-order-columns-board .work-order-card a {
     display: grid;
@@ -727,9 +733,18 @@
     grid-column: 1 / -1;
   }
   .work-order-columns-board .work-order-card a > strong {
-    margin-right: 52px;
     font-size: 12px;
     letter-spacing: 0.06em;
+  }
+  .work-order-columns-board
+    .work-order-card:has(.work-order-drag-handle)
+    a
+    > strong {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    margin-right: 52px;
+    padding-right: 0;
   }
   .work-order-columns-board .work-order-card a > h3 {
     grid-column: 1;
@@ -756,6 +771,8 @@
     grid-row: 3;
   }
   .work-order-columns-board .work-order-card .ot-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
     margin-top: 12px;
   }
   .work-order-columns-board
@@ -765,12 +782,14 @@
     flex: 1;
   }
   .work-order-columns-board .work-order-card .ot-quick {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 0;
     border: 0;
     background: #f1f4f9;
   }

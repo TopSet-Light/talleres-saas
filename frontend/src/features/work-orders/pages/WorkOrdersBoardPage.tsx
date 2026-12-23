@@ -361,7 +361,7 @@ export function WorkOrdersBoardPage() {
             disabled={busy}
             onClick={() => setCreating(true)}
           >
-            + Nuevo ingreso
+            + NUEVO INGRESO
           </button>
         )}
       </WorkOrderHeader>

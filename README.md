@@ -595,7 +595,7 @@ El historial del vehículo muestra el progreso por OT y la ficha muestra la últ
 
 **Nuevo ingreso** abre el formulario sobre la vista de órdenes. En **Recepción** podés indicar el combustible o dejarlo sin informar. Al confirmar, se actualiza la vista y aparece un aviso temporal con el enlace **Ver orden**. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
 
-Para mover una tarjeta, arrastrá su control de agarre hasta una columna resaltada, con el mouse o desde la pantalla táctil. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
+Para mover una tarjeta, arrastrá su control de agarre en la parte superior derecha hasta una columna resaltada, con el mouse o desde la pantalla táctil. En móvil, los tres puntos se ubican junto a Cambiar estado. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
 
 Referencias de Figma para el [tablero de escritorio](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=8-2) y las [órdenes en móvil](https://www.figma.com/design/WpCWUicur4LkBKyeOs3WQo/SaaS-Taller?node-id=29-92).
 

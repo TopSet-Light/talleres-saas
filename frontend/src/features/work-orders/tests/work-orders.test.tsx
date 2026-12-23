@@ -758,7 +758,7 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
   });
   const router = renderAt('/ordenes');
   fireEvent.click(await screen.findByRole('button', { name: 'Lista' }));
-  fireEvent.click(screen.getByRole('button', { name: '+ Nuevo ingreso' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ NUEVO INGRESO' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Nuevo ingreso' }));
   expect(router.state.location.pathname).toBe('/ordenes');
   fireEvent.change(dialog.getByRole('searchbox', { name: 'Cliente' }), {
@@ -895,7 +895,12 @@ it.each(['Tablero', 'Lista'])(
   },
 );
 
-function dragCard(handle: HTMLElement, column: HTMLElement | string) {
+function dragCard(
+  handle: HTMLElement,
+  column: HTMLElement | string,
+  pointerType = 'mouse',
+  onMove?: () => void,
+) {
   const hitTest = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
   Object.defineProperty(document, 'elementFromPoint', {
     configurable: true,
@@ -911,11 +916,12 @@ function dragCard(handle: HTMLElement, column: HTMLElement | string) {
       clientY: 180,
       button: 0,
     });
-    fireEvent(handle, Object.assign(event, { pointerId: 1 }));
+    fireEvent(handle, Object.assign(event, { pointerId: 1, pointerType }));
   }
   try {
     pointer('pointerdown', 30);
     pointer('pointermove', 250);
+    onMove?.();
     pointer('pointerup', 250);
     fireEvent.click(handle, { detail: 1 });
   } finally {
@@ -924,40 +930,62 @@ function dragCard(handle: HTMLElement, column: HTMLElement | string) {
   }
 }
 
-it('mueve una tarjeta solo después de que la API confirma el cambio soltado', async () => {
-  let complete!: (value: Response) => void;
-  const response = new Promise<Response>((resolve) => {
-    complete = resolve;
-  });
-  const fetchMock = mockApi({
-    ...endpoints,
-    [boardRoute]: () =>
-      json(200, {
-        items: [{ ...detail, vehicle, customer }],
-        truncated: false,
-      }),
-    'POST /api/work-orders/order/status': () => response,
-  });
-  renderAt('/ordenes');
-  const from = await screen.findByRole('region', { name: 'Ingresado' });
-  const to = screen.getByRole('region', { name: 'En diagnóstico' });
-  dragCard(within(from).getByRole('button', { name: 'Mover OT-0042' }), to);
-  expect(within(from).getByRole('link', { name: /OT-0042/ })).toBeVisible();
-  expect(within(to).queryByRole('link')).not.toBeInTheDocument();
-  expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
-    {
-      status: 'IN_DIAGNOSIS',
-      note: null,
-      expectedStatus: 'RECEIVED',
-      expectedStatusVersion: 0,
-    },
-  ]);
-  complete(json(200, { ...detail, status: 'IN_DIAGNOSIS', statusVersion: 1 }));
-  expect(
-    await within(to).findByRole('link', { name: /OT-0042/ }),
-  ).toBeVisible();
-  expect(within(from).queryByRole('link')).not.toBeInTheDocument();
-});
+it.each(['mouse', 'touch'])(
+  'mueve una tarjeta solo después de que la API confirma el cambio soltado (%s)',
+  async (pointerType) => {
+    let complete!: (value: Response) => void;
+    const response = new Promise<Response>((resolve) => {
+      complete = resolve;
+    });
+    const fetchMock = mockApi({
+      ...endpoints,
+      [boardRoute]: () =>
+        json(200, {
+          items: [{ ...detail, vehicle, customer }],
+          truncated: false,
+        }),
+      'POST /api/work-orders/order/status': () => response,
+    });
+    renderAt('/ordenes');
+    const from = await screen.findByRole('region', { name: 'Ingresado' });
+    const to = screen.getByRole('region', { name: 'En diagnóstico' });
+    const handle = within(from).getByRole('button', { name: 'Mover OT-0042' });
+    const card = within(from).getByRole('article');
+    const actions = within(card).getByRole('button', {
+      name: 'Más acciones de OT-0042',
+    });
+    const changeStatus = within(card).getByRole('button', {
+      name: 'Gestionar estado de OT-0042',
+    });
+    expect(actions.parentElement).toBe(changeStatus.parentElement);
+    dragCard(handle, to, pointerType, () => {
+      expect(card).toHaveAttribute('data-dragging', 'true');
+      expect(
+        document.querySelector('.work-order-drag-preview'),
+      ).toHaveTextContent('OT-0042');
+      expect(
+        calls(fetchMock, 'POST /api/work-orders/order/status'),
+      ).toHaveLength(0);
+    });
+    expect(within(from).getByRole('link', { name: /OT-0042/ })).toBeVisible();
+    expect(within(to).queryByRole('link')).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
+      {
+        status: 'IN_DIAGNOSIS',
+        note: null,
+        expectedStatus: 'RECEIVED',
+        expectedStatusVersion: 0,
+      },
+    ]);
+    complete(
+      json(200, { ...detail, status: 'IN_DIAGNOSIS', statusVersion: 1 }),
+    );
+    expect(
+      await within(to).findByRole('link', { name: /OT-0042/ }),
+    ).toBeVisible();
+    expect(within(from).queryByRole('link')).not.toBeInTheDocument();
+  },
+);
 
 it('ignora una columna prohibida y conserva la tarjeta si el servidor rechaza el arrastre', async () => {
   const fetchMock = mockApi({
@@ -1986,7 +2014,7 @@ it('permite consultar la ficha por enlace directo al mecánico y restringe el al
     await screen.findByRole('heading', { name: 'OT-0042 · Fiat Cronos' }),
   ).toBeVisible();
   expect(
-    screen.queryByRole('link', { name: '+ Nuevo ingreso' }),
+    screen.queryByRole('link', { name: '+ NUEVO INGRESO' }),
   ).not.toBeInTheDocument();
   await router.navigate('/ordenes/nueva');
   await waitFor(() =>
@@ -3129,7 +3157,7 @@ it('TS-78 · ofrece los estados posteriores desde Más acciones en el resumen', 
     finish.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Cambiar estado' })).toBeNull();
-  expect(screen.queryByRole('link', { name: '+ Nuevo ingreso' })).toBeNull();
+  expect(screen.queryByRole('link', { name: '+ NUEVO INGRESO' })).toBeNull();
   const more = screen.getByRole('button', { name: 'Más acciones' });
   expect(more).toHaveTextContent(/^•••$/);
   fireEvent.click(more);
@@ -3296,7 +3324,7 @@ it('TS-78 · abre Nuevo ingreso en Inicio desde ambos accesos y lleva a la OT al
   localStorage.setItem('onboarding.v1.w1.u1', 'done');
   const router = renderAt('/');
   await screen.findByRole('heading', { name: 'Hoy en el taller.' });
-  const triggers = screen.getAllByRole('button', { name: '+ Nuevo ingreso' });
+  const triggers = screen.getAllByRole('button', { name: '+ NUEVO INGRESO' });
   expect(triggers).toHaveLength(2);
   for (const trigger of triggers) {
     fireEvent.click(trigger);
