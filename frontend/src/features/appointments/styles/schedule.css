@@ -1,113 +1,117 @@
-/* Horarios y cupos (Configuración). Antes compartía la hoja de Agenda; quedó
-   aparte cuando Agenda pasó al rediseño «Tu taller, a fondo». */
-.agenda-schedule {
+/* Horarios y cupos usa la misma estructura visual de Configuración. */
+.settings-schedule .schedule-grid {
   display: grid;
-  gap: 14px;
-  color: #0f172a;
-  font-size: 14px;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
 }
-.agenda-schedule :is(h1, h2, p, form) {
+.settings-schedule .agenda-card p {
   margin: 0;
-}
-.agenda-schedule h2 {
-  font-size: 18px;
-}
-.agenda-schedule p {
   color: var(--taller-muted);
   font-size: 13px;
   line-height: 1.5;
 }
-.agenda-schedule .agenda-desktop {
-  display: none;
+.settings-schedule .schedule-capacity > .field {
+  max-width: 260px;
 }
-.agenda-schedule :is(.agenda-row, .agenda-hours, .agenda-window) {
+.settings-schedule .agenda-week {
+  display: grid;
+}
+.settings-schedule .agenda-hours {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--taller-line);
+}
+.settings-schedule .agenda-hours > strong {
+  font-size: 13px;
+}
+.settings-schedule .agenda-hours > button {
+  grid-column: 2;
+  grid-row: 1;
+}
+.settings-schedule .schedule-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  grid-column: 1 / -1;
+  align-items: center;
+  min-width: 0;
+}
+.settings-schedule .agenda-window,
+.settings-schedule .schedule-time {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
 }
-.agenda-schedule .agenda-row {
-  justify-content: space-between;
-  flex-wrap: wrap;
+.settings-schedule .agenda-window {
+  max-width: 100%;
 }
-.agenda-schedule :is(.agenda-columns, .agenda-card, .agenda-card > label) {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-.agenda-schedule :is(.agenda-columns, .agenda-card) {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-.agenda-schedule .agenda-card {
-  border-radius: 10px;
-  border: 1px solid var(--taller-line);
-  background: white;
-  padding: 22px 16px;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.agenda-schedule :is(.agenda-card > label, .agenda-card .field label) {
-  font-weight: 600;
-  font-size: 13px;
-  gap: 6px;
-}
-.agenda-schedule .agenda-card :is(input, select) {
-  font-size: 14px;
-  font-weight: 400;
-  min-width: 0;
-  min-height: 46px;
-}
-.agenda-schedule .agenda-card .agenda-row {
-  margin-top: 6px;
-}
-.agenda-schedule .agenda-card .agenda-row button {
-  flex: 1;
-  max-width: 218px;
-}
-.agenda-schedule .agenda-card b {
-  color: var(--taller-primary);
-}
-.agenda-schedule .agenda-hours > strong {
-  margin-right: auto;
-}
-.agenda-schedule .agenda-window {
-  gap: 4px;
-}
-.agenda-schedule .agenda-window + .agenda-window {
-  margin-top: 6px;
-}
-.agenda-schedule .agenda-window input {
-  width: clamp(54px, 17vw, 82px);
-  padding: 4px;
+.settings-schedule .agenda-window input {
+  width: clamp(58px, 17vw, 80px);
+  min-height: 44px;
+  padding: 5px;
+  font-weight: 700;
   text-align: center;
 }
-.agenda-schedule .agenda-hours button {
-  padding: 5px 8px;
-  min-width: 30px;
-  color: var(--taller-primary);
+.settings-schedule .schedule-time > span {
+  color: var(--taller-muted);
+}
+.settings-schedule .agenda-hours button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
   background: white;
-  border: none;
+  color: var(--taller-ink);
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  font-size: 18px;
 }
-@media (max-width: 359px) {
-  .agenda-schedule .agenda-hours {
-    flex-wrap: wrap;
-  }
-  .agenda-schedule .agenda-hours > strong {
-    width: 100%;
-  }
+.settings-schedule .agenda-hours button:hover {
+  background: #f1f5f9;
 }
-@media (min-width: 900px) {
-  .agenda-schedule {
-    gap: 22px;
+.settings-schedule .agenda-hours button:disabled {
+  opacity: 0.6;
+}
+.settings-schedule .schedule-availability {
+  gap: 8px;
+}
+.settings-schedule .schedule-availability b {
+  font-size: 13px;
+}
+.settings-schedule .settings-schedule-actions .button-link {
+  justify-content: center;
+}
+@container (min-width: 680px) {
+  .settings-schedule .schedule-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
-  .agenda-schedule .agenda-desktop {
-    display: block;
+  .settings-schedule .schedule-capacity {
+    grid-column: 1;
+    grid-row: 1;
   }
-  .agenda-schedule p {
-    font-size: 14px;
+  .settings-schedule .schedule-availability {
+    grid-column: 2;
+    grid-row: 1;
   }
-  .agenda-schedule .agenda-card {
-    display: grid;
-    padding: 22px 28px;
+  .settings-schedule .schedule-hours,
+  .settings-schedule .settings-save {
+    grid-column: 1 / -1;
+  }
+  .settings-schedule .agenda-hours {
+    grid-template-columns: 100px minmax(0, 1fr) auto;
+  }
+  .settings-schedule .schedule-ranges {
+    grid-column: 2;
+  }
+  .settings-schedule .agenda-hours > button {
+    grid-column: 3;
+  }
+  .settings-schedule .agenda-window input {
+    width: 70px;
   }
 }

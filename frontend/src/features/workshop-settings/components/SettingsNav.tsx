@@ -13,21 +13,25 @@ export function SettingsNav() {
     {
       to: '/configuracion',
       label: 'Datos del taller',
+      mobileLabel: 'Taller',
       show: can('settings.read'),
     },
     {
       to: '/configuracion/ordenes',
       label: 'Órdenes',
+      mobileLabel: 'Órdenes',
       show: can('settings.manage'),
     },
     {
       to: '/configuracion/horarios',
       label: 'Horarios y cupos',
+      mobileLabel: 'Horarios',
       show: can('settings.manage'),
     },
     {
       to: '/empleados',
       label: 'Equipo y accesos',
+      mobileLabel: 'Equipo',
       show: can('employees.read'),
     },
   ].filter((section) => section.show);
@@ -35,8 +39,16 @@ export function SettingsNav() {
   return (
     <nav className="settings-nav" aria-label="Secciones de configuración">
       {sections.map((section) => (
-        <NavLink key={section.to} to={section.to} end>
-          {section.label}
+        <NavLink
+          key={section.to}
+          to={section.to}
+          end
+          aria-label={section.label}
+        >
+          <span className="settings-nav-full">{section.label}</span>
+          <span className="settings-nav-short" aria-hidden="true">
+            {section.mobileLabel}
+          </span>
         </NavLink>
       ))}
     </nav>

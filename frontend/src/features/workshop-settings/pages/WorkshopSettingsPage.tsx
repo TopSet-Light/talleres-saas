@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
+import { Modal } from '../../../shared/ui/Modal';
 import { TextAreaField } from '../../../shared/ui/TextAreaField';
 import {
   ApiError,
@@ -17,6 +18,7 @@ import {
   type SettingsInput,
 } from '../api/workshop-settings';
 import { SettingsLayout } from '../components/SettingsLayout';
+import { SettingsUnsavedChanges } from '../components/SettingsUnsavedChanges';
 
 export function WorkshopSettingsPage() {
   const { state, setMe } = useSession();
@@ -27,12 +29,14 @@ export function WorkshopSettingsPage() {
   const [message, setMessage] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [version, setVersion] = useState(0);
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<string>();
   const [logoError, setLogoError] = useState<string>();
   const [logoInput, setLogoInput] = useState(0);
   const [logoMessage, setLogoMessage] = useState<string>();
+  const [confirmLogoRemoval, setConfirmLogoRemoval] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -71,7 +75,7 @@ export function WorkshopSettingsPage() {
   }
 
   async function changeLogo(remove = false) {
-    if (!remove && !file) return;
+    if (busy || (!remove && !file)) return;
     setBusy(true);
     setLogoError(undefined);
     setLogoMessage(undefined);
@@ -85,6 +89,7 @@ export function WorkshopSettingsPage() {
       setPreview(undefined);
       setLogoInput((value) => value + 1);
       setLogoMessage(remove ? 'Logo eliminado.' : 'Logo guardado.');
+      if (remove) setConfirmLogoRemoval(false);
     } catch (error_) {
       setLogoError(toApiError(error_).message);
     } finally {
@@ -127,6 +132,7 @@ export function WorkshopSettingsPage() {
       const saved = await saveSettings(body);
       setSettings(saved);
       setVersion((current) => current + 1);
+      setDirty(false);
       if (me && sessionVersion === currentSessionVersion())
         setMe({
           ...me,
@@ -161,8 +167,11 @@ export function WorkshopSettingsPage() {
       description="Datos comerciales, documentos y numeración del taller."
       className="workshop-settings"
     >
-      {error && <Alert tone="error">{error.message}</Alert>}
-      {message && <Alert tone="success">{message}</Alert>}
+      <SettingsUnsavedChanges
+        dirty={editable && (dirty || !!file)}
+        busy={busy}
+      />
+      {error && !settings && <Alert tone="error">{error.message}</Alert>}
       {!settings ? (
         settingsFallback
       ) : (
@@ -173,13 +182,27 @@ export function WorkshopSettingsPage() {
             </Alert>
           )}
           <form
-            key={version}
             onSubmit={save}
+            onChange={(event) => {
+              setDirty(
+                Array.from(event.currentTarget.elements).some(
+                  (element) =>
+                    (element instanceof HTMLTextAreaElement ||
+                      (element instanceof HTMLInputElement &&
+                        element.type !== 'file')) &&
+                    element.value !== element.defaultValue,
+                ),
+              );
+            }}
             noValidate
             className="settings-grid"
             aria-busy={busy}
           >
-            <fieldset disabled={!editable || busy} className="settings-card">
+            <fieldset
+              disabled={!editable || busy}
+              className="settings-card settings-commercial"
+              key={version + '-commercial'}
+            >
               <legend className="form-section-title">Datos comerciales</legend>
               <p className="settings-card-intro">
                 Identifican al taller en presupuestos, órdenes y comprobantes.
@@ -235,7 +258,83 @@ export function WorkshopSettingsPage() {
                 />
               </div>
             </fieldset>
-            <fieldset disabled={!editable || busy} className="settings-card">
+            <section
+              className="settings-card logo-card"
+              aria-label="Logo del taller"
+            >
+              <h2 className="form-section-title">Logo del taller</h2>
+              <p className="field-hint">
+                Se usa en presupuestos, órdenes y comprobantes.
+              </p>
+              {logoError && !confirmLogoRemoval && (
+                <Alert tone="error">{logoError}</Alert>
+              )}
+              {logoMessage && <Alert tone="success">{logoMessage}</Alert>}
+              {!preview && !settings.logo && (
+                <p className="muted">Todavía no hay un logo cargado.</p>
+              )}
+              {(preview || settings.logo) && (
+                <img
+                  className="workshop-logo-preview"
+                  src={
+                    preview ??
+                    '/api/workshop-settings/logo?v=' +
+                      encodeURIComponent(settings.logo!.updatedAt)
+                  }
+                  alt={
+                    preview ? 'Vista previa del logo' : 'Logo actual del taller'
+                  }
+                  onError={() =>
+                    setLogoError(
+                      'No pudimos mostrar el logo. Volvé a cargarlo.',
+                    )
+                  }
+                />
+              )}
+              {editable && (
+                <>
+                  <Field
+                    key={logoInput}
+                    label="Seleccionar logo"
+                    name="logo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={busy}
+                    hint="PNG, JPEG o WebP de hasta 2 MB. Se guarda por separado de los datos comerciales."
+                    onChange={(event) =>
+                      selectLogo(event.currentTarget.files?.[0])
+                    }
+                  />
+                  <div className="actions">
+                    <button
+                      type="button"
+                      disabled={busy || !file}
+                      onClick={() => void changeLogo()}
+                    >
+                      Guardar logo
+                    </button>
+                    {settings.logo && (
+                      <button
+                        type="button"
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => {
+                          setLogoError(undefined);
+                          setConfirmLogoRemoval(true);
+                        }}
+                      >
+                        Eliminar logo
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+            <fieldset
+              disabled={!editable || busy}
+              className="settings-card settings-documents"
+              key={version + '-documents'}
+            >
               <legend className="form-section-title">
                 Presupuestos y documentos
               </legend>
@@ -272,7 +371,11 @@ export function WorkshopSettingsPage() {
                 error={fields.documentFooter}
               />
             </fieldset>
-            <fieldset disabled={!editable || busy} className="settings-card">
+            <fieldset
+              disabled={!editable || busy}
+              className="settings-card settings-numbering-card"
+              key={version + '-numbering'}
+            >
               <legend className="form-section-title">Numeración</legend>
               <p className="settings-card-intro">
                 La numeración no puede retroceder: solo se puede aumentar el
@@ -310,78 +413,52 @@ export function WorkshopSettingsPage() {
               </div>
             </fieldset>
             {editable && (
-              <div className="settings-actions">
+              <div className="settings-actions settings-save">
+                {error && <Alert tone="error">{error.message}</Alert>}
+                {message && <Alert tone="success">{message}</Alert>}
                 <button type="submit" disabled={busy}>
                   {busy ? 'Guardando…' : 'Guardar configuración'}
                 </button>
               </div>
             )}
           </form>
-          <section
-            className="settings-card logo-card"
-            aria-label="Logo del taller"
-          >
-            <h2 className="form-section-title">Logo del taller</h2>
-            <p className="field-hint">
-              Se usa en presupuestos, órdenes y comprobantes.
-            </p>
-            {logoError && <Alert tone="error">{logoError}</Alert>}
-            {logoMessage && <Alert tone="success">{logoMessage}</Alert>}
-            {!preview && !settings.logo && (
-              <p className="muted">Todavía no hay un logo cargado.</p>
-            )}
-            {(preview || settings.logo) && (
-              <img
-                className="workshop-logo-preview"
-                src={
-                  preview ??
-                  '/api/workshop-settings/logo?v=' +
-                    encodeURIComponent(settings.logo!.updatedAt)
-                }
-                alt={
-                  preview ? 'Vista previa del logo' : 'Logo actual del taller'
-                }
-                onError={() =>
-                  setLogoError('No pudimos mostrar el logo. Volvé a cargarlo.')
-                }
-              />
-            )}
-            {editable && (
-              <>
-                <Field
-                  key={logoInput}
-                  label="Seleccionar logo"
-                  name="logo"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
+          {confirmLogoRemoval && (
+            <Modal
+              title="¿Eliminar el logo del taller?"
+              confirm={{ tone: 'danger', subject: settings.workshopName }}
+              busy={busy}
+              hideCloseButton
+              onDismiss={() => setConfirmLogoRemoval(false)}
+            >
+              <p className="workspace-modal-message" data-tone="danger">
+                El logo dejará de aparecer en los documentos del taller. Podés
+                cargar otro cuando lo necesites.
+              </p>
+              {logoError && (
+                <Alert tone="error" persistent>
+                  {logoError}
+                </Alert>
+              )}
+              <div className="workspace-modal-actions settings-confirm-actions">
+                <button
+                  type="button"
+                  className="danger-solid"
                   disabled={busy}
-                  hint="PNG, JPEG o WebP de hasta 2 MB. Se guarda por separado de los datos comerciales."
-                  onChange={(event) =>
-                    selectLogo(event.currentTarget.files?.[0])
-                  }
-                />
-                <div className="actions">
-                  <button
-                    type="button"
-                    disabled={busy || !file}
-                    onClick={() => void changeLogo()}
-                  >
-                    Guardar logo
-                  </button>
-                  {settings.logo && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => void changeLogo(true)}
-                    >
-                      Eliminar logo
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-          </section>
+                  onClick={() => void changeLogo(true)}
+                >
+                  {busy ? 'Eliminando…' : 'Eliminar logo'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => setConfirmLogoRemoval(false)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </Modal>
+          )}
         </>
       )}
     </SettingsLayout>
