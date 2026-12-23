@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useCallback } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -80,7 +81,9 @@ export function EstimateVersionsPage({
       back={{ to: url, label: 'Volver al presupuesto' }}
       actions={desktop && download}
     >
-      {result.status === 'loading' && <output>Cargando versiones…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando versiones…" variant="rows" />
+      )}
       {result.status === 'error' && (
         <EstimateLoadError
           title="No pudimos cargar las versiones."
@@ -162,7 +165,12 @@ function VersionDetail({
   const { result, retry } = useQuery(read, String(version));
 
   if (result.status === 'loading')
-    return <output>Cargando versión {version}…</output>;
+    return (
+      <RecordSkeleton
+        label={'Cargando versión ' + version + '…'}
+        variant="compact"
+      />
+    );
   if (result.status === 'error') {
     return (
       <EstimateLoadError

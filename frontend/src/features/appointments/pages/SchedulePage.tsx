@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -23,7 +24,7 @@ export function SchedulePage() {
         {result.status === 'success' ? (
           <Hours initial={result.data} />
         ) : result.status === 'loading' ? (
-          <output>Cargando horarios…</output>
+          <RecordSkeleton label="Cargando horarios…" variant="form" />
         ) : (
           <Alert tone="error">
             {result.message} <button onClick={retry}>Reintentar</button>

@@ -1154,3 +1154,13 @@ main.agenda .appointment-actions .appointment-reminder:hover {
   align-self: center;
   color: var(--taller-muted);
 }
+
+.agenda-contact-mode.animated-selection {
+  --selection-color: #dbeafe;
+  --selection-shadow: none;
+  --selection-radius: 8px;
+}
+
+.agenda-contact-mode.animated-selection[data-selection-ready='true'] > button {
+  background: transparent;
+}

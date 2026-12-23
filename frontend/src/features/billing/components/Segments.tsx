@@ -1,3 +1,4 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
 /** Opciones excluyentes en una sola barra, como en los tableros de Cobros. */
 export function Segments<T extends string>({
   label,
@@ -12,8 +13,14 @@ export function Segments<T extends string>({
   onChange: (value: T) => void;
   disabled?: boolean;
 }>) {
+  const selection = useAnimatedSelection<HTMLDivElement>();
   return (
-    <div className="billing-segments" role="group" aria-label={label}>
+    <div
+      ref={selection}
+      className="billing-segments animated-selection"
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => (
         <button
           key={option.value}

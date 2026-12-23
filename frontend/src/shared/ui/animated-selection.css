@@ -1,0 +1,59 @@
+.animated-selection {
+  position: relative;
+  isolation: isolate;
+  --selection-color: white;
+  --selection-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+  --selection-radius: 9px;
+}
+.animated-selection::before {
+  content: '';
+  position: absolute;
+  top: var(--selection-top, 0px);
+  left: var(--selection-left, 0px);
+  right: var(--selection-right, 0px);
+  height: var(--selection-height, 0px);
+  background: var(--selection-color);
+  border-radius: var(--selection-radius);
+  box-shadow: var(--selection-shadow);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+}
+.animated-selection[data-selection-ready='true']::before {
+  opacity: 1;
+}
+.animated-selection.animated-selection[data-selection-ready='true']
+  > :is(button[aria-pressed='true'], a[aria-current='page']) {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animated-selection::before {
+    transition:
+      left 340ms cubic-bezier(0.25, 0.75, 0.3, 1.08) 55ms,
+      right 260ms cubic-bezier(0.2, 0.8, 0.25, 1),
+      top 260ms ease,
+      height 260ms ease;
+  }
+  .animated-selection[data-direction='backward']::before {
+    transition:
+      left 260ms cubic-bezier(0.2, 0.8, 0.25, 1),
+      right 340ms cubic-bezier(0.25, 0.75, 0.3, 1.08) 55ms,
+      top 260ms ease,
+      height 260ms ease;
+  }
+  @starting-style {
+    .animated-selection[data-selection-from-previous='true']::before {
+      left: var(--selection-from-left);
+      right: var(--selection-from-right);
+      top: var(--selection-from-top);
+      height: var(--selection-from-height);
+      opacity: 1;
+    }
+  }
+  .animated-selection > :is(button, a) {
+    transition:
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+}

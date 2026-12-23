@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useQuery } from '../../../shared/api/useQuery';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import {
@@ -21,7 +22,8 @@ export function WorkOrderMechanic({
 }>) {
   const { result, retry } = useQuery(listMechanics, order.id);
   const { run, pending, error } = useWorkOrderMutation(onPending);
-  if (result.status === 'loading') return <output>Cargando mecánicos…</output>;
+  if (result.status === 'loading')
+    return <RecordSkeleton label="Cargando mecánicos…" variant="compact" />;
   if (result.status === 'error')
     return (
       <VehicleQueryError

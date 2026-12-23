@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { EstimatePdfViewer } from '../../estimates/components/EstimatePdfViewer';
 import '../../estimates/styles/estimates.css';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -130,7 +131,9 @@ export function WorkOrderPdf({ id }: Readonly<{ id: string }>) {
     !charges.result.data.payments.length;
   return (
     <div className="work-order-main work-order-edit-panel">
-      {loading && <output>Buscando documentos…</output>}
+      {loading && (
+        <RecordSkeleton label="Buscando documentos…" variant="rows" />
+      )}
       {quoteError && (
         <VehicleQueryError
           title="No pudimos consultar los presupuestos."

@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -158,7 +159,8 @@ function SearchView({ query }: Readonly<{ query: string }>) {
 
 function Results({ query, kind }: Readonly<{ query: string; kind: Kind }>) {
   const { result, retry } = useQuery(searchWorkshop, query);
-  if (result.status === 'loading') return <output>Buscando…</output>;
+  if (result.status === 'loading')
+    return <RecordSkeleton label="Buscando…" variant="rows" />;
   if (result.status === 'error') {
     return (
       <VehicleQueryError

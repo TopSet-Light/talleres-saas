@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import AddRounded from '@mui/icons-material/AddRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import Tab from '@mui/material/Tab';
@@ -338,7 +339,10 @@ export function BillingPage() {
         />
       )}
       {result.status === 'loading' && (
-        <output>Cargando liquidaciones y cobros…</output>
+        <RecordSkeleton
+          label="Cargando liquidaciones y cobros…"
+          variant={desktop ? 'table' : 'cards'}
+        />
       )}
       {result.status === 'error' && (
         <BillingLoadError
@@ -573,7 +577,9 @@ export function BillingOrderPage() {
           }}
         />
       )}
-      {result.status === 'loading' && <output>Cargando orden…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando orden…" variant="profile" />
+      )}
       {result.status === 'error' && (
         <BillingLoadError
           title="No pudimos cargar la orden."
@@ -610,7 +616,14 @@ function BillingOrder({
           Se restablecieron la liquidación y los cobros de {order.number}.
         </Alert>
       )}
-      <Suspense fallback={<output>Cargando liquidación y cobros…</output>}>
+      <Suspense
+        fallback={
+          <RecordSkeleton
+            label="Cargando liquidación y cobros…"
+            variant="form"
+          />
+        }
+      >
         <BillingPanel
           key={resets}
           order={order}

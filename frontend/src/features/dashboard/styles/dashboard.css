@@ -750,3 +750,9 @@
     grid-column: 1 / -1;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-metric-loading {
+    animation: record-skeleton-pulse 1.6s ease-in-out infinite alternate;
+  }
+}

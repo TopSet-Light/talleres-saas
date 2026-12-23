@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -77,7 +78,7 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
         }
       >
         {result.status === 'loading' ? (
-          <output>Cargando presupuesto…</output>
+          <RecordSkeleton label="Cargando presupuesto…" variant="profile" />
         ) : (
           <EstimateLoadError
             title="No pudimos cargar el presupuesto."

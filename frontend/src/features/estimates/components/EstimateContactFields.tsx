@@ -1,3 +1,4 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
 import { useId } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
@@ -108,6 +109,7 @@ export function EstimateContactFields({
   fields,
   hasSource,
 }: Props & Readonly<{ hasSource: boolean }>) {
+  const selection = useAnimatedSelection<HTMLDivElement>();
   const desktop = useDesktop();
   const manual = form.vehicleMode === 'text';
 
@@ -138,7 +140,8 @@ export function EstimateContactFields({
         <div className="quote-card-head">
           <h2>Contacto y vehículo</h2>
           <div
-            className="quote-segments"
+            ref={selection}
+            className="quote-segments animated-selection"
             role="group"
             aria-label="Tipo de destinatario"
           >

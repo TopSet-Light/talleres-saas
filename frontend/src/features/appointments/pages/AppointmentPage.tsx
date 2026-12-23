@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import WhatsApp from '@mui/icons-material/WhatsApp';
 import { useEffect, useState } from 'react';
 import { reminderLink } from '../lib/reminder';
@@ -109,7 +110,7 @@ export function AppointmentPage() {
         back={{ to: '/agenda', label: 'Volver a Agenda' }}
       >
         {result.status === 'loading' ? (
-          <output>Cargando turno…</output>
+          <RecordSkeleton label="Cargando turno…" variant="profile" />
         ) : (
           <Alert tone="error">
             {result.message} <button onClick={retry}>Reintentar</button>

@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../../shared/ui/RecordSkeleton';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
@@ -167,7 +168,7 @@ function ResetForm({ token }: Readonly<{ token: string }>) {
       </>
     );
   } else if (preview.kind === 'loading') {
-    content = <output>Revisando el enlace…</output>;
+    content = <RecordSkeleton label="Revisando el enlace…" variant="compact" />;
   } else if (preview.kind === 'error') {
     content = (
       <>

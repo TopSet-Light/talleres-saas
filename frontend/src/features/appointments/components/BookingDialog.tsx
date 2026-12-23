@@ -1,3 +1,4 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
 import { useId, useState, type FormEvent } from 'react';
 import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
@@ -21,6 +22,7 @@ export function BookingDialog({
   onClose: () => void;
   onBooked: (saved: Appointment) => void;
 }>) {
+  const selection = useAnimatedSelection<HTMLDivElement>();
   const notify = useSuccessNotice();
   const formId = useId();
   const slot = useSlot(initialDate);
@@ -125,7 +127,8 @@ export function BookingDialog({
             <div
               role="group"
               aria-label="Tipo de contacto"
-              className="agenda-contact-mode"
+              ref={selection}
+              className="agenda-contact-mode animated-selection"
             >
               {['Contacto sin ficha', 'Cliente registrado'].map(
                 (label, index) => (

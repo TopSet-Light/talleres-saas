@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useState } from 'react';
 import { useOrdersBack } from '../components/WorkOrderHeader';
 import { useQuery } from '../../../shared/api/useQuery';
@@ -31,7 +32,7 @@ export function OrderSettingsPage() {
     >
       <div className="work-order-content">
         {result.status === 'loading' && (
-          <output>Cargando configuración…</output>
+          <RecordSkeleton label="Cargando configuración…" variant="form" />
         )}
         {result.status === 'error' && (
           <Alert tone="error">

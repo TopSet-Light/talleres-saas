@@ -747,3 +747,44 @@ it('moves the sidebar selection indicator when navigating and hides it outside t
     top.mockRestore();
   }
 });
+
+it('animates navigation except in Products and respects reduced motion', async () => {
+  let allowMotion = true;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: allowMotion && query === '(prefers-reduced-motion: no-preference)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const animate = vi.fn(() => ({ cancel: vi.fn() }));
+  const original = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'animate',
+  );
+  Object.defineProperty(HTMLElement.prototype, 'animate', {
+    configurable: true,
+    value: animate,
+  });
+  try {
+    mockApi({ 'GET /api/auth/me': () => json(200, owner) });
+    const router = renderAt('/mas');
+    await screen.findByRole('heading', { name: 'Menú' });
+    animate.mockClear();
+
+    await act(async () => router.navigate('/configuracion'));
+    expect(animate).toHaveBeenCalledTimes(1);
+    animate.mockClear();
+
+    await act(async () => router.navigate('/productos'));
+    expect(animate).not.toHaveBeenCalled();
+    await act(async () => router.navigate('/productos/nuevo'));
+    expect(animate).not.toHaveBeenCalled();
+
+    allowMotion = false;
+    await act(async () => router.navigate('/mas'));
+    expect(animate).not.toHaveBeenCalled();
+  } finally {
+    if (original)
+      Object.defineProperty(HTMLElement.prototype, 'animate', original);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  }
+});

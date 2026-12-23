@@ -14,7 +14,7 @@ TS-31 incorpora las pantallas de Vehículos en escritorio y móvil, con búsqued
 
 TS-33 incorpora la edición de observaciones, las fotos y el cambio de titular desde la ficha de Vehículos.
 
-Los listados, fichas y formularios de Clientes y Vehículos muestran esqueletos de carga. Los filtros permiten volver a Activos desde cualquier estado; el historial y la navegación a fichas incorporan transiciones suaves que respetan la preferencia de movimiento reducido. La búsqueda local permanece en cada listado.
+Los listados, fichas y formularios de Clientes y Vehículos muestran esqueletos de carga. Los filtros permiten volver a Activos desde cualquier estado; el historial y la navegación a fichas incorporan transiciones suaves que respetan la preferencia de movimiento reducido. La búsqueda local permanece en cada listado. Las demás vistas incorporan transiciones de navegación, esqueletos de carga e indicadores deslizantes en los selectores de opciones cuando corresponde. Productos y stock conserva sus animaciones actuales.
 
 TS-34 incorpora el alta y la consulta de órdenes de trabajo en la API (EP-04, OT-01 a OT-03).
 

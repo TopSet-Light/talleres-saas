@@ -846,3 +846,16 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - En Chrome con API simulada se verificaron las cuatro pantallas, el botón Atrás y el orden y la alineación a la izquierda de las confirmaciones destructivas a 320, 390 y 1440 px.
 
 - Ajuste del guardado móvil: se quitó la posición flotante de las acciones de Datos del taller, Órdenes y Horarios y cupos. Compilación de frontend y `git diff --check` aprobados. En Chrome con API simulada, a 320, 390 y 1440 px se verificó que las acciones quedan en el flujo del formulario y son visibles al llegar al final.
+
+## Animaciones de las vistas restantes · PR #91 — 23 de diciembre de 2026
+
+- TypeScript, compilación Vite, lint de los archivos modificados y `git diff --check` aprobados.
+- Frontend: 342 de 343 pruebas aprobadas, incluidas las nuevas pruebas del desplazamiento del indicador, la exclusión de Productos y stock y el movimiento reducido.
+- Se reprodujo en una copia de `main` el único fallo de la suite, correspondiente al contenido Blob del PDF compartido por WhatsApp desde presupuestos. Se ejecutó Vitest con Node 24.22.3 y las dependencias locales instaladas.
+- Se verificó que el cambio excluye las rutas de Productos y stock y no modifica archivos de ese módulo. Queda pendiente la comprobación visual en navegadores y dispositivos móviles.
+
+- Segunda verificación tras corregir la prueba de WhatsApp: se usaron `Blob` y `File` de Node.js juntos en el test para conservar los bytes del PDF. La suite completa de frontend pasó (343/343) y la suite de backend pasó (44/44), previa generación de Prisma y compilación TypeScript. El test HTTP del backend se repitió con permiso de escucha en localhost y consulta de base sustituida. Typecheck, lint de la prueba y `git diff --check` aprobados.
+
+- Corrección de contraste en las pestañas del detalle de OT: compilación Vite y 85 pruebas de Órdenes aprobadas. Chrome confirmó el texto azul oscuro sobre el indicador celeste a 1440 y 500 px, tanto con el indicador medido como con el fondo de selección alternativo.
+
+- Indicador de Configuración: se recupera la posición de la sección anterior al reconstruir la navegación de Datos del taller, Órdenes, Horarios y cupos o Equipo y accesos. Nueva prueba de ida y vuelta aprobada. Chrome, con los estilos compilados, confirmó la transición de la posición anterior a la nueva en una barra recreada. Frontend completo: 344/344 pruebas, compilación, typecheck y lint de los archivos modificados aprobados.

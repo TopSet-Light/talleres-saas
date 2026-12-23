@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import {
   useCallback,
   useEffect,
@@ -76,7 +77,7 @@ export function OrderEditor(props: Readonly<Props>) {
       onDismiss={props.onClose}
     >
       {result.status === 'loading' ? (
-        <output>Cargando orden…</output>
+        <RecordSkeleton label="Cargando orden…" variant="form" />
       ) : result.status === 'error' ? (
         <VehicleQueryError
           title="No pudimos cargar la orden."
