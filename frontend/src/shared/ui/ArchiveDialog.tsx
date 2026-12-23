@@ -25,6 +25,7 @@ export function ArchiveDialog({
   const pending = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const confirmFirst = permanent && record === 'cliente';
 
   async function confirm() {
     if (pending.current) return;
@@ -40,6 +41,23 @@ export function ArchiveDialog({
       pending.current = false;
     }
   }
+
+  const confirmButton = (
+    <button
+      type="button"
+      className={permanent ? 'danger-solid' : 'primary'}
+      disabled={saving}
+      onClick={() => void confirm()}
+    >
+      {permanent
+        ? saving
+          ? 'Eliminando…'
+          : 'Eliminar definitivamente'
+        : saving
+          ? 'Archivando…'
+          : `Archivar ${record}`}
+    </button>
+  );
 
   return (
     <Modal
@@ -62,7 +80,10 @@ export function ArchiveDialog({
           {error}
         </Alert>
       )}
-      <div className="workspace-modal-actions">
+      <div
+        className={`workspace-modal-actions${confirmFirst ? ' workspace-modal-actions-primary-first' : ''}`}
+      >
+        {confirmFirst && confirmButton}
         <button
           type="button"
           className="secondary"
@@ -71,20 +92,7 @@ export function ArchiveDialog({
         >
           Cancelar
         </button>
-        <button
-          type="button"
-          className={permanent ? 'danger-solid' : 'primary'}
-          disabled={saving}
-          onClick={() => void confirm()}
-        >
-          {permanent
-            ? saving
-              ? 'Eliminando…'
-              : 'Eliminar definitivamente'
-            : saving
-              ? 'Archivando…'
-              : `Archivar ${record}`}
-        </button>
+        {!confirmFirst && confirmButton}
       </div>
     </Modal>
   );

@@ -30,6 +30,28 @@ import { useFormViewport } from '../../../shared/ui/useFormViewport';
 
 const maxMileage = 2_147_483_647;
 
+function formatMileage(value: string) {
+  return value.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+const groupedMileage = /^\d{1,3}(?:\.\d{3})+$/;
+
+function groupMileage(input: HTMLInputElement, event: Event) {
+  const value = input.value;
+  if (!/^[\d.]+$/.test(value) || value.length > 14) return;
+  const editingDigits =
+    event instanceof InputEvent &&
+    (event.inputType.startsWith('delete') || /^\d+$/.test(event.data ?? ''));
+  if (value.includes('.') && !editingDigits && !groupedMileage.test(value))
+    return;
+  const cursor = input.selectionStart ?? value.length;
+  const trailing = value.slice(cursor).replaceAll('.', '').length;
+  const digits = value.replaceAll('.', '');
+  input.value = formatMileage(digits);
+  const position = input.value.length - trailing - Math.floor(trailing / 3);
+  input.setSelectionRange(Math.max(0, position), Math.max(0, position));
+}
+
 type VehicleFormModal = {
   onSaved: (vehicle: Vehicle) => void;
   onPending: (pending: boolean) => void;
@@ -134,7 +156,10 @@ export function VehicleForm({
     };
     const plate = read('plate').replace(/[\s-]/g, '').toUpperCase();
     const year = read('year');
-    const mileage = read('mileage');
+    const enteredMileage = read('mileage');
+    const mileage = groupedMileage.test(enteredMileage)
+      ? enteredMileage.replaceAll('.', '')
+      : enteredMileage;
     const invalid: Record<string, string> = {};
     if (!vehicle && !customerId)
       invalid.customerId = 'Elegí un cliente del taller.';
@@ -200,7 +225,7 @@ export function VehicleForm({
       model: vehicle?.model ?? '',
       year: String(vehicle?.year ?? ''),
       vin: vehicle?.vin ?? '',
-      mileage: String(vehicle?.mileage ?? ''),
+      mileage: formatMileage(String(vehicle?.mileage ?? '')),
     };
     modal?.onDraftChange(
       owner !== initialCustomerId ||
@@ -314,7 +339,10 @@ export function VehicleForm({
               label="Kilometraje"
               name="mileage"
               inputMode="numeric"
-              defaultValue={vehicle?.mileage ?? ''}
+              defaultValue={formatMileage(String(vehicle?.mileage ?? ''))}
+              onChange={(event) =>
+                groupMileage(event.currentTarget, event.nativeEvent)
+              }
               error={fields.mileage}
             />
           </fieldset>
@@ -337,6 +365,13 @@ export function VehicleForm({
           )}
         </div>
         <div className="record-form-actions">
+          <button type="submit" disabled={saving}>
+            {saving
+              ? 'Guardando…'
+              : vehicle
+                ? 'Guardar cambios'
+                : 'Guardar vehículo'}
+          </button>
           {modal ? (
             <button
               type="button"
@@ -351,13 +386,6 @@ export function VehicleForm({
               Cancelar
             </Link>
           )}
-          <button type="submit" disabled={saving}>
-            {saving
-              ? 'Guardando…'
-              : vehicle
-                ? 'Guardar cambios'
-                : 'Guardar vehículo'}
-          </button>
         </div>
       </form>
     </Container>

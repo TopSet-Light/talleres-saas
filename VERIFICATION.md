@@ -824,3 +824,18 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Integración contra PostgreSQL descartable de Docker: 198 pruebas aprobadas, incluida la nueva migración, la aceptación con el email correcto, el rechazo de otro email, el taller y rol conservados, el uso único de la invitación y el ingreso posterior con Google.
 - El intercambio de Google se sustituyó en las pruebas. Quedan pendientes verificar el recorrido con una cuenta de Google real y aplicar la migración en el entorno que corresponda.
 - Aplicación local posterior: Docker Compose levantó PostgreSQL conservando el volumen, compiló la API y aplicó únicamente `202612220001_google_invitation`. `prisma migrate status` confirmó las 46 migraciones al día. Los tres servicios quedaron activos. Desde el frontend local, `/api/health` devolvió 200 con `{"status":"ok","database":"ok"}`, `/api/auth/options` informó `{"google":true}` y `/invitacion` devolvió 200. Pendiente la aceptación con una cuenta real de Google.
+
+## Rediseño de Configuración · Tu taller, a fondo
+
+- Pasaron typecheck, compilación de frontend, lint de los archivos TypeScript modificados y las 293 pruebas de frontend. Vite informó una advertencia de tamaño de paquetes.
+- Se verificaron el guardado general después de las tarjetas, la conservación de la selección del logo al guardar los datos comerciales, los permisos, los cambios de estados de órdenes, la validación de franjas de atención y la gestión de accesos.
+- En Chrome con respuestas de API simuladas y datos ficticios se revisaron las cuatro pestañas a 320, 390, 1024 y 1440 px. El contenido se mantuvo dentro del ancho disponible, con el guardado al final en escritorio y accesible sobre el menú inferior en celular.
+- Queda pendiente la revisión en un dispositivo móvil físico. No hubo cambios de API ni de base de datos.
+
+- Segunda revisión del rediseño: pasaron nuevamente las 293 pruebas de frontend, typecheck, compilación de frontend, lint de los archivos modificados y `git diff --check`. Las pruebas confirman que cancelar la eliminación del logo, la quita de un control o la desactivación de un acceso conserva el dato, y que la máscara horaria agrega los dos puntos al tercer dígito.
+- Chrome con datos ficticios verificó la posición inferior izquierda de los botones de guardado en escritorio, los estados activos verdes (incluidos los que están bloqueados), la apertura de los tres modales y los desplegables de roles con la etiqueta Dueño/Administrador completa. Se comprobó la escritura de 0830 como 08:30 y el ancho del contenido a 320, 390, 1024 y 1440 px.
+
+- Tercera revisión: pasaron 297 pruebas de frontend, typecheck, compilación, lint de los archivos modificados y `git diff --check`. Se comprobó que las cuatro pantallas protegen los cambios pendientes al navegar, que continuar editando conserva el formulario, que descartar permite salir y que restaurar o guardar los datos comerciales desactiva el aviso.
+- En Chrome con API simulada se verificaron las cuatro pantallas, el botón Atrás y el orden y la alineación a la izquierda de las confirmaciones destructivas a 320, 390 y 1440 px.
+
+- Ajuste del guardado móvil: se quitó la posición flotante de las acciones de Datos del taller, Órdenes y Horarios y cupos. Compilación de frontend y `git diff --check` aprobados. En Chrome con API simulada, a 320, 390 y 1440 px se verificó que las acciones quedan en el flujo del formulario y son visibles al llegar al final.

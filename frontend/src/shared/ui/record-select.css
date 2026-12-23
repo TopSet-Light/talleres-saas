@@ -5,7 +5,8 @@
       .work-order-page,
       .work-order-intake-modal,
       .estimate-page,
-      .billing-page
+      .billing-page,
+      .employees-settings
     )
     select,
   :is(
@@ -13,7 +14,8 @@
       .work-order-page,
       .work-order-intake-modal,
       .estimate-page,
-      .billing-page
+      .billing-page,
+      .employees-settings
     )
     select::picker(select) {
     appearance: base-select;
@@ -24,7 +26,8 @@
       .work-order-page,
       .work-order-intake-modal,
       .estimate-page,
-      .billing-page
+      .billing-page,
+      .employees-settings
     )
     select {
     align-items: center;
@@ -35,7 +38,8 @@
       .work-order-page,
       .work-order-intake-modal,
       .estimate-page,
-      .billing-page
+      .billing-page,
+      .employees-settings
     )
     select::picker(select) {
     margin-block: 4px;
@@ -51,7 +55,8 @@
       .work-order-page,
       .work-order-intake-modal,
       .estimate-page,
-      .billing-page
+      .billing-page,
+      .employees-settings
     )
     option {
     padding: 10px 12px;
@@ -64,7 +69,8 @@
       .work-order-page,
       .work-order-intake-modal,
       .estimate-page,
-      .billing-page
+      .billing-page,
+      .employees-settings
     )
     option:is(:checked, :hover, :focus-visible) {
     color: #1744bf;

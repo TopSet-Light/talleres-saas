@@ -2447,6 +2447,32 @@ it('configura estados y controles por taller, protege etapas ocupadas y evita du
   fireEvent.change(input, { target: { value: ' aceite ' } });
   expect(screen.getByRole('button', { name: 'Agregar' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Quitar Aceite' }));
+  const removalDialog = screen.getByRole('dialog', {
+    name: '¿Quitar este control?',
+  });
+  expect(
+    within(removalDialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Quitar control', 'Cancelar']);
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Cancelar',
+    }),
+  );
+  expect(
+    screen.getByRole('button', { name: 'Quitar Aceite' }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar Aceite' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Quitar control',
+    }),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Quitar Aceite' }),
+  ).not.toBeInTheDocument();
+  expect(calls(fetchMock, 'PUT /api/work-orders/settings')).toHaveLength(0);
   fireEvent.change(input, { target: { value: 'Batería' } });
   fireEvent.click(screen.getByRole('button', { name: 'Agregar' }));
   fireEvent.click(
