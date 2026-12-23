@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from 'react-router';
 import { useMe } from '../auth/providers/session';
 import './styles/products.css';
+import '../purchases/styles/purchases.css';
 
 export function ProductsLayout() {
   const me = useMe();

@@ -5,6 +5,8 @@ export class ApiError extends Error {
     message: string,
     readonly code?: string,
     readonly fields: Record<string, string> = {},
+    /** Datos extra del error, por ejemplo el id del registro que ya existe. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -59,7 +61,7 @@ function readError(status: number, body: unknown) {
     for (const [key, value] of Object.entries(data.fields))
       if (typeof value === 'string') fields[key] = value;
   }
-  return new ApiError(status, message, code, fields);
+  return new ApiError(status, message, code, fields, data);
 }
 
 type RequestOptions = { method?: string; body?: unknown };

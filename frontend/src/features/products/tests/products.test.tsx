@@ -66,9 +66,7 @@ it('resume el catálogo, busca sin tildes por marca o proveedor y filtra por est
     'GET /api/products': () => json(200, catalog),
   });
   const router = renderAt('/productos');
-  expect(
-    await screen.findByText('3 productos · 1 bajo mínimo · 1 sin stock'),
-  ).toBeVisible();
+  await screen.findByRole('link', { name: 'Ver Bujía de iridio, BJ-IR22' });
   const summary = within(
     screen.getByRole('region', { name: 'Resumen del stock' }),
   );
@@ -79,14 +77,13 @@ it('resume el catálogo, busca sin tildes por marca o proveedor y filtra por est
     'Consumir requiere autorización',
   );
   // 1 × 86.000 + 6 × 9.800; la bujía sin existencia no suma.
-  expect(summary.getByText('$ 144.800,00')).toBeVisible();
+  expect(summary.getByText('$ 144.800')).toBeVisible();
 
   const table = within(
     screen.getByRole('table', { name: 'Catálogo de productos' }),
   );
-  expect(table.getByText('3 en 2 OT')).toBeVisible();
-  expect(table.getByText('Sin uso')).toBeVisible();
-  expect(table.getByText('$ 9.800,00')).toBeVisible();
+  expect(table.getByText('$ 9.800')).toBeVisible();
+  expect(table.getAllByText('$ 140.000')).toHaveLength(3);
 
   const search = screen.getByRole('searchbox', {
     name: 'Buscar por código, nombre, marca o proveedor',
@@ -118,11 +115,16 @@ it('resume el catálogo, busca sin tildes por marca o proveedor y filtra por est
   expect(
     screen.getByRole('link', { name: 'Ver Pastillas delanteras, FR-021' }),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+  fireEvent.change(screen.getByLabelText('Categoría'), {
+    target: { value: 'Filtros' },
+  });
   expect(
     await screen.findByText('No hay productos bajo el mínimo.'),
   ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+  fireEvent.change(screen.getByLabelText('Categoría'), {
+    target: { value: '' },
+  });
   expect(router.state.location.search).toBe('');
   expect(screen.getAllByRole('link', { name: /^Ver / })).toHaveLength(3);
   // El catálogo se pide una sola vez: los filtros no vuelven a consultar.
@@ -159,7 +161,7 @@ it('abre el alta en un modal, conserva lo ingresado al fallar y muestra la ficha
     'GET /api/products/pastillas': () => json(200, product),
   });
   const router = renderAt('/productos?stock=bajo');
-  const open = await screen.findByRole('button', { name: '+ Nuevo producto' });
+  const open = await screen.findByRole('button', { name: 'Nuevo producto' });
   fireEvent.click(open);
   const firstDialog = screen.getByRole('dialog', { name: 'Nuevo producto' });
   expect(router.state.location.pathname).toBe('/productos');
@@ -186,11 +188,11 @@ it('abre el alta en un modal, conserva lo ingresado al fallar y muestra la ficha
     target: { value: '86000,01' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
-  expect(await screen.findByText('$ 86.000,00')).toBeVisible();
+  expect(await screen.findByText('$ 86.000')).toBeVisible();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(screen.getByText('$ 140.000,00')).toBeVisible();
+  expect(screen.getByText('$ 140.000')).toBeVisible();
   // Recargo sobre el costo: (140.000 − 86.000) / 86.000 ≈ 63 %.
-  expect(screen.getByText('Margen 63 %')).toBeVisible();
+  expect(screen.getByText('63 % sobre el costo')).toBeVisible();
   expect(screen.getByText('Comprá al menos 1')).toBeVisible();
   expect(
     calls(http, 'POST /api/products').map(
@@ -278,13 +280,17 @@ it('filtra bajo mínimo y protege el alta, los precios y los movimientos para Me
     }),
   );
   expect(
-    await screen.findByText('3 productos · 1 bajo mínimo · 1 sin stock'),
+    await screen.findByRole('link', {
+      name: 'Ver Pastillas delanteras, FR-021',
+    }),
   ).toBeVisible();
   expect(screen.queryByText('Valor del stock')).not.toBeInTheDocument();
-  expect(screen.queryByText('Uso 30 días')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: 'Cargar factura' }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByText('Último costo')).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('button', { name: '+ Nuevo producto' }),
+    screen.queryByRole('button', { name: 'Nuevo producto' }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Bajo mínimo · 1' }));
   fireEvent.click(
@@ -381,17 +387,17 @@ it('registra entradas y ajustes desde la ficha y muestra movimientos con su orig
   });
   renderAt('/productos/pastillas');
   const movements = within(
-    await screen.findByRole('table', { name: 'Movimientos de stock' }),
+    await screen.findByRole('list', { name: 'Movimientos de stock' }),
   );
-  expect(movements.getByText('Consumo en orden')).toBeVisible();
-  expect(movements.getByText('Devolución de consumo')).toBeVisible();
+  expect(movements.getByText('Consumo')).toBeVisible();
+  expect(movements.getByText('Devolución')).toBeVisible();
   expect(movements.getByText('−1')).toBeVisible();
   expect(movements.getByText('+1')).toBeVisible();
-  expect(movements.getByText('«Repuesto sin usar»')).toBeVisible();
+  expect(movements.getByText('Repuesto sin usar')).toBeVisible();
   expect(
     movements.getAllByRole('link', { name: 'OT-0001' })[0],
   ).toHaveAttribute('href', '/ordenes/orden');
-  expect(movements.getAllByText('Mecánico de prueba')).toHaveLength(2);
+  expect(movements.getAllByText(/Mecánico de prueba/)).toHaveLength(2);
 
   const orders = within(
     screen.getByRole('heading', { name: 'Usado en órdenes' })
@@ -416,7 +422,7 @@ it('registra entradas y ajustes desde la ficha y muestra movimientos con su orig
   expect(
     await screen.findByText(/Existencia confirmada: 3,5 unidades/),
   ).toBeVisible();
-  expect(await screen.findByText('Entrada de stock')).toBeVisible();
+  expect(await screen.findByText('Entrada')).toBeVisible();
   expect(screen.getByText('+2,5')).toBeVisible();
   expect(screen.getByText('Stock suficiente')).toBeVisible();
   expect(calls(http, entry)[0]).toMatchObject({
@@ -445,7 +451,7 @@ it('registra entradas y ajustes desde la ficha y muestra movimientos con su orig
   expect(
     await screen.findByText(/Existencia confirmada: 2,5 unidades/),
   ).toBeVisible();
-  expect(await screen.findByText('Motivo: «Conteo físico»')).toBeVisible();
+  expect(await screen.findByText('Conteo físico')).toBeVisible();
   expect(calls(http, adjustment)[0]).toMatchObject({
     quantity: '-1',
     reason: 'Conteo físico',

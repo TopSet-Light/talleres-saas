@@ -11,6 +11,12 @@ export type StockMovement = {
   negativeOverride: boolean;
   workOrder: { id: string; number: string } | null;
   workOrderItemId: string | null;
+  /** TS-76 · Factura o remito que originó la entrada o su anulación. */
+  purchase?: {
+    id: string;
+    supplierName: string | null;
+    documentNumber: string | null;
+  } | null;
   originalMovementId: string | null;
   createdAt: string;
   user: { id: string; name: string };

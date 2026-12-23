@@ -4,15 +4,22 @@ import { Alert } from '../../../shared/ui/Alert';
 import { BackButton } from '../../../shared/ui/BackButton';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useMe } from '../../auth/providers/session';
-import { pesos } from '../../estimates/lib/format';
 import { getProduct, type Product } from '../api/products';
 import { ProductDialog } from '../components/ProductForm';
 import { recordStockMovement, type StockMovement } from '../api/movements';
 import { StockMovementDialog } from '../components/StockMovementDialog';
 import { StockHistory } from '../components/StockHistory';
 import { ProductWorkOrders } from '../components/ProductWorkOrders';
-import { ProductQueryError, StockBadge } from '../components/StockBadge';
-import { missingStock, quantity, units } from '../lib/stock';
+import { ProductQueryError } from '../components/StockBadge';
+import {
+  missingStock,
+  quantity,
+  shortPesos,
+  splitTitle,
+  stockState,
+  stockStateLabels,
+  units,
+} from '../lib/stock';
 
 /** Recargo sobre el costo, como lo calcula el taller: (venta − costo) / costo. */
 function markup(cost: string, salePrice: string) {
@@ -45,14 +52,12 @@ export function ProductPage() {
         ? result.data
         : null;
 
+  const [title, accent] = splitTitle(product?.name ?? '');
+
   return (
     <main className="products-page product-detail">
       {!product && (
-        <BackButton
-          className="products-mobile"
-          to={`/productos${search}`}
-          label="Volver a productos"
-        />
+        <BackButton to={`/productos${search}`} label="Volver a productos" />
       )}
       {result.status === 'loading' && <output>Cargando producto…</output>}
       {result.status === 'error' && (
@@ -64,26 +69,42 @@ export function ProductPage() {
             <header className="products-heading">
               <div className="heading-with-back">
                 <BackButton
-                  className="products-mobile"
                   to={`/productos${search}`}
                   label="Volver a productos"
                 />
                 <div>
                   <p className="products-eyebrow">
-                    {[product.code, product.category, product.brand]
+                    {[product.code, product.category]
                       .filter(Boolean)
-                      .join(' · ')}{' '}
-                    · <StockBadge product={product} />
+                      .join(' · ')}
                   </p>
                   <h1>
-                    {product.name}
-                    <span aria-hidden="true">.</span>
+                    {title}
+                    {accent && (
+                      <>
+                        {' '}
+                        <span className="products-accent">{accent}</span>
+                      </>
+                    )}
+                    <span className="products-accent" aria-hidden="true">
+                      .
+                    </span>
                   </h1>
                 </div>
               </div>
             </header>
             {(canAdjust || canEdit || canReceive) && (
               <div className="product-heading-actions">
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="secondary product-edit"
+                    aria-haspopup="dialog"
+                    onClick={() => setEditing(id)}
+                  >
+                    Editar producto
+                  </button>
+                )}
                 {canAdjust && (
                   <button
                     type="button"
@@ -94,16 +115,6 @@ export function ProductPage() {
                     }
                   >
                     Ajustar stock
-                  </button>
-                )}
-                {canEdit && (
-                  <button
-                    type="button"
-                    className="secondary product-edit"
-                    aria-haspopup="dialog"
-                    onClick={() => setEditing(id)}
-                  >
-                    Editar producto
                   </button>
                 )}
                 {canReceive && (
@@ -189,8 +200,8 @@ function ProductIndicators({ product }: Readonly<{ product: Product }>) {
     <section className="products-kpis product-kpis" aria-label="Disponibilidad">
       <div className="products-kpi products-kpi-dark">
         <small>Stock disponible</small>
-        <strong>{quantity(product.currentStock)}</strong>
-        <span>{units(product.currentStock)}</span>
+        <strong>{units(product.currentStock)}</strong>
+        <span>{stockStateLabels[stockState(product)]}</span>
       </div>
       <div className={`products-kpi ${missing ? 'products-kpi-low' : ''}`}>
         <small>Mínimo</small>
@@ -204,16 +215,18 @@ function ProductIndicators({ product }: Readonly<{ product: Product }>) {
       {product.cost !== undefined && (
         <div className="products-kpi">
           <small>Último costo</small>
-          <strong>{pesos(product.cost)}</strong>
+          <strong>{shortPesos(product.cost)}</strong>
           <span>{product.supplier ?? 'Sin proveedor habitual'}</span>
         </div>
       )}
       {product.salePrice !== undefined && (
         <div className="products-kpi">
           <small>Precio de venta</small>
-          <strong>{pesos(product.salePrice)}</strong>
+          <strong>{shortPesos(product.salePrice)}</strong>
           <span>
-            {margin === undefined ? 'Sin costo cargado' : `Margen ${margin} %`}
+            {margin === undefined
+              ? 'Sin costo cargado'
+              : `${margin} % sobre el costo`}
           </span>
         </div>
       )}
@@ -225,11 +238,11 @@ function ProductData({ product }: Readonly<{ product: Product }>) {
   const rows = (
     [
       ['Código', product.code],
-      ['Descripción', product.description],
       ['Categoría', product.category],
       ['Marca', product.brand],
-      ['Proveedor habitual', product.supplier],
       ['Ubicación', product.location],
+      ['Proveedor', product.supplier],
+      ['Descripción', product.description],
     ] as const
   ).filter(([, value]) => value);
   return (

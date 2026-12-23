@@ -51,6 +51,11 @@ import { ProductsLayout } from '../features/products/ProductsLayout';
 import { ProductsPage } from '../features/products/pages/ProductsPage';
 import { ProductPage } from '../features/products/pages/ProductPage';
 import { NewProductPage } from '../features/products/pages/NewProductPage';
+import {
+  NewPurchasePage,
+  PurchasePage,
+} from '../features/purchases/pages/PurchasePage';
+import { PurchasesPage } from '../features/purchases/pages/PurchasesPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
 
 import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
@@ -220,6 +225,19 @@ export const routes: RouteObject[] = [
                 <NewProductPage />
               </RequireSession>
             ),
+          },
+          {
+            path: 'facturas',
+            element: (
+              <RequireSession permission="inventory.receive">
+                <Outlet />
+              </RequireSession>
+            ),
+            children: [
+              { index: true, element: <PurchasesPage /> },
+              { path: 'nueva', element: <NewPurchasePage /> },
+              { path: ':id', element: <PurchasePage /> },
+            ],
           },
           { path: ':id', element: <ProductPage /> },
         ],
