@@ -56,6 +56,20 @@ it('lista el equipo, sin acciones sobre la propia cuenta, y desactiva un acceso'
     }),
   );
   expect(calls(fetchMock, 'PATCH /api/employees/m2')).toHaveLength(0);
+  const dialog = screen.getByRole('dialog', { name: '¿Desactivar acceso?' });
+  expect(dialog).toHaveClass('workspace-modal-confirm');
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Confirmar baja', 'Cancelar']);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  expect(calls(fetchMock, 'PATCH /api/employees/m2')).toHaveLength(0);
+  fireEvent.click(
+    within(rowOf('Mecánico Norte')).getByRole('button', {
+      name: 'Desactivar acceso',
+    }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar baja' }));
   expect(
     await screen.findByText('Desactivaste el acceso de Mecánico Norte.'),

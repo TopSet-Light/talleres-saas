@@ -233,6 +233,12 @@ export function CustomerForm({
     </div>
   );
 
+  const saveButton = (
+    <button type="submit" disabled={saving || (Boolean(stored) && !hasChanges)}>
+      {saving ? 'Guardando…' : stored ? 'Guardar cambios' : 'Guardar cliente'}
+    </button>
+  );
+
   return (
     <>
       {reviewing && stored && (

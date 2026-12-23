@@ -441,3 +441,20 @@ html:has(.workspace-modal[open]) {
   margin-top: 0;
   margin-bottom: 24px;
 }
+
+/* Confirmaciones que presentan primero la acción principal. */
+.workspace-modal-body > .workspace-modal-actions-primary-first:last-child {
+  justify-content: flex-start;
+}
+@media (max-width: 899px) {
+  .workspace-modal-body
+    > .workspace-modal-actions-primary-first:last-child
+    > :first-child {
+    flex: 1.6 1 auto;
+  }
+  .workspace-modal-body
+    > .workspace-modal-actions-primary-first.workspace-modal-actions:last-child
+    > :last-child {
+    flex: 1 1 auto;
+  }
+}

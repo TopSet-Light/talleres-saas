@@ -1,155 +1,95 @@
-.workshop-logo-preview {
-  display: block;
-  max-width: min(100%, 180px);
-  max-height: 120px;
-  object-fit: contain;
-}
-
-.settings-grid {
-  display: grid;
-  gap: 20px;
-  align-items: start;
-}
-.settings-card {
-  min-width: 0;
-  margin: 0;
-  padding: 20px;
-  border: 1px solid var(--taller-line);
-  border-radius: 12px;
-  background: white;
+.workshop-settings .settings-grid {
   display: grid;
   gap: 16px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
 }
-.settings-card legend {
-  padding: 0 6px;
-}
-.settings-card textarea {
+.workshop-settings .settings-card textarea {
   width: 100%;
-  min-height: 90px;
-  padding: 12px;
+  min-height: 76px;
+  padding: 10px 12px;
   border: 1px solid var(--taller-line);
-  border-radius: 8px;
   font: inherit;
   resize: vertical;
 }
-.numbering-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  /* La ayuda del prefijo no debe estirar ni bajar el campo del número. */
-  align-items: start;
-}
-.settings-card textarea:focus-visible {
-  outline: 3px solid #60a5fa;
+.workshop-settings .settings-card textarea:focus-visible {
+  outline: 3px solid var(--taller-sky);
   outline-offset: 2px;
 }
-.settings-card textarea[aria-invalid='true'] {
+.workshop-settings .settings-card textarea[aria-invalid='true'] {
   border-color: #b34135;
 }
-.workshop-settings .field > label,
-.workshop-settings label.field {
-  font-size: 12px;
-  line-height: 17px;
-  font-weight: 600;
-}
-.workshop-settings :is(input, textarea) {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 400;
-}
-.workshop-settings .settings-card {
-  padding: 16px;
-}
-.workshop-settings .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.workshop-settings .button-link {
-  justify-self: start;
-}
-/* El botón guarda las dos tarjetas: queda debajo de ambas. */
-.settings-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* Cada tarjeta es una sección apilada: título, una línea de contexto y los campos. */
-.workshop-settings .settings-grid {
-  gap: 16px;
-}
-.workshop-settings .settings-card legend {
-  float: left;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-}
-.settings-card-intro {
-  clear: both;
-  margin: -8px 0 0;
-  color: var(--taller-muted);
-  font-size: 13px;
-  line-height: 18px;
+.workshop-settings .settings-card > .settings-card-intro {
+  margin-top: -6px;
 }
 .settings-fields,
 .settings-numbering {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   align-items: start;
 }
-.workshop-settings .settings-card,
-.workshop-settings .logo-card {
-  padding: 20px;
+.numbering-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
 }
-.workshop-settings .logo-card {
-  margin-top: 16px;
+.workshop-logo-preview {
+  display: block;
+  width: 100%;
+  height: 110px;
+  padding: 8px;
+  border: 1px solid var(--taller-line);
+  border-radius: 8px;
+  background: #f7f9fc;
+  object-fit: contain;
+}
+.workshop-settings .logo-card > .muted {
+  margin: 0;
+  padding: 22px 12px;
+  text-align: center;
+  border: 1px dashed var(--taller-line);
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+.workshop-settings .logo-card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workshop-settings .logo-card .actions button {
+  flex: 1 1 auto;
+}
+.workshop-settings .logo-card input[type='file'] {
+  padding: 6px;
+  font-size: 12px;
+}
+.workshop-settings .logo-card input[type='file']::file-selector-button {
+  border: 1px solid var(--taller-line);
+  border-radius: 6px;
+  background: white;
+  color: var(--taller-ink);
+  font: inherit;
+  font-weight: 700;
+  padding: 6px 8px;
+  margin-right: 6px;
+  cursor: pointer;
 }
 .settings-actions {
-  padding-top: 4px;
+  grid-column: 1 / -1;
 }
-@media (min-width: 700px) {
-  .settings-fields {
+@container (min-width: 680px) {
+  .workshop-settings .settings-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 20px;
   }
-  /* Los campos van de a pares; los textos largos usan todo el ancho. */
-  .settings-fields > .field:has(textarea) {
+  .workshop-settings .settings-fields > .field:has(textarea) {
     grid-column: 1 / -1;
   }
-  .settings-numbering {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 20px;
-  }
-  .workshop-settings .settings-card,
-  .workshop-settings .logo-card {
-    padding: 24px;
-  }
-}
-/* En pantallas anchas se aprovecha el ancho: datos comerciales en tres columnas y, debajo,
-   presupuestos y numeración lado a lado. */
-@media (min-width: 1280px) {
-  .workshop-settings
-    .settings-grid
-    > .settings-card:first-child
-    .settings-fields {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1440px) {
   .workshop-settings .settings-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: stretch;
   }
-  .workshop-settings .settings-grid > .settings-card:first-child {
-    grid-column: 1 / -1;
+  .workshop-settings .settings-documents .settings-fields {
+    grid-template-columns: minmax(0, 240px);
   }
-  /* Las dos tarjetas de abajo tienen la misma altura, con el contenido arriba. */
-  .workshop-settings .settings-grid > .settings-card {
-    align-self: stretch;
-    align-content: start;
-  }
-}
-/* El selector del logo no necesita todo el ancho de la tarjeta. */
-.workshop-settings .logo-card .field {
-  max-width: 480px;
 }
