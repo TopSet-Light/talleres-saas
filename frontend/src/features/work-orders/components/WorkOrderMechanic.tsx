@@ -73,7 +73,10 @@ export function WorkOrderMechanic({
         </label>
         <WorkOrderMutationError error={error} />
       </fieldset>
-      <div className="workspace-modal-actions">
+      <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+        <button type="submit" disabled={pending}>
+          {pending ? 'Guardando…' : 'Guardar asignación'}
+        </button>
         {onCancel && (
           <button
             type="button"
@@ -84,9 +87,6 @@ export function WorkOrderMechanic({
             Cancelar
           </button>
         )}
-        <button type="submit" disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar asignación'}
-        </button>
       </div>
     </form>
   );

@@ -35,29 +35,38 @@ export function WorkOrderHeader({
   title,
   back,
   className,
+  outsideBack,
   children,
 }: Readonly<{
   title: ReactNode;
   back?: BackDestination;
   className?: string;
+  outsideBack?: boolean;
   children?: ReactNode;
 }>) {
   return (
-    <header
-      className={
-        className ? `work-order-heading ${className}` : 'work-order-heading'
-      }
-    >
-      {back ? (
-        <div className="heading-with-back">
+    <>
+      {outsideBack && back && (
+        <div className="ot-detail-back">
           <BackButton {...back} />
-          <h1>{title}</h1>
         </div>
-      ) : (
-        <h1>{title}</h1>
       )}
-      {children}
-    </header>
+      <header
+        className={
+          className ? `work-order-heading ${className}` : 'work-order-heading'
+        }
+      >
+        {back && !outsideBack ? (
+          <div className="heading-with-back">
+            <BackButton {...back} />
+            <h1>{title}</h1>
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
+        {children}
+      </header>
+    </>
   );
 }
 

@@ -70,8 +70,11 @@
   min-width: 0;
 }
 .work-order-board-tools .ot-refresh {
-  font-size: 21px;
-  padding: 4px 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0;
 }
 .ot-more:not([hidden]) {
   display: flex;
@@ -152,13 +155,14 @@
 .ot-person-label {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 0;
   flex: none;
   color: #475569;
   font-weight: 400;
 }
 .ot-person-label svg {
   align-self: center;
+  margin-right: 4px;
 }
 @media (min-width: 900px) {
   .work-order-table .ot-person-label {
@@ -209,6 +213,33 @@
 }
 .work-order-table .ot-actions {
   flex-wrap: nowrap;
+}
+.work-order-table .ot-history-actions {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.ot-history-actions .ot-history-action {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+@media (max-width: 899px) {
+  .ot-history-actions .ot-history-action {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+.ot-list-vehicle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.ot-list-vehicle .vehicle-plate {
+  flex: none;
 }
 .work-order-table th button {
   background: transparent;
@@ -762,16 +793,6 @@
   .work-order-columns-board .work-order-card a > .ot-person:first-of-type {
     font-size: 13px;
   }
-  /* El nombre ya alcanza: «Cliente» y «Mecánico» quedan para los lectores
-     de pantalla. */
-  .work-order-columns-board .work-order-card a > .ot-person .ot-person-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .work-order-columns-board .work-order-card .ot-person svg {
     display: none;
   }
@@ -950,9 +971,9 @@
     box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
   }
   .ot-view-row .button-link {
-    padding: 0;
-    border: 0;
-    background: none;
+    padding: 8px 12px;
+    border: 1px solid var(--taller-line, #e2e8f0);
+    background: white;
     color: #1d4ed8;
     font-size: 14px;
     font-weight: 700;
@@ -1140,7 +1161,8 @@
       'veh veh'
       'cli cli'
       'time time'
-      'mech ctrl';
+      'mech mech'
+      'ctrl ctrl';
     gap: 6px 8px;
     align-items: center;
   }
@@ -1192,8 +1214,7 @@
   .work-order-columns-board .work-order-card a > .ot-person:nth-of-type(2) {
     grid-area: mech;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
   }
   .work-order-columns-board .work-order-card .ot-card-meta small {
     grid-area: ctrl;
@@ -1201,14 +1222,6 @@
   }
   .work-order-columns-board .work-order-card .ot-card-meta small.ot-late {
     color: #b91c1c;
-  }
-  .work-order-columns-board .work-order-card .ot-person-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .work-order-columns-board
     .work-order-card

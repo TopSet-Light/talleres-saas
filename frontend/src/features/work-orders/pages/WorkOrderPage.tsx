@@ -1,10 +1,11 @@
-import { lazy, Suspense, useRef, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Link, useBlocker, useLocation, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import {
   formatArgentinaDateTime,
   formatDateTime,
+  initials,
 } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
@@ -15,11 +16,7 @@ import { customerName } from '../../customers/lib/format';
 import { getVehicle } from '../../vehicles/api/vehicles';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
 import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
-import {
-  vehicleMileage,
-  vehicleName,
-  vehiclePlate,
-} from '../../vehicles/lib/format';
+import { vehicleMileage, vehicleName } from '../../vehicles/lib/format';
 import {
   getWorkOrder,
   type CreatedWorkOrder,
@@ -110,10 +107,14 @@ function WorkOrderDetails({
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [inspectionReset, setInspectionReset] = useState(0);
+  const [draftReset, setDraftReset] = useState(0);
   const [inspectionDirty, setInspectionDirty] = useState(false);
   const [billingDirty, setBillingDirty] = useState(false);
-  const [nextSection, setNextSection] = useState<Section>();
+  const [receptionDirty, setReceptionDirty] = useState(false);
+  const [nextSection, setNextSection] = useState<Section | 'edit'>();
+  const [modalDraftForm, setModalDraftForm] = useState<string>();
+  const dirty =
+    inspectionDirty || receptionDirty || billingDirty || !!modalDraftForm;
   const [feedback, setFeedback] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const paymentOperations = useRef(new Map<string, string>());
@@ -191,26 +192,38 @@ function WorkOrderDetails({
     }));
   }
 
-  function showSection(next: Section) {
+  function finishNavigation(next = nextSection) {
+    setNextSection(undefined);
+    if (next === 'edit') {
+      setEditing(true);
+    } else if (next) {
+      setFeedback('');
+      setSection(next);
+    }
+  }
+
+  function showSection(next: Section | 'edit') {
     if (next === section) return;
-    if (billingDirty) {
+    if (dirty) {
       setNextSection(next);
       return;
     }
-    if (
-      inspectionDirty &&
-      !window.confirm('¿Salir sin guardar los cambios del control general?')
-    )
-      return;
-    setInspectionDirty(false);
-    setFeedback('');
-    setSection(next);
+    finishNavigation(next);
   }
 
+  const draftForm =
+    modalDraftForm ??
+    (inspectionDirty
+      ? 'order-inspection'
+      : receptionDirty
+        ? 'order-reception'
+        : undefined);
+
   return (
-    <main className="work-order-page">
+    <main className="work-order-page work-order-details-page">
       <WorkOrderHeader
         className="ot-hero"
+        outsideBack
         title={heading}
         back={
           back ??
@@ -231,20 +244,7 @@ function WorkOrderDetails({
           <button
             className="secondary ot-edit-button"
             disabled={busy}
-            onClick={() => {
-              if (
-                inspectionDirty &&
-                !window.confirm(
-                  '¿Descartar los cambios del control general antes de editar la orden?',
-                )
-              )
-                return;
-              if (inspectionDirty) {
-                setInspectionDirty(false);
-                setInspectionReset((n) => n + 1);
-              }
-              setEditing(true);
-            }}
+            onClick={() => showSection('edit')}
             aria-label="Editar orden"
             title="Editar orden"
           >
@@ -264,14 +264,22 @@ function WorkOrderDetails({
           </button>
         )}
       </WorkOrderHeader>
+      {section !== 'billing' && (
+        <OrderRouteGuard dirty={dirty} busy={busy} formId={draftForm} />
+      )}
       {nextSection && (
         <DiscardChangesDialog
+          primaryFirst
+          busy={busy}
+          formId={draftForm}
           onKeepEditing={() => setNextSection(undefined)}
           onDiscard={() => {
+            setInspectionDirty(false);
+            setReceptionDirty(false);
             setBillingDirty(false);
-            setFeedback('');
-            setSection(nextSection);
-            setNextSection(undefined);
+            setModalDraftForm(undefined);
+            if (nextSection === 'edit') setDraftReset((n) => n + 1);
+            finishNavigation();
           }}
         />
       )}
@@ -279,10 +287,17 @@ function WorkOrderDetails({
         <OrderEditor
           id={order.id}
           number={order.number}
-          onClose={() => setEditing(false)}
+          onDraftChange={setModalDraftForm}
+          onPending={setBusy}
+          onClose={() => {
+            setModalDraftForm(undefined);
+            setEditing(false);
+          }}
           onSaved={(updated) => {
             setEditing(false);
+            setModalDraftForm(undefined);
             saved(updated, 'Orden actualizada.');
+            finishNavigation();
             if (updated.vehicleId === order.vehicleId) vehicle.retry();
           }}
         />
@@ -343,7 +358,10 @@ function WorkOrderDetails({
         )}
       </div>
       {section !== 'summary' && (
-        <div className="work-order-content">
+        <div
+          key={draftReset}
+          className={`work-order-content${section === 'billing' ? '' : ' work-order-detail-section'}`}
+        >
           {section === 'reception' && (
             <WorkOrderReceptionPanel
               order={order}
@@ -351,7 +369,12 @@ function WorkOrderDetails({
               canUpload={open && has('workOrders.diagnose')}
               busy={busy}
               onPending={setBusy}
-              onSaved={(updated) => saved(updated, 'Recepción guardada.')}
+              onDirty={setReceptionDirty}
+              onSaved={(updated) => {
+                setReceptionDirty(false);
+                saved(updated, 'Recepción guardada.');
+                finishNavigation();
+              }}
               onPhotoAdded={photoAdded}
             />
           )}
@@ -361,7 +384,11 @@ function WorkOrderDetails({
               order={order}
               canEdit={open && has('workOrders.diagnose')}
               onPending={setBusy}
-              onSaved={(updated) => saved(updated, 'Diagnóstico guardado.')}
+              onDraftChange={setModalDraftForm}
+              onSaved={(updated) => {
+                saved(updated, 'Diagnóstico guardado.');
+                finishNavigation();
+              }}
             />
           )}
           {section === 'items' && (
@@ -374,7 +401,11 @@ function WorkOrderDetails({
               canAllowNegative={has('inventory.allowNegative')}
               operations={stockOperations}
               onPending={setBusy}
-              onAdded={itemAdded}
+              onDraftChange={setModalDraftForm}
+              onAdded={async (item) => {
+                await itemAdded(item);
+                finishNavigation();
+              }}
               onReturned={() => {
                 setFeedback('');
                 return refresh();
@@ -401,7 +432,7 @@ function WorkOrderDetails({
         </div>
       )}
       {section === 'summary' && (
-        <div className="work-order-content work-order-grid work-order-detail">
+        <div className="work-order-content work-order-grid work-order-detail work-order-detail-section">
           <div className="work-order-main">
             {created && order.status === 'RECEIVED' && (
               <Alert tone="success">
@@ -527,15 +558,6 @@ function WorkOrderDetails({
                     '/presupuestos/desde-orden/' + encodeURIComponent(order.id)
                   }
                   state={{ orderState: state }}
-                  onClick={(event) => {
-                    if (
-                      inspectionDirty &&
-                      !window.confirm(
-                        '¿Salir sin guardar los cambios del control general?',
-                      )
-                    )
-                      event.preventDefault();
-                  }}
                 >
                   Presupuesto desde OT
                 </Link>
@@ -545,7 +567,7 @@ function WorkOrderDetails({
               key={
                 order.vehicleId +
                 '-' +
-                inspectionReset +
+                draftReset +
                 '-' +
                 (order.inspection?.version ?? 0)
               }
@@ -562,9 +584,47 @@ function WorkOrderDetails({
               onSaved={(updated) => {
                 setInspectionDirty(false);
                 saved(updated, 'Control general guardado.');
+                finishNavigation();
               }}
               reload={reload}
             />
+            <section className="work-order-panel work-order-related">
+              <h2>Cliente y vehículo</h2>
+              <Link className="ot-related-record" to={customerUrl}>
+                <span className="ot-related-avatar" aria-hidden="true">
+                  {client ? initials(client) : '—'}
+                </span>
+                <span>
+                  <small>Cliente</small>
+                  <strong>{client ?? 'Ver cliente'}</strong>
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+              <Link className="ot-related-record" to={vehicleUrl}>
+                <span>
+                  <small>Vehículo</small>
+                  <strong>
+                    {car ? vehicleName(car) : 'Ver vehículo e historial'}
+                  </strong>
+                </span>
+                {car && <VehiclePlate plate={car.plate} />}
+                <span aria-hidden="true">→</span>
+              </Link>
+              {customer.result.status === 'error' && (
+                <VehicleQueryError
+                  title="No pudimos cargar el cliente."
+                  message={customer.result.message}
+                  retry={customer.retry}
+                />
+              )}
+              {vehicle.result.status === 'error' && (
+                <VehicleQueryError
+                  title="No pudimos cargar el vehículo."
+                  message={vehicle.result.message}
+                  retry={vehicle.retry}
+                />
+              )}
+            </section>
             <WorkOrderSummaryCards
               order={order}
               canReadBilling={canReadBilling}
@@ -583,31 +643,51 @@ function WorkOrderDetails({
               </p>
             </section>
           </div>
-          <section className="work-order-panel work-order-related">
-            <h2>Cliente y vehículo</h2>
-            <Link to={customerUrl}>{client ?? 'Ver cliente'}</Link>
-            <Link to={vehicleUrl}>
-              {car
-                ? `${vehicleName(car)} · ${vehiclePlate(car.plate)}`
-                : 'Ver vehículo e historial'}
-            </Link>
-            {customer.result.status === 'error' && (
-              <VehicleQueryError
-                title="No pudimos cargar el cliente."
-                message={customer.result.message}
-                retry={customer.retry}
-              />
-            )}
-            {vehicle.result.status === 'error' && (
-              <VehicleQueryError
-                title="No pudimos cargar el vehículo."
-                message={vehicle.result.message}
-                retry={vehicle.retry}
-              />
-            )}
-          </section>
         </div>
       )}
     </main>
+  );
+}
+
+function OrderRouteGuard({
+  dirty,
+  busy,
+  formId,
+}: Readonly<{ dirty: boolean; busy: boolean; formId?: string }>) {
+  const blocker = useBlocker(dirty || busy);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!dirty && !busy && saving && blocker.state === 'blocked')
+      blocker.proceed();
+  }, [dirty, busy, saving, blocker]);
+
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, busy]);
+
+  if (blocker.state !== 'blocked') return null;
+  return (
+    <DiscardChangesDialog
+      primaryFirst
+      busy={busy}
+      formId={formId}
+      onSave={() => {
+        setSaving(true);
+        const form = formId && document.getElementById(formId);
+        if (form instanceof HTMLFormElement) form.requestSubmit();
+      }}
+      onKeepEditing={() => {
+        setSaving(false);
+        blocker.reset();
+      }}
+      onDiscard={blocker.proceed}
+    />
   );
 }

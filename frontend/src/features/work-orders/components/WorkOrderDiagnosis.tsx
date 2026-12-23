@@ -10,11 +10,13 @@ export function WorkOrderDiagnosis({
   canEdit,
   onSaved,
   onPending,
+  onDraftChange,
 }: Readonly<{
   order: WorkOrderDetail;
   canEdit: boolean;
   onSaved: (order: WorkOrderDetail) => void;
   onPending: (pending: boolean) => void;
+  onDraftChange: (formId: string | undefined) => void;
 }>) {
   const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
   const [editing, setEditing] = useState(false);
@@ -74,11 +76,19 @@ export function WorkOrderDiagnosis({
           dockedForm
           busy={pending}
           hasDraft={draft}
-          onDismiss={() => setEditing(false)}
+          onDismiss={() => {
+            setDraft(false);
+            onDraftChange(undefined);
+            setEditing(false);
+          }}
         >
           {(requestDismiss) => (
             <form
-              onChange={() => setDraft(true)}
+              id="order-diagnosis"
+              onChange={() => {
+                setDraft(true);
+                onDraftChange('order-diagnosis');
+              }}
               onSubmit={(event) => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
@@ -91,6 +101,8 @@ export function WorkOrderDiagnosis({
                     technicalNotes:
                       typeof notes === 'string' ? notes.trim() || null : null,
                   });
+                  setDraft(false);
+                  onDraftChange(undefined);
                   setEditing(false);
                   onSaved(updated);
                 });
@@ -118,7 +130,10 @@ export function WorkOrderDiagnosis({
                 </label>
                 <WorkOrderMutationError error={error} />
               </fieldset>
-              <div className="workspace-modal-actions">
+              <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+                <button type="submit" disabled={pending}>
+                  {pending ? 'Guardando…' : 'Guardar diagnóstico'}
+                </button>
                 <button
                   type="button"
                   className="secondary"
@@ -126,9 +141,6 @@ export function WorkOrderDiagnosis({
                   onClick={requestDismiss}
                 >
                   Cancelar
-                </button>
-                <button type="submit" disabled={pending}>
-                  {pending ? 'Guardando…' : 'Guardar diagnóstico'}
                 </button>
               </div>
             </form>
