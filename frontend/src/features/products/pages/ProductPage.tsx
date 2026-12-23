@@ -10,9 +10,16 @@ import { ProductDialog } from '../components/ProductForm';
 import { recordStockMovement, type StockMovement } from '../api/movements';
 import { StockMovementDialog } from '../components/StockMovementDialog';
 import { StockHistory } from '../components/StockHistory';
-import { units } from '../lib/stock';
-import { ProductQueryError, StockBadge } from './ProductsPage';
+import { ProductWorkOrders } from '../components/ProductWorkOrders';
+import { ProductQueryError, StockBadge } from '../components/StockBadge';
+import { missingStock, quantity, units } from '../lib/stock';
 
+/** Recargo sobre el costo, como lo calcula el taller: (venta − costo) / costo. */
+function markup(cost: string, salePrice: string) {
+  const base = Number(cost);
+  if (!(base > 0)) return undefined;
+  return Math.round(((Number(salePrice) - base) / base) * 100);
+}
 export function ProductPage() {
   const { id = '' } = useParams();
   const { search } = useLocation();
@@ -62,30 +69,54 @@ export function ProductPage() {
                   label="Volver a productos"
                 />
                 <div>
-                  <span className="products-eyebrow">Inventario</span>
+                  <p className="products-eyebrow">
+                    {[product.code, product.category, product.brand]
+                      .filter(Boolean)
+                      .join(' · ')}{' '}
+                    · <StockBadge product={product} />
+                  </p>
                   <h1>
-                    <span className="products-desktop">{product.code} · </span>
                     {product.name}
+                    <span aria-hidden="true">.</span>
                   </h1>
                 </div>
               </div>
-              <p className="products-desktop">
-                {product.category && `${product.category} · `}Stock mínimo{' '}
-                {units(product.minimumStock)}
-              </p>
-              <p className="products-mobile">
-                {[product.code, product.category].filter(Boolean).join(' · ')}
-              </p>
             </header>
-            {canEdit && (
-              <button
-                type="button"
-                className="primary product-edit"
-                aria-haspopup="dialog"
-                onClick={() => setEditing(id)}
-              >
-                Editar producto
-              </button>
+            {(canAdjust || canEdit || canReceive) && (
+              <div className="product-heading-actions">
+                {canAdjust && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-haspopup="dialog"
+                    onClick={() =>
+                      setMoving({ id: product.id, kind: 'adjustment' })
+                    }
+                  >
+                    Ajustar stock
+                  </button>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="secondary product-edit"
+                    aria-haspopup="dialog"
+                    onClick={() => setEditing(id)}
+                  >
+                    Editar producto
+                  </button>
+                )}
+                {canReceive && (
+                  <button
+                    type="button"
+                    className="primary"
+                    aria-haspopup="dialog"
+                    onClick={() => setMoving({ id: product.id, kind: 'entry' })}
+                  >
+                    Registrar entrada
+                  </button>
+                )}
+              </div>
             )}
           </div>
           {canEdit && editing === id && (
@@ -129,95 +160,89 @@ export function ProductPage() {
                 <p>Existencia actual: {units(product.currentStock)}.</p>
               </StockMovementDialog>
             )}
+          <ProductIndicators product={product} />
           <div className="product-detail-columns">
-            <section className="products-panel product-data">
-              <h2>Datos del producto</h2>
-              <dl>
-                <div>
-                  <dt>Código</dt>
-                  <dd>{product.code}</dd>
-                </div>
-                {(
-                  [
-                    ['Descripción', product.description],
-                    ['Categoría', product.category],
-                    ['Marca', product.brand],
-                    ['Ubicación', product.location],
-                    ['Proveedor', product.supplier],
-                  ] as const
-                )
-                  .filter(([, value]) => value)
-                  .map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-              </dl>
-            </section>
-            <section className="products-panel product-availability">
-              <h2 className="products-desktop">Disponibilidad</h2>
-              <StockBadge product={product} />
-              <dl>
-                <div>
-                  <dt>Disponible</dt>
-                  <dd>{units(product.currentStock)}</dd>
-                </div>
-                <div>
-                  <dt>Stock mínimo</dt>
-                  <dd>{units(product.minimumStock)}</dd>
-                </div>
-                {product.cost !== undefined && (
-                  <div>
-                    <dt>Costo</dt>
-                    <dd>{pesos(product.cost)}</dd>
-                  </div>
-                )}
-                {product.salePrice !== undefined && (
-                  <div>
-                    <dt>Precio de venta</dt>
-                    <dd>{pesos(product.salePrice)}</dd>
-                  </div>
-                )}
-              </dl>
-              {(canReceive || canAdjust) && (
-                <div className="product-actions">
-                  {canReceive && (
-                    <button
-                      type="button"
-                      className="primary"
-                      aria-haspopup="dialog"
-                      onClick={() =>
-                        setMoving({ id: product.id, kind: 'entry' })
-                      }
-                    >
-                      Registrar entrada
-                    </button>
-                  )}
-                  {canAdjust && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-haspopup="dialog"
-                      onClick={() =>
-                        setMoving({ id: product.id, kind: 'adjustment' })
-                      }
-                    >
-                      Ajustar stock
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>
             {canReadHistory && (
               <StockHistory
                 key={`${product.id}:${movement?.id ?? ''}`}
                 productId={product.id}
               />
             )}
+            <div className="product-detail-side">
+              <ProductData product={product} />
+              {canReadHistory && <ProductWorkOrders productId={product.id} />}
+            </div>
           </div>
         </>
       )}
     </main>
+  );
+}
+
+function ProductIndicators({ product }: Readonly<{ product: Product }>) {
+  const missing = missingStock(product);
+  const margin =
+    product.cost !== undefined && product.salePrice !== undefined
+      ? markup(product.cost, product.salePrice)
+      : undefined;
+  return (
+    <section className="products-kpis product-kpis" aria-label="Disponibilidad">
+      <div className="products-kpi products-kpi-dark">
+        <small>Stock disponible</small>
+        <strong>{quantity(product.currentStock)}</strong>
+        <span>{units(product.currentStock)}</span>
+      </div>
+      <div className={`products-kpi ${missing ? 'products-kpi-low' : ''}`}>
+        <small>Mínimo</small>
+        <strong>{quantity(product.minimumStock)}</strong>
+        <span>
+          {missing
+            ? `Comprá al menos ${quantity(missing)}`
+            : 'Stock suficiente'}
+        </span>
+      </div>
+      {product.cost !== undefined && (
+        <div className="products-kpi">
+          <small>Último costo</small>
+          <strong>{pesos(product.cost)}</strong>
+          <span>{product.supplier ?? 'Sin proveedor habitual'}</span>
+        </div>
+      )}
+      {product.salePrice !== undefined && (
+        <div className="products-kpi">
+          <small>Precio de venta</small>
+          <strong>{pesos(product.salePrice)}</strong>
+          <span>
+            {margin === undefined ? 'Sin costo cargado' : `Margen ${margin} %`}
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProductData({ product }: Readonly<{ product: Product }>) {
+  const rows = (
+    [
+      ['Código', product.code],
+      ['Descripción', product.description],
+      ['Categoría', product.category],
+      ['Marca', product.brand],
+      ['Proveedor habitual', product.supplier],
+      ['Ubicación', product.location],
+    ] as const
+  ).filter(([, value]) => value);
+  return (
+    <section className="products-panel product-data">
+      <h2>Datos del producto</h2>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

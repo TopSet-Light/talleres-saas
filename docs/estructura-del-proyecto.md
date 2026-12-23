@@ -175,6 +175,8 @@ TS-76 incorpora `backend/src/modules/purchases/` para la mercadería recibida, c
 
 TS-54 usa `products/api/movements.ts` para las entradas, ajustes y el historial de la ficha. `work-orders/components/WorkOrderItems.tsx` integra el selector del catálogo y reutiliza el formulario de movimientos para las devoluciones.
 
+TS-76 rediseña `frontend/src/features/products/`: `components/StockBadge.tsx` reúne el estado de stock y el error de consulta, `components/ProductPicker.tsx` es el selector del catálogo que usa la OT y `components/ProductWorkOrders.tsx` lista las órdenes donde se usó el producto. `lib/stock.ts` suma los estados Sin stock, Bajo mínimo y Disponible y los cálculos exactos de faltante y saldo. En el backend, `ProductsService` agrega el uso de 30 días al listado y la consulta `GET /api/products/:id/work-orders`, ambos con `inventory.read`.
+
 TS-55 incorpora `backend/src/modules/dashboard/` para los indicadores de Inicio y las consultas de pendientes de Recepción. El módulo consulta OT y presupuestos del taller y reutiliza las consultas de Liquidaciones y cobros y Productos y stock. [Contrato de la API del dashboard](../README.md#api-del-dashboard-ts-55)
 
 `frontend/src/features/dashboard/` organiza Inicio en `pages/HomePage.tsx`, los indicadores y las listas en `components/`, las consultas en `api/`, y los estilos y las pruebas en `styles/` y `tests/`. Reutiliza las rutas de las fichas, los formatos de los módulos y el encabezado autenticado.
