@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { type SubmitEvent, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
@@ -97,7 +98,7 @@ export function VehicleOwnership({
             retry={retryOwner}
           />
         ) : (
-          <output>Cargando titular…</output>
+          <RecordSkeleton label="Cargando titular…" variant="compact" />
         )}
         {canWrite && owner && (
           <button
@@ -111,7 +112,10 @@ export function VehicleOwnership({
         )}
 
         {periods.status === 'loading' && (
-          <output>Cargando períodos de titularidad…</output>
+          <RecordSkeleton
+            label="Cargando períodos de titularidad…"
+            variant="compact"
+          />
         )}
         {periods.status === 'error' && (
           <RecordLoadError

@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -425,7 +426,7 @@ export function CustomerEditor({
           </div>
         )}
         {result.status === 'loading' ? (
-          <output>Cargando ficha…</output>
+          <RecordSkeleton label="Cargando ficha…" variant="form" />
         ) : (
           <RecordLoadError
             card={!modal}

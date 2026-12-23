@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useId, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -130,7 +131,12 @@ export function VehiclesPage() {
           {notice.detail && <Link to={notice.detail}>Ver ficha</Link>}
         </Alert>
       )}
-      {result.status === 'loading' && <output>Buscando vehículos…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton
+          label="Buscando vehículos…"
+          variant={wide ? 'table' : 'cards'}
+        />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           card
@@ -156,15 +162,8 @@ export function VehiclesPage() {
             >
               Limpiar búsqueda
             </button>
-          ) : filter === 'archivados' ? (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setFilter('estado', 'activos')}
-            >
-              Ver activos
-            </button>
           ) : (
+            filter !== 'archivados' &&
             canWrite && (
               <button
                 type="button"
@@ -328,6 +327,7 @@ function VehicleTable({
             <tr key={vehicle.id}>
               <th scope="row">
                 <Link
+                  viewTransition
                   to={`/vehiculos/${vehicle.id}${search}`}
                   aria-label={label}
                 >
@@ -386,6 +386,7 @@ function VehicleCards({
       {vehicles.map((vehicle) => (
         <li key={vehicle.id}>
           <Link
+            viewTransition
             to={`/vehiculos/${vehicle.id}${search}`}
             aria-label={vehicleLabel(vehicle)}
           >

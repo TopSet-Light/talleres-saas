@@ -684,3 +684,44 @@ it('en el celular pide lo mínimo y despliega «Más datos» también ante un er
   ).toBeVisible();
   expect(taxId).toBeVisible();
 });
+it('keeps the archived empty state free of redundant actions', async () => {
+  mockApi({
+    'GET /api/auth/me': () => json(200, me),
+    'GET /api/customers?page=1&status=archived': () =>
+      json(200, { items: [], hasNext: false }),
+  });
+  renderAt('/clientes?estado=archivados');
+  expect(await screen.findByText('No hay clientes archivados.')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Ver activos' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Activos' })).toBeEnabled();
+});
+
+it('keeps the rubber indicator aligned when switching filters in both directions', async () => {
+  mockApi({
+    'GET /api/auth/me': () => json(200, me),
+    'GET /api/customers?page=1&status=active': () =>
+      json(200, { items: [], hasNext: false }),
+    'GET /api/customers?page=1&status=archived': () =>
+      json(200, { items: [], hasNext: false }),
+    'GET /api/customers?page=1&status=all': () =>
+      json(200, { items: [], hasNext: false }),
+  });
+  renderAt('/clientes');
+  const filters = await screen.findByRole('group', {
+    name: 'Estado del cliente',
+  });
+  const active = within(filters).getByRole('button', { name: 'Activos' });
+  const all = within(filters).getByRole('button', { name: 'Todos' });
+  const archived = within(filters).getByRole('button', { name: 'Archivados' });
+  fireEvent.click(all);
+  expect(all).toHaveAttribute('aria-pressed', 'true');
+  expect(filters).toHaveAttribute('data-direction', 'forward');
+  fireEvent.click(archived);
+  expect(archived).toHaveAttribute('aria-pressed', 'true');
+  expect(filters).toHaveAttribute('data-direction', 'backward');
+  fireEvent.click(active);
+  expect(active).toHaveAttribute('aria-pressed', 'true');
+  await screen.findByText('No hay clientes activos.');
+});

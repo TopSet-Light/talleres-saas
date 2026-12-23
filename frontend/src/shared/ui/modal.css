@@ -22,6 +22,49 @@ html:has(.workspace-modal[open]) {
   background: rgb(11 18 37 / 55%);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-modal-docked[open] {
+    animation: workspace-form-appear 240ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .workspace-modal-docked[open]::backdrop {
+    animation: workspace-form-backdrop 200ms ease-out both;
+  }
+  @keyframes workspace-form-appear {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes workspace-form-backdrop {
+    from {
+      background: transparent;
+    }
+    to {
+      background: rgb(11 18 37 / 55%);
+    }
+  }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  .workspace-modal-docked[open] {
+    transform-origin: bottom center;
+    animation-name: workspace-form-sheet-appear;
+  }
+  @keyframes workspace-form-sheet-appear {
+    from {
+      opacity: 0;
+      transform: translateY(36px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
 .workspace-modal-wide {
   width: min(1080px, calc(100% - 24px));
 }
@@ -90,8 +133,11 @@ html:has(.workspace-modal[open]) {
   color: var(--taller-ink, #0b1225);
 }
 
-.workspace-modal-header .workspace-modal-close:enabled:hover {
-  border-color: var(--taller-ink, #0b1225);
+.workspace-modal-header
+  .workspace-modal-close:enabled:is(:hover, :focus-visible) {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #b91c1c;
 }
 
 /* Confirmaciones: ícono y color según el riesgo, y el registro afectado aparte. */

@@ -1,4 +1,6 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
+import { useSegmentDirection } from '../../../shared/ui/useSegmentDirection';
 import { Link } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
@@ -192,6 +194,9 @@ function CategoryPanel({
 export function CustomerHistory({ id }: Readonly<{ id: string }>) {
   const { result, retry } = useQuery(getCustomerHistory, id);
   const [selected, setSelected] = useState<Category['key']>('workOrders');
+  const direction = useSegmentDirection(
+    categories.findIndex(({ key }) => key === selected),
+  );
   const tabId = useId();
   const history = result.status === 'success' ? result.data : undefined;
 
@@ -218,7 +223,9 @@ export function CustomerHistory({ id }: Readonly<{ id: string }>) {
       aria-labelledby="customer-history-title"
     >
       <h2 id="customer-history-title">Historial</h2>
-      {result.status === 'loading' && <output>Cargando historial…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando historial…" variant="rows" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           title="No pudimos cargar el historial."
@@ -229,7 +236,8 @@ export function CustomerHistory({ id }: Readonly<{ id: string }>) {
       {result.status === 'success' && (
         <>
           <div
-            className="record-segments"
+            className="record-segments record-rubber"
+            data-direction={direction}
             role="tablist"
             aria-labelledby="customer-history-title"
             onKeyDown={moveFocus}
@@ -259,17 +267,21 @@ export function CustomerHistory({ id }: Readonly<{ id: string }>) {
               );
             })}
           </div>
-          {categories.map(({ key, Row }) => (
-            <div
-              key={key}
-              role="tabpanel"
-              id={`${tabId}-${key}-panel`}
-              aria-labelledby={`${tabId}-${key}`}
-              hidden={selected !== key}
-            >
-              <CategoryPanel category={history?.[key]} Row={Row} />
-            </div>
-          ))}
+          <div className="customer-history-panels">
+            {categories.map(({ key, Row }) => (
+              <div
+                key={key}
+                role="tabpanel"
+                id={`${tabId}-${key}-panel`}
+                aria-labelledby={`${tabId}-${key}`}
+                hidden={selected !== key}
+                aria-hidden={selected !== key}
+                inert={selected !== key}
+              >
+                <CategoryPanel category={history?.[key]} Row={Row} />
+              </div>
+            ))}
+          </div>
         </>
       )}
     </section>
