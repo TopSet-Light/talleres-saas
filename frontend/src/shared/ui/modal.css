@@ -524,3 +524,11 @@ html:has(.workspace-modal[open]) {
     flex: 1 1 auto;
   }
 }
+
+@media (min-width: 900px) {
+  .workspace-modal-actions-save-discard.workspace-modal-actions-primary-first {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}

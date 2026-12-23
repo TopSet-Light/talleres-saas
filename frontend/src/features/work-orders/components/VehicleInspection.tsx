@@ -53,6 +53,7 @@ export function VehicleInspection({
   if (!items.length) return null;
   return (
     <form
+      id="order-inspection"
       className="work-order-panel ot-card ot-inspection"
       aria-label="Control general del vehículo"
       onSubmit={(e) => {

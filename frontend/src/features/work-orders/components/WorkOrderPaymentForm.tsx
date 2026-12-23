@@ -529,23 +529,33 @@ export function WorkOrderPaymentForm({
               },
             ]}
           />
-          <div className="workspace-modal-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setConfirmation(undefined)}
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmation(undefined);
-                onSubmit(confirmation);
-              }}
-            >
-              {desktop ? 'Confirmar cobro' : 'Confirmar'}
-            </button>
+          <div
+            className={`workspace-modal-actions${listUrl ? '' : ' workspace-modal-actions-primary-first'}`}
+          >
+            {(listUrl ? ['cancel', 'confirm'] : ['confirm', 'cancel']).map(
+              (action) =>
+                action === 'confirm' ? (
+                  <button
+                    key="confirm"
+                    type="button"
+                    onClick={() => {
+                      setConfirmation(undefined);
+                      onSubmit(confirmation);
+                    }}
+                  >
+                    {desktop ? 'Confirmar cobro' : 'Confirmar'}
+                  </button>
+                ) : (
+                  <button
+                    key="cancel"
+                    type="button"
+                    className="secondary"
+                    onClick={() => setConfirmation(undefined)}
+                  >
+                    Cancelar
+                  </button>
+                ),
+            )}
           </div>
         </Modal>
       )}

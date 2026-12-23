@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import { formatArgentinaDateTime as formatDateTime } from '../../../shared/lib/format';
 import { Modal } from '../../../shared/ui/Modal';
 import {
@@ -138,6 +141,40 @@ export function BoardOrders({
   }
 
   function actions(order: WorkOrderCard) {
+    if (history)
+      return (
+        <div className="ot-actions ot-history-actions">
+          <button
+            type="button"
+            className="secondary ot-history-action"
+            aria-label={`Ver orden ${order.number}`}
+            title="Ver orden"
+            disabled={busy}
+            onClick={() =>
+              void navigate(orderPath(order.id), {
+                state: { ...linkState, returnOrder: order.id },
+              })
+            }
+          >
+            <VisibilityOutlined aria-hidden="true" fontSize="small" />
+          </button>
+          {(me?.permissions.includes('estimates.manage') ||
+            me?.permissions.includes('pricing.manage')) && (
+            <button
+              type="button"
+              className="secondary ot-history-action"
+              aria-label={`Ver y descargar PDF ${order.number}`}
+              title="Ver y descargar PDF"
+              aria-haspopup="dialog"
+              disabled={busy}
+              onClick={() => setQuick({ order, action: 'pdf' })}
+            >
+              <DescriptionOutlined aria-hidden="true" fontSize="small" />
+            </button>
+          )}
+        </div>
+      );
+
     return (
       <div className="ot-actions">
         {manageStatus(order)}
@@ -272,7 +309,11 @@ export function BoardOrders({
       )}
       {quick && quick.action !== 'edit' && (
         <Modal
-          title={'Acciones de ' + quick.order.number}
+          title={
+            quick.action === 'pdf'
+              ? 'Documentos PDF · ' + quick.order.number
+              : 'Acciones de ' + quick.order.number
+          }
           dockedForm
           busy={busy}
           onDismiss={() => setQuick(undefined)}
@@ -318,16 +359,6 @@ export function BoardOrders({
                     onClick={() => setQuick({ ...quick, action: 'edit' })}
                   >
                     Editar orden
-                  </button>
-                )}
-              {history &&
-                (me?.permissions.includes('estimates.manage') ||
-                  me?.permissions.includes('pricing.manage')) && (
-                  <button
-                    className="secondary"
-                    onClick={() => setQuick({ ...quick, action: 'pdf' })}
-                  >
-                    Ver y descargar PDF
                   </button>
                 )}
               {quick.order.allowedTransitions.includes('DELIVERED') && (
@@ -537,8 +568,10 @@ export function BoardOrders({
                     </th>
                     {history && customer}
                     <td role="cell">
-                      <b>{vehiclePlate(order.vehicle.plate)}</b> ·{' '}
-                      {vehicleName(order.vehicle)}
+                      <div className="ot-list-vehicle">
+                        <VehiclePlate plate={order.vehicle.plate} />
+                        <span>{vehicleName(order.vehicle)}</span>
+                      </div>
                     </td>
                     {!history && customer}
                     <td role="cell">
@@ -610,7 +643,7 @@ function OrderPerson({
           )}
         </svg>
         {role}
-        <span aria-hidden="true">·</span>
+        <span aria-hidden="true">:</span>
       </span>
       <span className={name ? undefined : 'ot-unassigned'}>
         {name ?? 'Sin asignar'}

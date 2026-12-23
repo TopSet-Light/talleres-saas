@@ -103,6 +103,13 @@ export function StockMovementDialog({
     }
   }
 
+  const confirmButton = (
+    <button type="submit" className="primary" disabled={pending}>
+      {pending ? 'Guardando…' : 'Confirmar movimiento'}
+    </button>
+  );
+  const returnMovement = kind === 'return';
+
   return (
     <Modal
       title={titles[kind]}
@@ -168,7 +175,10 @@ export function StockMovementDialog({
               </>
             )}
           </fieldset>
-          <div className="workspace-modal-actions">
+          <div
+            className={`workspace-modal-actions${returnMovement ? ' workspace-modal-actions-primary-first' : ''}`}
+          >
+            {returnMovement && confirmButton}
             <button
               type="button"
               className="secondary"
@@ -177,9 +187,7 @@ export function StockMovementDialog({
             >
               Cancelar
             </button>
-            <button type="submit" className="primary" disabled={pending}>
-              {pending ? 'Guardando…' : 'Confirmar movimiento'}
-            </button>
+            {!returnMovement && confirmButton}
           </div>
         </form>
       )}

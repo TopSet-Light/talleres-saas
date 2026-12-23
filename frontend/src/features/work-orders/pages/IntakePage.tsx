@@ -7,7 +7,11 @@ import { Modal } from '../../../shared/ui/Modal';
 import { FuelLevelField, readFuelLevel } from '../components/FuelLevelField';
 import { Field } from '../../../shared/ui/Field';
 import { groupMileage, normalizeMileage } from '../../../shared/lib/mileage';
-import { getCustomer, listCustomers } from '../../customers/api/customers';
+import {
+  getCustomer,
+  listCustomers,
+  listCustomerVehicles,
+} from '../../customers/api/customers';
 import {
   CustomerNameField,
   CustomerPhoneField,
@@ -31,6 +35,7 @@ import {
   type WorkOrderIntake,
 } from '../api/work-orders';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
+import { RecordCombo } from '../../../shared/ui/RecordCombo';
 import {
   WorkOrderStatusBadge,
   WorkOrderHeader,
@@ -141,7 +146,7 @@ export function IntakeModal({
       busy={busy}
       onDismiss={onDismiss}
     >
-      <IntakeForm modal={{ onPending, onCreated }} />
+      <IntakeForm modal={{ onPending, onCreated, onCancel: onDismiss }} />
     </Modal>
   );
 }
@@ -192,6 +197,7 @@ export function IntakeForm({
   const issueId = useId();
   const [customer, setCustomer] = useState(initialCustomer);
   const [vehicle, setVehicle] = useState(initialVehicle);
+  const [vehicleSearch, setVehicleSearch] = useState('');
   const [newCustomer, setNewCustomer] = useState(
     Boolean(
       (conversion?.contact ||
@@ -241,6 +247,40 @@ export function IntakeForm({
   const lockedCustomer =
     conversion || appointment ? initialCustomer : undefined;
   const lockedVehicle = conversion || appointment ? initialVehicle : undefined;
+  const customerVehicles = useQuery(
+    listCustomerVehicles,
+    !newCustomer && !newVehicle && !lockedVehicle
+      ? (customer?.id ?? null)
+      : null,
+  );
+  const normalizedSearch = vehicleSearch
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]/g, '');
+  const vehicleOptions =
+    customerVehicles.result.status === 'success'
+      ? customerVehicles.result.data.filter(
+          (v) =>
+            v.active &&
+            (vehicleLabel(v) + ' ' + (v.vin ?? ''))
+              .toLowerCase()
+              .replace(/[\s-]/g, '')
+              .includes(normalizedSearch),
+        )
+      : [];
+
+  function chooseCustomer(next?: IntakeCustomer) {
+    if (customer?.id !== next?.id) {
+      setVehicleSearch('');
+      if (
+        !lockedVehicle &&
+        vehicle &&
+        (!next || vehicle.customerId !== next.id)
+      )
+        setVehicle(undefined);
+    }
+    setCustomer(next);
+  }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -473,7 +513,7 @@ export function IntakeForm({
                       label="Cliente"
                       placeholder="Buscá por nombre, teléfono o DNI"
                       selected={customer}
-                      onSelect={setCustomer}
+                      onSelect={chooseCustomer}
                       search={listCustomers}
                       display={customerLabel}
                       error={fields.customerId}
@@ -501,7 +541,11 @@ export function IntakeForm({
                         : 'secondary'
                     }
                     type="button"
-                    onClick={() => setNewCustomer(!newCustomer)}
+                    onClick={() => {
+                      setNewCustomer(!newCustomer);
+                      setVehicleSearch('');
+                      if (!lockedVehicle) setVehicle(undefined);
+                    }}
                   >
                     {newCustomer
                       ? 'Elegir cliente existente'
@@ -587,15 +631,50 @@ export function IntakeForm({
                   </>
                 ) : (
                   <>
-                    <RecordLookup
-                      label="Vehículo"
-                      placeholder="Buscá por patente, VIN, marca o modelo"
-                      selected={vehicle}
-                      onSelect={setVehicle}
-                      search={listActiveVehicles}
-                      display={vehicleLabel}
-                      error={fields.vehicleId}
-                    />
+                    {customer && !newCustomer ? (
+                      <>
+                        <RecordCombo
+                          key={customer.id}
+                          label="Vehículo"
+                          placeholder="Seleccioná un vehículo del cliente"
+                          maxLength={100}
+                          options={vehicleOptions}
+                          selected={vehicle}
+                          onSelect={setVehicle}
+                          search={vehicleSearch}
+                          onSearch={setVehicleSearch}
+                          display={vehicleLabel}
+                          loading={
+                            customerVehicles.result.status === 'loading'
+                              ? 'Cargando vehículos…'
+                              : undefined
+                          }
+                          empty={
+                            customerVehicles.result.status === 'success'
+                              ? 'No hay vehículos activos que coincidan.'
+                              : undefined
+                          }
+                          error={fields.vehicleId}
+                        />
+                        {customerVehicles.result.status === 'error' && (
+                          <VehicleQueryError
+                            title="No pudimos cargar los vehículos del cliente."
+                            message={customerVehicles.result.message}
+                            retry={customerVehicles.retry}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <RecordLookup
+                        label="Vehículo"
+                        placeholder="Buscá por patente, VIN, marca o modelo"
+                        selected={vehicle}
+                        onSelect={setVehicle}
+                        search={listActiveVehicles}
+                        display={vehicleLabel}
+                        error={fields.vehicleId}
+                      />
+                    )}
                     {vehicle && (
                       <div className="intake-vehicle-fields work-order-desktop">
                         <Field
@@ -622,7 +701,10 @@ export function IntakeForm({
                         : 'secondary'
                     }
                     type="button"
-                    onClick={() => setNewVehicle(!newVehicle)}
+                    onClick={() => {
+                      setVehicleSearch('');
+                      setNewVehicle(!newVehicle);
+                    }}
                   >
                     {newVehicle
                       ? 'Elegir vehículo existente'
@@ -707,7 +789,6 @@ export function IntakeForm({
             El número se asigna al confirmar el ingreso.
           </p>
           <div className="intake-actions">
-            {!appointment && cancelButton}
             <button type="submit" disabled={saving}>
               {saving
                 ? 'Confirmando…'
@@ -715,7 +796,7 @@ export function IntakeForm({
                   ? 'Crear orden'
                   : 'Confirmar ingreso'}
             </button>
-            {appointment && cancelButton}
+            {cancelButton}
           </div>
         </aside>
       </form>

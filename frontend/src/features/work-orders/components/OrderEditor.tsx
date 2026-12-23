@@ -1,5 +1,12 @@
-import { useCallback, useState, type SubmitEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type SubmitEvent,
+} from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
+import { DiscardChangesDialog } from '../../../shared/ui/DiscardChangesDialog';
 import { Modal } from '../../../shared/ui/Modal';
 import { Field } from '../../../shared/ui/Field';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
@@ -32,6 +39,8 @@ type Props = {
   id: string;
   number: string;
   onClose: () => void;
+  onDraftChange?: (formId: string | undefined) => void;
+  onPending?: (busy: boolean) => void;
   onSaved: (order: WorkOrderDetail) => void;
 };
 async function loadEditor(id: string) {
@@ -54,6 +63,8 @@ export function OrderEditor(props: Readonly<Props>) {
         title={title}
         onClose={props.onClose}
         onSaved={props.onSaved}
+        onDraftChange={props.onDraftChange}
+        onPending={props.onPending}
       />
     );
   return (
@@ -88,13 +99,17 @@ function EditForm({
   title,
   onClose,
   onSaved,
+  onDraftChange,
+  onPending,
 }: Readonly<
-  Pick<Props, 'onClose' | 'onSaved'> & {
+  Pick<Props, 'onClose' | 'onSaved' | 'onDraftChange' | 'onPending'> & {
     title: string;
     initial: Awaited<ReturnType<typeof loadEditor>>;
   }
 >) {
   const { order, mechanics } = initial;
+  const formId = useId();
+  const [confirming, setConfirming] = useState(false);
   const [customer, setCustomer] = useState<IntakeCustomer | undefined>(
     initial.customer,
   );
@@ -109,7 +124,7 @@ function EditForm({
   );
   const [mechanicId, setMechanic] = useState(order.mechanic?.id ?? '');
   const [reason, setReason] = useState('');
-  const { run, pending, error } = useWorkOrderMutation();
+  const { run, pending, error } = useWorkOrderMutation(onPending);
   const ready = order.status === 'READY_FOR_DELIVERY';
   const locked = !!order.identityLock || order.status !== 'RECEIVED';
   const searchVehicles = useCallback(
@@ -135,6 +150,10 @@ function EditForm({
   if (mechanicId !== (order.mechanic?.id ?? ''))
     changes.mechanicId = mechanicId || null;
   const changed = Object.keys(changes).length > 0;
+  const dirty = changed || Boolean(reason);
+  useEffect(() => {
+    onDraftChange?.(dirty ? formId : undefined);
+  }, [dirty, formId, onDraftChange]);
   const dateError =
     receivedAt && estimated && Date.parse(estimated) < Date.parse(receivedAt)
       ? 'La entrega estimada no puede ser anterior al ingreso.'
@@ -149,12 +168,9 @@ function EditForm({
     !dateError &&
     reason.trim();
   function dismiss() {
-    if (
-      !pending &&
-      (!(changed || reason) ||
-        window.confirm('¿Descartar los cambios de la orden?'))
-    )
-      onClose();
+    if (pending) return;
+    if (changed || reason) setConfirming(true);
+    else onClose();
   }
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -171,167 +187,178 @@ function EditForm({
     );
   }
   return (
-    <Modal
-      title={title}
-      size="form"
-      dockedForm
-      busy={pending}
-      onDismiss={dismiss}
-    >
-      <form className="ot-editor" onSubmit={submit}>
-        <fieldset disabled={pending}>
-          <div className="ot-editor-wide ot-edit-meta">
-            <WorkOrderStatusBadge status={order.status} />
-            <span>Horarios de Argentina</span>
-          </div>
-          {ready && (
-            <p className="ot-editor-wide">
-              En esta etapa solo podés cambiar el mecánico y la entrega
-              estimada.
-            </p>
-          )}
-          {customer ? (
-            <Selection
-              label="Cliente"
-              value={customerLabel(customer)}
-              onChange={
-                locked
-                  ? undefined
-                  : () => {
-                      setCustomer(undefined);
-                      setVehicle(undefined);
-                    }
-              }
-            />
-          ) : (
-            <RecordLookup
-              label="Cliente"
-              display={customerLabel}
-              search={activeCustomers}
-              placeholder="Nombre, teléfono o DNI"
-              onSelect={setCustomer}
-            />
-          )}
-          {vehicle ? (
-            <Selection
-              label="Vehículo"
-              value={vehicleLabel(vehicle)}
-              onChange={locked ? undefined : () => setVehicle(undefined)}
-            />
-          ) : customer ? (
-            <RecordLookup
-              label="Vehículo"
-              display={vehicleLabel}
-              search={searchVehicles}
-              placeholder="Patente, VIN, marca o modelo"
-              onSelect={setVehicle}
-            />
-          ) : (
+    <>
+      <Modal
+        title={title}
+        size="form"
+        dockedForm
+        busy={pending}
+        onDismiss={dismiss}
+      >
+        <form id={formId} className="ot-editor" onSubmit={submit}>
+          <fieldset disabled={pending}>
+            <div className="ot-editor-wide ot-edit-meta">
+              <WorkOrderStatusBadge status={order.status} />
+              <span>Horarios de Argentina</span>
+            </div>
+            {ready && (
+              <p className="ot-editor-wide">
+                En esta etapa solo podés cambiar el mecánico y la entrega
+                estimada.
+              </p>
+            )}
+            {customer ? (
+              <Selection
+                label="Cliente"
+                value={customerLabel(customer)}
+                onChange={
+                  locked
+                    ? undefined
+                    : () => {
+                        setCustomer(undefined);
+                        setVehicle(undefined);
+                      }
+                }
+              />
+            ) : (
+              <RecordLookup
+                label="Cliente"
+                display={customerLabel}
+                search={activeCustomers}
+                placeholder="Nombre, teléfono o DNI"
+                onSelect={setCustomer}
+              />
+            )}
+            {vehicle ? (
+              <Selection
+                label="Vehículo"
+                value={vehicleLabel(vehicle)}
+                onChange={locked ? undefined : () => setVehicle(undefined)}
+              />
+            ) : customer ? (
+              <RecordLookup
+                label="Vehículo"
+                display={vehicleLabel}
+                search={searchVehicles}
+                placeholder="Patente, VIN, marca o modelo"
+                onSelect={setVehicle}
+              />
+            ) : (
+              <Field
+                name="vehicle"
+                label="Vehículo"
+                disabled
+                placeholder="Elegí primero un cliente"
+              />
+            )}
+            {locked && !ready && (
+              <p className="ot-editor-wide">
+                Cliente y vehículo bloqueados. {order.identityLock}
+              </p>
+            )}
             <Field
-              name="vehicle"
-              label="Vehículo"
-              disabled
-              placeholder="Elegí primero un cliente"
-            />
-          )}
-          {locked && !ready && (
-            <p className="ot-editor-wide">
-              Cliente y vehículo bloqueados. {order.identityLock}
-            </p>
-          )}
-          <Field
-            label="Fecha de ingreso"
-            name="receivedAt"
-            type="datetime-local"
-            required
-            readOnly={ready}
-            value={received}
-            onChange={(e) => setReceived(e.target.value)}
-          />
-          <Field
-            label="Entrega estimada"
-            name="estimatedDeliveryAt"
-            type="datetime-local"
-            value={delivery}
-            min={received}
-            onChange={(e) => setDelivery(e.target.value)}
-            error={dateError}
-          />
-          <Field
-            label="Kilometraje de la visita"
-            name="mileage"
-            type="number"
-            required
-            min={0}
-            max={2147483647}
-            step={1}
-            readOnly={ready}
-            value={mileage}
-            onChange={(e) => setMileage(e.target.value)}
-          />
-          <label className="field">
-            Mecánico responsable
-            <select
-              value={mechanicId}
-              onChange={(e) => setMechanic(e.target.value)}
-            >
-              <option value="">Sin asignar</option>
-              {order.mechanic &&
-                !mechanics.some((m) => m.id === order.mechanic?.id) && (
-                  <option value={order.mechanic.id} disabled>
-                    {order.mechanic.name} (inactivo)
-                  </option>
-                )}
-              {mechanics.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field ot-editor-wide">
-            Problema informado
-            <textarea
+              label="Fecha de ingreso"
+              name="receivedAt"
+              type="datetime-local"
               required
               readOnly={ready}
-              rows={3}
-              maxLength={2000}
-              value={issue}
-              onChange={(e) => setIssue(e.target.value)}
+              value={received}
+              onChange={(e) => setReceived(e.target.value)}
             />
-          </label>
-          <label className="field ot-editor-wide">
-            Motivo de la modificación
-            <textarea
+            <Field
+              label="Entrega estimada"
+              name="estimatedDeliveryAt"
+              type="datetime-local"
+              value={delivery}
+              min={received}
+              onChange={(e) => setDelivery(e.target.value)}
+              error={dateError}
+            />
+            <Field
+              label="Kilometraje de la visita"
+              name="mileage"
+              type="number"
               required
-              rows={2}
-              maxLength={500}
-              value={reason}
-              placeholder="Explicá el cambio para el historial"
-              onChange={(e) => setReason(e.target.value)}
+              min={0}
+              max={2147483647}
+              step={1}
+              readOnly={ready}
+              value={mileage}
+              onChange={(e) => setMileage(e.target.value)}
             />
-          </label>
-        </fieldset>
-        <WorkOrderMutationError error={error} />
-        <footer>
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
-            onClick={dismiss}
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={pending || !valid || order.editVersion === undefined}
-          >
-            {pending ? 'Guardando…' : 'Guardar cambios'}
-          </button>
-        </footer>
-      </form>
-    </Modal>
+            <label className="field">
+              Mecánico responsable
+              <select
+                value={mechanicId}
+                onChange={(e) => setMechanic(e.target.value)}
+              >
+                <option value="">Sin asignar</option>
+                {order.mechanic &&
+                  !mechanics.some((m) => m.id === order.mechanic?.id) && (
+                    <option value={order.mechanic.id} disabled>
+                      {order.mechanic.name} (inactivo)
+                    </option>
+                  )}
+                {mechanics.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field ot-editor-wide">
+              Problema informado
+              <textarea
+                required
+                readOnly={ready}
+                rows={3}
+                maxLength={2000}
+                value={issue}
+                onChange={(e) => setIssue(e.target.value)}
+              />
+            </label>
+            <label className="field ot-editor-wide">
+              Motivo de la modificación
+              <textarea
+                required
+                rows={2}
+                maxLength={500}
+                value={reason}
+                placeholder="Explicá el cambio para el historial"
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          </fieldset>
+          <WorkOrderMutationError error={error} />
+          <footer>
+            <button
+              type="submit"
+              className="primary"
+              disabled={pending || !valid || order.editVersion === undefined}
+            >
+              {pending ? 'Guardando…' : 'Guardar cambios'}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={dismiss}
+            >
+              Cancelar
+            </button>
+          </footer>
+        </form>
+      </Modal>
+      {confirming && (
+        <DiscardChangesDialog
+          primaryFirst
+          busy={pending}
+          formId={formId}
+          onKeepEditing={() => setConfirming(false)}
+          onDiscard={onClose}
+        />
+      )}
+    </>
   );
 }
 

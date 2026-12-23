@@ -361,7 +361,7 @@ export function WorkOrdersBoardPage() {
             disabled={busy}
             onClick={() => setCreating(true)}
           >
-            + Nuevo ingreso
+            + NUEVO INGRESO
           </button>
         )}
       </WorkOrderHeader>
@@ -679,7 +679,17 @@ export function WorkOrdersBoardPage() {
                   </Link>
                 )}
               </div>
-              <div className="workspace-modal-actions">
+              <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || invalid}
+                  onClick={requestDismiss}
+                >
+                  {data
+                    ? `Ver ${data.total ?? data.items.length} órdenes`
+                    : 'Ver órdenes'}
+                </button>
                 <button
                   type="button"
                   className="secondary"
@@ -690,16 +700,6 @@ export function WorkOrdersBoardPage() {
                   }}
                 >
                   Limpiar
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy || invalid}
-                  onClick={requestDismiss}
-                >
-                  {data
-                    ? `Ver ${data.total ?? data.items.length} órdenes`
-                    : 'Ver órdenes'}
                 </button>
               </div>
             </>
