@@ -209,6 +209,15 @@ html:has(.workspace-modal[open]) {
   background: #f7f9fc;
 }
 
+.workspace-modal-actions-save-discard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.workspace-modal-actions-save-discard > .danger-solid {
+  grid-column: 1 / -1;
+}
+
 .workspace-modal
   :is(.workspace-modal-actions, .record-form-actions, form > footer)
   > button {
@@ -443,16 +452,27 @@ html:has(.workspace-modal[open]) {
 }
 
 /* Confirmaciones que presentan primero la acción principal. */
-.workspace-modal-body > .workspace-modal-actions-primary-first:last-child {
+.workspace-modal-body > .workspace-modal-actions-primary-first:last-child,
+.workspace-modal-body
+  > form
+  > .workspace-modal-actions-primary-first:last-child {
   justify-content: flex-start;
 }
 @media (max-width: 899px) {
   .workspace-modal-body
     > .workspace-modal-actions-primary-first:last-child
+    > :first-child,
+  .workspace-modal-body
+    > form
+    > .workspace-modal-actions-primary-first:last-child
     > :first-child {
     flex: 1.6 1 auto;
   }
   .workspace-modal-body
+    > .workspace-modal-actions-primary-first.workspace-modal-actions:last-child
+    > :last-child,
+  .workspace-modal-body
+    > form
     > .workspace-modal-actions-primary-first.workspace-modal-actions:last-child
     > :last-child {
     flex: 1 1 auto;

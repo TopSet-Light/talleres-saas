@@ -1,5 +1,5 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import {
   DirectoryCount,
@@ -12,7 +12,7 @@ import { useDirectory } from '../../../shared/ui/DirectoryPager';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import {
   RecordActions,
   type RecordAction,
@@ -53,6 +53,7 @@ export function VehiclesPage() {
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: RecordAction | 'more'; vehicle: ListedVehicle }
   >();
+  const formId = useId();
   const [saving, setSaving] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
@@ -75,6 +76,7 @@ export function VehiclesPage() {
   }
 
   const formModal = {
+    formId,
     onPending: setSaving,
     onDraftChange: setHasDraft,
     onSaved: (saved: Vehicle) => {
@@ -101,7 +103,7 @@ export function VehiclesPage() {
         {canWrite && (
           <button
             type="button"
-            className="record-strong"
+            className="record-strong vehicle-new"
             aria-haspopup="dialog"
             aria-label="Nuevo vehículo"
             onClick={() => setDialog({ kind: 'create' })}
@@ -228,7 +230,8 @@ export function VehiclesPage() {
         />
       )}
       {(dialog?.kind === 'create' || dialog?.kind === 'edit') && canWrite && (
-        <Modal
+        <DraftFormModal
+          formId={formId}
           title={dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'}
           eyebrow="Vehículos"
           description={
@@ -255,7 +258,7 @@ export function VehiclesPage() {
               <VehicleForm modal={{ ...formModal, onCancel }} />
             )
           }
-        </Modal>
+        </DraftFormModal>
       )}
       {(dialog?.kind === 'archive' || dialog?.kind === 'delete') &&
         canWrite && (

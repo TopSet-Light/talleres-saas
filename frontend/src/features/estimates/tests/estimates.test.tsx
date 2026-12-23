@@ -66,12 +66,21 @@ function draft(changes: Partial<Estimate> = {}): Estimate {
   };
 }
 
+/** Escritorio de `width` píxeles: evalúa los `min-width` de las consultas. */
+function screenWidth(width: number) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: width >= Number(/min-width: (\d+)px/.exec(query)?.[1]),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
 function fill(container: typeof screen, name: string, value: string) {
   fireEvent.change(container.getByLabelText(name), { target: { value } });
 }
 
 async function addConcept(description: string, price: string) {
-  fireEvent.click(screen.getByRole('button', { name: '+ Agregar concepto' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Agregar concepto' }));
   const form = within(
     await screen.findByRole('dialog', { name: 'Agregar concepto' }),
   );
@@ -91,11 +100,7 @@ afterEach(() => {
 });
 
 test('en escritorio el listado principal no ofrece volver al menú móvil', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(min-width: 900px)',
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+  screenWidth(900);
   mockApi({
     'GET /api/auth/me': session,
     'GET /api/estimates?limit=10&page=1': () =>
@@ -138,7 +143,9 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   fireEvent.click(
     within(mobileMenu).getByRole('link', { name: /Presupuestos/ }),
   );
-  const folio = await screen.findByRole('link', { name: 'PRE-0001' });
+  const folio = await screen.findByRole('link', { name: /PRE-0001/ });
+  expect(folio).toHaveTextContent('Fiat Cronos 2020');
+  expect(within(folio).getByText('AB 123 CD')).toHaveClass('vehicle-plate');
   expect(screen.getByRole('link', { name: 'Volver al menú' })).toHaveAttribute(
     'href',
     '/mas',
@@ -151,7 +158,7 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   ).toBeVisible();
   fill(screen, 'Buscar presupuestos', 'ab 123 cd');
   expect(folio.getAttribute('href')).toBe(estimateUrl);
-  fireEvent.click(await screen.findByRole('link', { name: 'PRE-0001' }));
+  fireEvent.click(await screen.findByRole('link', { name: /PRE-0001/ }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(router.state.location.pathname).toBe(estimateUrl);
   fireEvent.click(screen.getByRole('link', { name: 'Editar presupuesto' }));
@@ -159,7 +166,7 @@ test('abre la sección desde el menú y filtra por patente en el listado', async
   fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   fireEvent.click(screen.getByRole('link', { name: 'Volver a presupuestos' }));
-  await screen.findByRole('link', { name: 'PRE-0001' });
+  await screen.findByRole('link', { name: /PRE-0001/ });
   expect(screen.getByLabelText('Buscar presupuestos')).toHaveValue('ab 123 cd');
 });
 
@@ -180,9 +187,14 @@ test('avisa al descartar cambios y conserva la edición si se cancela la salida'
   );
   expect(dialog.getAllByRole('button')).toEqual([
     dialog.getByRole('button', { name: 'Seguir editando' }),
+    dialog.getByRole('button', { name: 'Guardar' }),
     dialog.getByRole('button', { name: 'Descartar cambios' }),
-    dialog.getByRole('button', { name: 'Guardar cambios' }),
   ]);
+  expect(
+    dialog.getByText(
+      'Tenés cambios sin guardar. Si salís del formulario, se perderán.',
+    ),
+  ).toBeVisible();
   fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByLabelText('Nombre')).toHaveValue('Nuevo contacto');
@@ -206,25 +218,21 @@ test('guarda desde el modal y continúa al destino solicitado solo si el guardad
   const router = renderAt(estimateUrl + '/editar');
   await screen.findByRole('heading', { name: 'Editar presupuesto' });
   fill(screen, 'Nombre', 'Nuevo contacto');
-  const leave = () => {
-    fireEvent.click(
-      within(screen.getByRole('main')).getByRole('link', {
-        name: 'Presupuestos',
-      }),
-    );
+  const leave = async () => {
+    void router.navigate('/presupuestos');
     const dialog = within(
-      screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+      await screen.findByRole('dialog', { name: 'Cambios sin guardar' }),
     );
-    fireEvent.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
   };
-  leave();
+  await leave();
   expect(await screen.findByText('No pudimos guardar.')).toBeVisible();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(router.state.location.pathname).toBe(estimateUrl + '/editar');
   expect(screen.getByLabelText('Nombre')).toHaveValue('Nuevo contacto');
   fail = false;
-  leave();
-  await screen.findByRole('table');
+  await leave();
+  await screen.findByRole('list', { name: 'Presupuestos' });
   expect(router.state.location.pathname).toBe('/presupuestos');
   expect(calls(mock, 'PUT ' + estimatePath)).toHaveLength(2);
 });
@@ -239,7 +247,7 @@ test('si faltan campos obligatorios vuelve al editor al intentar guardar desde e
   fill(screen, 'Nombre', '');
   fill(screen, 'Vigencia', '');
   fireEvent.click(screen.getByRole('link', { name: 'Cancelar' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   expect(screen.getByText('Revisá los campos del presupuesto.')).toBeVisible();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(router.state.location.pathname).toBe(estimateUrl + '/editar');
@@ -250,7 +258,7 @@ test('formatea el precio en pesos al escribir, pegar y volver a editar', async (
   mockApi({ 'GET /api/auth/me': session });
   renderAt('/presupuestos/nuevo');
   fireEvent.click(
-    await screen.findByRole('button', { name: '+ Agregar concepto' }),
+    await screen.findByRole('button', { name: 'Agregar concepto' }),
   );
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('$')).toBeVisible();
@@ -278,17 +286,28 @@ test('permite seguir editando un concepto antes de descartarlo', async () => {
   mockApi({ 'GET /api/auth/me': session });
   renderAt('/presupuestos/nuevo');
   fireEvent.click(
-    await screen.findByRole('button', { name: '+ Agregar concepto' }),
+    await screen.findByRole('button', { name: 'Agregar concepto' }),
   );
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.change(dialog.getByLabelText('Descripción'), {
     target: { value: 'Cambio de aceite' },
   });
-  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+  expect(dialog.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+  const confirm = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  expect(
+    confirm.getByRole('button', { name: 'Descartar cambios' }),
+  ).toHaveClass('danger-solid');
+  fireEvent.click(confirm.getByRole('button', { name: 'Seguir editando' }));
   expect(dialog.getByLabelText('Descripción')).toHaveValue('Cambio de aceite');
   fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Descartar cambios' }));
+  fireEvent.click(
+    within(
+      screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+    ).getByRole('button', { name: 'Descartar cambios' }),
+  );
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
@@ -301,11 +320,70 @@ test.each(['/presupuestos/nuevo', estimateUrl + '/editar'])(
     });
     renderAt(path);
     fireEvent.click(
-      await screen.findByRole('button', { name: '+ Agregar concepto' }),
+      await screen.findByRole('button', { name: 'Agregar concepto' }),
     );
     expect(
       screen.getByRole('dialog', { name: 'Agregar concepto' }),
     ).toHaveClass('workspace-modal-docked');
+  },
+);
+
+test.each([
+  ['/presupuestos/nuevo', 375],
+  ['/presupuestos/nuevo', 1440],
+  [estimateUrl + '/editar', 375],
+  [estimateUrl + '/editar', 1440],
+] as const)(
+  'ubica el descuento en conceptos y permite cargar varios conceptos en %s a %i px',
+  async (path, width) => {
+    screenWidth(width);
+    mockApi({
+      'GET /api/auth/me': session,
+      ['GET ' + estimatePath]: () => json(200, draft()),
+    });
+    renderAt(path);
+    const add = await screen.findByRole('button', { name: 'Agregar concepto' });
+    const card = screen
+      .getByRole('heading', { name: 'Conceptos' })
+      .closest('section')!;
+    expect(within(card).getByLabelText('Descuento')).toBeVisible();
+    expect(
+      add.compareDocumentPosition(within(card).getByLabelText('Descuento')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(add);
+    const dialog = within(screen.getByRole('dialog'));
+    const type = dialog.getByRole('combobox', { name: 'Tipo de concepto' });
+    expect(
+      within(type)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Repuesto', 'Mano de obra', 'Concepto libre']);
+    expect(dialog.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+    fireEvent.change(type, { target: { value: 'LABOR' } });
+    fireEvent.change(dialog.getByLabelText('Descripción'), {
+      target: { value: 'Diagnóstico' },
+    });
+    fireEvent.change(dialog.getByLabelText('Precio unitario (ARS)'), {
+      target: { value: '100' },
+    });
+    fireEvent.click(
+      dialog.getByRole('button', { name: 'Guardar y agregar otro' }),
+    );
+    expect(dialog.getByLabelText('Descripción')).toHaveValue('');
+    expect(dialog.getByLabelText('Descripción')).toHaveFocus();
+    expect(type).toHaveValue('PART');
+    fireEvent.change(type, { target: { value: 'OTHER' } });
+    fireEvent.change(dialog.getByLabelText('Descripción'), {
+      target: { value: 'Traslado' },
+    });
+    fireEvent.change(dialog.getByLabelText('Precio unitario (ARS)'), {
+      target: { value: '50' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Guardar concepto' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(card).getByText('Diagnóstico')).toBeVisible();
+    expect(within(card).getByText('Traslado')).toBeVisible();
   },
 );
 
@@ -325,9 +403,11 @@ test('filtra rechazados vencidos, cuenta resultados y limpia los filtros', async
   });
   const router = renderAt('/presupuestos?estado=REJECTED&vigencia=vencidos');
   await screen.findByText('1 presupuesto');
-  expect(screen.getByLabelText('Estado')).toHaveValue('REJECTED');
+  expect(
+    screen.getByRole('button', { name: 'Rechazados', pressed: true }),
+  ).toBeVisible();
   expect(screen.getByLabelText('Vigencia')).toHaveValue('vencidos');
-  expect(screen.getAllByText(/Vencido ·/)).toHaveLength(2);
+  expect(screen.getAllByText(/Vencido ·/)).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
   await screen.findByText('2 presupuestos');
   expect(router.state.location.search).toBe('');
@@ -374,13 +454,13 @@ test('conserva la cabecera, el descuento y los conceptos si falla el guardado y 
   await screen.findByRole('heading', { name: 'Nuevo presupuesto' });
   fill(screen, 'Nombre', 'Ana Pérez');
   fill(screen, 'Teléfono', '0351 15 555 0123');
-  fill(screen, 'Marca (opcional)', 'Fiat');
-  fill(screen, 'Modelo (opcional)', 'Cronos');
+  fill(screen, 'Marca', 'Fiat');
+  fill(screen, 'Modelo', 'Cronos');
   fill(screen, 'Año (opcional)', '2023');
-  fill(screen, 'Patente (opcional)', 'ab123cd');
+  fill(screen, 'Patente', 'ab123cd');
   await addConcept('Pastillas', '$1.000,25');
   await addConcept('Mano de obra', '400');
-  fill(screen, 'Tipo de descuento', 'PERCENT');
+  fill(screen, 'Descuento', 'PERCENT');
   fill(screen, 'Descuento (%)', '10');
   fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -480,16 +560,9 @@ test('al editar con un vehículo registrado muestra los cuatro datos y conserva 
   });
   renderAt(estimateUrl + '/editar');
   await screen.findByRole('heading', { name: 'Editar presupuesto' });
-  for (const [label, value] of Object.entries({
-    Marca: 'Land Rover',
-    Modelo: 'Range Rover',
-    Patente: 'AB123CD',
-    Año: '2023',
-  })) {
-    const input = screen.getByLabelText(label + ' (opcional)');
-    expect(input).toHaveValue(value);
-    expect(input).toHaveAttribute('readonly');
-  }
+  const vehicle = screen.getByLabelText('Vehículo (opcional)');
+  expect(vehicle).toHaveValue('Land Rover Range Rover 2023 · AB 123 CD');
+  expect(vehicle).toHaveAttribute('readonly');
   fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }));
   await screen.findByText('Presupuesto guardado.');
   const [header] = calls(mock, 'PUT ' + estimatePath);
@@ -515,6 +588,7 @@ test('selecciona un cliente registrado y guarda un borrador sin vehículo', asyn
   const mock = mockApi({
     'GET /api/auth/me': session,
     'GET /api/customers?q=Ana': () => json(200, [customer]),
+    'GET /api/customers/c1/vehicles': () => json(200, []),
     'POST /api/estimates': () => json(201, saved),
     ['PUT ' + estimatePath]: () => json(200, saved),
     ['GET ' + estimatePath]: () => json(200, saved),
@@ -530,6 +604,132 @@ test('selecciona un cliente registrado y guarda un borrador sin vehículo', asyn
   expect(calls(mock, 'POST /api/estimates')).toEqual([
     { customerId: 'c1', notes: null },
   ]);
+});
+
+test.each([375, 1440])(
+  'ofrece solo vehículos activos del cliente seleccionado a %i px y limpia la selección al cambiarlo',
+  async (width) => {
+    screenWidth(width);
+    const ana = {
+      id: 'c1',
+      name: 'Ana Pérez',
+      phone: '3515550123',
+      active: true,
+    };
+    const juan = {
+      id: 'c2',
+      name: 'Juan Díaz',
+      phone: '3515550124',
+      active: true,
+    };
+    const fiat = {
+      id: 'v1',
+      brand: 'Fiat',
+      model: 'Cronos',
+      plate: 'AB123CD',
+      year: 2023,
+      active: true,
+    };
+    const ford = {
+      id: 'v2',
+      brand: 'Ford',
+      model: 'Focus',
+      plate: 'AC123CD',
+      year: 2020,
+      active: true,
+    };
+    const saved = draft({
+      customer: { ...juan, email: null },
+      contact: null,
+      vehicle: ford,
+      vehicleDescription: null,
+    });
+    const mock = mockApi({
+      'GET /api/auth/me': session,
+      'GET /api/customers?q=Ana': () => json(200, [ana]),
+      'GET /api/customers?q=Juan': () => json(200, [juan]),
+      'GET /api/customers/c1/vehicles': () =>
+        json(200, [fiat, { ...ford, id: 'archived', active: false }]),
+      'GET /api/customers/c2/vehicles': () => json(200, [ford]),
+      'POST /api/estimates': () => json(201, saved),
+      ['PUT ' + estimatePath]: () => json(200, saved),
+      ['GET ' + estimatePath]: () => json(200, saved),
+    });
+    renderAt('/presupuestos/nuevo');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cliente registrado' }),
+    );
+    fill(screen, 'Cliente', 'Ana');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana Pérez' }));
+    const select = screen.getByRole('combobox', {
+      name: 'Vehículo (opcional)',
+    });
+    await within(select).findByRole('option', {
+      name: 'Fiat Cronos 2023 · AB 123 CD',
+    });
+    expect(within(select).getAllByRole('option')).toHaveLength(2);
+    fireEvent.change(select, { target: { value: 'v1' } });
+    expect(select).toHaveValue('v1');
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar cliente' }));
+    fill(screen, 'Cliente', 'Juan');
+    fireEvent.click(await screen.findByRole('button', { name: 'Juan Díaz' }));
+    const nextSelect = screen.getByRole('combobox', {
+      name: 'Vehículo (opcional)',
+    });
+    await within(nextSelect).findByRole('option', {
+      name: 'Ford Focus 2020 · AC 123 CD',
+    });
+    expect(nextSelect).toHaveValue('');
+    expect(
+      within(nextSelect).queryByRole('option', { name: /Fiat/ }),
+    ).toBeNull();
+    fireEvent.change(nextSelect, { target: { value: 'v2' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Guardar presupuesto' }),
+    );
+    await screen.findByText('Presupuesto guardado.');
+    expect(calls(mock, 'POST /api/estimates')).toEqual([
+      { customerId: 'c2', vehicleId: 'v2', notes: null },
+    ]);
+  },
+);
+
+test('al editar un presupuesto sin vehículo de un cliente registrado ofrece sus vehículos', async () => {
+  const customer = {
+    id: 'c1',
+    name: 'Ana Pérez',
+    phone: '3515550123',
+    email: null,
+  };
+  const vehicle = {
+    id: 'v1',
+    brand: 'Fiat',
+    model: 'Cronos',
+    plate: 'AB123CD',
+    year: 2023,
+    active: true,
+  };
+  const initial = draft({ customer, contact: null, vehicleDescription: null });
+  const mock = mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, initial),
+    'GET /api/customers/c1/vehicles': () => json(200, [vehicle]),
+    ['PUT ' + estimatePath]: () => json(200, { ...initial, vehicle }),
+  });
+  renderAt(estimateUrl + '/editar');
+  const select = await screen.findByRole('combobox', {
+    name: 'Vehículo (opcional)',
+  });
+  await within(select).findByRole('option', {
+    name: 'Fiat Cronos 2023 · AB 123 CD',
+  });
+  fireEvent.change(select, { target: { value: 'v1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar presupuesto' }));
+  await screen.findByText('Presupuesto guardado.');
+  expect(calls(mock, 'PUT ' + estimatePath)[0]).toMatchObject({
+    customerId: 'c1',
+    vehicleId: 'v1',
+  });
 });
 
 test('muestra la espera del PDF, permite reintentar y crea la descarga con el número de presupuesto', async () => {
@@ -578,6 +778,7 @@ test('muestra la espera del PDF, permite reintentar y crea la descarga con el n�
 });
 
 test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marcar como enviado', async () => {
+  screenWidth(1440);
   const estimate = draft({
     total: '1000.00',
     subtotal: '1000.00',
@@ -596,7 +797,7 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
   });
   renderAt(estimateUrl);
   fireEvent.click(
-    await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
+    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
   );
   const whatsapp = await screen.findByRole('link', { name: 'Abrir WhatsApp' });
   expect(screen.getByLabelText('Teléfono')).toHaveValue('0351 15 555 0123');
@@ -606,13 +807,16 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
     'Hola, Ana. Te compartimos el presupuesto de Taller ficticio Norte por $ 1.000,00. Es válido hasta el 20/12/2099.';
   expect(link.searchParams.get('text')).toBe(message);
   expect(screen.getByText(message)).toBeVisible();
-  const pdf = within(screen.getByRole('group', { name: 'Acciones del PDF' }));
-  expect(pdf.getByRole('link', { name: 'Ver PDF' })).toHaveAttribute(
+  const sharing = within(
+    screen.getByRole('dialog', { name: 'Compartir por WhatsApp' }),
+  );
+  expect(sharing.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  fireEvent.click(sharing.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Ver PDF' })).toHaveAttribute(
     'href',
     estimateUrl + '/pdf',
   );
-  expect(pdf.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
   await screen.findByRole('heading', { name: /PRE-0001/ });
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Marcar como enviado' }));
@@ -620,7 +824,7 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
     await screen.findByRole('dialog', { name: 'Marcar como enviado' }),
   );
   expect(
-    dialog.getByText(/Se guardará una copia de la cotización emitida/),
+    dialog.getByText('Se guarda una copia con sus precios y condiciones.'),
   ).toBeVisible();
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(0);
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar envío' }));
@@ -631,7 +835,53 @@ test('prepara el enlace de WhatsApp y cambia a Enviado solo cuando se pulsa Marc
   expect(calls(mock, 'POST ' + estimatePath + '/send')).toHaveLength(1);
 });
 
-test('comparte el PDF de la versión emitida junto con el mensaje y conserva el chat directo si falla', async () => {
+test('en escritorio abre WhatsApp primero, informa cómo adjuntar el PDF y no ofrece compartir archivos', async () => {
+  screenWidth(1440);
+  const share = vi.fn();
+  const canShare = vi.fn(() => true);
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      share: { value: share },
+      canShare: { value: canShare },
+    }),
+  );
+  const mock = mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, draft()),
+  });
+  renderAt(estimateUrl);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
+  );
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Compartir por WhatsApp' }),
+  );
+  const whatsapp = dialog.getByRole('link', { name: 'Abrir WhatsApp' });
+  expect(Array.from(whatsapp.parentElement!.children)).toEqual([
+    whatsapp,
+    dialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
+  expect(dialog.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  const note = dialog.getByText(
+    /primero descargá el PDF y después adjuntalo manualmente/,
+  );
+  expect(note).toBeVisible();
+  expect(
+    within(note.closest('.alert-info')! as HTMLElement).getByTestId(
+      'InfoOutlinedIcon',
+    ),
+  ).toBeVisible();
+  expect(
+    dialog.queryByRole('button', { name: 'Compartir PDF y mensaje' }),
+  ).toBeNull();
+  expect(dialog.queryByText('Preparando PDF…')).toBeNull();
+  expect(calls(mock, 'GET ' + estimatePath + '/pdf')).toHaveLength(0);
+  expect(canShare).not.toHaveBeenCalled();
+});
+
+test('en celular comparte la versión emitida con el mensaje desde el pie del modal y permite reintentar', async () => {
+  screenWidth(375);
   const share = vi.fn<(data: ShareData) => Promise<void>>();
   share
     .mockRejectedValueOnce(new DOMException('No disponible', 'NotAllowedError'))
@@ -655,17 +905,42 @@ test('comparte el PDF de la versión emitida junto con el mensaje y conserva el 
   });
   renderAt(estimateUrl);
   fireEvent.click(
-    await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
+    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
   );
   const button = await screen.findByRole('button', {
     name: 'Compartir PDF y mensaje',
   });
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(button).toHaveClass('quote-strong');
+  const mobileDialog = within(screen.getByRole('dialog'));
+  expect(Array.from(button.parentElement!.children)).toEqual([
+    button,
+    mobileDialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
+  expect(
+    mobileDialog.queryByRole('link', { name: 'Abrir WhatsApp' }),
+  ).toBeNull();
+  expect(
+    mobileDialog.queryByRole('button', { name: 'Abrir WhatsApp' }),
+  ).toBeNull();
+  expect(mobileDialog.queryByLabelText('Teléfono')).toBeNull();
+  expect(
+    screen.queryByText(
+      /primero descargá el PDF y después adjuntalo manualmente/,
+    ),
+  ).toBeNull();
   fireEvent.click(button);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No pudimos compartir el PDF.',
   );
-  expect(screen.getByRole('link', { name: 'Abrir WhatsApp' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  expect(
+    mobileDialog.queryByRole('link', { name: 'Abrir WhatsApp' }),
+  ).toBeNull();
+  expect(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Descargar PDF',
+    }),
+  ).toBeEnabled();
   fireEvent.click(button);
   await waitFor(() => expect(button).toBeEnabled());
   expect(screen.queryByRole('alert')).toBeNull();
@@ -681,7 +956,36 @@ test('comparte el PDF de la versión emitida junto con el mensaje y conserva el 
   expect(await file?.text()).toBe(pdf);
 });
 
+test('en celular sin compartir archivos conserva la descarga manual', async () => {
+  screenWidth(375);
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      share: { value: undefined },
+      canShare: { value: undefined },
+    }),
+  );
+  mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, draft()),
+  });
+  renderAt(estimateUrl);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  expect(
+    dialog.getByRole('button', { name: 'Compartir PDF y mensaje' }),
+  ).toBeDisabled();
+  expect(dialog.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
+  expect(
+    dialog.getByText(/Descargá el PDF para enviarlo manualmente/),
+  ).toBeVisible();
+  expect(dialog.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
+});
+
 test('indica cómo corregir un número inválido y ofrece el PDF', async () => {
+  screenWidth(1440);
   mockApi({
     'GET /api/auth/me': session,
     ['GET ' + estimatePath]: () =>
@@ -691,10 +995,12 @@ test('indica cómo corregir un número inválido y ofrece el PDF', async () => {
       ),
   });
   renderAt(estimateUrl);
-  expect(await screen.findByText('123')).toBeVisible();
+  expect(await screen.findByText('Contacto sin ficha · 123')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Descargar PDF' })).toBeEnabled();
   expect(screen.getByText('Revisá el número antes de enviar.')).toBeVisible();
-  fireEvent.click(screen.getByRole('link', { name: 'Compartir por WhatsApp' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Compartir por WhatsApp' }),
+  );
   await screen.findByRole('heading', { name: 'Compartir por WhatsApp' });
   expect(screen.getByLabelText('Teléfono')).toHaveValue('123');
   expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
@@ -706,6 +1012,7 @@ test('indica cómo corregir un número inválido y ofrece el PDF', async () => {
 });
 
 test('muestra y precarga el teléfono del cliente registrado y permite cambiarlo para el envío', async () => {
+  screenWidth(1440);
   const data = draft({
     contact: null,
     customer: { id: 'c1', name: 'Ana Pérez', phone: '3515550123', email: null },
@@ -715,19 +1022,26 @@ test('muestra y precarga el teléfono del cliente registrado y permite cambiarlo
     ['GET ' + estimatePath]: () => json(200, data),
   });
   renderAt(estimateUrl);
-  expect(await screen.findByText('3515550123')).toBeVisible();
-  fireEvent.click(screen.getByRole('link', { name: 'Compartir por WhatsApp' }));
+  expect(
+    await screen.findByText('Cliente registrado · 3515550123'),
+  ).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Compartir por WhatsApp' }),
+  );
   expect(await screen.findByLabelText('Teléfono')).toHaveValue('3515550123');
   fill(screen, 'Teléfono', '3515550124');
   expect(screen.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute(
     'href',
     expect.stringContaining('https://wa.me/5493515550124?'),
   );
-  fireEvent.click(screen.getByRole('link', { name: 'Volver al presupuesto' }));
-  expect(await screen.findByText('3515550123')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(
+    await screen.findByText('Cliente registrado · 3515550123'),
+  ).toBeVisible();
 });
 
 test('permite ingresar un teléfono si el contacto no tiene uno', async () => {
+  screenWidth(1440);
   const data = draft({
     contact: { name: 'Ana Pérez', phone: null, email: null },
   });
@@ -737,7 +1051,7 @@ test('permite ingresar un teléfono si el contacto no tiene uno', async () => {
   });
   renderAt(estimateUrl);
   fireEvent.click(
-    await screen.findByRole('link', { name: 'Compartir por WhatsApp' }),
+    await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
   );
   expect(await screen.findByLabelText('Teléfono')).toHaveValue('');
   expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
@@ -781,6 +1095,7 @@ test('TS-72 · edita desde el listado con datos completos y vuelve con filtros',
     ['PUT ' + estimatePath]: () => json(200, data),
   });
   const filters = '?estado=DRAFT&q=ana&vigencia=vigentes&pagina=2';
+  screenWidth(1440);
   const router = renderAt('/presupuestos' + filters);
   const table = within(await screen.findByRole('table'));
   fireEvent.click(
@@ -826,33 +1141,37 @@ test('TS-72 · solo los borradores tienen acciones y eliminar desde la tarjeta r
     },
   });
   const router = renderAt('/presupuestos');
-  await screen.findByRole('table');
-  const buttons = screen.getAllByRole('button', {
-    name: /Eliminar presupuesto/,
+  await screen.findByRole('list', { name: 'Presupuestos' });
+  const more = screen.getByRole('button', { name: /Más acciones/ });
+  expect(more).toHaveAccessibleName('Más acciones de PRE-0001');
+  const askToDelete = () => {
+    fireEvent.click(more);
+    const sheet = within(screen.getByRole('dialog', { name: 'PRE-0001' }));
+    expect(sheet.getByText('Ana Pérez · Borrador')).toBeVisible();
+    expect(
+      sheet.getByRole('button', { name: /Editar presupuesto/ }),
+    ).toBeVisible();
+    fireEvent.click(sheet.getByRole('button', { name: /Eliminar borrador/ }));
+    return screen.getByRole('dialog', { name: 'Eliminar borrador' });
+  };
+  let dialog = askToDelete();
+  expect(dialog).toHaveTextContent('Esta acción no se puede deshacer.');
+  expect(dialog).toHaveClass('workspace-modal-confirm');
+  expect(dialog).toHaveTextContent('PRE-0001 · Ana Pérez');
+  const destructive = within(dialog).getByRole('button', {
+    name: 'Eliminar borrador',
   });
-  expect(buttons).toHaveLength(2);
-  expect(
-    screen.getAllByRole('button', { name: /Editar presupuesto/ }),
-  ).toHaveLength(2);
-  fireEvent.click(buttons[0]);
-  const desktopDialog = within(
-    screen.getByRole('dialog', { name: 'Eliminar borrador' }),
-  );
-  expect(desktopDialog.getAllByRole('button')).toEqual([
-    desktopDialog.getByRole('button', { name: 'Eliminar borrador' }),
-    desktopDialog.getByRole('button', { name: 'Cancelar' }),
-  ]);
-  fireEvent.click(desktopDialog.getByRole('button', { name: 'Cancelar' }));
-  expect(removed).toBe(false);
-  fireEvent.click(buttons[1]);
-  const dialog = screen.getByRole('dialog', { name: 'Eliminar borrador' });
-  expect(dialog).toHaveTextContent(
-    '¿Estás seguro que deseás eliminar el presupuesto PRE-0001 de Ana Pérez?',
+  expect(destructive).toHaveClass('danger-solid');
+  expect(destructive.parentElement).toHaveClass(
+    'workspace-modal-actions-primary-first',
   );
   expect(within(dialog).getAllByRole('button')).toEqual([
-    within(dialog).getByRole('button', { name: 'Eliminar borrador' }),
+    destructive,
     within(dialog).getByRole('button', { name: 'Cancelar' }),
   ]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  expect(removed).toBe(false);
+  dialog = askToDelete();
   fireEvent.click(
     within(dialog).getByRole('button', { name: 'Eliminar borrador' }),
   );
@@ -865,11 +1184,7 @@ test('TS-72 · solo los borradores tienen acciones y eliminar desde la tarjeta r
 });
 
 test('TS-72 · avanza, conserva la página al consultar y reinicia al cambiar la cantidad', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(min-width: 900px)',
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+  screenWidth(900);
   vi.stubGlobal('scrollTo', vi.fn());
   const items = Array.from({ length: 11 }, (_, i) =>
     draft({ id: 'est-' + i, number: 'PRE-' + i }),
@@ -905,7 +1220,7 @@ test('TS-72 · avanza, conserva la página al consultar y reinicia al cambiar la
     'aria-current',
     'page',
   );
-  fireEvent.click(screen.getByRole('link', { name: 'PRE-10' }));
+  fireEvent.click(screen.getByRole('link', { name: /PRE-10/ }));
   await screen.findByRole('heading', { name: /PRE-10/ });
   fireEvent.click(
     await screen.findByRole('link', { name: 'Volver a presupuestos' }),
@@ -944,6 +1259,7 @@ test('TS-72 · al eliminar el único borrador de la última página vuelve a la 
       return json(204);
     },
   });
+  screenWidth(1440);
   const router = renderAt('/presupuestos?estado=DRAFT&pagina=2');
   const table = within(await screen.findByRole('table'));
   fireEvent.click(
@@ -953,4 +1269,119 @@ test('TS-72 · al eliminar el único borrador de la última página vuelve a la 
   await screen.findByText('Mostrando 1–10 de 10 presupuestos');
   expect(router.state.location.search).toBe('?estado=DRAFT');
   expect(screen.getAllByText('Presupuesto eliminado.')).toHaveLength(1);
+});
+
+test('la tabla de escritorio muestra la patente con el mismo componente que Vehículos', async () => {
+  screenWidth(1440);
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, {
+        items: [
+          draft({
+            vehicleBrand: 'Fiat',
+            vehicleModel: 'Cronos',
+            vehiclePlate: 'AB123CD',
+          }),
+        ],
+        page: 1,
+        total: 1,
+        truncated: false,
+      }),
+  });
+  renderAt('/presupuestos');
+  const table = await screen.findByRole('table');
+  expect(within(table).getByText('AB 123 CD')).toHaveClass('vehicle-plate');
+  expect(within(table).getByText('Fiat Cronos')).toBeVisible();
+});
+
+test('en la tabla de escritorio solo los borradores se pueden editar o eliminar', async () => {
+  screenWidth(1440);
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=1': () =>
+      json(200, {
+        items: [draft(), draft({ id: 'est-2', status: 'SENT' })],
+        page: 1,
+        total: 2,
+        truncated: false,
+      }),
+  });
+  renderAt('/presupuestos');
+  const table = within(await screen.findByRole('table'));
+  expect(table.getAllByRole('row')).toHaveLength(3);
+  expect(
+    table.getAllByRole('button').map((b) => b.getAttribute('aria-label')),
+  ).toEqual(['Editar presupuesto PRE-0001', 'Eliminar presupuesto PRE-0001']);
+});
+
+test('filtra por estado con los segmentos y vuelve a la primera página', async () => {
+  const page = (number: number) => () =>
+    json(200, { items: [draft()], page: number, total: 30, truncated: true });
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=2': page(2),
+    'GET /api/estimates?limit=10&page=1&status=SENT': page(1),
+  });
+  const router = renderAt('/presupuestos?pagina=2');
+  await screen.findByText('Página 2 de 3');
+  fireEvent.click(screen.getByRole('button', { name: 'Enviados' }));
+  await screen.findByText('Página 1 de 3');
+  expect(router.state.location.search).toBe('?estado=SENT');
+  expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+});
+
+test('si el listado no carga muestra el motivo y permite reintentar', async () => {
+  let fail = true;
+  mockApi({
+    'GET /api/auth/me': session,
+    'GET /api/estimates?limit=10&page=1': () =>
+      fail
+        ? json(503, { message: 'Servicio no disponible.' })
+        : json(200, { items: [], page: 1, total: 0, truncated: false }),
+  });
+  renderAt('/presupuestos');
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('No pudimos cargar los presupuestos.');
+  expect(alert).toHaveTextContent('Servicio no disponible.');
+  fail = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Todavía no hay presupuestos.')).toBeVisible();
+});
+
+test('el enlace directo a WhatsApp abre el popup sobre el presupuesto y al cerrarlo queda en el detalle', async () => {
+  const mock = mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () => json(200, draft()),
+  });
+  const router = renderAt(estimateUrl + '/whatsapp');
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Compartir por WhatsApp' }),
+  );
+  const loads = calls(mock, 'GET ' + estimatePath).length;
+  fireEvent.click(dialog.getByRole('button', { name: 'Cerrar' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(estimateUrl));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('heading', { name: /PRE-0001/ })).toBeVisible();
+  expect(calls(mock, 'GET ' + estimatePath)).toHaveLength(loads);
+});
+
+test('un borrador sin conceptos o vencido explica por qué no se puede enviar', async () => {
+  mockApi({
+    'GET /api/auth/me': session,
+    ['GET ' + estimatePath]: () =>
+      json(200, draft({ validUntil: '2020-01-01' })),
+  });
+  renderAt(estimateUrl);
+  expect(
+    await screen.findByRole('button', { name: 'Marcar como enviado' }),
+  ).toBeDisabled();
+  expect(
+    screen.getByText(
+      'Agregá al menos un concepto para poder marcarlo como enviado.',
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByText('Actualizá la vigencia para poder emitir el presupuesto.'),
+  ).toBeVisible();
 });

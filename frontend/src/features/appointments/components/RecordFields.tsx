@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { VehicleOwnerSelect } from '../../vehicles/components/VehicleOwnerSelect';
 import { RecordCombo } from '../../../shared/ui/RecordCombo';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
 import { Alert } from '../../../shared/ui/Alert';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import { useQuery } from '../../../shared/api/useQuery';
 import { toApiError } from '../../../shared/api/http';
 import {
@@ -228,6 +228,7 @@ export function LinkRecords({
   refresh,
 }: Readonly<{ item: Appointment; close: () => void; refresh: () => void }>) {
   const records = useRecords(item.customer);
+  const formId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
@@ -250,7 +251,8 @@ export function LinkRecords({
     }
   }
   return (
-    <Modal
+    <DraftFormModal
+      formId={formId}
       size="form"
       eyebrow="Turnos"
       title={item.customer ? 'Vincular vehículo' : 'Vincular fichas'}
@@ -264,12 +266,15 @@ export function LinkRecords({
       onDismiss={close}
     >
       {(requestDismiss) => (
-        <form onSubmit={submit} className="agenda-dialog-form">
+        <form id={formId} onSubmit={submit} className="agenda-dialog-form">
           <fieldset disabled={busy} className="agenda-form">
             <RecordFields records={records} />
             {error && <Alert tone="error">{error}</Alert>}
           </fieldset>
-          <div className="workspace-modal-actions">
+          <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+            <button type="submit" disabled={busy} className="agenda-strong">
+              {busy ? 'Guardando…' : 'Guardar vínculo'}
+            </button>
             <button
               type="button"
               className="secondary"
@@ -278,12 +283,9 @@ export function LinkRecords({
             >
               Cancelar
             </button>
-            <button type="submit" disabled={busy} className="agenda-strong">
-              {busy ? 'Guardando…' : 'Guardar vínculo'}
-            </button>
           </div>
         </form>
       )}
-    </Modal>
+    </DraftFormModal>
   );
 }

@@ -322,7 +322,16 @@ it('conserva el motivo escrito si no se pudo guardar', async () => {
   const field = dialog.getByLabelText('Motivo de la visita');
   expect(field).toHaveValue('Service de 10.000 km');
   fireEvent.change(field, { target: { value: 'Ruido en el tren delantero' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Guardar motivo' }));
+  const saveReason = dialog.getByRole('button', { name: 'Guardar motivo' });
+  expect(Array.from(saveReason.parentElement!.children)).toEqual([
+    saveReason,
+    dialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  const unsaved = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(unsaved.getByRole('button', { name: 'Guardar' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent(
     'No se pudo guardar.',
   );

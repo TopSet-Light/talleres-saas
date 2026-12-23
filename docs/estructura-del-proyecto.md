@@ -141,6 +141,8 @@ La migración `202612150001_estimate_vehicle_plate` de TS-69 incorpora la patent
 
 En `frontend/src/features/estimates/components/EstimatePdfViewer.tsx`, la vista móvil carga PDF.js bajo demanda y dibuja la página actual y sus vecinas. El visor y su worker se sirven desde la aplicación. La vista previa, la apertura externa y la descarga reutilizan el PDF obtenido por la API autenticada.
 
+El rediseño de Presupuestos concentra los estilos de la sección en `estimates/styles/estimate-pages.css`. `estimates.css` conserva solo lo que también usan Liquidaciones, los comprobantes y el PDF de la OT. `EstimateWhatsAppDialog.tsx` se abre sobre la ficha y `EstimatePdfPage.tsx` mantiene la vista previa en su propia página.
+
 TS-69 comparte el botón de regreso de Órdenes y Presupuestos en `frontend/src/shared/ui/BackButton.tsx`. El listado conserva sus filtros durante la navegación interna mediante el estado de React Router.
 
 TS-72 reutiliza `shared/ui/RecordActions.tsx` y el editor de borradores desde `EstimatesPage.tsx`. La migración `202612150003_estimate_soft_delete` agrega fecha y autor de eliminación a `presupuesto` con una referencia a la pertenencia del mismo taller. El módulo de presupuestos filtra las bajas en lecturas y escrituras. El listado calcula el total y consulta la página en una misma instantánea de PostgreSQL. La búsqueda por destinatario, número o vehículo y los filtros de estado y vigencia se aplican antes de paginar. El conteo de vínculos en `work-orders/work-order-view.ts` excluye esos borradores.

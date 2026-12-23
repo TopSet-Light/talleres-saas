@@ -804,6 +804,13 @@ Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --
 
 Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificaron los desplegables de saldo, medio de pago, fecha, tipo de concepto, descuento y sentido de corrección, incluida la selección por toque o clic. En escritorio se comprobó también la paginación.
 
+### Rediseño de Presupuestos
+
+- Pasaron typecheck, ESLint de Presupuestos y Órdenes, Prettier, compilación Vite y las 301 pruebas de frontend en el contenedor con Node 22. En una ejecución en dos partes simultáneas, junto con la compilación y el lint, fallaron 4 pruebas por esperas vencidas. La suite completa pasó al repetirla sola. No se modificó el backend.
+- En Chromium, con una API simulada y datos ficticios, se revisaron el listado, la ficha, el editor, las versiones, el PDF y los popups. Se midieron desbordes horizontales a 320, 375, 900, 1024, 1199, 1200, 1280, 1359, 1360, 1440 y 2200 px, sin encontrar ninguno en la medición final.
+- Se compararon los estilos calculados de una muestra del marcado que Liquidaciones comparte con Presupuestos, antes y después del cambio, a 375, 1000 y 1440 px, sin diferencias.
+- Queda pendiente probarlo contra la API real y en un dispositivo móvil físico, incluida la apertura de WhatsApp.
+
 ### Rediseño de Liquidaciones y cobros — 22 de diciembre de 2026
 
 - Pasaron typecheck, compilación Vite, ESLint, Prettier, `git diff --check` y las 296 pruebas de frontend en Node 22. Vite mantiene la advertencia de tamaño de paquetes. En una corrida anterior, en paralelo con otras comprobaciones, falló por tiempo una prueba de Presupuestos ajena al cambio; pasó tres veces al repetir su archivo y en la corrida completa final.

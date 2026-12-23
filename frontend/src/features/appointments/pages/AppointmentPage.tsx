@@ -363,6 +363,7 @@ function Detail({
             appointment={item}
             modal={{
               onPending: setBusy,
+              onCancel: () => setIntake(false),
               onCreated: () => {
                 notify('Ingreso registrado.');
                 refresh();
