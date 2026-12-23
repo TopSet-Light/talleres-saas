@@ -416,7 +416,11 @@ describe('TS-31 · Vehículos', () => {
       name: /Titular de prueba/,
     });
     fireEvent.click(ownerOption);
-    fireEvent.click(dialog.getByRole('button', { name: 'Guardar vehículo' }));
+    const saveButton = dialog.getByRole('button', { name: 'Guardar vehículo' });
+    expect(saveButton.nextElementSibling).toBe(
+      dialog.getByRole('button', { name: 'Cancelar' }),
+    );
+    fireEvent.click(saveButton);
     expect(
       await screen.findByText('Vehículo guardado correctamente.'),
     ).toBeVisible();
@@ -757,13 +761,14 @@ describe('TS-31 · Vehículos', () => {
     expect(
       screen.getByRole('link', { name: 'Volver al vehículo' }),
     ).toHaveAttribute('href', `/vehiculos/${vehicle.id}`);
-    expect(input).toHaveValue('68420');
+    expect(input).toHaveValue('68.420');
     const save = screen.getByRole('button', { name: 'Guardar cambios' });
     fireEvent.change(input, { target: { value: '-1' } });
     fireEvent.click(save);
     expect(input).toHaveAccessibleDescription(/Ingresá un kilometraje entero/);
     expect(calls(fetchMock, `PATCH ${vehiclePath}`)).toHaveLength(0);
     fireEvent.change(input, { target: { value: '69000' } });
+    expect(input).toHaveValue('69.000');
     fireEvent.click(save);
     expect(
       await screen.findByText('Cambios guardados correctamente.'),

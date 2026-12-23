@@ -810,6 +810,11 @@ Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --
 - En Chromium, con una API simulada y datos ficticios, se revisaron el listado, la ficha, el editor, las versiones, el PDF y los popups. Se midieron desbordes horizontales a 320, 375, 900, 1024, 1199, 1200, 1280, 1359, 1360, 1440 y 2200 px, sin encontrar ninguno en la medición final.
 - Se compararon los estilos calculados de una muestra del marcado que Liquidaciones comparte con Presupuestos, antes y después del cambio, a 375, 1000 y 1440 px, sin diferencias.
 - Queda pendiente probarlo contra la API real y en un dispositivo móvil físico, incluida la apertura de WhatsApp.
+### Rediseño de Liquidaciones y cobros — 22 de diciembre de 2026
+
+- Pasaron typecheck, compilación Vite, ESLint, Prettier, `git diff --check` y las 296 pruebas de frontend en Node 22. Vite mantiene la advertencia de tamaño de paquetes. En una corrida anterior, en paralelo con otras comprobaciones, falló por tiempo una prueba de Presupuestos ajena al cambio; pasó tres veces al repetir su archivo y en la corrida completa final.
+- En Chromium, con un build y una API simulada, se midió a 320, 375, 900, 1000, 1100, 1280, 1359, 1360, 1440 y 2200 px que el listado, el formulario de cobro y el detalle no desborden ni partan importes de hasta nueve cifras. También se revisaron los popups y el panel dentro de la OT a 375 y 1440 px.
+- Queda pendiente probar en un teléfono físico **Compartir PDF** y la apertura de WhatsApp, y el flujo contra la API real.
 
 ## TEC-09 · Backup externo de PostgreSQL — 21 de diciembre de 2026
 
@@ -825,3 +830,18 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Integración contra PostgreSQL descartable de Docker: 198 pruebas aprobadas, incluida la nueva migración, la aceptación con el email correcto, el rechazo de otro email, el taller y rol conservados, el uso único de la invitación y el ingreso posterior con Google.
 - El intercambio de Google se sustituyó en las pruebas. Quedan pendientes verificar el recorrido con una cuenta de Google real y aplicar la migración en el entorno que corresponda.
 - Aplicación local posterior: Docker Compose levantó PostgreSQL conservando el volumen, compiló la API y aplicó únicamente `202612220001_google_invitation`. `prisma migrate status` confirmó las 46 migraciones al día. Los tres servicios quedaron activos. Desde el frontend local, `/api/health` devolvió 200 con `{"status":"ok","database":"ok"}`, `/api/auth/options` informó `{"google":true}` y `/invitacion` devolvió 200. Pendiente la aceptación con una cuenta real de Google.
+
+## Rediseño de Configuración · Tu taller, a fondo
+
+- Pasaron typecheck, compilación de frontend, lint de los archivos TypeScript modificados y las 293 pruebas de frontend. Vite informó una advertencia de tamaño de paquetes.
+- Se verificaron el guardado general después de las tarjetas, la conservación de la selección del logo al guardar los datos comerciales, los permisos, los cambios de estados de órdenes, la validación de franjas de atención y la gestión de accesos.
+- En Chrome con respuestas de API simuladas y datos ficticios se revisaron las cuatro pestañas a 320, 390, 1024 y 1440 px. El contenido se mantuvo dentro del ancho disponible, con el guardado al final en escritorio y accesible sobre el menú inferior en celular.
+- Queda pendiente la revisión en un dispositivo móvil físico. No hubo cambios de API ni de base de datos.
+
+- Segunda revisión del rediseño: pasaron nuevamente las 293 pruebas de frontend, typecheck, compilación de frontend, lint de los archivos modificados y `git diff --check`. Las pruebas confirman que cancelar la eliminación del logo, la quita de un control o la desactivación de un acceso conserva el dato, y que la máscara horaria agrega los dos puntos al tercer dígito.
+- Chrome con datos ficticios verificó la posición inferior izquierda de los botones de guardado en escritorio, los estados activos verdes (incluidos los que están bloqueados), la apertura de los tres modales y los desplegables de roles con la etiqueta Dueño/Administrador completa. Se comprobó la escritura de 0830 como 08:30 y el ancho del contenido a 320, 390, 1024 y 1440 px.
+
+- Tercera revisión: pasaron 297 pruebas de frontend, typecheck, compilación, lint de los archivos modificados y `git diff --check`. Se comprobó que las cuatro pantallas protegen los cambios pendientes al navegar, que continuar editando conserva el formulario, que descartar permite salir y que restaurar o guardar los datos comerciales desactiva el aviso.
+- En Chrome con API simulada se verificaron las cuatro pantallas, el botón Atrás y el orden y la alineación a la izquierda de las confirmaciones destructivas a 320, 390 y 1440 px.
+
+- Ajuste del guardado móvil: se quitó la posición flotante de las acciones de Datos del taller, Órdenes y Horarios y cupos. Compilación de frontend y `git diff --check` aprobados. En Chrome con API simulada, a 320, 390 y 1440 px se verificó que las acciones quedan en el flujo del formulario y son visibles al llegar al final.

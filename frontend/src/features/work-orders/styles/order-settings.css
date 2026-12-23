@@ -1,7 +1,4 @@
-.ot-settings {
-  max-width: 1180px;
-}
-.ot-options {
+.ot-settings .ot-options {
   border: 0;
   padding: 0;
   margin: 0;
@@ -9,69 +6,125 @@
   display: grid;
   align-items: start;
   gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 }
-.ot-options .work-order-panel {
+.ot-settings .ot-options .work-order-panel {
   gap: 8px;
 }
-.ot-options p,
-.ot-option small {
-  color: #475569;
+.ot-settings .ot-options p,
+.ot-settings .ot-option small {
+  color: var(--taller-muted);
 }
-.ot-option,
-.ot-add {
+.ot-settings .ot-option,
+.ot-settings .ot-add {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 14px;
 }
-.ot-option {
+.ot-settings .ot-option {
   min-height: 44px;
   border-bottom: 1px solid var(--taller-line);
 }
-.ot-option span,
-.ot-add .field {
+.ot-settings .ot-status-option:last-child {
+  border-bottom: 0;
+}
+.ot-settings .ot-option span:not(.settings-status-mark),
+.ot-settings .ot-add .field {
   flex: 1;
   min-width: 0;
 }
-.ot-option input {
-  width: 19px;
-  height: 19px;
-  accent-color: var(--taller-primary);
+.ot-settings .ot-status-option {
+  font-weight: 700;
 }
-.ot-option .link-button {
-  color: #b91c1c;
-  min-height: 38px;
+.ot-settings .ot-option small {
+  font-size: 11px;
+  font-weight: 500;
+  text-align: right;
+}
+.ot-settings .settings-status-mark {
+  flex: 0 0 21px;
+  height: 8px;
+  background: #64748b;
+  transform: skewX(-24deg);
+}
+.ot-settings [data-status='IN_DIAGNOSIS'] .settings-status-mark {
+  background: var(--taller-sky);
+}
+.ot-settings [data-status='AWAITING_APPROVAL'] .settings-status-mark {
+  background: #f59e0b;
+}
+.ot-settings [data-status='IN_REPAIR'] .settings-status-mark {
+  background: #1d4ed8;
+}
+.ot-settings [data-status='IN_TESTING'] .settings-status-mark {
+  background: #0e7490;
+}
+.ot-settings [data-status='READY_FOR_DELIVERY'] .settings-status-mark {
+  background: #16a34a;
+}
+.ot-settings .ot-status-option input {
+  appearance: none;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #b8c5d5;
+  cursor: pointer;
+  position: relative;
+}
+.ot-settings .ot-status-option input::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.ot-settings .ot-status-option input:checked {
+  background: #16a34a;
+}
+.ot-settings .ot-status-option input:checked::before {
+  left: 19px;
+}
+.ot-settings .ot-status-option input:disabled {
+  cursor: not-allowed;
+}
+.ot-settings .ot-status-option input:checked:disabled {
+  background: #16803d;
+}
+@media (forced-colors: active) {
+  .ot-settings .ot-status-option input {
+    appearance: auto;
+  }
+  .ot-settings .ot-status-option input::before {
+    display: none;
+  }
+}
+.ot-settings .ot-option .link-button {
+  color: var(--taller-muted);
+  min-height: 44px;
   font-size: 13px;
+  font-weight: 700;
 }
-.ot-add {
+.ot-settings .ot-option .link-button:hover {
+  color: #b91c1c;
+}
+.ot-settings .ot-add {
   align-items: end;
   flex-wrap: wrap;
   margin: 6px 0;
 }
-.ot-add .field {
+.ot-settings .ot-add .field {
   flex-basis: 150px;
 }
-.ot-save {
-  background: white;
-  padding: 14px;
-  border: 1px solid var(--taller-line);
-  border-radius: 12px;
-  position: sticky;
-  bottom: 8px;
-  box-shadow: 0 3px 12px #0f172a0a;
-}
-.ot-save p {
+.ot-settings .ot-save p {
+  margin: 0;
   font-size: 13px;
-}
-.ot-save .work-order-actions {
-  justify-content: space-between;
-}
-@media (max-width: 899px) {
-  .ot-save {
-    position: static;
-  }
-  .ot-save button {
-    font-size: 13px;
-  }
 }

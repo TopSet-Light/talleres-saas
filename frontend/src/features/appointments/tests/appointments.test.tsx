@@ -171,9 +171,25 @@ it('valida franjas y guarda el cupo del dueño', async () => {
   fireEvent.click(await screen.findByLabelText('Agregar franja Lunes'));
   fireEvent.click(screen.getByText('Guardar horarios'));
   expect(screen.getByRole('alert')).toHaveTextContent(/superponen/);
-  fireEvent.change(screen.getByLabelText('Inicio Lunes 2'), {
-    target: { value: '13:00' },
-  });
+  const start = screen.getByLabelText('Inicio Lunes 2');
+  fireEvent.change(start, { target: { value: '' } });
+  fireEvent.change(start, { target: { value: '13' } });
+  expect(start).toHaveValue('13');
+  fireEvent.change(start, { target: { value: '130' } });
+  expect(start).toHaveValue('13:0');
+  fireEvent.change(start, { target: { value: '13:00' } });
+  expect(start).toHaveValue('13:00');
+  const end = screen.getByLabelText('Fin Lunes 2');
+  fireEvent.change(end, { target: { value: '1700' } });
+  expect(end).toHaveValue('17:00');
+  expect(start).toHaveAttribute('inputmode', 'numeric');
+  expect(
+    screen
+      .getByText('Guardar horarios')
+      .compareDocumentPosition(
+        screen.getByRole('link', { name: 'Ver agenda' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Turnos simultáneos'), {
     target: { value: '2' },
   });

@@ -16,6 +16,8 @@ export type BillingRow = {
   totalPaid: string;
   balance: string | null;
   vehicle: string;
+  vehicleName?: string;
+  vehiclePlate?: string | null;
   canSettle: boolean;
   cancelled: boolean;
   hasPayments: boolean;

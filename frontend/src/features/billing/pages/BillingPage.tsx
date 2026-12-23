@@ -1,19 +1,9 @@
-import {
-  NewPaymentDialog,
-  QuickSettlementDialog,
-  ResetBillingDialog,
-  resetBillingLabel,
-} from '../components/BillingDialogs';
-import { Alert } from '../../../shared/ui/Alert';
-import Tooltip from '@mui/material/Tooltip';
-import NoteAddRounded from '@mui/icons-material/NoteAddRounded';
-import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
-import PlaylistAddRounded from '@mui/icons-material/PlaylistAddRounded';
-import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
-import RestartAltRounded from '@mui/icons-material/RestartAltRounded';
-import Tabs from '@mui/material/Tabs';
+import AddRounded from '@mui/icons-material/AddRounded';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import Tab from '@mui/material/Tab';
-import { lazy, Suspense, useRef, useState } from 'react';
+import Tabs from '@mui/material/Tabs';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { type CSSProperties, lazy, Suspense, useRef, useState } from 'react';
 import {
   Link,
   Navigate,
@@ -22,69 +12,57 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
+import { useQuery } from '../../../shared/api/useQuery';
+import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
+import { Alert } from '../../../shared/ui/Alert';
+import {
+  RecordPagination,
+  usePageSize,
+} from '../../../shared/ui/RecordPagination';
 import { useMe } from '../../auth/providers/session';
 import { getCustomer } from '../../customers/api/customers';
 import { customerName } from '../../customers/lib/format';
-import { useQuery } from '../../../shared/api/useQuery';
-import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { pesos } from '../../estimates/lib/format';
 import { getVehicle } from '../../vehicles/api/vehicles';
-import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
-import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
+import { vehicleName } from '../../vehicles/lib/format';
 import {
   getWorkOrder,
   orderPath,
   type WorkOrderDetail,
 } from '../../work-orders/api/work-orders';
+import { FinancialStatus } from '../../work-orders/components/FinancialStatus';
+import { signedPesos } from '../../work-orders/lib/billing';
+import { statusLabels } from '../../work-orders/lib/status';
 import {
   listBilling,
   type BillingRow,
   type BillingSummary,
 } from '../api/billing';
-import SearchRounded from '@mui/icons-material/SearchRounded';
-import TuneRounded from '@mui/icons-material/TuneRounded';
-import { BackButton } from '../../../shared/ui/BackButton';
 import {
-  RecordPagination,
-  usePageSize,
-} from '../../../shared/ui/RecordPagination';
-import { WorkOrderStatusBadge } from '../../work-orders/components/WorkOrderHeader';
-import { FinancialStatus } from '../../work-orders/components/FinancialStatus';
-import { signedPesos } from '../../work-orders/lib/billing';
+  BillingFiltersDialog,
+  NewPaymentDialog,
+  paymentMethods,
+  QuickSettlementDialog,
+  ResetBillingDialog,
+} from '../components/BillingDialogs';
+import { BillingHeading } from '../components/BillingHeading';
+import { BillingLoadError } from '../components/BillingLoadError';
+import { BillingRowActions } from '../components/BillingRowActions';
 import '../styles/billing.css';
 
 const BillingPanel = lazy(async () => ({
   default: (await import('../../work-orders/components/WorkOrderBilling'))
     .WorkOrderBillingPanel,
 }));
-const searchLabel = 'Liquidación, OT, cliente o patente';
-const allBalances = {
-  '': 'Todos los saldos',
-  pending: 'Pendientes',
-  paid: 'Saldadas',
-  unsettled: 'Sin liquidar',
-  today: 'Con movimientos hoy',
-};
+// El saldo se filtra desde las tarjetas; el parámetro de la URL se conserva.
+const balances = ['pending', 'paid', 'unsettled', 'today'];
 
 export function BillingLayout() {
-  const me = useMe();
-  const { search } = useLocation();
-  return (
-    <>
-      <div className="home-toolbar billing-toolbar">
-        <p>
-          {me?.workshop.name} <span aria-hidden="true">/</span>{' '}
-          <Link to={`/liquidaciones${search}`}>Liquidaciones y cobros</Link>
-        </p>
-      </div>
-      <Outlet />
-    </>
-  );
+  return <Outlet />;
 }
 
-function Amount({ value }: Readonly<{ value: string | null }>) {
-  return value === null ? '—' : pesos(value);
-}
+const amount = (value: string | null) => (value === null ? '—' : pesos(value));
 
 function Indicators({
   summary,
@@ -95,63 +73,44 @@ function Indicators({
   active: string;
   filter: (value: string) => void;
 }>) {
+  const cards = [
+    ['pending', 'Pendiente de cobro', summary && pesos(summary.pending)],
+    [
+      'today',
+      'Cobrado hoy',
+      summary &&
+        (summary.today.startsWith('-')
+          ? signedPesos(summary.today)
+          : pesos(summary.today)),
+    ],
+    [
+      'unsettled',
+      'Órdenes sin liquidar',
+      summary?.ready.toLocaleString('es-AR'),
+    ],
+    ['paid', 'Órdenes saldadas', summary?.paid.toLocaleString('es-AR')],
+  ] as const;
   return (
-    <dl className="billing-indicators" aria-label="Resumen del taller">
-      <div>
-        <dt>
-          <button
-            type="button"
-            aria-pressed={active === 'pending'}
-            onClick={() => filter(active === 'pending' ? '' : 'pending')}
-          >
-            Pendiente de cobro
-          </button>
-        </dt>
-        <dd>{summary ? pesos(summary.pending) : '—'}</dd>
-      </div>
-      <div>
-        <dt>
-          <button
-            type="button"
-            aria-pressed={active === 'today'}
-            onClick={() => filter(active === 'today' ? '' : 'today')}
-          >
-            Cobrado hoy
-          </button>
-        </dt>
-        <dd>
-          {summary
-            ? summary.today.startsWith('-')
-              ? signedPesos(summary.today)
-              : pesos(summary.today)
-            : '—'}
-        </dd>
-      </div>
-      <div>
-        <dt>
-          <button
-            type="button"
-            aria-pressed={active === 'unsettled'}
-            onClick={() => filter(active === 'unsettled' ? '' : 'unsettled')}
-          >
-            Órdenes sin liquidar
-          </button>
-        </dt>
-        <dd>{summary?.ready ?? '—'}</dd>
-      </div>
-      <div>
-        <dt>
-          <button
-            type="button"
-            aria-pressed={active === 'paid'}
-            onClick={() => filter(active === 'paid' ? '' : 'paid')}
-          >
-            Órdenes saldadas
-          </button>
-        </dt>
-        <dd>{summary?.paid ?? '—'}</dd>
-      </div>
-    </dl>
+    <div
+      className="billing-indicators"
+      role="group"
+      aria-label="Resumen del taller"
+    >
+      {cards.map(([value, label, text = '—']) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={active === value}
+          onClick={() => filter(active === value ? '' : value)}
+        >
+          <span>{label}</span>{' '}
+          {/* El largo ajusta el tamaño para que el importe no se parta. */}
+          <strong style={{ '--length': text.length } as CSSProperties}>
+            {text}
+          </strong>
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -174,7 +133,7 @@ export function BillingPage() {
     params.get('tab') === 'history' || requestedBalance === 'paid';
   const tab = history ? 'history' : 'active';
   const balance =
-    requestedBalance && Object.hasOwn(allBalances, requestedBalance)
+    requestedBalance && balances.includes(requestedBalance)
       ? requestedBalance
       : '';
   const sort = params.get('sort') === 'oldest' ? 'oldest' : '';
@@ -187,7 +146,7 @@ export function BillingPage() {
       : 1;
   const searchDraft = useSearchDraft(q, (value) => update('q', value));
   const { limit, desktop } = usePageSize(params.get('cantidad'));
-  const [expanded, setExpanded] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const query = new URLSearchParams({ limit: String(limit), tab });
   if (q.trim()) query.set('q', q.trim());
   if (method) query.set('method', method);
@@ -219,7 +178,8 @@ export function BillingPage() {
   }
 
   const data = result.status === 'success' ? result.data : undefined;
-  const filters = [balance, method, sort].filter(Boolean).length;
+  const filters = [method, sort].filter(Boolean).length;
+  const filtered = !!(q || method || balance);
   if (data && page > 1 && !data.items.length) {
     const next = new URLSearchParams(params);
     const last = Math.ceil(data.total / limit);
@@ -229,20 +189,23 @@ export function BillingPage() {
   }
   return (
     <main className="billing-page">
-      <div className="billing-page-title">
-        <header className="billing-heading">
-          <div className="heading-with-back">
-            {!desktop && <BackButton to="/mas" label="Volver al menú" />}
-            <h1>Liquidaciones y cobros</h1>
-          </div>
-          <p>Resumen del taller · Importes en ARS</p>
-        </header>
+      <BillingHeading
+        title={desktop ? 'Liquidaciones ' : 'Cobros'}
+        accent={desktop ? 'y cobros' : undefined}
+        detail={desktop ? 'Resumen del taller · Importes en ARS' : undefined}
+        back={desktop ? undefined : { to: '/mas', label: 'Volver al menú' }}
+      >
         {canPay && (
-          <button type="button" onClick={() => setNewPayment(true)}>
-            + Nuevo cobro
+          <button
+            type="button"
+            className="billing-strong"
+            onClick={() => setNewPayment(true)}
+          >
+            <AddRounded aria-hidden="true" fontSize="small" />
+            Nuevo cobro
           </button>
         )}
-      </div>
+      </BillingHeading>
       {newPayment && (
         <NewPaymentDialog search={search} close={() => setNewPayment(false)} />
       )}
@@ -290,7 +253,6 @@ export function BillingPage() {
         value={tab}
         aria-label="Liquidaciones y cobros"
         onChange={(_, value) => {
-          setExpanded(false);
           update('tab', value === 'history' ? 'history' : '');
         }}
       >
@@ -312,80 +274,74 @@ export function BillingPage() {
             type="search"
             maxLength={160}
             autoComplete="off"
-            aria-label={searchLabel}
-            placeholder={searchLabel}
+            aria-label="Buscar liquidación, OT, cliente o patente"
+            placeholder={
+              desktop
+                ? 'Buscar liquidación, OT, cliente o patente'
+                : 'OT, cliente o patente'
+            }
             value={searchDraft.value}
             onChange={(event) => searchDraft.onChange(event.target.value)}
           />
         </label>
-        <button
-          type="button"
-          className="billing-mobile secondary"
-          aria-expanded={expanded}
-          aria-controls="billing-options"
-          onClick={() => setExpanded(!expanded)}
-        >
-          <TuneRounded /> Filtros{filters ? ' (' + filters + ')' : ''}
-        </button>
-        <div
-          id="billing-options"
-          className="billing-selects"
-          hidden={!desktop && !expanded}
-        >
-          <select
-            aria-label="Saldo"
-            value={balance}
-            onChange={(e) => update('balance', e.target.value)}
+        {desktop ? (
+          <>
+            <select
+              aria-label="Medio de pago"
+              value={method}
+              onChange={(e) => update('method', e.target.value)}
+            >
+              <option value="">Todos los medios</option>
+              {paymentMethods.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Ordenar por fecha"
+              value={sort}
+              onChange={(e) => update('sort', e.target.value)}
+            >
+              <option value="">Más recientes</option>
+              <option value="oldest">Más antiguas</option>
+            </select>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="billing-button"
+            aria-haspopup="dialog"
+            onClick={() => setFiltering(true)}
           >
-            {Object.entries(allBalances).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Medio de pago"
-            value={method}
-            onChange={(e) => update('method', e.target.value)}
-          >
-            <option value="">Todos los medios</option>
-            <option value="CASH">Efectivo</option>
-            <option value="TRANSFER">Transferencia</option>
-          </select>
-          <select
-            aria-label="Ordenar por fecha"
-            value={sort}
-            onChange={(e) => update('sort', e.target.value)}
-          >
-            <option value="">Más recientes</option>
-            <option value="oldest">Más antiguas</option>
-          </select>
-        </div>
+            Filtros{filters ? ' (' + filters + ')' : ''}
+          </button>
+        )}
       </div>
-      {(q || filters > 0) && (
-        <button
-          className="secondary billing-clear"
-          type="button"
-          onClick={() =>
+      {filtering && !desktop && (
+        <BillingFiltersDialog
+          method={method}
+          sort={sort}
+          total={data?.total}
+          update={update}
+          clear={() =>
             setParams(
-              {
-                ...(history ? { tab: 'history' } : {}),
-                ...(limit === 10 ? {} : { cantidad: String(limit) }),
+              (current) => {
+                const next = new URLSearchParams(current);
+                for (const key of ['method', 'sort', 'page']) next.delete(key);
+                return next;
               },
-              {
-                replace: true,
-              },
+              { replace: true },
             )
           }
-        >
-          Limpiar filtros
-        </button>
+          close={() => setFiltering(false)}
+        />
       )}
       {result.status === 'loading' && (
         <output>Cargando liquidaciones y cobros…</output>
       )}
       {result.status === 'error' && (
-        <VehicleQueryError
+        <BillingLoadError
           title="No pudimos consultar las liquidaciones y los cobros."
           message={result.message}
           retry={retry}
@@ -397,6 +353,7 @@ export function BillingPage() {
             <BillingResults
               items={result.data.items}
               search={search}
+              desktop={desktop}
               onQuick={(item) => {
                 setNotice('');
                 setQuick(item);
@@ -407,18 +364,38 @@ export function BillingPage() {
               }}
             />
           ) : (
-            <div className="billing-empty">
-              <p>
-                {q || method || balance || page > 1
+            <section className="charge-card billing-message">
+              <strong>
+                {filtered
                   ? 'No encontramos órdenes con esos filtros.'
                   : history
                     ? 'Todavía no hay órdenes en el historial.'
                     : 'Todavía no hay órdenes para registrar cobros.'}
-              </p>
-              {!history && !q && !method && !balance && page === 1 && (
-                <Link to="/ordenes">Ir a órdenes de trabajo</Link>
+              </strong>
+              {filtered ? (
+                <button
+                  type="button"
+                  className="billing-button"
+                  onClick={() =>
+                    setParams(
+                      {
+                        ...(history ? { tab: 'history' } : {}),
+                        ...(limit === 10 ? {} : { cantidad: String(limit) }),
+                      },
+                      { replace: true },
+                    )
+                  }
+                >
+                  Limpiar filtros
+                </button>
+              ) : (
+                !history && (
+                  <Link className="billing-button" to="/ordenes">
+                    Ir a órdenes de trabajo
+                  </Link>
+                )
               )}
-            </div>
+            </section>
           )}
           {data && data.total > 0 && (
             <RecordPagination
@@ -440,203 +417,142 @@ export function BillingPage() {
   );
 }
 
-type BillingActions = {
-  onQuick: (item: BillingRow) => void;
-  onReset: (item: BillingRow) => void;
-};
-function Actions({
-  item,
-  url,
-  onQuick,
-  onReset,
-}: Readonly<BillingActions & { item: BillingRow; url: string }>) {
-  const permissions = useMe()?.permissions;
-  const allowed =
-    permissions?.includes('payments.register') && item.canRegisterPayment;
-  function action(
-    label: string,
-    hash: string,
-    Icon: typeof NoteAddRounded,
-    primary = false,
-  ) {
-    return (
-      <Tooltip title={label} describeChild arrow placement="top">
-        <Link
-          className={
-            primary ? 'billing-icon billing-icon-primary' : 'billing-icon'
-          }
-          aria-label={label + ' en ' + item.number}
-          to={url + hash}
-        >
-          <Icon aria-hidden="true" fontSize="small" />
-        </Link>
-      </Tooltip>
-    );
-  }
-  return (
-    <div className="billing-actions">
-      {allowed &&
-        action('Registrar cobro', '#registrar-cobro', RequestQuoteIcon, true)}
-      {item.canSettle && !item.cancelled && (
-        <Tooltip
-          title="Agregar liquidación"
-          describeChild
-          arrow
-          placement="top"
-        >
-          <button
-            type="button"
-            className="billing-icon"
-            aria-label={'Agregar liquidación en ' + item.number}
-            onClick={() => onQuick(item)}
-          >
-            <NoteAddRounded fontSize="small" />
-          </button>
-        </Tooltip>
-      )}
-      {(item.hasPayments || (!allowed && !item.canSettle)) &&
-        action(
-          'Ver detalle',
-          item.hasPayments ? '#historial' : '',
-          VisibilityRounded,
-        )}
-      {item.total !== null &&
-        !item.cancelled &&
-        action('Agregar adicional', '#complementaria', PlaylistAddRounded)}
-      {permissions?.includes('payments.adjust') &&
-        (item.settlementNumber !== null || item.hasPayments) && (
-          <Tooltip
-            title={resetBillingLabel}
-            describeChild
-            arrow
-            placement="top"
-          >
-            <button
-              type="button"
-              className="billing-icon"
-              aria-label={resetBillingLabel + ' en ' + item.number}
-              onClick={() => onReset(item)}
-            >
-              <RestartAltRounded aria-hidden="true" fontSize="small" />
-            </button>
-          </Tooltip>
-        )}
-    </div>
-  );
-}
-
 function BillingResults({
   items,
   search,
+  desktop,
   onQuick,
   onReset,
-}: Readonly<BillingActions & { items: BillingRow[]; search: string }>) {
+}: Readonly<{
+  items: BillingRow[];
+  search: string;
+  desktop: boolean;
+  onQuick: (item: BillingRow) => void;
+  onReset: (item: BillingRow) => void;
+}>) {
+  // Con menos ancho, siete columnas parten los importes: se usan tarjetas.
+  const wide = useMediaQuery('(min-width: 1360px)');
   const detail = (item: BillingRow) =>
     '/liquidaciones/' + encodeURIComponent(item.id) + search;
-  const money = (item: BillingRow) =>
-    [
-      ['Total', item.total],
-      ['Cobrado', item.totalPaid],
-      item.credit !== '0.00'
-        ? ['A favor', item.credit]
-        : ['Saldo', item.balance],
-    ] as const;
-  return (
-    <>
-      <div className="billing-table billing-desktop">
-        <table aria-label="Liquidaciones y cobros">
-          <thead>
-            <tr>
-              {[
-                'Liquidación / OT',
-                'Cliente y vehículo',
-                'Total',
-                'Cobrado',
-                'Saldo',
-                'Acciones',
-              ].map((label) => (
-                <th scope="col" key={label}>
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link to={detail(item)}>
-                    {item.settlementNumber ?? item.number}
-                  </Link>
-                  {item.settlementNumber && <small>{item.number}</small>}
-                  <FinancialStatus item={item} />
-                  {item.needsBreakdown && (
-                    <small className="muted">Sin desglose</small>
-                  )}
-                </td>
-                <td>
-                  {item.customerName || 'Sin cliente'}
-                  <small>{item.vehicle}</small>
-                  <WorkOrderStatusBadge status={item.status} />
-                </td>
-                {money(item).map(([label, amount]) => (
-                  <td key={label}>
-                    {label === 'A favor' && <small>A favor</small>}
-                    <Amount value={amount} />
-                  </td>
-                ))}
-                <td>
-                  <Actions
-                    item={item}
-                    url={detail(item)}
-                    onQuick={onQuick}
-                    onReset={onReset}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="billing-cards billing-mobile">
+  const actions = (item: BillingRow) => (
+    <BillingRowActions
+      item={item}
+      url={detail(item)}
+      desktop={desktop}
+      onQuick={onQuick}
+      onReset={onReset}
+    />
+  );
+  if (!wide)
+    return (
+      <ul className="billing-cards" aria-label="Liquidaciones y cobros">
         {items.map((item) => (
           <li key={item.id}>
-            <Link className="billing-card-link" to={detail(item)}>
-              <div>
-                <b>{item.settlementNumber ?? item.number}</b>
+            <Link to={detail(item)}>
+              <span className="billing-card-heading">
+                <b>
+                  {[item.settlementNumber, item.number]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </b>
                 <FinancialStatus item={item} />
-                {item.needsBreakdown && (
-                  <small className="muted">Sin desglose</small>
-                )}
-              </div>
-              <WorkOrderStatusBadge status={item.status} />
-              <strong>{item.customerName || 'Sin cliente'}</strong>
-              <span>
-                {[item.settlementNumber && item.number, item.vehicle]
-                  .filter(Boolean)
-                  .join(' · ')}
               </span>
-              <dl>
-                {money(item).map(([label, amount]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      <Amount value={amount} />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              <strong>{item.customerName || 'Sin cliente'}</strong>
+              <small>{(item.vehicleName ?? item.vehicle) || 'Vehículo'}</small>
+              {item.vehiclePlate !== undefined && (
+                <VehiclePlate
+                  plate={item.vehiclePlate}
+                  className="billing-plate"
+                />
+              )}
+              <small>
+                Orden: {statusLabels[item.status]}
+                {item.needsBreakdown && ' · Sin desglose'}
+              </small>
             </Link>
-            <Actions
-              item={item}
-              url={detail(item)}
-              onQuick={onQuick}
-              onReset={onReset}
-            />
+            <div className="billing-card-footer">
+              <span>
+                <strong>
+                  {item.credit !== '0.00'
+                    ? pesos(item.credit)
+                    : item.balance === null
+                      ? 'Por definir'
+                      : pesos(item.balance)}
+                </strong>
+                <small>
+                  {item.credit !== '0.00'
+                    ? 'A favor'
+                    : item.total === null
+                      ? 'Cobrado ' + pesos(item.totalPaid)
+                      : 'Saldo de ' + pesos(item.total)}
+                </small>
+              </span>
+              {actions(item)}
+            </div>
           </li>
         ))}
       </ul>
-    </>
+    );
+  return (
+    <table className="billing-table" aria-label="Liquidaciones y cobros">
+      <thead>
+        <tr>
+          {[
+            'Liquidación',
+            'Cliente y vehículo',
+            'Estado',
+            'Total',
+            'Cobrado',
+            'Saldo',
+            'Acciones',
+          ].map((label) => (
+            <th scope="col" key={label}>
+              {label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <tr key={item.id}>
+            <th scope="row">
+              <Link to={detail(item)}>
+                {item.settlementNumber ?? item.number}
+              </Link>
+              {item.settlementNumber && <small>{item.number}</small>}
+              {item.needsBreakdown && <small>Sin desglose</small>}
+            </th>
+            <td>
+              <strong>{item.customerName || 'Sin cliente'}</strong>
+              <small>{(item.vehicleName ?? item.vehicle) || 'Vehículo'}</small>
+              {item.vehiclePlate !== undefined && (
+                <VehiclePlate
+                  plate={item.vehiclePlate}
+                  className="billing-plate"
+                />
+              )}
+            </td>
+            <td>
+              <FinancialStatus item={item} />
+              <small>Orden: {statusLabels[item.status]}</small>
+            </td>
+            <td>{amount(item.total)}</td>
+            <td>{pesos(item.totalPaid)}</td>
+            <td>
+              {item.credit !== '0.00' ? (
+                <>
+                  {pesos(item.credit)}
+                  <small>A favor</small>
+                </>
+              ) : (
+                amount(item.balance)
+              )}
+            </td>
+            <td>{actions(item)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -646,18 +562,20 @@ export function BillingOrderPage() {
   const { result, retry } = useQuery(getWorkOrder, id);
 
   return (
-    <main className="billing-page billing-order-page">
+    <main className="billing-page">
       {result.status !== 'success' && (
-        <div className="heading-with-back">
-          <BackButton
-            to={'/liquidaciones' + search}
-            label="Volver a liquidaciones y cobros"
-          />
-        </div>
+        <BillingHeading
+          title="Liquidación "
+          accent="y cobros"
+          back={{
+            to: '/liquidaciones' + search,
+            label: 'Volver a liquidaciones y cobros',
+          }}
+        />
       )}
       {result.status === 'loading' && <output>Cargando orden…</output>}
       {result.status === 'error' && (
-        <VehicleQueryError
+        <BillingLoadError
           title="No pudimos cargar la orden."
           message={result.message}
           retry={retry}
@@ -677,37 +595,44 @@ function BillingOrder({
   const me = useMe();
   const { search } = useLocation();
   const operations = useRef(new Map<string, string>());
+  const [resetting, setResetting] = useState(false);
+  // Cada restablecimiento vuelve a consultar la cuenta y muestra el detalle.
+  const [resets, setResets] = useState(0);
   const customer = useQuery(getCustomer, order.customerId).result;
   const vehicle = useQuery(getVehicle, order.vehicleId).result;
   const car = vehicle.status === 'success' ? vehicle.data : null;
+  const client =
+    customer.status === 'success' ? customerName(customer.data) : undefined;
   return (
     <>
-      <BackButton
-        to={'/liquidaciones' + search}
-        label="Volver a liquidaciones y cobros"
-      />
+      {resets > 0 && (
+        <Alert key={resets} tone="success">
+          Se restablecieron la liquidación y los cobros de {order.number}.
+        </Alert>
+      )}
       <Suspense fallback={<output>Cargando liquidación y cobros…</output>}>
         <BillingPanel
+          key={resets}
           order={order}
           identity={{
-            customer:
-              customer.status === 'success'
-                ? customerName(customer.data)
-                : undefined,
+            customer: client,
             vehicle: car
-              ? [vehicleName(car), car.year].filter(Boolean).join(' ') +
-                ' · ' +
-                vehiclePlate(car.plate)
+              ? {
+                  name: [vehicleName(car), car.year].filter(Boolean).join(' '),
+                  plate: car.plate,
+                }
               : undefined,
             orderLink: (
               <Link
-                className="charge-order-link"
+                className="charge-link"
                 state={{ billingSearch: search }}
                 to={orderPath(order.id)}
               >
-                Ver orden de trabajo
+                Ver orden<span> de trabajo</span>
               </Link>
             ),
+            listUrl: '/liquidaciones' + search,
+            onReset: () => setResetting(true),
           }}
           canRegisterPayment={
             me?.permissions.includes('payments.register') ?? false
@@ -716,10 +641,23 @@ function BillingOrder({
             me?.permissions.includes('payments.adjust') ?? false
           }
           paymentOperations={operations}
-          intent={intent}
-          listUrl={'/liquidaciones' + search}
+          intent={resets ? '#historial' : intent}
         />
       </Suspense>
+      {resetting && (
+        <ResetBillingDialog
+          item={{
+            id: order.id,
+            number: order.number,
+            customerName: client ?? null,
+          }}
+          close={() => setResetting(false)}
+          done={() => {
+            setResetting(false);
+            setResets(resets + 1);
+          }}
+        />
+      )}
     </>
   );
 }

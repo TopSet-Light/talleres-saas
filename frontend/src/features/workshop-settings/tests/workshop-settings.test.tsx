@@ -159,12 +159,73 @@ it('sube multipart y elimina el logo sin descartar el texto pendiente', async ()
   expect(request.headers).toBeUndefined();
   expect(screen.getByLabelText('Nombre comercial')).toHaveValue('Sin guardar');
   fireEvent.click(screen.getByRole('button', { name: 'Eliminar logo' }));
+  const dialog = screen.getByRole('dialog', {
+    name: '¿Eliminar el logo del taller?',
+  });
+  expect(calls(api, 'DELETE /api/workshop-settings/logo')).toHaveLength(0);
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Eliminar logo', 'Cancelar']);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  expect(screen.getByAltText('Logo actual del taller')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar logo' }));
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Eliminar logo',
+    }),
+  );
   await screen.findByText('Logo eliminado.');
+  expect(calls(api, 'DELETE /api/workshop-settings/logo')).toHaveLength(1);
   expect(
     screen.queryByAltText('Logo actual del taller'),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText('Nombre comercial')).toHaveValue('Sin guardar');
   await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalled());
+});
+
+it('deja el guardado general después de las tarjetas y mantiene el logo como acción independiente', async () => {
+  const api = mockApi({
+    'GET /api/auth/me': () => json(200, owner),
+    'GET /api/workshop-settings': () => json(200, settings),
+    'PUT /api/workshop-settings': (body) =>
+      json(200, { ...settings, ...(body as SettingsInput) }),
+  });
+  renderAt('/configuracion');
+  const save = await screen.findByRole('button', {
+    name: 'Guardar configuración',
+  });
+  const logo = screen.getByRole('region', { name: 'Logo del taller' });
+  const next = screen.getByLabelText('Próximo presupuesto');
+  expect(
+    logo.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    next.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(logo).getByRole('button', { name: 'Guardar logo' }),
+  ).toHaveAttribute('type', 'button');
+
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:pending-logo'),
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText('Seleccionar logo'), {
+    target: {
+      files: [new File(['logo ficticio'], 'logo.png', { type: 'image/png' })],
+    },
+  });
+  await screen.findByAltText('Vista previa del logo');
+  fireEvent.click(save);
+  await screen.findByText('Configuración guardada.');
+  expect(screen.getByAltText('Vista previa del logo')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar logo' })).toBeEnabled();
+  expect(calls(api, 'PUT /api/workshop-settings/logo')).toHaveLength(0);
 });
 
 it('muestra las mismas secciones de configuración en datos, órdenes y horarios', async () => {
@@ -181,7 +242,7 @@ it('muestra las mismas secciones de configuración en datos, órdenes y horarios
   expect(
     within(nav)
       .getAllByRole('link')
-      .map((link) => link.textContent),
+      .map((link) => link.getAttribute('aria-label')),
   ).toEqual([
     'Datos del taller',
     'Órdenes',
@@ -229,3 +290,133 @@ it('muestra las mismas secciones de configuración en datos, órdenes y horarios
   expect(screen.queryByText('‹ Volver a Agenda')).not.toBeInTheDocument();
   expect(agendaLink).toHaveAttribute('href', '/agenda');
 });
+
+it('avisa antes de salir de los datos del taller y deja navegar si se restaura o guarda la edición', async () => {
+  const api = mockApi({
+    'GET /api/auth/me': () => json(200, owner),
+    'GET /api/workshop-settings': () => json(200, settings),
+    'PUT /api/workshop-settings': (body) =>
+      json(200, { ...settings, ...(body as SettingsInput) }),
+    'GET /api/appointments/schedule': () =>
+      json(200, { capacity: 1, windows: [] }),
+  });
+  const router = renderAt('/configuracion');
+  await screen.findByLabelText('Nombre comercial');
+  const leave = () =>
+    fireEvent.click(
+      within(
+        screen.getByRole('navigation', {
+          name: 'Secciones de configuración',
+        }),
+      ).getByRole('link', { name: 'Horarios y cupos' }),
+    );
+  fill('Nombre comercial', 'Nombre pendiente');
+  const beforeUnload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(beforeUnload);
+  expect(beforeUnload.defaultPrevented).toBe(true);
+  leave();
+  const dialog = within(
+    screen.getByRole('dialog', { name: '¿Descartar los cambios?' }),
+  );
+  expect(
+    dialog.getAllByRole('button').map((button) => button.textContent),
+  ).toEqual(['Descartar cambios', 'Seguir editando']);
+  fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+  expect(router.state.location.pathname).toBe('/configuracion');
+  expect(screen.getByLabelText('Nombre comercial')).toHaveValue(
+    'Nombre pendiente',
+  );
+
+  fill('Nombre comercial', settings.workshopName);
+  leave();
+  await screen.findByLabelText('Turnos simultáneos');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  fireEvent.click(
+    within(
+      screen.getByRole('navigation', { name: 'Secciones de configuración' }),
+    ).getByRole('link', { name: 'Datos del taller' }),
+  );
+  await screen.findByLabelText('Nombre comercial');
+  fill('Nombre comercial', 'Nombre guardado');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Guardar configuración' }),
+  );
+  await screen.findByText('Configuración guardada.');
+  const afterSave = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(afterSave);
+  expect(afterSave.defaultPrevented).toBe(false);
+  leave();
+  await screen.findByLabelText('Turnos simultáneos');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(calls(api, 'PUT /api/workshop-settings')).toHaveLength(1);
+});
+
+it.each([
+  {
+    section: 'Órdenes',
+    path: '/configuracion/ordenes',
+    label: 'Nuevo control',
+    value: 'Batería',
+  },
+  {
+    section: 'Horarios y cupos',
+    path: '/configuracion/horarios',
+    label: 'Turnos simultáneos',
+    value: '3',
+  },
+  {
+    section: 'Equipo y accesos',
+    path: '/empleados',
+    label: 'Email',
+    value: 'persona@example.invalid',
+  },
+])(
+  'protege los cambios pendientes de $section al navegar a otra sección',
+  async ({ path, label, value }) => {
+    const api = mockApi({
+      'GET /api/auth/me': () => json(200, owner),
+      'GET /api/workshop-settings': () => json(200, settings),
+      'GET /api/work-orders/settings': () =>
+        json(200, { version: 1, disabled: [], points: [], counts: {} }),
+      'GET /api/appointments/schedule': () =>
+        json(200, { capacity: 1, windows: [] }),
+      'GET /api/employees': () => json(200, []),
+      'GET /api/invitations': () => json(200, []),
+    });
+    const router = renderAt(path);
+    const field = await screen.findByLabelText(label);
+    fireEvent.change(field, { target: { value } });
+    const leave = () =>
+      fireEvent.click(
+        within(
+          screen.getByRole('navigation', {
+            name: 'Secciones de configuración',
+          }),
+        ).getByRole('link', { name: 'Datos del taller' }),
+      );
+    leave();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Seguir editando',
+      }),
+    );
+    expect(router.state.location.pathname).toBe(path);
+    expect(field).toHaveValue(
+      label === 'Turnos simultáneos' ? Number(value) : value,
+    );
+    leave();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Descartar cambios',
+      }),
+    );
+    await screen.findByLabelText('Nombre comercial');
+    expect(router.state.location.pathname).toBe('/configuracion');
+    expect(
+      api.mock.calls.every(
+        ([, init]) => !init?.method || init.method === 'GET',
+      ),
+    ).toBe(true);
+  },
+);
