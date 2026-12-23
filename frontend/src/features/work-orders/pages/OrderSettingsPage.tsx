@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useOrdersBack } from '../components/WorkOrderHeader';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
 import {
   getOrderSettings,
   saveOrderSettings,
@@ -13,6 +14,7 @@ import { WorkOrderMutationError } from '../components/WorkOrderMutationError';
 import { statuses, statusLabels, isClosed } from '../lib/status';
 import { checks } from '../lib/inspection';
 import { SettingsLayout } from '../../workshop-settings/components/SettingsLayout';
+import { SettingsUnsavedChanges } from '../../workshop-settings/components/SettingsUnsavedChanges';
 import '../styles/order-settings.css';
 
 export function OrderSettingsPage() {
@@ -22,6 +24,7 @@ export function OrderSettingsPage() {
     // Desde el tablero de órdenes se ofrece volver al tablero; desde Configuración, al menú (celular).
     <SettingsLayout
       section="Órdenes"
+      desktopTitlePrefix="Configuración de"
       description="Elegí las etapas y los controles que usa tu taller."
       back={back}
       className="ot-settings"
@@ -54,6 +57,7 @@ function Settings({
   const [disabled, setDisabled] = useState(saved.disabled);
   const [labels, setLabels] = useState(saved.points.map((p) => p.label));
   const [input, setInput] = useState('');
+  const [controlToRemove, setControlToRemove] = useState<string>();
   const [success, setSuccess] = useState(false);
   const { run, error, pending, clearError } = useWorkOrderMutation();
   const name = input.trim().replace(/\s+/g, ' ');
@@ -91,13 +95,16 @@ function Settings({
         labels,
       });
       setSaved(updated);
+      setDisabled(updated.disabled);
+      setLabels(updated.points.map((point) => point.label));
       setSuccess(true);
     });
   }
   return (
     <div className="work-order-main">
+      <SettingsUnsavedChanges dirty={dirty || !!input} busy={pending} />
       <fieldset className="ot-options" disabled={pending}>
-        <section className="work-order-panel">
+        <section className="work-order-panel settings-card">
           <h2>Estados de la orden</h2>
           <p>
             Se omiten las etapas desactivadas. Para quitar una etapa, mové
@@ -107,13 +114,12 @@ function Settings({
             const fixed = status === 'RECEIVED' || isClosed(status);
             const count = saved.counts[status] ?? 0;
             return (
-              <label className="ot-option" key={status}>
-                <input
-                  type="checkbox"
-                  checked={!disabled.includes(status)}
-                  disabled={fixed || count > 0}
-                  onChange={() => toggle(status)}
-                />
+              <label
+                className="ot-option ot-status-option"
+                data-status={status}
+                key={status}
+              >
+                <span className="settings-status-mark" aria-hidden="true" />
                 <span>{statusLabels[status]}</span>
                 {fixed ? (
                   <small>Fijo</small>
@@ -122,6 +128,12 @@ function Settings({
                     {count} {count === 1 ? 'orden' : 'órdenes'}
                   </small>
                 ) : null}
+                <input
+                  type="checkbox"
+                  checked={!disabled.includes(status)}
+                  disabled={fixed || count > 0}
+                  onChange={() => toggle(status)}
+                />
               </label>
             );
           })}
@@ -132,7 +144,7 @@ function Settings({
             </p>
           )}
         </section>
-        <section className="work-order-panel">
+        <section className="work-order-panel settings-card">
           <h2>Control general del vehículo · {labels.length}</h2>
           <p>
             La lista se aplica a las órdenes sin revisión guardada. Los
@@ -180,10 +192,7 @@ function Settings({
                 type="button"
                 className="link-button"
                 aria-label={'Quitar ' + label}
-                onClick={() => {
-                  edit();
-                  setLabels(labels.filter((item) => item !== label));
-                }}
+                onClick={() => setControlToRemove(label)}
               >
                 Quitar
               </button>
@@ -202,7 +211,44 @@ function Settings({
           </button>
         </section>
       </fieldset>
-      <div className="ot-save">
+      {controlToRemove !== undefined && (
+        <Modal
+          title="¿Quitar este control?"
+          confirm={{ tone: 'danger', subject: controlToRemove }}
+          busy={false}
+          hideCloseButton
+          onDismiss={() => setControlToRemove(undefined)}
+        >
+          <p className="workspace-modal-message" data-tone="danger">
+            Al guardar la configuración, este control dejará de aparecer en las
+            órdenes sin revisión guardada. Los controles ya registrados se
+            conservan.
+          </p>
+          <div className="workspace-modal-actions settings-confirm-actions">
+            <button
+              type="button"
+              className="danger-solid"
+              onClick={() => {
+                edit();
+                setLabels((current) =>
+                  current.filter((label) => label !== controlToRemove),
+                );
+                setControlToRemove(undefined);
+              }}
+            >
+              Quitar control
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setControlToRemove(undefined)}
+            >
+              Cancelar
+            </button>
+          </div>
+        </Modal>
+      )}
+      <div className="ot-save settings-save">
         {success && <Alert tone="success">Configuración guardada.</Alert>}
         <WorkOrderMutationError error={error} />
         {name && (

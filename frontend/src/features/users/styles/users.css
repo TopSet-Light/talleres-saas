@@ -52,3 +52,156 @@
     align-items: end;
   }
 }
+
+/* Equipo y accesos, dentro de Configuración. */
+.employees-settings .employees-settings-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.employees-settings .list {
+  gap: 0;
+}
+.employees-settings .row {
+  border-top: 1px solid var(--taller-line);
+  border-bottom: 0;
+  padding: 12px 0;
+  gap: 10px;
+}
+.employees-settings .employee-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.employees-settings .employee-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #e8f1fd;
+  color: #1d61b7;
+  font-size: 12px;
+  font-weight: 800;
+}
+.employees-settings .row-main strong {
+  font-size: 14px;
+}
+.employees-settings .row-main .muted {
+  font-size: 12px;
+}
+.employees-settings .badge {
+  background: #e9edf3;
+  color: var(--taller-muted);
+  border-radius: 6px;
+  font-size: 11px;
+}
+.employees-settings .employee-active {
+  background: #dcfce7;
+  color: #166534;
+}
+.employees-settings .row-actions select {
+  width: 100%;
+  min-width: 0;
+}
+.employees-settings .inline-form {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.employees-settings .inline-form > button {
+  width: 100%;
+}
+.employees-settings .employees-invitations .row-main {
+  flex: 1;
+}
+@container (min-width: 680px) {
+  .employees-settings .employees-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .employees-settings .employees-team {
+    grid-column: 1 / -1;
+  }
+}
+@container (min-width: 680px) {
+  .employees-settings .employees-team .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px minmax(0, 250px);
+  }
+  .employees-settings .employees-team .row-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .employees-settings .employees-team .row-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+  .employees-settings .employees-team .badge {
+    justify-self: start;
+  }
+}
+@container (max-width: 679px) {
+  .employees-settings .employees-team .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .employees-settings .employees-team .row-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-column: 1 / -1;
+    margin-left: 0;
+    align-items: stretch;
+  }
+  .employees-settings .employees-team .row > .muted {
+    grid-column: 1 / -1;
+    margin-left: 46px;
+  }
+  .employees-settings .row-actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+@container (min-width: 980px) {
+  .employees-settings .employees-team .row {
+    grid-template-columns: minmax(0, 1fr) 120px minmax(0, 420px);
+  }
+  .employees-settings .employees-team .row-actions {
+    display: grid;
+    grid-template-columns: minmax(230px, 1fr) minmax(0, 1fr);
+  }
+  .employees-settings .employees-team .row-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 339px) {
+  .employees-settings .employees-team .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .employees-settings .employees-team .badge {
+    justify-self: start;
+    margin-left: 46px;
+  }
+}
+
+/* El rol más largo (Dueño/Administrador) y la flecha necesitan espacio propio. */
+.employees-settings select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+@supports (appearance: base-select) {
+  .employees-settings select {
+    gap: 10px;
+  }
+  .employees-settings select::picker-icon {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--taller-muted);
+  }
+}

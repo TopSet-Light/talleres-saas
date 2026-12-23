@@ -6,6 +6,7 @@ import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { readSchedule, saveSchedule, type Schedule } from '../api/appointments';
 import { SettingsLayout } from '../../workshop-settings/components/SettingsLayout';
+import { SettingsUnsavedChanges } from '../../workshop-settings/components/SettingsUnsavedChanges';
 import '../styles/schedule.css';
 import { weekdays } from '../lib/calendar';
 
@@ -32,12 +33,26 @@ export function SchedulePage() {
     </SettingsLayout>
   );
 }
+function orderedWindows(windows: Schedule['windows']) {
+  return [...windows].sort(
+    (a, b) =>
+      a.weekday - b.weekday ||
+      a.start.localeCompare(b.start) ||
+      a.end.localeCompare(b.end),
+  );
+}
+
 function Hours({ initial }: Readonly<{ initial: Schedule }>) {
+  const [lastSaved, setLastSaved] = useState(initial);
   const [capacity, setCapacity] = useState(initial.capacity);
   const [windows, setWindows] = useState(initial.windows);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const dirty =
+    capacity !== lastSaved.capacity ||
+    JSON.stringify(orderedWindows(windows)) !==
+      JSON.stringify(orderedWindows(lastSaved.windows));
   function update(next: Schedule['windows']) {
     setWindows(next);
     setSaved(false);
@@ -51,9 +66,7 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
       setError('Ingresá un cupo entero mayor que cero.');
       return;
     }
-    const ordered = [...windows].sort(
-      (a, b) => a.weekday - b.weekday || a.start.localeCompare(b.start),
-    );
+    const ordered = orderedWindows(windows);
     for (const [index, w] of ordered.entries()) {
       const previous = ordered[index - 1];
       const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -75,6 +88,8 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
     setBusy(true);
     try {
       const response = await saveSchedule({ capacity, windows: ordered });
+      setLastSaved(response);
+      setCapacity(response.capacity);
       update(response.windows);
       setSaved(true);
     } catch (err) {
@@ -85,9 +100,20 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
     }
   }
   return (
-    <div className="agenda-columns">
-      <form onSubmit={submit} noValidate>
-        <fieldset disabled={busy} className="agenda-card">
+    <>
+      <SettingsUnsavedChanges dirty={dirty} busy={busy} />
+      <form
+        onSubmit={submit}
+        noValidate
+        className="schedule-grid"
+        aria-busy={busy}
+      >
+        <fieldset
+          disabled={busy}
+          className="agenda-card settings-card schedule-capacity"
+        >
+          <legend className="form-section-title">Capacidad de atención</legend>
+          <p>Cantidad de vehículos que pueden recibirse en paralelo.</p>
           <Field
             label="Turnos simultáneos"
             name="capacity"
@@ -100,7 +126,13 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
               setError('');
             }}
           />
-          <h2>Horario semanal</h2>
+        </fieldset>
+        <fieldset
+          disabled={busy}
+          className="agenda-card settings-card schedule-hours"
+        >
+          <legend className="form-section-title">Horario semanal</legend>
+          <p>Sumá franjas de atención o dejá un día cerrado.</p>
           <div className="agenda-week">
             {weekdays.map((day, i) => {
               const weekday = i + 1;
@@ -108,33 +140,58 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
               return (
                 <div className="agenda-hours" key={day}>
                   <strong>{day}</strong>
-                  <div>
+                  <div className="schedule-ranges">
+                    {!ranges.length && <span className="muted">Cerrado</span>}
                     {ranges.map((range, index) => (
                       <div className="agenda-window" key={index}>
                         {(['start', 'end'] as const).map((field) => (
-                          <input
-                            key={field}
-                            aria-label={
-                              (field === 'start' ? 'Inicio' : 'Fin') +
-                              ' ' +
-                              day +
-                              ' ' +
-                              (index + 1)
-                            }
-                            type="text"
-                            maxLength={5}
-                            placeholder="HH:mm"
-                            value={range[field]}
-                            onChange={(e) =>
-                              update(
-                                windows.map((w) =>
-                                  w === range
-                                    ? { ...w, [field]: e.target.value }
-                                    : w,
-                                ),
-                              )
-                            }
-                          />
+                          <span className="schedule-time" key={field}>
+                            {field === 'end' && (
+                              <span aria-hidden="true">–</span>
+                            )}
+                            <input
+                              aria-label={
+                                (field === 'start' ? 'Inicio' : 'Fin') +
+                                ' ' +
+                                day +
+                                ' ' +
+                                (index + 1)
+                              }
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={5}
+                              placeholder="HH:mm"
+                              value={range[field]}
+                              onChange={(e) => {
+                                const input = e.currentTarget;
+                                const digits = input.value
+                                  .replace(/\D/g, '')
+                                  .slice(0, 4);
+                                const value =
+                                  digits.length > 2
+                                    ? digits.slice(0, 2) + ':' + digits.slice(2)
+                                    : digits;
+                                if (input.value !== value) {
+                                  const cursor =
+                                    input.selectionStart ?? input.value.length;
+                                  const digitsBefore = input.value
+                                    .slice(0, cursor)
+                                    .replace(/\D/g, '').length;
+                                  const position = Math.min(
+                                    value.length,
+                                    digitsBefore + (digitsBefore > 2 ? 1 : 0),
+                                  );
+                                  input.value = value;
+                                  input.setSelectionRange(position, position);
+                                }
+                                update(
+                                  windows.map((w) =>
+                                    w === range ? { ...w, [field]: value } : w,
+                                  ),
+                                );
+                              }}
+                            />
+                          </span>
                         ))}
                         <button
                           type="button"
@@ -161,30 +218,34 @@ function Hours({ initial }: Readonly<{ initial: Schedule }>) {
                       ])
                     }
                   >
-                    {ranges.length ? '+' : 'Cerrado +'}
+                    <span aria-hidden="true">+</span>
                   </button>
                 </div>
               );
             })}
           </div>
+        </fieldset>
+        <aside className="agenda-card settings-card schedule-availability">
+          <h2>Disponibilidad</h2>
+          <b>Hora de Argentina (UTC−3)</b>
+          <p>
+            Los cambios se aplican a nuevas reservas y reprogramaciones. Los
+            turnos ya agendados conservan su horario.
+          </p>
+        </aside>
+        <div className="settings-save schedule-actions">
           {error && <Alert tone="error">{error}</Alert>}
           {saved && <Alert tone="success">Horarios guardados.</Alert>}
           <div className="agenda-row settings-schedule-actions">
+            <button disabled={busy}>
+              {busy ? 'Guardando…' : 'Guardar horarios'}
+            </button>
             <Link className="button-link" to="/agenda">
               Ver agenda
             </Link>
-            <button>Guardar horarios</button>
           </div>
-        </fieldset>
+        </div>
       </form>
-      <aside className="agenda-card agenda-desktop">
-        <h2>Disponibilidad</h2>
-        <b>Hora de Argentina (UTC−3)</b>
-        <p>
-          Los cambios se aplican a nuevas reservas y reprogramaciones. Los
-          turnos ya agendados conservan su horario.
-        </p>
-      </aside>
-    </div>
+    </>
   );
 }
