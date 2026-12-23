@@ -657,6 +657,7 @@ model GoogleIdentity {
 model GoogleLoginAttempt {
   id           String    @id @default(uuid()) @db.Uuid
   registration Boolean   @default(false) @map("es_registro")
+  invitationTokenHash String? @map("invitacion_token_hash") @db.Char(64)
   userId       String?   @map("usuario_id") @db.Uuid
   user         User?     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   // En una vinculación, la sesión exacta que la inició: solo esa sesión, vigente, la completa.

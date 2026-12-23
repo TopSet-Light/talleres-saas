@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { TOKEN_PATTERN } from '../../common/tokens';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
 import {
   SESSION_COOKIE,
@@ -43,6 +44,7 @@ import {
 import { SessionService } from './session.service';
 
 const GOOGLE_STATE_COOKIE = 'taller_google_state';
+const GOOGLE_INVITATION_COOKIE = 'taller_google_invitacion';
 const GOOGLE_REGISTRATION_COOKIE = 'taller_google_registro';
 
 @Controller('auth')
@@ -144,6 +146,41 @@ export class AuthController {
     await this.startGoogleAccess(res, '/registro');
   }
 
+  @Post('google/invitation/start')
+  @UseGuards(ThrottlerGuard)
+  async googleInvitationStart(@Body() dto: TokenDto, @Res() res: Response) {
+    res.set('Cache-Control', 'no-store');
+    const path = `${this.config.appUrl}/invitacion`;
+    if (!this.googleAuth.isEnabled()) {
+      res.redirect(303, `${path}?google=unavailable#token=${dto.token}`);
+      return;
+    }
+    try {
+      const attempt = await this.googleAuth.start(new Date(), {
+        invitationToken: dto.token,
+      });
+      res.cookie(GOOGLE_INVITATION_COOKIE, dto.token, {
+        ...this.googleInvitationCookieOptions(),
+        maxAge: GOOGLE_ATTEMPT_TTL_MS,
+      });
+      this.redirectToGoogle(res, attempt, 303);
+    } catch {
+      res.redirect(
+        303,
+        `${path}?google=invitation-unavailable#token=${dto.token}`,
+      );
+    }
+  }
+
+  private googleInvitationCookieOptions() {
+    return {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure: this.config.cookieSecure,
+      path: '/api/auth/google/callback',
+    };
+  }
+
   private async startGoogleAccess(res: Response, path: '/login' | '/registro') {
     res.set('Cache-Control', 'no-store');
     if (!this.googleAuth.isEnabled()) {
@@ -225,6 +262,7 @@ export class AuthController {
   private redirectToGoogle(
     res: Response,
     { state, url }: { state: string; url: string },
+    status = 302,
   ) {
     res.set('Cache-Control', 'no-store');
     res.cookie(GOOGLE_STATE_COOKIE, state, {
@@ -234,7 +272,7 @@ export class AuthController {
       path: '/api/auth/google',
       maxAge: GOOGLE_ATTEMPT_TTL_MS,
     });
-    res.redirect(302, url);
+    res.redirect(status, url);
   }
 
   @Get('google/callback')
@@ -244,6 +282,11 @@ export class AuthController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    const invitationToken = req.cookies?.[GOOGLE_INVITATION_COOKIE];
+    res.clearCookie(
+      GOOGLE_INVITATION_COOKIE,
+      this.googleInvitationCookieOptions(),
+    );
     res.clearCookie(GOOGLE_STATE_COOKIE, {
       httpOnly: true,
       sameSite: 'lax',
@@ -281,10 +324,22 @@ export class AuthController {
       const reason = error instanceof GoogleLoginError ? error.reason : 'error';
       const destination =
         error instanceof GoogleLoginError ? error.destination : 'login';
-      const path = { home: '/', login: '/login', register: '/registro' }[
-        destination
-      ];
-      res.redirect(302, `${this.config.appUrl}${path}?google=${reason}`);
+      const path = {
+        home: '/',
+        login: '/login',
+        register: '/registro',
+        invitation: '/invitacion',
+      }[destination];
+      const fragment =
+        destination === 'invitation' &&
+        typeof invitationToken === 'string' &&
+        TOKEN_PATTERN.test(invitationToken)
+          ? `#token=${invitationToken}`
+          : '';
+      res.redirect(
+        302,
+        `${this.config.appUrl}${path}?google=${reason}${fragment}`,
+      );
     }
   }
 

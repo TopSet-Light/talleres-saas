@@ -1,5 +1,5 @@
 /** Error de carga en el lugar del dato que falta, con «Reintentar». */
-export function VehicleLoadError({
+export function RecordLoadError({
   title,
   message,
   retry,
@@ -12,7 +12,7 @@ export function VehicleLoadError({
   card?: boolean;
 }>) {
   return (
-    <div className={card ? 'vehicle-card vehicle-message' : 'vehicle-message'}>
+    <div className={card ? 'record-card record-message' : 'record-message'}>
       <div role="alert">
         <strong>{title}</strong>
         <p>{message}</p>

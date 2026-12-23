@@ -1,8 +1,13 @@
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
+import { RecordHeading } from '../../../shared/ui/RecordHeading';
+import { RecordIcon } from '../../../shared/ui/RecordIcon';
+import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
+import { TextAreaField } from '../../../shared/ui/TextAreaField';
 import {
   createCustomer,
   getCustomer,
@@ -17,7 +22,6 @@ import {
 } from '../components/CustomerContactFields';
 import { BackButton } from '../../../shared/ui/BackButton';
 import { CustomerDuplicateReview } from '../components/CustomerDuplicateReview';
-import { CustomerQueryError } from '../components/CustomerQueryError';
 import { useQuery } from '../../../shared/api/useQuery';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 import '../../../shared/ui/record-form.css';
@@ -35,8 +39,14 @@ function formValues(customer?: Customer) {
   };
 }
 
+const customerTypes: readonly CustomerType[] = ['INDIVIDUAL', 'COMPANY'];
+
+export const NEW_CUSTOMER_HINT =
+  'Con el teléfono alcanza para registrar el contacto.';
+
 type FormValues = ReturnType<typeof formValues>;
 const textFields = ['name', 'taxId', 'email', 'address', 'notes'] as const;
+const extraFields = ['taxId', 'email', 'address', 'notes'] as const;
 
 type CustomerFormModal = {
   onSaved: (customer: Customer, reviewing: boolean) => void;
@@ -68,8 +78,9 @@ export function CustomerForm({
   const [expanded, setExpanded] = useState(false);
   const mounted = useRef(false);
   const form = useRef<HTMLFormElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useFormViewport(form, !modal && !reviewing);
+  const savedNotice = useRef<HTMLDivElement>(null);
+  const desktop = useMediaQuery('(min-width: 900px)');
+  useFormViewport(form, !modal);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -77,7 +88,7 @@ export function CustomerForm({
     };
   }, []);
   useEffect(() => {
-    if (!reviewing && matches.length) heading.current?.focus();
+    if (!reviewing && matches.length) savedNotice.current?.focus();
   }, [reviewing, matches]);
   const changed = (field: keyof FormValues) =>
     values[field].trim() !== initial[field].trim();
@@ -153,13 +164,7 @@ export function CustomerForm({
     } catch (error) {
       if (!mounted.current) return;
       const apiError = toApiError(error);
-      if (
-        apiError.fields.type ||
-        apiError.fields.taxId ||
-        apiError.fields.email ||
-        apiError.fields.address ||
-        apiError.fields.notes
-      )
+      if (extraFields.some((field) => apiError.fields[field]))
         setExpanded(true);
       setErrors(apiError.fields);
       setMessage(apiError.message);
@@ -170,58 +175,104 @@ export function CustomerForm({
   }
 
   const savedTo = stored ? `/clientes/${stored.id}${search}` : cancelTo;
-  if (reviewing) {
-    return (
-      <CustomerDuplicateReview
-        matches={matches}
-        savedTo={savedTo}
-        onReturn={() => {
-          setExpanded(true);
-          setReviewing(false);
-        }}
-      />
-    );
+  function viewSaved() {
+    modal?.onCancel();
+    void navigate(savedTo, { replace: true });
   }
+
+  const typeField = (
+    <div
+      key="type"
+      className="field"
+      role="radiogroup"
+      aria-labelledby={`${controlId}-type`}
+      aria-describedby={errors.type ? `${controlId}-type-error` : undefined}
+    >
+      <span className="customer-form-label" id={`${controlId}-type`}>
+        Tipo de cliente
+      </span>
+      <div className="record-segments">
+        {customerTypes.map((type) => (
+          <label key={type}>
+            <input
+              type="radio"
+              name="type"
+              value={type}
+              checked={values.type === type}
+              onChange={() => setField('type', type)}
+            />
+            {CUSTOMER_TYPE_LABEL[type]}
+          </label>
+        ))}
+      </div>
+      {errors.type && (
+        <p className="field-error" id={`${controlId}-type-error`}>
+          {errors.type}
+        </p>
+      )}
+    </div>
+  );
+  const phoneField = (
+    <CustomerPhoneField
+      key="phone"
+      name="phone"
+      value={values.phone}
+      error={errors.phone}
+      onChange={(event) => setField('phone', event.target.value)}
+    />
+  );
+  const nameField = (
+    <div key="name" className="customer-form-wide">
+      <CustomerNameField
+        name="name"
+        value={values.name}
+        autoComplete={values.type === 'COMPANY' ? 'organization' : 'name'}
+        error={errors.name}
+        onChange={(event) => setField('name', event.target.value)}
+      />
+    </div>
+  );
 
   return (
     <>
+      {reviewing && stored && (
+        <CustomerDuplicateReview
+          savedName={customerName(stored)}
+          matches={matches}
+          onReturn={() => setReviewing(false)}
+          onViewSaved={viewSaved}
+          onDismiss={modal ? modal.onCancel : viewSaved}
+        />
+      )}
       {!modal && (
-        <header className="customer-heading">
-          <div>
-            <p className="customer-eyebrow">Gestión / Formulario</p>
-            <h1 ref={heading} tabIndex={-1}>
-              <span className="customer-desktop">
-                Alta y edición de cliente
-              </span>
-              <span className="customer-mobile">
-                {stored ? 'Editar cliente' : 'Nuevo cliente'}
-              </span>
-            </h1>
-            <p>
-              {stored
-                ? `${customerName(stored)} · ${CUSTOMER_TYPE_LABEL[stored.type]}`
-                : 'El teléfono alcanza para registrar el contacto inicial.'}
-            </p>
-          </div>
-        </header>
+        <RecordHeading
+          title={stored ? 'Editar' : 'Nuevo'}
+          accent="cliente"
+          eyebrow={
+            stored
+              ? `${customerName(stored)} · ${stored.phone}`
+              : NEW_CUSTOMER_HINT
+          }
+          back={
+            stored
+              ? { to: savedTo, label: 'Volver al cliente' }
+              : { to: cancelTo, label: 'Volver a clientes' }
+          }
+        />
       )}
       <form
         ref={form}
-        className={`customer-panel customer-form record-form${modal ? ' record-form-modal' : ''} ${stored ? 'customer-form-edit' : 'customer-form-new'}`}
-        data-expanded={expanded}
+        className={`customer-form record-form${modal ? ' record-form-modal' : ' record-card'}`}
         onSubmit={submit}
         noValidate
       >
         <div className="record-form-content">
-          <h2>
-            <span className="customer-desktop">Datos</span>
-            <span className="customer-mobile">Datos de contacto</span>
-          </h2>
+          {!modal && <h2>Datos de contacto</h2>}
           {message && <Alert tone="error">{message}</Alert>}
-          {matches.length > 0 && (
-            <div className="customer-review-warning">
+          {matches.length > 0 && !reviewing && (
+            <div className="customer-warning" ref={savedNotice} tabIndex={-1}>
               <p>La ficha ya está guardada con posibles coincidencias.</p>
-              <div className="customer-review-actions">
+              <div>
                 <button
                   className="secondary"
                   type="button"
@@ -230,113 +281,84 @@ export function CustomerForm({
                 >
                   Revisar coincidencias
                 </button>
-                <Link className="button-link" to={savedTo} replace>
-                  Ver ficha guardada
-                </Link>
+                {!hasChanges && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={viewSaved}
+                  >
+                    Ver ficha guardada
+                  </button>
+                )}
               </div>
             </div>
           )}
-          <fieldset id={`${controlId}-fields`} disabled={saving}>
-            <div className="field customer-form-type">
-              <label htmlFor={`${controlId}-type`}>Tipo de cliente</label>
-              <select
-                id={`${controlId}-type`}
-                name="type"
-                value={values.type}
-                aria-invalid={errors.type ? true : undefined}
-                aria-describedby={
-                  errors.type ? `${controlId}-type-error` : undefined
-                }
-                onChange={(event) =>
-                  setField('type', event.target.value as CustomerType)
-                }
+          <fieldset disabled={saving}>
+            {/* El foco sigue el orden de cada tablero. */}
+            {desktop
+              ? [typeField, phoneField, nameField]
+              : [typeField, nameField, phoneField]}
+            {!desktop && (
+              <button
+                className="customer-form-more"
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`${controlId}-extra`}
+                onClick={() => setExpanded(!expanded)}
               >
-                <option value="INDIVIDUAL">Particular</option>
-                <option value="COMPANY">Empresa</option>
-              </select>
-              {errors.type && (
-                <p className="field-error" id={`${controlId}-type-error`}>
-                  {errors.type}
-                </p>
-              )}
-            </div>
-            <CustomerNameField
-              name="name"
-              value={values.name}
-              autoComplete={values.type === 'COMPANY' ? 'organization' : 'name'}
-              error={errors.name}
-              onChange={(event) => setField('name', event.target.value)}
-            />
-            <CustomerPhoneField
-              name="phone"
-              value={values.phone}
-              error={errors.phone}
-              onChange={(event) => setField('phone', event.target.value)}
-            />
-            <div className="customer-form-row">
+                <span>
+                  <strong>{expanded ? 'Menos datos' : 'Más datos'}</strong>
+                  <small>DNI/CUIT, email, dirección y notas</small>
+                </span>
+                <RecordIcon name="expand" />
+              </button>
+            )}
+            <div
+              id={`${controlId}-extra`}
+              className="customer-form-extra"
+              hidden={!desktop && !expanded}
+            >
               <Field
-                label="DNI / CUIT"
+                label="DNI / CUIT (opcional)"
                 name="taxId"
                 value={values.taxId}
                 maxLength={20}
-                placeholder="Opcional"
                 error={errors.taxId}
                 onChange={(event) => setField('taxId', event.target.value)}
               />
               <Field
-                label="Email"
+                label="Email (opcional)"
                 name="email"
                 type="email"
                 autoComplete="email"
                 value={values.email}
                 maxLength={254}
-                placeholder="Opcional"
                 error={errors.email}
                 onChange={(event) => setField('email', event.target.value)}
               />
-            </div>
-            <div className="customer-form-row customer-extra-fields">
-              <Field
-                label="Dirección"
-                name="address"
-                autoComplete="street-address"
-                value={values.address}
-                maxLength={300}
-                placeholder="Opcional"
-                error={errors.address}
-                onChange={(event) => setField('address', event.target.value)}
-              />
-              <div className="field">
-                <label htmlFor={`${controlId}-notes`}>Notas</label>
-                <textarea
-                  id={`${controlId}-notes`}
+              <div className="customer-form-wide">
+                <Field
+                  label="Dirección (opcional)"
+                  name="address"
+                  autoComplete="street-address"
+                  value={values.address}
+                  maxLength={300}
+                  error={errors.address}
+                  onChange={(event) => setField('address', event.target.value)}
+                />
+              </div>
+              <div className="customer-form-wide">
+                <TextAreaField
+                  label="Notas (opcional)"
                   name="notes"
-                  rows={1}
-                  placeholder="Opcional"
+                  rows={3}
                   value={values.notes}
-                  aria-invalid={errors.notes ? true : undefined}
-                  aria-describedby={
-                    errors.notes ? `${controlId}-notes-error` : undefined
-                  }
+                  error={errors.notes}
                   onChange={(event) => setField('notes', event.target.value)}
                 />
-                {errors.notes && (
-                  <p className="field-error" id={`${controlId}-notes-error`}>
-                    {errors.notes}
-                  </p>
-                )}
               </div>
             </div>
           </fieldset>
-          <button
-            className="customer-form-more"
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={`${controlId}-fields`}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? 'Menos datos' : 'Más datos'}
-          </button>
         </div>
         <div className="record-form-actions">
           {modal ? (
@@ -374,13 +396,9 @@ export function CustomerForm({
 
 export function NewCustomerPage() {
   const { search } = useLocation();
-  const back = `/clientes${search}`;
   return (
-    <main className="customers-page">
-      <div className="heading-with-back">
-        <BackButton to={back} label="Volver a clientes" />
-      </div>
-      <CustomerForm cancelTo={back} />
+    <main className="record-page customer-page">
+      <CustomerForm cancelTo={`/clientes${search}`} />
     </main>
   );
 }
@@ -388,13 +406,9 @@ export function NewCustomerPage() {
 export function EditCustomerPage() {
   const { id = '' } = useParams();
   const { search } = useLocation();
-  const detail = `/clientes/${id}${search}`;
   return (
-    <main className="customers-page">
-      <div className="heading-with-back">
-        <BackButton to={`/clientes${search}`} label="Volver a clientes" />
-      </div>
-      <CustomerEditor id={id} cancelTo={detail} />
+    <main className="record-page customer-page">
+      <CustomerEditor id={id} cancelTo={`/clientes/${id}${search}`} />
     </main>
   );
 }
@@ -405,14 +419,25 @@ export function CustomerEditor({
   modal,
 }: Readonly<{ id: string; cancelTo: string; modal?: CustomerFormModal }>) {
   const { result, retry } = useQuery(getCustomer, id);
-  if (result.status === 'loading') return <output>Cargando ficha…</output>;
-  if (result.status === 'error') {
+  if (result.status !== 'success') {
     return (
-      <CustomerQueryError
-        title="No pudimos cargar la ficha."
-        message={result.message}
-        retry={retry}
-      />
+      <>
+        {!modal && (
+          <div className="heading-with-back">
+            <BackButton to={cancelTo} label="Volver al cliente" />
+          </div>
+        )}
+        {result.status === 'loading' ? (
+          <output>Cargando ficha…</output>
+        ) : (
+          <RecordLoadError
+            card={!modal}
+            title="No pudimos cargar la ficha."
+            message={result.message}
+            retry={retry}
+          />
+        )}
+      </>
     );
   }
   return (

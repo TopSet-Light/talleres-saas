@@ -848,3 +848,76 @@ test('TS-20 · ingreso con Google para cuentas vinculadas en PostgreSQL real', a
     await prisma.$disconnect();
   }
 });
+
+test('TS-79 · Google acepta una invitación únicamente con el email invitado', async () => {
+  const google = fakeGoogle();
+  const api = await startApi({ override: google.override });
+  try {
+    const { browser: owner, me } = await registerOwner(api, {
+      workshopName: 'Taller invitaciones Google',
+      ownerName: 'Dueña Invitaciones',
+      email: 'duena-invitaciones@example.invalid',
+    });
+    const email = 'mecanico-invitado@gmail.com';
+    assert.equal(
+      (await owner.post('/invitations', { email, role: 'MECHANIC' })).status,
+      201,
+    );
+    const token = tokenFrom(api.outbox.at(-1));
+    const guest = new Browser(api);
+    async function accept(profile) {
+      const response = await guest.raw(
+        'POST',
+        '/auth/google/invitation/start',
+        {
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ token }),
+        },
+      );
+      assert.equal(response.status, 303);
+      const url = new URL(response.headers.get('location'));
+      assert.equal(url.hostname, 'accounts.google.com');
+      assert.equal(url.searchParams.get('scope'), 'openid email profile');
+      const code = 'invitation-' + ++codes;
+      google.profiles.set(code, {
+        subject: 'google-invitado-ts79',
+        name: 'Mecánico invitado',
+        emailVerified: true,
+        nonce: url.searchParams.get('nonce'),
+        ...profile,
+      });
+      return finish(guest, { state: url.searchParams.get('state'), code });
+    }
+    assert.equal(
+      await accept({ email: 'otro@gmail.com' }),
+      `http://app.test/invitacion?google=invitation-email#token=${token}`,
+    );
+    assert.equal((await guest.get('/auth/me')).status, 401);
+    assert.equal(
+      (await guest.post('/invitations/preview', { token })).status,
+      200,
+    );
+    assert.equal(await accept({ email }), 'http://app.test/');
+    const access = await guest.get('/auth/me');
+    assert.equal(access.body.workshop.id, me.workshop.id);
+    assert.equal(access.body.role, 'MECHANIC');
+    assert.equal(access.body.user.email, email);
+    assert.equal(access.body.googleLinked, true);
+    assert.equal(access.body.passwordConfigured, false);
+    assert.equal(
+      (await guest.post('/invitations/preview', { token })).status,
+      400,
+    );
+    const later = new Browser(api);
+    assert.equal(
+      await login(google, later, { email, subject: 'google-invitado-ts79' }),
+      'http://app.test/',
+    );
+    assert.equal(
+      (await later.get('/auth/me')).body.user.id,
+      access.body.user.id,
+    );
+  } finally {
+    await api.app.close();
+  }
+});
