@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useQuery } from '../../../shared/api/useQuery';
 import { PhotoPreview, PhotoUpload } from '../../../shared/ui/PhotoEvidence';
 import {
@@ -19,7 +20,9 @@ export function VehiclePhotos({
       aria-labelledby="vehicle-photos-title"
     >
       <h2 id="vehicle-photos-title">Fotos</h2>
-      {result.status === 'loading' && <output>Cargando fotografías…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando fotografías…" variant="compact" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           title="No pudimos cargar las fotografías."

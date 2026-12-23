@@ -6,6 +6,7 @@ import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { FuelLevelField, readFuelLevel } from '../components/FuelLevelField';
 import { Field } from '../../../shared/ui/Field';
+import { groupMileage, normalizeMileage } from '../../../shared/lib/mileage';
 import { getCustomer, listCustomers } from '../../customers/api/customers';
 import {
   CustomerNameField,
@@ -247,7 +248,8 @@ export function IntakeForm({
     const form = new FormData(event.currentTarget);
     const fuelLevel = readFuelLevel(form);
     const mileageValue = form.get('mileage');
-    const mileage = typeof mileageValue === 'string' ? mileageValue : '';
+    const mileage =
+      typeof mileageValue === 'string' ? normalizeMileage(mileageValue) : '';
     const reportedIssueValue = form.get('reportedIssue');
     const reportedIssue =
       typeof reportedIssueValue === 'string' ? reportedIssueValue.trim() : '';
@@ -648,10 +650,10 @@ export function IntakeForm({
               <Field
                 name="mileage"
                 label="Kilometraje de la visita"
-                type="number"
-                min={0}
-                max={2_147_483_647}
-                step={1}
+                inputMode="numeric"
+                onChange={(event) =>
+                  groupMileage(event.currentTarget, event.nativeEvent)
+                }
                 required
                 error={fields.mileage}
                 hint={

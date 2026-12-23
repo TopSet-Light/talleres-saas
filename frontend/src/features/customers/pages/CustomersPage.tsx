@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -148,7 +149,12 @@ export function CustomersPage() {
           {notice.detail && <Link to={notice.detail}>Ver ficha</Link>}
         </Alert>
       )}
-      {result.status === 'loading' && <output>Cargando clientes…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton
+          label="Cargando clientes…"
+          variant={wide ? 'table' : 'cards'}
+        />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           card
@@ -174,15 +180,8 @@ export function CustomersPage() {
             >
               Limpiar búsqueda
             </button>
-          ) : status === 'archivados' ? (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setFilter('estado', 'activos')}
-            >
-              Ver activos
-            </button>
           ) : (
+            status !== 'archivados' &&
             canWrite && (
               <button
                 type="button"
@@ -333,7 +332,12 @@ function CustomerTable({
           return (
             <tr key={customer.id}>
               <th scope="row">
-                <Link className="customer-link" to={to} aria-label={name}>
+                <Link
+                  viewTransition
+                  className="customer-link"
+                  to={to}
+                  aria-label={name}
+                >
                   <CustomerAvatar name={customer.name} />
                   <span>
                     <strong>{name}</strong>
@@ -344,7 +348,7 @@ function CustomerTable({
               <td>{CUSTOMER_TYPE_LABEL[customer.type]}</td>
               <td>{customer.phone}</td>
               <td>
-                <Link to={`${to}#vehiculos`}>
+                <Link viewTransition to={`${to}#vehiculos`}>
                   Ver vehículos
                   <span className="visually-hidden"> de {name}</span>
                 </Link>
@@ -391,6 +395,7 @@ function CustomerCards({
         return (
           <li key={customer.id}>
             <Link
+              viewTransition
               className="customer-link"
               to={`/clientes/${customer.id}${search}`}
               aria-label={name}

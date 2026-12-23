@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -52,7 +53,9 @@ export function CustomerPage() {
           <BackButton {...back} />
         </div>
       )}
-      {result.status === 'loading' && <output>Cargando ficha…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando ficha…" variant="profile" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           card
@@ -286,7 +289,9 @@ function CustomerVehicles({
       <h2 id="vehiculos" ref={heading} tabIndex={-1}>
         Vehículos
       </h2>
-      {result.status === 'loading' && <output>Cargando vehículos…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando vehículos…" variant="rows" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           title="No pudimos cargar los vehículos."

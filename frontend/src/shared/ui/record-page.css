@@ -611,3 +611,164 @@
     display: contents;
   }
 }
+/* Loading placeholders retain the rhythm of each record layout. */
+.record-skeleton-body {
+  display: grid;
+  gap: 10px;
+}
+.record-skeleton-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: center;
+  min-height: 58px;
+  padding: 14px 18px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  background: #fff;
+}
+.record-skeleton-row span {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: #dfe6ef;
+  filter: blur(0.35px);
+}
+.record-skeleton-row span:nth-child(2) {
+  width: 76%;
+}
+.record-skeleton-row span:nth-child(3) {
+  width: 52%;
+}
+.record-skeleton-table .record-skeleton-body {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+}
+.record-skeleton-table .record-skeleton-row {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #dbe3ec;
+}
+.record-skeleton-table .record-skeleton-row:last-child {
+  border-bottom: 0;
+}
+.record-skeleton-cards .record-skeleton-row,
+.record-skeleton-form .record-skeleton-row {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.record-skeleton-profile .record-skeleton-body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.record-skeleton-profile .record-skeleton-row {
+  grid-template-columns: 1fr;
+  min-height: 150px;
+}
+.record-skeleton-profile .record-skeleton-row:first-child {
+  grid-column: 1 / -1;
+  min-height: 92px;
+  view-transition-name: record-heading;
+}
+.record-page > .record-heading > .record-title {
+  view-transition-name: record-heading;
+}
+.record-rubber {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  --segment-step: calc((100% - 4px) / 3);
+  --segment-index: 0;
+  --segment-start: calc(4px + var(--segment-step) * var(--segment-index));
+  --segment-end: calc(4px + var(--segment-step) * (2 - var(--segment-index)));
+}
+.record-rubber::before {
+  content: '';
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-start: var(--segment-start);
+  inset-inline-end: var(--segment-end);
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+  pointer-events: none;
+  z-index: -1;
+}
+.record-rubber:has(
+  button:nth-child(2):is([aria-pressed='true'], [aria-selected='true'])
+) {
+  --segment-index: 1;
+}
+.record-rubber:has(
+  button:nth-child(3):is([aria-pressed='true'], [aria-selected='true'])
+) {
+  --segment-index: 2;
+}
+.record-page
+  .record-rubber
+  button:is([aria-pressed='true'], [aria-selected='true']) {
+  background: transparent;
+  box-shadow: none;
+}
+@media (max-width: 899px) {
+  .record-skeleton-profile .record-skeleton-body {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-rubber::before {
+    transition:
+      inset-inline-start 340ms cubic-bezier(0.25, 0.75, 0.3, 1.08) 55ms,
+      inset-inline-end 260ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .record-rubber[data-direction='backward']::before {
+    transition:
+      inset-inline-start 260ms cubic-bezier(0.2, 0.8, 0.25, 1),
+      inset-inline-end 340ms cubic-bezier(0.25, 0.75, 0.3, 1.08) 55ms;
+  }
+  .record-skeleton-row span {
+    animation: record-skeleton-pulse 1.6s ease-in-out infinite alternate;
+  }
+  .record-page [role='tabpanel']:not([hidden]) {
+    animation: record-content-fade 180ms ease-out;
+  }
+  .record-page .record-segments button {
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  ::view-transition-old(record-heading),
+  ::view-transition-new(record-heading) {
+    animation-duration: 200ms;
+  }
+  @keyframes record-skeleton-pulse {
+    from {
+      opacity: 0.55;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes record-content-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-page > .record-heading > .record-title,
+  .record-skeleton-profile .record-skeleton-row:first-child {
+    view-transition-name: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+  }
+}

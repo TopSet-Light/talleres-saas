@@ -1845,6 +1845,17 @@ it('busca fichas existentes y ofrece solo vehículos activos para el ingreso', a
   ).toHaveAccessibleDescription('Último kilometraje registrado: 68.420 km.');
   fillReception();
   const submit = screen.getByRole('button', { name: 'Confirmar ingreso' });
+  const mileage = screen.getByLabelText('Kilometraje de la visita');
+  expect(mileage).toHaveValue('69.000');
+  for (const invalid of ['12.34', '-10', '2.147.483.648']) {
+    fireEvent.change(mileage, { target: { value: invalid } });
+    fireEvent.click(submit);
+    expect(mileage).toHaveAccessibleDescription(
+      /Ingresá un kilometraje entero/,
+    );
+    expect(calls(fetchMock, 'POST /api/work-orders')).toHaveLength(0);
+  }
+  fireEvent.change(mileage, { target: { value: '69.000' } });
   fireEvent.click(submit);
   fireEvent.click(submit);
   expect(submit).toBeDisabled();
@@ -1933,7 +1944,9 @@ it('manda el alta conjunta en un solo pedido y conserva los datos cuando la API 
     'Patente en uso.',
   );
   expect(screen.getByLabelText('Nombre o razón social')).toHaveValue('Sofía');
-  expect(screen.getByLabelText('Kilometraje de la visita')).toHaveValue(69000);
+  expect(screen.getByLabelText('Kilometraje de la visita')).toHaveValue(
+    '69.000',
+  );
   expect(screen.getByLabelText('Motivo del ingreso')).toHaveValue(
     available.reportedIssue,
   );

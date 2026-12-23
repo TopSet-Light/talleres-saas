@@ -14,9 +14,11 @@ TS-31 incorpora las pantallas de Vehículos en escritorio y móvil, con búsqued
 
 TS-33 incorpora la edición de observaciones, las fotos y el cambio de titular desde la ficha de Vehículos.
 
+Los listados, fichas y formularios de Clientes y Vehículos muestran esqueletos de carga. Los filtros permiten volver a Activos desde cualquier estado; el historial y la navegación a fichas incorporan transiciones suaves que respetan la preferencia de movimiento reducido. La búsqueda local permanece en cada listado.
+
 TS-34 incorpora el alta y la consulta de órdenes de trabajo en la API (EP-04, OT-01 a OT-03).
 
-TS-35 incorpora **Nuevo ingreso** y la ficha de la orden en escritorio y móvil (OT-01 a OT-03).
+TS-35 incorpora **Nuevo ingreso** y la ficha de la orden en escritorio y móvil (OT-01 a OT-03). El kilometraje de la visita se muestra con separadores de miles y se guarda como número entero.
 
 TS-37 conecta el tablero Kanban con la ficha operativa en escritorio y móvil (OT-04 a OT-08, OT-12, OT-13 e HIS-03).
 

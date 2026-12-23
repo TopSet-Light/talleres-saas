@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { useSegmentDirection } from './useSegmentDirection';
 import { Modal } from './Modal';
 import type { RecordAction } from './RecordActions';
 import { RecordIcon } from './RecordIcon';
@@ -28,6 +29,9 @@ export function DirectoryFilters({
   status: (typeof states)[number]['value'];
   onStatusChange: (value: string) => void;
 }>) {
+  const activeIndex = states.findIndex(({ value }) => value === status);
+  const direction = useSegmentDirection(activeIndex);
+
   return (
     <div className="record-filters">
       <label className="record-search">
@@ -44,7 +48,12 @@ export function DirectoryFilters({
           onChange={(event) => search.onChange(event.target.value)}
         />
       </label>
-      <div className="record-segments" role="group" aria-label={statusLabel}>
+      <div
+        className="record-segments record-rubber"
+        role="group"
+        aria-label={statusLabel}
+        data-direction={direction}
+      >
         {states.map(({ value, label }) => (
           <button
             key={value}
