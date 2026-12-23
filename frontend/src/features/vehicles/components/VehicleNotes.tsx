@@ -4,7 +4,7 @@ import { useQuery } from '../../../shared/api/useQuery';
 import { useSuccessNotice } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { getVehicleNotes, updateVehicleNotes } from '../api/vehicles';
-import { VehicleLoadError } from './VehicleLoadError';
+import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
 
 const maxNotes = 2000;
 
@@ -24,7 +24,7 @@ export function VehicleNotes({
   return (
     <>
       <section
-        className="vehicle-card vehicle-notes"
+        className="record-card vehicle-notes"
         aria-labelledby="vehicle-notes-title"
       >
         <h2 id="vehicle-notes-title">Observaciones</h2>
@@ -32,7 +32,7 @@ export function VehicleNotes({
           <output>Cargando observaciones…</output>
         )}
         {!current && result.status === 'error' && (
-          <VehicleLoadError
+          <RecordLoadError
             title="No pudimos cargar las observaciones."
             message={result.message}
             retry={retry}
@@ -43,7 +43,7 @@ export function VehicleNotes({
             {notes ? (
               <p className="vehicle-note-text">{notes}</p>
             ) : (
-              <p className="vehicle-caption">
+              <p className="record-caption">
                 {canWrite
                   ? 'Anotá lo que el equipo tiene que saber antes de trabajar en este vehículo.'
                   : 'Sin observaciones registradas.'}

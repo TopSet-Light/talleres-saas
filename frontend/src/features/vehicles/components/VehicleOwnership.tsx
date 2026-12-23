@@ -17,7 +17,7 @@ import {
   type VehicleOwnershipPeriod,
 } from '../api/vehicles';
 import { VehicleOwnerSelect } from './VehicleOwnerSelect';
-import { VehicleLoadError } from './VehicleLoadError';
+import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
 
 const periodDate = new Intl.DateTimeFormat('es-AR', {
   day: '2-digit',
@@ -66,20 +66,20 @@ export function VehicleOwnership({
   return (
     <>
       <section
-        className="vehicle-card vehicle-owner"
+        className="record-card vehicle-owner"
         aria-labelledby="vehicle-owner-title"
       >
         <h2 id="vehicle-owner-title">Titularidad</h2>
         {owner ? (
           <div className="vehicle-owner-current">
-            <span className="vehicle-owner-avatar" aria-hidden="true">
+            <span className="record-avatar" aria-hidden="true">
               {initials(customerName(owner))}
             </span>
             <div>
               <Link to={`/clientes/${encodeURIComponent(owner.id)}#vehiculos`}>
                 {customerName(owner)}
               </Link>
-              <p className="vehicle-caption">
+              <p className="record-caption">
                 {current ? (
                   <>
                     Titular desde el <PeriodDate date={current.startedAt} />
@@ -91,7 +91,7 @@ export function VehicleOwnership({
             </div>
           </div>
         ) : loadedOwner.status === 'error' ? (
-          <VehicleLoadError
+          <RecordLoadError
             title="No pudimos cargar el titular."
             message={loadedOwner.message}
             retry={retryOwner}
@@ -114,7 +114,7 @@ export function VehicleOwnership({
           <output>Cargando períodos de titularidad…</output>
         )}
         {periods.status === 'error' && (
-          <VehicleLoadError
+          <RecordLoadError
             title="No pudimos cargar los períodos de titularidad."
             message={periods.message}
             retry={retryPeriods}
@@ -124,7 +124,7 @@ export function VehicleOwnership({
           (previous.length ? (
             <PreviousOwnership periods={previous} />
           ) : (
-            <p className="vehicle-caption">Sin titulares anteriores.</p>
+            <p className="record-caption">Sin titulares anteriores.</p>
           ))}
       </section>
       {editing && owner && (
@@ -285,7 +285,7 @@ function PreviousOwnership({
     <div className="vehicle-ownership-periods">
       <h3>Titulares anteriores</h3>
       {result.status === 'error' && (
-        <VehicleLoadError
+        <RecordLoadError
           title="No pudimos cargar los nombres de los titulares."
           message={result.message}
           retry={retry}
@@ -301,7 +301,7 @@ function PreviousOwnership({
               >
                 {customer ? customerName(customer) : 'Ver cliente'}
               </Link>
-              <p className="vehicle-caption">
+              <p className="record-caption">
                 Del <PeriodDate date={startedAt} />
                 {endedAt && (
                   <>
