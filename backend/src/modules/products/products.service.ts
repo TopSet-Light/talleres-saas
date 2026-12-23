@@ -18,7 +18,7 @@ function productNotFound() {
   });
 }
 
-function rethrowWriteError(error: unknown): never {
+export function rethrowWriteError(error: unknown): never {
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
@@ -63,17 +63,49 @@ export class ProductsService {
 
   async create(access: Access, dto: CreateProductDto) {
     try {
-      const product = await this.prisma.$transaction(async (tx) => {
-        const created = await tx.product.create({
-          data: { ...dto, workshopId: access.workshopId },
-        });
-        await this.recordPrices(tx, access, created);
-        return created;
-      });
+      const product = await this.prisma.$transaction((tx) =>
+        this.createWithin(tx, access, dto),
+      );
       return productView(product, access);
     } catch (error) {
       rethrowWriteError(error);
     }
+  }
+
+  /** Alta dentro de otra operación, por ejemplo al confirmar una compra. */
+  async createWithin(
+    tx: Prisma.TransactionClient,
+    access: Access,
+    dto: CreateProductDto,
+  ) {
+    const created = await tx.product.create({
+      data: { ...dto, workshopId: access.workshopId },
+    });
+    await this.recordPrices(tx, access, created);
+    return created;
+  }
+
+  /** Cambia solo el costo, con el producto bloqueado y el cambio auditado. */
+  async updateCostWithin(
+    tx: Prisma.TransactionClient,
+    access: Access,
+    id: string,
+    cost: Prisma.Decimal,
+  ) {
+    const [previous] = await tx.$queryRaw<
+      Pick<Product, 'cost' | 'salePrice'>[]
+    >`
+      SELECT costo AS cost, precio_venta AS "salePrice"
+      FROM producto
+      WHERE taller_id = ${access.workshopId}::uuid AND id = ${id}::uuid
+      FOR NO KEY UPDATE`;
+    if (!previous) throw productNotFound();
+    if (previous.cost.equals(cost)) return;
+    const updated = await tx.product.update({
+      where: { workshopId_id: { workshopId: access.workshopId, id } },
+      data: { cost },
+    });
+    await this.recordPrices(tx, access, updated, previous);
   }
 
   async update(access: Access, id: string, dto: CreateProductDto) {

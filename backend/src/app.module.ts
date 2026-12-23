@@ -21,6 +21,8 @@ import { InventoryController } from './modules/inventory/inventory.controller';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { ProductsController } from './modules/products/products.controller';
 import { ProductsModule } from './modules/products/products.module';
+import { PurchasesController } from './modules/purchases/purchases.controller';
+import { PurchasesModule } from './modules/purchases/purchases.module';
 import {
   BillingOverviewController,
   SettlementsController,
@@ -62,6 +64,7 @@ import { WorkshopSettingsModule } from './modules/workshop-settings/workshop-set
     EstimatesModule,
     InventoryModule,
     ProductsModule,
+    PurchasesModule,
     SettlementsModule,
     SearchModule,
     AuditModule,
@@ -85,6 +88,7 @@ export class AppModule implements NestModule {
         EstimatesController,
         InventoryController,
         ProductsController,
+        PurchasesController,
         SettlementsController,
         BillingOverviewController,
         SearchController,
