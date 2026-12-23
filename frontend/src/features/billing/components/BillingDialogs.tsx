@@ -1,14 +1,13 @@
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import { EstimatePriceField } from '../../estimates/components/EstimatePriceField';
 import '../../estimates/styles/estimates.css';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
-import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import { moneyInput } from '../../work-orders/lib/billing';
 import { FinancialStatus } from '../../work-orders/components/FinancialStatus';
 import {
@@ -17,6 +16,9 @@ import {
   resetBilling,
   type BillingRow,
 } from '../api/billing';
+import { BillingSum } from './BillingSum';
+import { Segments } from './Segments';
+import { useBillingDraft } from './useBillingDraft';
 
 type DialogProps = { close: () => void };
 
@@ -26,7 +28,12 @@ export function ResetBillingDialog({
   item,
   close,
   done,
-}: Readonly<DialogProps & { item: BillingRow; done: () => void }>) {
+}: Readonly<
+  DialogProps & {
+    item: Pick<BillingRow, 'id' | 'number' | 'customerName'>;
+    done: () => void;
+  }
+>) {
   const [operationId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,33 +54,29 @@ export function ResetBillingDialog({
 
   return (
     <Modal
-      title={resetBillingLabel}
-      busy={busy}
+      title="Restablecer cobros"
+      confirm={{
+        tone: 'danger',
+        subject: [item.number, item.customerName].filter(Boolean).join(' · '),
+      }}
       hideCloseButton
+      busy={busy}
       onDismiss={close}
     >
       <form className="billing-dialog" onSubmit={submit}>
-        <p>
-          ¿Estás seguro de que querés restablecer la liquidación y los cobros de{' '}
-          {item.number}?
+        <p className="workspace-modal-message" data-tone="danger">
+          Se borran todas las liquidaciones, los cobros y sus ajustes de esta
+          orden.
         </p>
-        <Alert tone="info">
-          <span className="billing-dialog-info">
-            <InfoOutlined fontSize="small" aria-hidden="true" />
-            <span>
-              Se borrarán todas las liquidaciones, los cobros y sus ajustes de
-              esta orden. La orden de trabajo seguirá disponible.
-            </span>
-          </span>
-        </Alert>
+        <p className="billing-note">La orden de trabajo sigue disponible.</p>
         {error && (
           <p role="alert" className="field-error">
             {error}
           </p>
         )}
-        <div className="workspace-modal-actions">
-          <button type="submit" className="danger" disabled={busy}>
-            {busy ? 'Restableciendo…' : 'Confirmar restablecimiento'}
+        <div className="workspace-modal-actions billing-confirm-actions">
+          <button type="submit" className="danger-solid" disabled={busy}>
+            {busy ? 'Restableciendo…' : 'Restablecer'}
           </button>
           <button
             type="button"
@@ -85,6 +88,73 @@ export function ResetBillingDialog({
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+export const paymentMethods = [
+  { value: 'CASH', label: 'Efectivo' },
+  { value: 'TRANSFER', label: 'Transferencia' },
+] as const;
+
+export function BillingFiltersDialog({
+  method,
+  sort,
+  total,
+  update,
+  clear,
+  close,
+}: Readonly<
+  DialogProps & {
+    method: string;
+    sort: string;
+    total?: number;
+    update: (key: 'method' | 'sort', value: string) => void;
+    clear: () => void;
+  }
+>) {
+  return (
+    <Modal
+      title="Filtros"
+      description="El saldo se filtra tocando las tarjetas del resumen."
+      busy={false}
+      onDismiss={close}
+    >
+      <div className="billing-dialog">
+        <div className="billing-choice">
+          <span>Medio de pago</span>
+          <Segments
+            label="Medio de pago"
+            options={[{ value: '', label: 'Todos' }, ...paymentMethods]}
+            value={method}
+            onChange={(value) => update('method', value)}
+          />
+        </div>
+        <div className="billing-choice">
+          <span>Ordenar por fecha</span>
+          <Segments
+            label="Ordenar por fecha"
+            options={[
+              { value: '', label: 'Más recientes' },
+              { value: 'oldest', label: 'Más antiguas' },
+            ]}
+            value={sort}
+            onChange={(value) => update('sort', value)}
+          />
+        </div>
+      </div>
+      <div className="workspace-modal-actions">
+        <button type="button" className="secondary" onClick={clear}>
+          Limpiar
+        </button>
+        <button type="button" onClick={close}>
+          Ver{' '}
+          {total === undefined
+            ? 'órdenes'
+            : total.toLocaleString('es-AR') +
+              (total === 1 ? ' orden' : ' órdenes')}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -103,14 +173,23 @@ export function NewPaymentDialog({
     query.toString(),
     text ? 200 : 0,
   );
+  const data = result.status === 'success' ? result.data : undefined;
   return (
-    <Modal title="Nuevo cobro" busy={false} dockedForm onDismiss={close}>
+    <Modal
+      title="Nuevo cobro"
+      eyebrow="Cobros"
+      description="Elegí una orden por cobrar."
+      busy={false}
+      onDismiss={close}
+    >
       <div className="billing-dialog">
-        <label className="field">
-          Elegí una orden por cobrar
+        <label className="billing-search">
+          <SearchRounded aria-hidden="true" />
           <input
             type="search"
+            aria-label="Buscar una orden por cobrar"
             placeholder="OT, cliente o patente"
+            autoComplete="off"
             value={text}
             maxLength={160}
             onChange={(e) => {
@@ -121,104 +200,81 @@ export function NewPaymentDialog({
         </label>
         {result.status === 'loading' && <output>Buscando órdenes…</output>}
         {result.status === 'error' && (
-          <>
-            <p role="alert">{result.message}</p>
-            <button type="button" onClick={retry}>
+          <div className="billing-dialog-error">
+            <p role="alert" className="field-error">
+              {result.message}
+            </p>
+            <button type="button" className="secondary" onClick={retry}>
               Reintentar
             </button>
-          </>
+          </div>
         )}
-        {result.status === 'success' && (
-          <>
-            {!result.data.items.length && (
-              <p>
-                {text
-                  ? 'No encontramos órdenes para esa búsqueda.'
-                  : 'No hay órdenes por cobrar.'}
-              </p>
-            )}
-            {!!result.data.items.length && (
-              <ul className="billing-picks" aria-label="Órdenes por cobrar">
-                {result.data.items.map((row) => (
-                  <li key={row.id}>
-                    <Link
-                      className="billing-pick"
-                      to={
-                        '/liquidaciones/' +
-                        encodeURIComponent(row.id) +
-                        search +
-                        '#registrar-cobro'
-                      }
-                    >
-                      <div className="billing-pick-heading">
-                        <span className="billing-pick-reference">
-                          {[row.number, row.settlementNumber]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
-                        <FinancialStatus item={row} />
-                      </div>
-                      <div className="billing-pick-identity">
-                        <strong>{row.customerName || 'Sin cliente'}</strong>
-                        <span>{row.vehicle || 'Vehículo sin datos'}</span>
-                      </div>
-                      <div className="billing-pick-footer">
-                        <div className="billing-pick-balance">
-                          <span>
-                            {row.balance === null
-                              ? 'Total del trabajo'
-                              : 'Saldo a cobrar'}
-                          </span>
-                          <strong>
-                            {row.balance === null
-                              ? 'Por definir'
-                              : pesos(row.balance)}
-                          </strong>
-                          {row.totalPaid !== '0.00' && (
-                            <span>
-                              {row.balance === null
-                                ? 'Anticipos'
-                                : 'Ya cobrado'}{' '}
-                              · {pesos(row.totalPaid)}
-                            </span>
-                          )}
-                        </div>
-                        <span className="billing-pick-action">
-                          Registrar cobro{' '}
-                          <ChevronRightRounded
-                            fontSize="small"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {result.data.total > 10 && (
-              <div className="workspace-modal-actions">
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
+        {data && !data.items.length && (
+          <p>
+            {text
+              ? 'No encontramos órdenes para esa búsqueda.'
+              : 'No hay órdenes por cobrar.'}
+          </p>
+        )}
+        {!!data?.items.length && (
+          <ul className="billing-picks" aria-label="Órdenes por cobrar">
+            {data.items.map((row) => (
+              <li key={row.id}>
+                <Link
+                  to={
+                    '/liquidaciones/' +
+                    encodeURIComponent(row.id) +
+                    search +
+                    '#registrar-cobro'
+                  }
                 >
-                  Anterior
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={page * 10 >= result.data.total}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Siguiente
-                </button>
-              </div>
-            )}
-          </>
+                  <span>
+                    <strong>{row.customerName || 'Sin cliente'}</strong>
+                    <small>
+                      {row.number} ·{' '}
+                      {(row.vehicleName ?? row.vehicle) || 'Vehículo sin datos'}
+                    </small>
+                    {row.vehiclePlate !== undefined && (
+                      <VehiclePlate
+                        plate={row.vehiclePlate}
+                        className="billing-plate"
+                      />
+                    )}
+                  </span>
+                  <span>
+                    <strong>
+                      {row.balance === null
+                        ? 'Total por definir'
+                        : pesos(row.balance)}
+                    </strong>
+                    <FinancialStatus item={row} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
+      {!!data && data.total > 10 && (
+        <div className="workspace-modal-actions">
+          <button
+            type="button"
+            className="secondary"
+            disabled={page === 1}
+            onClick={() => setPage(page - 1)}
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={page * 10 >= data.total}
+            onClick={() => setPage(page + 1)}
+          >
+            Siguiente
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -233,10 +289,10 @@ export function QuickSettlementDialog({
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const draftGuard = useBillingDraft(!!amount, busy, close);
   const total = moneyInput(amount);
-  const remaining = total
-    ? scaledDecimal(total, 2) - scaledDecimal(item.totalPaid, 2)
-    : null;
+  const paid = scaledDecimal(item.totalPaid, 2);
+  const remaining = total ? scaledDecimal(total, 2) - paid : null;
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -262,66 +318,73 @@ export function QuickSettlementDialog({
     }
   }
   return (
-    <Modal
-      title="Agregar liquidación"
-      busy={busy}
-      hasDraft={!!amount}
-      dockedForm
-      onDismiss={close}
-    >
-      {(dismiss) => (
-        <form className="billing-dialog" onSubmit={submit} noValidate>
-          <strong>
-            {item.number} · {item.customerName || 'Sin cliente'}
-          </strong>
-          <span>{item.vehicle}</span>
-          <div className="estimate-fields">
+    <>
+      <Modal
+        title="Agregar liquidación"
+        eyebrow="Cobros"
+        description={[
+          item.number,
+          item.customerName || 'Sin cliente',
+          item.vehicle,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        busy={busy}
+        hasDraft={!!amount}
+        onDismiss={close}
+      >
+        {(dismiss) => (
+          <form className="billing-dialog" onSubmit={submit} noValidate>
             <EstimatePriceField
               label="Importe total (ARS)"
               name="total"
               value={amount}
               disabled={busy}
+              error={error || undefined}
               onChange={(value) => {
                 setAmount(value);
                 setError('');
               }}
             />
-          </div>
-          <p>
-            Se fija el total definitivo sin desglosar los ítems de la orden ni
-            registrar un pago.
-          </p>
-          {scaledDecimal(item.totalPaid, 2) > 0n && (
-            <div aria-live="polite">
-              <p>Anticipos · {pesos(item.totalPaid)}</p>
-              {remaining !== null && (
-                <strong>
-                  {remaining < 0n ? 'Saldo a favor' : 'Saldo pendiente'} ·{' '}
-                  {pesos(remaining < 0n ? -remaining : remaining)}
-                </strong>
-              )}
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="field-error">
-              {error}
+            {paid > 0n && (
+              <BillingSum
+                live
+                rows={[
+                  { label: 'Anticipos', value: '−' + pesos(paid) },
+                  {
+                    label:
+                      remaining !== null && remaining < 0n
+                        ? 'Saldo a favor'
+                        : 'Saldo pendiente',
+                    value:
+                      remaining === null
+                        ? '—'
+                        : pesos(remaining < 0n ? -remaining : remaining),
+                    due: true,
+                  },
+                ]}
+              />
+            )}
+            <p className="billing-note">
+              Fija el total sin desglosar los ítems ni registrar un pago.
             </p>
-          )}
-          <div className="workspace-modal-actions">
-            <button type="submit" disabled={busy}>
-              {busy ? 'Guardando…' : 'Confirmar liquidación'}
-            </button>
-            <button
-              className="secondary"
-              type="button"
-              disabled={busy}
-              onClick={dismiss}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      )}
-    </Modal>
+            <div className="workspace-modal-actions billing-confirm-actions">
+              <button type="submit" disabled={busy}>
+                {busy ? 'Guardando…' : 'Confirmar liquidación'}
+              </button>
+              <button
+                className="secondary"
+                type="button"
+                disabled={busy}
+                onClick={dismiss}
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+      {draftGuard.dialog}
+    </>
   );
 }

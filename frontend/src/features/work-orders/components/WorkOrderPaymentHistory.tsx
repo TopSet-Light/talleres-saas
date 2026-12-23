@@ -1,28 +1,27 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { ApiError } from '../../../shared/api/http';
-
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
-import { Modal } from '../../../shared/ui/Modal';
 import { pesos, scaledDecimal } from '../../estimates/lib/format';
-
-import {
-  type WorkOrderBilling,
-  type WorkOrderPayment,
-  type WorkOrderPaymentAdjustment,
+import type {
+  WorkOrderBilling,
+  WorkOrderPayment,
+  WorkOrderPaymentAdjustment,
 } from '../api/work-orders';
 import { signedPesos } from '../lib/billing';
 import {
-  WorkOrderPaymentAdjustmentForm,
   type AdjustmentValues,
+  WorkOrderPaymentAdjustmentDialog,
 } from './WorkOrderPaymentAdjustment';
-import { PaymentReceipt } from './WorkOrderPdf';
+import { ReceiptButton } from './WorkOrderPdf';
 
 const maxAdvanceCents = 99_999_999_999_999n;
 
 export function WorkOrderPaymentHistory({
   billing,
+  compact,
+  notice,
+  highlightLatest,
   openLatest,
-  historyFirst,
   canAdjustPayment,
   editing,
   pending,
@@ -33,8 +32,11 @@ export function WorkOrderPaymentHistory({
   onAdjust,
 }: Readonly<{
   billing: WorkOrderBilling;
-  openLatest?: boolean;
-  historyFirst?: boolean;
+  /** Junto al formulario de cobro: el último movimiento y sin correcciones. */
+  compact: boolean;
+  notice: ReactNode;
+  highlightLatest: boolean;
+  openLatest: boolean;
   canAdjustPayment: boolean;
   editing?: { paymentId: string; type: AdjustmentValues['type'] };
   pending: boolean;
@@ -45,9 +47,9 @@ export function WorkOrderPaymentHistory({
   onAdjust: (payment: WorkOrderPayment, values: AdjustmentValues) => void;
 }>) {
   const [expanded, setExpanded] = useState(false);
-  const longHistory = !historyFirst && billing.payments.length > 2;
+  const long = compact && billing.payments.length > 2;
   const payments =
-    longHistory && !expanded ? billing.payments.slice(0, 1) : billing.payments;
+    long && !expanded ? billing.payments.slice(0, 1) : billing.payments;
   const adjustmentsByPayment = new Map<string, WorkOrderPaymentAdjustment[]>();
   for (const adjustment of billing.adjustments ?? []) {
     const history = adjustmentsByPayment.get(adjustment.paymentId);
@@ -60,21 +62,26 @@ export function WorkOrderPaymentHistory({
       scaledDecimal(billing.totalPaid, 2) < maxAdvanceCents);
 
   return (
-    <section className="work-order-panel" aria-labelledby="payments-heading">
+    <section
+      className="charge-card charge-history"
+      aria-labelledby="payments-heading"
+    >
       <h2 id="payments-heading">Historial de cobros</h2>
+      {notice}
       {billing.payments.length ? (
-        <ul className="work-order-records">
+        <ul className="charge-payments">
           {payments.map((payment) => {
             const adjustments = adjustmentsByPayment.get(payment.id);
             const net = payment.netAmount ?? payment.amount;
             const canDecrease = scaledDecimal(net, 2) > 0n;
+            const latest = billing.payments[0].id === payment.id;
             return (
               <li key={payment.id}>
                 <strong>
                   {payment.type === 'ADVANCE' ? 'Anticipo' : 'Cobro'} ·{' '}
                   {pesos(payment.amount)}
                 </strong>
-                <p>
+                <small>
                   {payment.receiptNumber && payment.receiptNumber + ' · '}
                   {payment.method === 'CASH'
                     ? 'Efectivo'
@@ -82,67 +89,13 @@ export function WorkOrderPaymentHistory({
                   <time dateTime={payment.createdAt}>
                     {formatArgentinaDateTime(payment.createdAt)}
                   </time>
-                </p>
-                <div className="work-order-actions payment-history-actions">
-                  <PaymentReceipt
-                    initiallyOpen={
-                      openLatest && billing.payments[0].id === payment.id
-                    }
-                    billing={billing}
-                    paymentId={payment.id}
-                  />
-                  {canAdjustPayment && canDecrease && (
-                    <button
-                      className="secondary"
-                      type="button"
-                      disabled={pending || Boolean(editing)}
-                      onClick={() => onEdit(payment.id, 'REFUND')}
-                    >
-                      Devolver cobro
-                    </button>
-                  )}
-                  {canAdjustPayment && (canDecrease || canIncrease) && (
-                    <button
-                      className="secondary"
-                      type="button"
-                      disabled={pending || Boolean(editing)}
-                      onClick={() => onEdit(payment.id, 'CORRECTION')}
-                    >
-                      Corregir cobro
-                    </button>
-                  )}
-                </div>
-                {editing?.paymentId === payment.id && (
-                  <Modal
-                    title={
-                      editing.type === 'REFUND'
-                        ? 'Devolver cobro'
-                        : 'Corregir cobro'
-                    }
-                    eyebrow="Cobros"
-                    dockedForm
-                    busy={pending}
-                    onDismiss={onCancel}
-                  >
-                    <WorkOrderPaymentAdjustmentForm
-                      payment={payment}
-                      type={editing.type}
-                      canDecrease={canDecrease}
-                      canIncrease={canIncrease}
-                      pending={pending}
-                      error={error}
-                      onSubmit={(values) => onAdjust(payment, values)}
-                      onBack={onBack}
-                      onCancel={onCancel}
-                    />
-                  </Modal>
-                )}
+                </small>
                 {adjustments && (
                   <>
-                    <p>
-                      Importe neto del cobro <strong>{pesos(net)}</strong>
-                    </p>
-                    <ul aria-label="Ajustes de este cobro">
+                    <ul
+                      className="charge-adjustments"
+                      aria-label="Ajustes de este cobro"
+                    >
                       {adjustments.map((adjustment) => (
                         <li key={adjustment.id}>
                           <strong>
@@ -151,30 +104,76 @@ export function WorkOrderPaymentHistory({
                               : 'Corrección'}{' '}
                             · {signedPesos(adjustment.amount)}
                           </strong>
-                          <p>
+                          <small>
                             <time dateTime={adjustment.createdAt}>
                               {formatArgentinaDateTime(adjustment.createdAt)}
                             </time>
                             {' · '}
                             {adjustment.reason}
-                          </p>
+                          </small>
                         </li>
                       ))}
                     </ul>
+                    <p className="charge-remaining">
+                      Importe neto <strong>{pesos(net)}</strong>
+                    </p>
                   </>
+                )}
+                <div className="charge-payment-actions">
+                  <ReceiptButton
+                    billing={billing}
+                    payment={payment}
+                    primary={highlightLatest && latest}
+                    initiallyOpen={openLatest && latest}
+                  />
+                  {!compact &&
+                    canAdjustPayment &&
+                    (canDecrease || canIncrease) && (
+                      <button
+                        className="billing-button"
+                        type="button"
+                        disabled={pending || !!editing}
+                        onClick={() => onEdit(payment.id, 'CORRECTION')}
+                      >
+                        Corregir
+                      </button>
+                    )}
+                  {!compact && canAdjustPayment && canDecrease && (
+                    <button
+                      className="billing-button"
+                      data-danger
+                      type="button"
+                      disabled={pending || !!editing}
+                      onClick={() => onEdit(payment.id, 'REFUND')}
+                    >
+                      Devolver
+                    </button>
+                  )}
+                </div>
+                {editing?.paymentId === payment.id && (
+                  <WorkOrderPaymentAdjustmentDialog
+                    payment={payment}
+                    type={editing.type}
+                    canDecrease={canDecrease}
+                    canIncrease={canIncrease}
+                    pending={pending}
+                    error={error}
+                    onSubmit={(values) => onAdjust(payment, values)}
+                    onBack={onBack}
+                    onCancel={onCancel}
+                  />
                 )}
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="muted">Todavía no hay movimientos registrados.</p>
+        <p className="billing-note">Todavía no hay movimientos registrados.</p>
       )}
-      {longHistory && (
+      {long && (
         <button
-          className="secondary"
+          className="billing-button"
           type="button"
-          disabled={pending || !!editing}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >

@@ -8,6 +8,7 @@ import {
 } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
 import { Modal } from '../../../shared/ui/Modal';
+import { DiscardChangesDialog } from '../../../shared/ui/DiscardChangesDialog';
 import { useMe } from '../../auth/providers/session';
 import { getCustomer } from '../../customers/api/customers';
 import { customerName } from '../../customers/lib/format';
@@ -110,6 +111,8 @@ function WorkOrderDetails({
   const [busy, setBusy] = useState(false);
   const [inspectionReset, setInspectionReset] = useState(0);
   const [inspectionDirty, setInspectionDirty] = useState(false);
+  const [billingDirty, setBillingDirty] = useState(false);
+  const [nextSection, setNextSection] = useState<Section>();
   const [feedback, setFeedback] = useState('');
   const [refreshError, setRefreshError] = useState('');
   const paymentOperations = useRef(new Map<string, string>());
@@ -189,6 +192,10 @@ function WorkOrderDetails({
 
   function showSection(next: Section) {
     if (next === section) return;
+    if (billingDirty) {
+      setNextSection(next);
+      return;
+    }
     if (
       inspectionDirty &&
       !window.confirm('¿Salir sin guardar los cambios del control general?')
@@ -256,6 +263,17 @@ function WorkOrderDetails({
           </button>
         )}
       </WorkOrderHeader>
+      {nextSection && (
+        <DiscardChangesDialog
+          onKeepEditing={() => setNextSection(undefined)}
+          onDiscard={() => {
+            setBillingDirty(false);
+            setFeedback('');
+            setSection(nextSection);
+            setNextSection(undefined);
+          }}
+        />
+      )}
       {editing && (
         <OrderEditor
           id={order.id}
@@ -372,6 +390,7 @@ function WorkOrderDetails({
                 canAdjustPayment={has('payments.adjust')}
                 paymentOperations={paymentOperations}
                 onPending={setBusy}
+                onDraftChange={setBillingDirty}
               />
             </Suspense>
           )}

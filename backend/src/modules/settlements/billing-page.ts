@@ -6,6 +6,8 @@ type Row = {
   number: string;
   customerName: string;
   vehicle: string;
+  vehicleName: string;
+  vehiclePlate: string | null;
   settlementNumber: string | null;
   total: Prisma.Decimal | null;
   totalPaid: Prisma.Decimal;
@@ -63,6 +65,7 @@ export async function billingPage(
       WITH orders AS (
         SELECT ot.id, ot.numero AS number, cliente.name AS "customerName",
           concat_ws(' ', v.brand, v.model, v.patente) AS vehicle,
+          concat_ws(' ', v.brand, v.model) AS "vehicleName", v.patente AS "vehiclePlate",
           liq.numero AS "settlementNumber", ${gross} AS total, (${net}) AS "totalPaid",
           ot.estado::text AS status,
           cobros.latest IS NOT NULL AS "hasPayments",
@@ -126,6 +129,8 @@ export async function billingPage(
         number,
         customerName,
         vehicle,
+        vehicleName,
+        vehiclePlate,
         settlementNumber,
         total,
         totalPaid,
@@ -143,6 +148,8 @@ export async function billingPage(
             number,
             customerName,
             vehicle,
+            vehicleName,
+            vehiclePlate,
             settlementNumber,
             canSettle,
             hasPayments,

@@ -2,8 +2,11 @@ import { EstimatePdfViewer } from '../../estimates/components/EstimatePdfViewer'
 import '../../estimates/styles/estimates.css';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import WhatsApp from '@mui/icons-material/WhatsApp';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import { whatsappLink, whatsappNumber } from '../../estimates/lib/whatsapp';
 import '../../billing/styles/billing.css';
+import { Modal } from '../../../shared/ui/Modal';
+import { Alert } from '../../../shared/ui/Alert';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
@@ -20,7 +23,6 @@ import {
   type WorkOrderBilling,
   type WorkOrderPayment,
   getWorkOrderPaymentReceipt,
-  receiptPath,
 } from '../api/work-orders';
 
 type Document = {
@@ -55,12 +57,7 @@ function DocumentRow({
           Ver PDF
         </button>
       ) : paymentId && doc.billing ? (
-        <PaymentReceipt
-          initiallyOpen
-          embedded
-          billing={doc.billing}
-          paymentId={paymentId}
-        />
+        <PaymentReceipt billing={doc.billing} paymentId={paymentId} />
       ) : result.status === 'loading' ? (
         <output>Preparando PDF…</output>
       ) : result.status === 'error' ? (
@@ -171,6 +168,16 @@ export function WorkOrderPdf({ id }: Readonly<{ id: string }>) {
   );
 }
 
+function useObjectUrl(pdf: Blob) {
+  const [objectUrl, setObjectUrl] = useState<{ pdf: Blob; href: string }>();
+  useLayoutEffect(() => {
+    const href = URL.createObjectURL(pdf);
+    setObjectUrl({ pdf, href });
+    return () => URL.revokeObjectURL(href);
+  }, [pdf]);
+  return objectUrl?.pdf === pdf ? objectUrl.href : null;
+}
+
 export function PdfActions({
   pdf,
   filename,
@@ -182,18 +189,12 @@ export function PdfActions({
   preview?: boolean;
   mobilePreview?: boolean;
 }>) {
-  const [objectUrl, setObjectUrl] = useState<{ pdf: Blob; href: string }>();
+  const href = useObjectUrl(pdf);
   const [showPreview, setShowPreview] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewVisible = preview || (mobilePreview && showPreview);
 
-  useLayoutEffect(() => {
-    const href = URL.createObjectURL(pdf);
-    setObjectUrl({ pdf, href });
-    return () => URL.revokeObjectURL(href);
-  }, [pdf]);
-
-  if (objectUrl?.pdf !== pdf) return null;
+  if (!href) return null;
 
   return (
     <div className="work-order-actions">
@@ -205,7 +206,7 @@ export function PdfActions({
         >
           <EstimatePdfViewer
             pdf={pdf}
-            href={objectUrl.href}
+            href={href}
             number={filename}
             label="Vista previa del comprobante"
           />
@@ -226,7 +227,7 @@ export function PdfActions({
         </button>
       ) : (
         <a
-          href={objectUrl.href}
+          href={href}
           className="button-link primary"
           target="_blank"
           rel="noopener noreferrer"
@@ -234,7 +235,7 @@ export function PdfActions({
           Abrir para imprimir
         </a>
       )}
-      <a href={objectUrl.href} className="button-link" download={filename}>
+      <a href={href} className="button-link" download={filename}>
         Descargar PDF
       </a>
     </div>
@@ -299,115 +300,341 @@ export function receiptMessage(
     .replace(/\n{3,}/g, '\n\n');
 }
 
-export function PaymentReceipt({
+/** Comprobante dentro de la solapa PDF de la orden. */
+function PaymentReceipt({
   billing,
   paymentId,
-  initiallyOpen = false,
-  embedded = false,
-}: Readonly<{
-  billing: WorkOrderBilling;
-  paymentId: string;
-  initiallyOpen?: boolean;
-  embedded?: boolean;
-}>) {
+}: Readonly<{ billing: WorkOrderBilling; paymentId: string }>) {
   const me = useMe();
   const { include, setInclude } = useReceiptChecklist();
   const desktop = useMediaQuery('(min-width: 900px)');
-  const [open, setOpen] = useState(initiallyOpen && (!desktop || embedded));
-  const [sharing, setSharing] = useState(false);
   const payment = billing.payments.find((p) => p.id === paymentId);
   const [manualPhone, setManualPhone] = useState(
     billing.contact?.customer.phone ?? '',
   );
-
-  const recipient = whatsappNumber(manualPhone);
-  const checked = !!payment?.hasChecklist && include;
   if (!payment) return null;
-  const message = receiptMessage(billing, payment, me?.workshop.name ?? '');
+  const checked = !!payment.hasChecklist && include;
   return (
     <div className="receipt-tools">
-      {payment.hasChecklist && (open || desktop) && (
+      {payment.hasChecklist && (
         <ReceiptChecklistSwitch checked={checked} onChange={setInclude} />
       )}
-      {!embedded && !open && desktop && (
-        <a
-          className="button-link"
-          target="_blank"
-          rel="noopener noreferrer"
-          href={'/api' + receiptPath(billing.workOrderId, paymentId, checked)}
-        >
-          Ver comprobante
-        </a>
-      )}
-      {!embedded && !open && !desktop && (
-        <button
-          className="secondary"
-          type="button"
-          onClick={() => setOpen(true)}
-        >
-          Ver comprobante
-        </button>
-      )}
-      {!open && billing.contact && (
-        <button
-          type="button"
-          className="button-link whatsapp-link"
-          onClick={() => {
-            setSharing(true);
-            setOpen(true);
-          }}
-        >
-          <WhatsApp aria-hidden="true" fontSize="small" /> Compartir por
-          WhatsApp
-        </button>
-      )}
+      <div className="work-order-main receipt-content">
+        {desktop && billing.contact && (
+          <PhoneField value={manualPhone} onChange={setManualPhone} />
+        )}
+        <ReceiptDocument
+          orderId={billing.workOrderId}
+          payment={payment}
+          include={checked}
+          phone={whatsappNumber(manualPhone)}
+          message={receiptMessage(billing, payment, me?.workshop.name ?? '')}
+          desktop={desktop}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PhoneField({
+  value,
+  onChange,
+}: Readonly<{ value: string; onChange: (value: string) => void }>) {
+  return (
+    <label className="field">
+      <span>Teléfono para WhatsApp</span>
+      <input
+        type="tel"
+        placeholder="Ej. 351 555 1234"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <span className="field-hint">
+        Solo para este envío. La ficha del cliente no cambia.
+      </span>
+    </label>
+  );
+}
+
+const receiptFilename = (payment: WorkOrderPayment) =>
+  'comprobante-' + (payment.receiptNumber ?? payment.id) + '.pdf';
+
+function useReceipt(orderId: string, paymentId: string, include: boolean) {
+  // Con o sin checklist son dos archivos: cambia la clave y se vuelve a pedir.
+  const [read] = useState(
+    () => (version: string) =>
+      getWorkOrderPaymentReceipt(orderId, paymentId, version === 'checklist'),
+  );
+  return useQuery(read, include ? 'checklist' : 'plain');
+}
+
+function useShare(files: File[], text: string) {
+  const [failure, setFailure] = useState(false);
+  const data = { files, text };
+  const canShare =
+    files.length > 0 &&
+    typeof navigator.share === 'function' &&
+    navigator.canShare?.(data);
+  async function share() {
+    try {
+      setFailure(false);
+      await navigator.share(data);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
+        setFailure(true);
+    }
+  }
+  return { canShare, share, failure };
+}
+
+const desktopShareNote =
+  'Para compartir el comprobante por WhatsApp, primero descargá el PDF y después adjuntalo manualmente al chat.';
+
+const shareFailure =
+  'No pudimos compartir el archivo. Descargá el PDF para adjuntarlo manualmente.';
+
+/** Abre el comprobante de un cobro en un popup, listo para enviar. */
+export function ReceiptButton({
+  billing,
+  payment,
+  primary = false,
+  initiallyOpen = false,
+}: Readonly<{
+  billing: WorkOrderBilling;
+  payment: WorkOrderPayment;
+  primary?: boolean;
+  initiallyOpen?: boolean;
+}>) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const { include, setInclude } = useReceiptChecklist();
+  const checked = !!payment.hasChecklist && include;
+  const [phone, setPhone] = useState(billing.contact?.customer.phone ?? '');
+  const dialog = useDialogDetails(payment);
+  return (
+    <>
+      <button
+        type="button"
+        className="billing-strong"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        {primary ? 'Enviar comprobante' : 'Comprobante'}
+      </button>
       {open && (
-        <div className="work-order-main receipt-content">
-          {sharing && (
-            <div className="charge-message">
-              <h3>Mensaje preparado</h3>
-              <p>{message}</p>
-            </div>
-          )}
-          {desktop && billing.contact && (
-            <label className="field">
-              <span>Teléfono para WhatsApp</span>
-              <input
-                type="tel"
-                placeholder="Ej. 351 555 1234"
-                value={manualPhone}
-                onChange={(event) => setManualPhone(event.target.value)}
-              />
-              <span className="field-hint">
-                Solo para este envío. La ficha del cliente no cambia.
-              </span>
-            </label>
-          )}
-          <ReceiptDocument
-            key={paymentId + checked}
-            orderId={billing.workOrderId}
+        <Modal
+          title={dialog.title}
+          eyebrow="Cobros"
+          description={dialog.description}
+          busy={false}
+          onDismiss={() => setOpen(false)}
+        >
+          <ReceiptDialogBody
+            billing={billing}
             payment={payment}
             include={checked}
-            phone={recipient}
-            message={message}
-            desktop={desktop}
-            preview={!desktop && !embedded && !sharing}
+            desktop={dialog.desktop}
+            phone={phone}
+            onPhone={setPhone}
+            onInclude={setInclude}
+            close={() => setOpen(false)}
           />
-          {!embedded && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setOpen(false);
-                setSharing(false);
-              }}
-            >
-              Cerrar comprobante
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function useDialogDetails(payment: WorkOrderPayment) {
+  const desktop = useMediaQuery('(min-width: 900px)');
+  return {
+    desktop,
+    title: desktop ? 'Comprobante de cobro' : 'Comprobante',
+    description: [
+      payment.receiptNumber,
+      pesos(payment.amount),
+      desktop && (payment.method === 'CASH' ? 'Efectivo' : 'Transferencia'),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+function ReceiptDialogBody({
+  billing,
+  payment,
+  include,
+  desktop,
+  phone,
+  onPhone,
+  onInclude,
+  close,
+}: Readonly<{
+  billing: WorkOrderBilling;
+  payment: WorkOrderPayment;
+  include: boolean;
+  desktop: boolean;
+  phone: string;
+  onPhone: (value: string) => void;
+  onInclude: (include: boolean) => void;
+  close: () => void;
+}>) {
+  const me = useMe();
+  const { result, retry } = useReceipt(
+    billing.workOrderId,
+    payment.id,
+    include,
+  );
+  const filename = receiptFilename(payment);
+  const message = receiptMessage(billing, payment, me?.workshop.name ?? '');
+  const recipient = whatsappNumber(phone);
+  const files =
+    result.status === 'success'
+      ? [new File([result.data], filename, { type: 'application/pdf' })]
+      : [];
+  const { canShare, share, failure } = useShare(files, message);
+  return (
+    <>
+      <div className="receipt-dialog">
+        {billing.contact && (
+          <div>
+            <h3>Mensaje preparado</h3>
+            <p className="receipt-message">{message}</p>
+          </div>
+        )}
+        {desktop && billing.contact && (
+          <PhoneField value={phone} onChange={onPhone} />
+        )}
+        {payment.hasChecklist && (
+          <ReceiptChecklistSwitch checked={include} onChange={onInclude} />
+        )}
+        {result.status === 'loading' && (
+          <output>Preparando comprobante…</output>
+        )}
+        {result.status === 'error' && (
+          <div className="billing-dialog-error">
+            <p role="alert" className="field-error">
+              No pudimos cargar el comprobante. {result.message}
+            </p>
+            <button type="button" className="billing-button" onClick={retry}>
+              Reintentar
             </button>
-          )}
+          </div>
+        )}
+        {result.status === 'success' && (
+          <ReceiptFile
+            pdf={result.data}
+            filename={filename}
+            desktop={desktop}
+          />
+        )}
+        {desktop && (
+          <Alert tone="info">
+            <div className="workspace-modal-info">
+              <InfoOutlined fontSize="small" aria-hidden="true" />
+              <span>{desktopShareNote}</span>
+            </div>
+          </Alert>
+        )}
+        {desktop && billing.contact && !recipient && (
+          <p className="billing-note">
+            Ingresá un número válido con código de área para abrir WhatsApp.
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="field-error">
+            {shareFailure}
+          </p>
+        )}
+      </div>
+      <div className="workspace-modal-actions billing-confirm-actions">
+        {desktop &&
+          billing.contact &&
+          (recipient ? (
+            <a
+              className="billing-strong"
+              href={whatsappLink(recipient, message)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir WhatsApp
+            </a>
+          ) : (
+            <button type="button" disabled>
+              Abrir WhatsApp
+            </button>
+          ))}
+        {!desktop && canShare && (
+          <button type="button" onClick={() => void share()}>
+            Compartir PDF
+          </button>
+        )}
+        <button type="button" className="secondary" onClick={close}>
+          Cancelar
+        </button>
+      </div>
+    </>
+  );
+}
+
+function ReceiptFile({
+  pdf,
+  filename,
+  desktop,
+}: Readonly<{ pdf: Blob; filename: string; desktop: boolean }>) {
+  const href = useObjectUrl(pdf);
+  const [preview, setPreview] = useState(false);
+  if (!href) return null;
+  const download = (
+    <a
+      className="billing-button"
+      href={href}
+      download={filename}
+      aria-label={'Descargar ' + filename}
+    >
+      {desktop ? 'Descargar' : 'Descargar PDF'}
+    </a>
+  );
+  return (
+    <>
+      <div className="receipt-file">
+        <strong>{filename}</strong>
+        {desktop ? (
+          <span>
+            <a
+              className="billing-button"
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={'Ver ' + filename}
+            >
+              Ver
+            </a>
+            {download}
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="billing-button"
+            aria-label={(preview ? 'Ocultar ' : 'Ver ') + filename}
+            aria-expanded={preview}
+            onClick={() => setPreview(!preview)}
+          >
+            {preview ? 'Ocultar' : 'Ver'}
+          </button>
+        )}
+      </div>
+      {preview && !desktop && (
+        <div className="receipt-preview" title="Vista previa del comprobante">
+          <EstimatePdfViewer
+            pdf={pdf}
+            href={href}
+            number={filename}
+            label="Vista previa del comprobante"
+          />
         </div>
       )}
-    </div>
+      {!desktop && download}
+    </>
   );
 }
 
@@ -418,7 +645,6 @@ function ReceiptDocument({
   phone,
   message,
   desktop,
-  preview,
 }: Readonly<{
   orderId: string;
   payment: WorkOrderPayment;
@@ -426,13 +652,14 @@ function ReceiptDocument({
   phone: string | null;
   message: string;
   desktop: boolean;
-  preview: boolean;
 }>) {
-  const [failure, setFailure] = useState(false);
-  const [read] = useState(
-    () => (id: string) => getWorkOrderPaymentReceipt(orderId, id, include),
-  );
-  const { result, retry } = useQuery(read, payment.id);
+  const { result, retry } = useReceipt(orderId, payment.id, include);
+  const filename = receiptFilename(payment);
+  const files =
+    result.status === 'success'
+      ? [new File([result.data], filename, { type: 'application/pdf' })]
+      : [];
+  const { canShare, share, failure } = useShare(files, message);
   if (result.status === 'loading')
     return <output>Preparando comprobante…</output>;
   if (result.status === 'error')
@@ -443,28 +670,14 @@ function ReceiptDocument({
         retry={retry}
       />
     );
-  const filename =
-    'comprobante-' + (payment.receiptNumber ?? payment.id) + '.pdf';
-  const data = {
-    files: [new File([result.data], filename, { type: 'application/pdf' })],
-    text: message,
-  };
-  const canShare =
-    typeof navigator.share === 'function' && navigator.canShare?.(data);
   return (
     <>
       <PdfActions
         pdf={result.data}
         filename={filename}
-        preview={preview}
         mobilePreview={!desktop}
       />
-      {desktop && (
-        <p className="muted">
-          En escritorio, descargá el PDF y adjuntalo manualmente en WhatsApp. El
-          mensaje se abrirá listo para revisar.
-        </p>
-      )}
+      {desktop && <Alert tone="info">{desktopShareNote}</Alert>}
       {desktop && phone && (
         <a
           className="button-link whatsapp-link"
@@ -479,32 +692,11 @@ function ReceiptDocument({
         <p>Ingresá un número válido con código de área para abrir WhatsApp.</p>
       )}
       {canShare && (
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              setFailure(false);
-              await navigator.share(data);
-            } catch (error) {
-              if (!(
-                error instanceof DOMException && error.name === 'AbortError'
-              ))
-                setFailure(true);
-            }
-          }}
-        >
+        <button type="button" onClick={() => void share()}>
           Compartir PDF
         </button>
       )}
-      {!desktop && !canShare && (
-        <p className="muted">Descargá el PDF para compartirlo manualmente.</p>
-      )}
-      {failure && (
-        <p role="alert">
-          No pudimos compartir el archivo. Descargá el PDF para adjuntarlo
-          manualmente.
-        </p>
-      )}
+      {failure && <p role="alert">{shareFailure}</p>}
     </>
   );
 }
