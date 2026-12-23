@@ -804,6 +804,12 @@ Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --
 
 Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificaron los desplegables de saldo, medio de pago, fecha, tipo de concepto, descuento y sentido de corrección, incluida la selección por toque o clic. En escritorio se comprobó también la paginación.
 
+### Rediseño de Liquidaciones y cobros — 22 de diciembre de 2026
+
+- Pasaron typecheck, compilación Vite, ESLint, Prettier, `git diff --check` y las 296 pruebas de frontend en Node 22. Vite mantiene la advertencia de tamaño de paquetes. En una corrida anterior, en paralelo con otras comprobaciones, falló por tiempo una prueba de Presupuestos ajena al cambio; pasó tres veces al repetir su archivo y en la corrida completa final.
+- En Chromium, con un build y una API simulada, se midió a 320, 375, 900, 1000, 1100, 1280, 1359, 1360, 1440 y 2200 px que el listado, el formulario de cobro y el detalle no desborden ni partan importes de hasta nueve cifras. También se revisaron los popups y el panel dentro de la OT a 375 y 1440 px.
+- Queda pendiente probar en un teléfono físico **Compartir PDF** y la apertura de WhatsApp, y el flujo contra la API real.
+
 ## TEC-09 · Backup externo de PostgreSQL — 21 de diciembre de 2026
 
 - TS-66: `bash scripts/backups/test-backups.sh` aprobado. Verifica con herramientas sustituidas la subida del dump, la ausencia de subida si falla el dump o la comprobación del índice, el fallo de subida y la alerta al sumar 8 GB de objetos entre dos buckets. También verifica errores de consulta y la inclusión del bucket de backups en el control. El cifrado previo con age se postergó por decisión del usuario.

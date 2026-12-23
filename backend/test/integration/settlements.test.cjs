@@ -47,10 +47,11 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
     role: 'MECHANIC',
   });
 
-  async function orderWithItems(browser, phone, items) {
+  async function orderWithItems(browser, phone, items, vehicleData = {}) {
     const customer = await post(browser, '/customers', { phone });
     const vehicle = await post(browser, '/vehicles', {
       customerId: customer.id,
+      ...vehicleData,
     });
     const order = await post(browser, '/work-orders', {
       customerId: customer.id,
@@ -122,6 +123,7 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
         owner,
         '0000-4747',
         [service, part],
+        { brand: 'Fiat', model: 'Cronos', plate: 'AB123CD' },
       );
       assert.equal(
         (await new Browser(api).get(`${route}/billing`)).status,
@@ -173,6 +175,8 @@ test('TS-47 settles orders and records payments in PostgreSQL across two worksho
         [],
       );
       assert.equal(available.body.items[0].canSettle, true);
+      assert.equal(available.body.items[0].vehicleName, 'Fiat Cronos');
+      assert.equal(available.body.items[0].vehiclePlate, 'AB123CD');
 
       const deposit = payment('100000.00', 'TRANSFER');
       const advance = await post(reception, `${route}/payments`, deposit);

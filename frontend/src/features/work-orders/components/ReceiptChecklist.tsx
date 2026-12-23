@@ -54,7 +54,7 @@ export function ReceiptChecklistSwitch({
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
-      Incluir checklist de la orden en el PDF
+      Incluir el checklist de la orden en el PDF
     </label>
   );
 }
