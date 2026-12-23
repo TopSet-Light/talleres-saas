@@ -87,6 +87,13 @@ describe('Clientes · TS-27', () => {
       screen.getByRole('dialog', { name: 'Nuevo cliente' }),
     );
     expect(router.state.location.pathname).toBe('/clientes');
+    expect(
+      dialog
+        .getByRole('button', { name: 'Guardar cliente' })
+        .compareDocumentPosition(
+          dialog.getByRole('button', { name: 'Cancelar' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.change(dialog.getByLabelText('Teléfono / WhatsApp'), {
       target: { value: saved.phone },
     });
@@ -233,6 +240,13 @@ describe('Clientes · TS-27', () => {
     fireEvent.change(editor.getByLabelText('Nombre o razón social'), {
       target: { value: 'Persona actualizada' },
     });
+    expect(
+      editor
+        .getByRole('button', { name: 'Guardar cambios' })
+        .compareDocumentPosition(
+          editor.getByRole('button', { name: 'Cancelar' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     fireEvent.click(editor.getByRole('button', { name: 'Guardar cambios' }));
     expect(
       await screen.findByRole('link', { name: 'Persona actualizada' }),
@@ -505,8 +519,8 @@ it('pages customers and deletes only after explicit confirmation', async () => {
     'Esta acción es definitiva',
   );
   expect(dialog.getAllByRole('button')).toEqual([
-    dialog.getByRole('button', { name: 'Cancelar' }),
     dialog.getByRole('button', { name: 'Eliminar definitivamente' }),
+    dialog.getByRole('button', { name: 'Cancelar' }),
   ]);
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

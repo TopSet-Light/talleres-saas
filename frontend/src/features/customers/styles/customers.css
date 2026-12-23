@@ -347,7 +347,12 @@
   white-space: nowrap;
 }
 
-.workspace-modal .customer-form button[type='submit'],
+.workspace-modal .customer-form > .record-form-actions {
+  justify-content: flex-start;
+}
+.workspace-modal .customer-form button[type='submit'] {
+  text-transform: none;
+}
 .customer-duplicates + .workspace-modal-actions > :last-child {
   letter-spacing: 0.02em;
   text-transform: uppercase;
