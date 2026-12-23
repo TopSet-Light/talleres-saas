@@ -1,6 +1,10 @@
 import { type SubmitEvent, useId, useState } from 'react';
 import type { ApiError } from '../../../shared/api/http';
 import { formatArgentinaDateTime } from '../../../shared/lib/format';
+import { Modal } from '../../../shared/ui/Modal';
+import { BillingSum } from '../../billing/components/BillingSum';
+import { Segments } from '../../billing/components/Segments';
+import { EstimatePriceField } from '../../estimates/components/EstimatePriceField';
 import { pesos } from '../../estimates/lib/format';
 import type {
   WorkOrderPayment,
@@ -14,7 +18,7 @@ export type AdjustmentValues = Omit<
   'operationId'
 >;
 
-export function WorkOrderPaymentAdjustmentForm({
+export function WorkOrderPaymentAdjustmentDialog({
   payment,
   type,
   canDecrease,
@@ -37,7 +41,7 @@ export function WorkOrderPaymentAdjustmentForm({
 }>) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
-  const [direction, setDirection] = useState(
+  const [direction, setDirection] = useState<'decrease' | 'increase'>(
     canDecrease ? 'decrease' : 'increase',
   );
   const [review, setReview] = useState<AdjustmentValues>();
@@ -45,10 +49,8 @@ export function WorkOrderPaymentAdjustmentForm({
     field: 'amount' | 'reason';
     message: string;
   }>();
-  const headingId = useId();
   const errorId = useId();
   const refund = type === 'REFUND';
-  const title = refund ? 'Devolución' : 'Corrección';
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,121 +84,141 @@ export function WorkOrderPaymentAdjustmentForm({
     });
   }
 
+  const title = refund
+    ? review
+      ? 'Revisar devolución'
+      : 'Devolver cobro'
+    : review
+      ? 'Revisar corrección'
+      : 'Corregir cobro';
   return (
-    <form
-      className="work-order-adjustment"
-      aria-labelledby={headingId}
-      onSubmit={submit}
-      noValidate
+    <Modal
+      title={title}
+      eyebrow="Cobros"
+      description={
+        review
+          ? 'Último paso antes de registrarla.'
+          : (payment.receiptNumber ??
+            (payment.type === 'ADVANCE' ? 'Anticipo' : 'Cobro'))
+      }
+      busy={pending}
+      hasDraft={!!(amount || reason)}
+      onDismiss={onCancel}
     >
-      <h3 id={headingId}>
-        {review ? `Revisar ${title.toLowerCase()}` : title}
-      </h3>
-      <p>
-        {payment.type === 'ADVANCE' ? 'Anticipo original' : 'Cobro original'} ·{' '}
-        {pesos(payment.amount)} ·{' '}
-        {payment.method === 'CASH' ? 'Efectivo' : 'Transferencia'} ·{' '}
-        {formatArgentinaDateTime(payment.createdAt)}
-      </p>
-      <fieldset className="work-order-main" disabled={pending}>
-        {review ? (
-          <>
-            <dl className="work-order-reception">
-              <div>
-                <dt>Ajuste al total cobrado</dt>
-                <dd>
-                  {signedPesos(refund ? `-${review.amount}` : review.amount)}
-                </dd>
-              </div>
-              <div>
-                <dt>Motivo</dt>
-                <dd>{review.reason}</dd>
-              </div>
-            </dl>
-            <WorkOrderMutationError error={error} />
-          </>
-        ) : (
-          <>
-            {!refund && (
-              <label className="field">
-                <span>Sentido de la corrección</span>
-                <select
-                  value={direction}
-                  onChange={(event) => setDirection(event.target.value)}
-                >
-                  {canDecrease && (
-                    <option value="decrease">Reducir el cobro</option>
-                  )}
-                  {canIncrease && (
-                    <option value="increase">Aumentar el cobro</option>
-                  )}
-                </select>
-              </label>
-            )}
-            <label className="field">
-              <span>Importe del ajuste (ARS)</span>
-              <input
-                inputMode="decimal"
+      {(dismiss) => (
+        <form className="charge-stack" onSubmit={submit} noValidate>
+          {review ? (
+            <>
+              <BillingSum
+                rows={[
+                  { label: 'Motivo', value: review.reason },
+                  {
+                    label: 'Ajuste al total cobrado',
+                    value: signedPesos(
+                      refund ? `-${review.amount}` : review.amount,
+                    ),
+                    due: true,
+                  },
+                ]}
+              />
+              <WorkOrderMutationError error={error} />
+            </>
+          ) : (
+            <>
+              <BillingSum
+                rows={[
+                  {
+                    label:
+                      payment.type === 'ADVANCE'
+                        ? 'Anticipo original'
+                        : 'Cobro original',
+                    value: pesos(payment.amount),
+                  },
+                  {
+                    label: 'Medio y fecha',
+                    value:
+                      (payment.method === 'CASH'
+                        ? 'Efectivo'
+                        : 'Transferencia') +
+                      ' · ' +
+                      formatArgentinaDateTime(payment.createdAt),
+                  },
+                ]}
+              />
+              {!refund && (
+                <div className="billing-choice">
+                  <span>Sentido de la corrección</span>
+                  <Segments
+                    label="Sentido de la corrección"
+                    options={[
+                      ...(canDecrease
+                        ? [{ value: 'decrease' as const, label: 'Reducir' }]
+                        : []),
+                      ...(canIncrease
+                        ? [{ value: 'increase' as const, label: 'Aumentar' }]
+                        : []),
+                    ]}
+                    value={direction}
+                    onChange={setDirection}
+                  />
+                </div>
+              )}
+              <EstimatePriceField
+                label={
+                  refund
+                    ? 'Importe a devolver (ARS)'
+                    : 'Importe del ajuste (ARS)'
+                }
+                name="amount"
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                aria-invalid={validation?.field === 'amount' || undefined}
-                aria-describedby={
-                  validation?.field === 'amount' ? errorId : undefined
+                error={
+                  validation?.field === 'amount'
+                    ? validation.message
+                    : undefined
                 }
-                required
+                onChange={setAmount}
               />
-            </label>
-            <label className="field">
-              <span>Motivo del ajuste</span>
-              <textarea
-                value={reason}
-                maxLength={500}
-                onChange={(event) => setReason(event.target.value)}
-                aria-invalid={validation?.field === 'reason' || undefined}
-                aria-describedby={
-                  validation?.field === 'reason' ? errorId : undefined
-                }
-                required
-              />
-            </label>
-            {validation && (
-              <p className="field-error" role="alert" id={errorId}>
-                {validation.message}
-              </p>
-            )}
-          </>
-        )}
-      </fieldset>
-      <div className="workspace-modal-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={pending}
-          onClick={onCancel}
-        >
-          Cancelar ajuste
-        </button>
-        {review && (
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
-            onClick={() => {
-              setReview(undefined);
-              onBack();
-            }}
-          >
-            Editar ajuste
-          </button>
-        )}
-        <button type="submit" disabled={pending}>
-          {pending
-            ? 'Guardando…'
-            : review
-              ? `Confirmar ${title.toLowerCase()}`
-              : 'Revisar ajuste'}
-        </button>
-      </div>
-    </form>
+              <label className="field">
+                <span>Motivo del ajuste</span>
+                <textarea
+                  value={reason}
+                  rows={3}
+                  maxLength={500}
+                  onChange={(event) => setReason(event.target.value)}
+                  aria-invalid={validation?.field === 'reason' || undefined}
+                  aria-describedby={
+                    validation?.field === 'reason' ? errorId : undefined
+                  }
+                  required
+                />
+              </label>
+              {validation?.field === 'reason' && (
+                <p className="field-error" id={errorId}>
+                  {validation.message}
+                </p>
+              )}
+            </>
+          )}
+          <div className="workspace-modal-actions">
+            <button
+              type="button"
+              className="secondary"
+              disabled={pending}
+              onClick={() => {
+                if (review) {
+                  setReview(undefined);
+                  onBack();
+                } else dismiss();
+              }}
+            >
+              {review ? 'Editar ajuste' : 'Cancelar'}
+            </button>
+            <button type="submit" disabled={pending}>
+              {pending ? 'Guardando…' : review ? 'Confirmar' : 'Revisar'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

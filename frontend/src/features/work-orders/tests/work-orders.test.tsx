@@ -174,13 +174,31 @@ const adjustmentSession = {
   permissions: [...billingSession.permissions, 'payments.adjust'],
 };
 
-it('TS-71 abre el comprobante de escritorio en otra pestaña con la selección de checklist', async () => {
+const press = (name: string | RegExp) =>
+  fireEvent.click(screen.getByRole('button', { name }));
+
+it('TS-71 abre el comprobante de escritorio en un popup con la selección de checklist', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(min-width: 900px)',
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
-  mockApi({
+  let urls = 0;
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, {
+      createObjectURL: () => 'blob:receipt-' + ++urls,
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  const path = 'GET /api/work-orders/order/payments/payment/receipt';
+  const pdf = () =>
+    new Response('%PDF-1.7', {
+      headers: { 'Content-Type': 'application/pdf' },
+    });
+  const mock = mockApi({
+    [path]: pdf,
+    [path + '?checklist=true']: pdf,
     ...endpoints,
     'GET /api/auth/me': () => json(200, billingSession),
     'GET /api/work-orders/order': () => json(200, detail),
@@ -192,20 +210,23 @@ it('TS-71 abre el comprobante de escritorio en otra pestaña con la selección d
   });
   renderAt('/ordenes/order');
   await openBilling();
-  const link = await screen.findByRole('link', { name: 'Ver comprobante' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Comprobante' }));
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Comprobante de cobro' }),
+  );
+  const view = { name: 'Ver comprobante-payment.pdf' };
+  const link = await dialog.findByRole('link', view);
   expect(link).toHaveAttribute('target', '_blank');
-  expect(link).toHaveAttribute(
-    'href',
-    '/api/work-orders/order/payments/payment/receipt?checklist=true',
-  );
-  const toggle = screen.getByRole('switch', { name: /Incluir checklist/ });
-  fireEvent.click(toggle);
-  expect(link).toHaveAttribute(
-    'href',
-    '/api/work-orders/order/payments/payment/receipt',
-  );
+  expect(link).toHaveAttribute('href', expect.stringMatching(/^blob:receipt/));
+  expect(calls(mock, path + '?checklist=true')).toHaveLength(1);
+  const toggle = () =>
+    dialog.getByRole('switch', { name: /Incluir el checklist/ });
+  fireEvent.click(toggle());
+  await dialog.findByRole('link', view);
+  expect(calls(mock, path)).toHaveLength(1);
   expect(screen.queryByTitle('Vista previa del comprobante')).toBeNull();
-  fireEvent.click(toggle);
+  fireEvent.click(toggle());
+  expect(toggle()).toBeChecked();
 });
 
 it('lets reception retry and download the original receipt without offering adjustments', async () => {
@@ -230,25 +251,26 @@ it('lets reception retry and download the original receipt without offering adju
   });
   renderAt('/ordenes/order');
   await openBilling();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Ver comprobante' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Comprobante' }));
   expect(screen.getByText('Preparando comprobante…')).toBeVisible();
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'El comprobante no está disponible.',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   expect(
-    await screen.findByRole('link', { name: 'Descargar PDF' }),
+    await screen.findByRole('link', {
+      name: 'Descargar comprobante-payment.pdf',
+    }),
   ).toHaveAttribute('download', 'comprobante-payment.pdf');
+  press('Ver comprobante-payment.pdf');
   expect(screen.getByTitle('Vista previa del comprobante')).toBeVisible();
   expect(
-    screen.queryByRole('button', { name: 'Devolver cobro' }),
+    screen.queryByRole('button', { name: 'Devolver' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('button', { name: 'Corregir cobro' }),
+    screen.queryByRole('button', { name: 'Corregir' }),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar comprobante' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   expect(revokeObjectURL).toHaveBeenCalledWith('blob:payment-receipt');
 });
 
@@ -284,33 +306,37 @@ it('reviews and retries a refund using the same operation ID, then displays the 
   });
   renderAt('/ordenes/order');
   await openBilling();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Devolver cobro' }),
-  );
-  expect(screen.getByText(/Cobro original · \$ 100,00/)).toBeVisible();
-  fireEvent.change(screen.getByLabelText('Importe del ajuste (ARS)'), {
+  fireEvent.click(await screen.findByRole('button', { name: 'Devolver' }));
+  expect(screen.getByRole('dialog', { name: 'Devolver cobro' })).toBeVisible();
+  expect(
+    screen.getByText('Cobro original').nextElementSibling,
+  ).toHaveTextContent('$ 100,00');
+  fireEvent.change(screen.getByLabelText('Importe a devolver (ARS)'), {
     target: { value: '12,25' },
   });
   fireEvent.change(screen.getByLabelText('Motivo del ajuste'), {
     target: { value: 'Pago duplicado' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  press('Revisar');
   expect(calls(mock, path)).toHaveLength(0);
+  expect(
+    screen.getByRole('dialog', { name: 'Revisar devolución' }),
+  ).toBeVisible();
   expect(screen.getByText('-$ 12,25')).toBeVisible();
   expect(screen.getByText('Pago duplicado')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar devolución' }));
+  press('Confirmar');
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'La devolución no se confirmó.',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Editar ajuste' }));
-  expect(screen.getByLabelText('Importe del ajuste (ARS)')).toHaveValue(
+  expect(screen.getByLabelText('Importe a devolver (ARS)')).toHaveValue(
     '12,25',
   );
   expect(screen.getByLabelText('Motivo del ajuste')).toHaveValue(
     'Pago duplicado',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar devolución' }));
+  press('Revisar');
+  press('Confirmar');
   expect(await screen.findByText('Devolución registrada.')).toBeVisible();
   expect(calls(mock, path)).toHaveLength(2);
   expect(calls(mock, path)[0]).toEqual(calls(mock, path)[1]);
@@ -348,17 +374,16 @@ it('offers only available correction directions and submits a reduction as a neg
   });
   renderAt('/ordenes/order');
   await openBilling();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Corregir cobro' }),
+  // El segundo cobro ya se devolvió completo: no admite reducciones.
+  fireEvent.click(await screen.findByRole('button', { name: 'Corregir' }));
+  expect(screen.getAllByRole('button', { name: 'Devolver' })).toHaveLength(1);
+  const directions = within(
+    screen.getByRole('group', { name: 'Sentido de la corrección' }),
   );
-  expect(
-    screen.getAllByRole('button', { name: 'Devolver cobro' }),
-  ).toHaveLength(1);
-  expect(
-    screen.queryByRole('option', { name: 'Aumentar el cobro' }),
-  ).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Sentido de la corrección')).toHaveValue(
-    'decrease',
+  expect(directions.queryByRole('button', { name: 'Aumentar' })).toBeNull();
+  expect(directions.getByRole('button', { name: 'Reducir' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
   fireEvent.change(screen.getByLabelText('Importe del ajuste (ARS)'), {
     target: { value: '0,01' },
@@ -366,9 +391,9 @@ it('offers only available correction directions and submits a reduction as a neg
   fireEvent.change(screen.getByLabelText('Motivo del ajuste'), {
     target: { value: 'Diferencia de caja' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  press('Revisar');
   expect(screen.getByText('-$ 0,01')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar corrección' }));
+  press('Confirmar');
   expect(await screen.findByText('Corrección registrada.')).toBeVisible();
   expect(calls(mock, path)[0]).toMatchObject({
     type: 'CORRECTION',
@@ -394,17 +419,15 @@ it('allows a positive correction on a fully refunded payment when the order has 
   });
   renderAt('/ordenes/order');
   await openBilling();
-  expect(
-    screen.queryByRole('button', { name: 'Devolver cobro' }),
-  ).not.toBeInTheDocument();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Corregir cobro' }),
+  fireEvent.click(await screen.findByRole('button', { name: 'Corregir' }));
+  expect(screen.queryByRole('button', { name: 'Devolver' })).toBeNull();
+  const directions = within(
+    screen.getByRole('group', { name: 'Sentido de la corrección' }),
   );
-  expect(
-    screen.queryByRole('option', { name: 'Reducir el cobro' }),
-  ).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Sentido de la corrección')).toHaveValue(
-    'increase',
+  expect(directions.queryByRole('button', { name: 'Reducir' })).toBeNull();
+  expect(directions.getByRole('button', { name: 'Aumentar' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
   fireEvent.change(screen.getByLabelText('Importe del ajuste (ARS)'), {
     target: { value: '100' },
@@ -412,9 +435,9 @@ it('allows a positive correction on a fully refunded payment when the order has 
   fireEvent.change(screen.getByLabelText('Motivo del ajuste'), {
     target: { value: 'Regularización de caja' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Revisar ajuste' }));
+  press('Revisar');
   expect(screen.getByText('+$ 100,00')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar corrección' }));
+  press('Confirmar');
   expect(await screen.findByText('Corrección registrada.')).toBeVisible();
   expect(calls(mock, path)[0]).toMatchObject({
     type: 'CORRECTION',
@@ -467,24 +490,24 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
   expect(
     screen.queryByRole('button', { name: 'Generar liquidación' }),
   ).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Cobro parcial' }));
-  const amount = screen.getByRole('textbox', { name: 'Importe (ARS)' });
-  const method = screen.getByRole('combobox', { name: 'Medio de pago' });
+  press('Registrar cobro');
+  // Sin poder liquidar, solo se admite un anticipo.
+  expect(screen.getByRole('button', { name: 'Cobro total' })).toBeDisabled();
+  const amount = screen.getByRole('textbox', {
+    name: 'Importe a cobrar (ARS)',
+  });
+  const method = screen.getByRole('button', { name: 'Transferencia' });
   fireEvent.change(amount, { target: { value: '100000,00' } });
-  fireEvent.change(method, { target: { value: 'TRANSFER' } });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cobro' }));
+  fireEvent.click(method);
+  press(/^Registrar anticipo/);
+  press('Confirmar');
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se confirmó el anticipo.',
   );
-  expect(amount).toHaveValue('100000,00');
-  expect(method).toHaveValue('TRANSFER');
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cobro' }));
+  expect(amount).toHaveValue('100.000,00');
+  expect(method).toHaveAttribute('aria-pressed', 'true');
+  press(/^Registrar anticipo/);
+  press('Confirmar');
   const saving = screen.getByRole('button', { name: 'Guardando…' });
   expect(saving).toBeDisabled();
   fireEvent.submit(saving.closest('form')!);
@@ -507,12 +530,10 @@ it('records an advance, reuses its operation ID on retry and preserves the opera
     'datetime',
     '2026-12-10T15:10:00Z',
   );
-  expect(
-    within(screen.getByText('Estado operativo').parentElement!).getByText(
-      'Ingresado',
-    ),
-  ).toBeVisible();
-  expect(screen.getByLabelText('Importe (ARS)')).toHaveValue('');
+  // El cobro no cambia el estado operativo, que se ve en el encabezado.
+  expect(screen.getAllByText('Ingresado')[0]).toBeVisible();
+  press('Registrar cobro');
+  expect(screen.getByLabelText('Importe a cobrar (ARS)')).toHaveValue('');
 });
 
 it('generates a settlement using active order items and renders the server balance after a partial payment', async () => {
@@ -597,25 +618,24 @@ it('generates a settlement using active order items and renders the server balan
   });
   renderAt('/ordenes/order');
   await openBilling();
-  fireEvent.click(await screen.findByRole('button', { name: 'Cobro total' }));
-  const price = screen.getByRole('textbox', {
-    name: 'Precio unitario de Cambio de pastillas',
-  });
-  expect(
-    screen.queryByRole('textbox', { name: 'Precio unitario de Ítem anulado' }),
-  ).not.toBeInTheDocument();
-  fireEvent.change(price, { target: { value: '150000' } });
-  fireEvent.change(
-    screen.getByRole('textbox', { name: 'Precio unitario de Pastillas' }),
-    { target: { value: '50000' } },
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Registrar cobro' }),
   );
+  const priceOf = (name: string) =>
+    within(screen.getByRole('group', { name })).getByRole('textbox', {
+      name: 'Precio unitario',
+    });
+  const price = priceOf('Cambio de pastillas');
+  expect(screen.queryByRole('group', { name: 'Ítem anulado' })).toBeNull();
+  fireEvent.change(price, { target: { value: '150000' } });
+  fireEvent.change(priceOf('Pastillas'), { target: { value: '50000' } });
   fireEvent.click(
     screen.getByRole('button', { name: 'Solo liquidar, sin cobrar' }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'No se pudo confirmar la liquidación.',
   );
-  expect(price).toHaveValue('150000');
+  expect(price).toHaveValue('150.000,00');
   fireEvent.click(
     screen.getByRole('button', { name: 'Solo liquidar, sin cobrar' }),
   );
@@ -628,8 +648,9 @@ it('generates a settlement using active order items and renders the server balan
       { workOrderItemId: 'part', unitPrice: '50000.00' },
     ],
   });
+  expect(screen.getByText('Liquidación generada.')).toBeVisible();
   const summary = within(
-    screen.getByRole('region', { name: 'Liquidación LIQ-0001' }),
+    screen.getByRole('region', { name: 'Estado de la cuenta' }),
   );
   expect(
     summary.getByText('Total liquidado').nextElementSibling,
@@ -637,26 +658,20 @@ it('generates a settlement using active order items and renders the server balan
   expect(
     summary.getByText('Saldo pendiente').nextElementSibling,
   ).toHaveTextContent('$ 150.000,00');
-  fireEvent.click(screen.getByRole('button', { name: 'Cobro parcial' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Importe (ARS)' }), {
-    target: { value: '50000,01' },
-  });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Medio de pago' }), {
-    target: { value: 'CASH' },
-  });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Confirmar cobro parcial' }),
+  press('Registrar cobro');
+  press('Cobro parcial');
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Importe a cobrar (ARS)' }),
+    { target: { value: '50000,01' } },
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar cobro' }));
+  press('Efectivo');
+  press(/^Cobrar/);
+  press('Confirmar');
   expect(await screen.findByText('Cobro · $ 50.000,01')).toBeVisible();
   expect(
     screen.getByText('Saldo pendiente').nextElementSibling,
   ).toHaveTextContent('$ 99.999,99');
-  expect(
-    within(screen.getByText('Estado operativo').parentElement!).getByText(
-      'Listo para entregar',
-    ),
-  ).toBeVisible();
+  expect(screen.getAllByText('Listo para entregar')[0]).toBeVisible();
 });
 
 it('does not expose billing or request financial data without the pricing permission', async () => {
@@ -2903,18 +2918,18 @@ it.each([
     });
     renderAt('/ordenes/order');
     await openBilling();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Compartir por WhatsApp' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Comprobante' }));
     const toggle = await screen.findByRole('switch', {
-      name: 'Incluir checklist de la orden en el PDF',
+      name: 'Incluir el checklist de la orden en el PDF',
     });
     expect(toggle).toBeChecked();
-    await screen.findByRole('link', { name: 'Descargar PDF' });
+    const download = { name: 'Descargar comprobante-COB-000123.pdf' };
+    await screen.findByRole('link', download);
     fireEvent.click(toggle);
-    expect(
-      await screen.findByRole('link', { name: 'Descargar PDF' }),
-    ).toHaveAttribute('download', 'comprobante-COB-000123.pdf');
+    expect(await screen.findByRole('link', download)).toHaveAttribute(
+      'download',
+      'comprobante-COB-000123.pdf',
+    );
     expect(calls(mock, path + '?checklist=true')).toHaveLength(1);
     expect(calls(mock, path)).toHaveLength(1);
     expect(screen.getByText('Mensaje preparado')).toBeVisible();
@@ -2926,7 +2941,7 @@ it.each([
     expect(prepared).not.toContain('COB-000123');
     if (desktop) {
       expect(
-        screen.getByRole('link', { name: 'Abrir para imprimir' }),
+        screen.getByRole('link', { name: 'Ver comprobante-COB-000123.pdf' }),
       ).toHaveAttribute('target', '_blank');
       const link = screen.getByRole('link', { name: 'Abrir WhatsApp' });
       const url = new URL(link.getAttribute('href')!);
@@ -2939,20 +2954,18 @@ it.each([
       expect(screen.getByLabelText(/Teléfono para WhatsApp/)).toHaveValue(
         '3515551234',
       );
-      expect(
-        screen.getByText(
-          /En escritorio, descargá el PDF y adjuntalo manualmente en WhatsApp/,
-        ),
-      ).toBeVisible();
+      expect(screen.getByText(/el PDF se adjunta a mano/)).toBeVisible();
     } else {
       expect(
-        screen.queryByRole('link', { name: 'Abrir para imprimir' }),
+        screen.queryByRole('link', { name: 'Ver comprobante-COB-000123.pdf' }),
       ).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Ver PDF' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Ver comprobante-COB-000123.pdf' }),
+      );
       expect(screen.getByTitle('Vista previa del comprobante')).toBeVisible();
       expect(screen.queryByRole('link', { name: 'Abrir WhatsApp' })).toBeNull();
       expect(screen.queryByLabelText(/Teléfono para WhatsApp/)).toBeNull();
-      expect(screen.queryByText(/En escritorio, descargá el PDF/)).toBeNull();
+      expect(screen.queryByText(/el PDF se adjunta a mano/)).toBeNull();
       if (nativeShare) {
         fireEvent.click(screen.getByRole('button', { name: 'Compartir PDF' }));
         expect(share).toHaveBeenCalledWith({
