@@ -171,7 +171,7 @@ La migración `202612160003_payment_receipts` vincula cada cobro con su versión
 
 TS-53 incorpora `backend/src/modules/inventory/` y el historial inmutable `movimiento_stock`. El módulo de OT delega la escritura del consumo y de las devoluciones a Inventario dentro de la transacción de la orden. Los cambios de saldo se serializan con un bloqueo de la fila del producto. [Contrato de la API de movimientos](../README.md#api-de-movimientos-de-stock-ts-53)
 
-TS-76 incorpora `backend/src/modules/purchases/` para la mercadería recibida, con las tablas `proveedor`, `codigo_proveedor`, `compra` y `renglon_compra`. Delega el stock a Inventario y las altas y costos a Productos dentro de una sola transacción. Los proveedores viven en este módulo hasta que tengan pantallas propias. [Contrato de la API de compras](../README.md#api-de-compras-recibidas-ts-76)
+TS-76 incorpora `backend/src/modules/purchases/` para la mercadería recibida, con las tablas `proveedor`, `codigo_proveedor`, `compra` y `renglon_compra`. Delega el stock a Inventario y las altas y costos a Productos dentro de una sola transacción. La factura y el costo son opcionales desde `202612230002_purchase_optional_document`. `frontend/src/features/purchases/` contiene la carga a mano, el listado de ingresos y su ficha, en rutas bajo `/productos`. Los proveedores viven en este módulo hasta que tengan pantallas propias. [Contrato de la API de compras](../README.md#api-de-compras-recibidas-ts-76)
 
 TS-54 usa `products/api/movements.ts` para las entradas, ajustes y el historial de la ficha. `work-orders/components/WorkOrderItems.tsx` integra el selector del catálogo y reutiliza el formulario de movimientos para las devoluciones.
 
@@ -289,7 +289,7 @@ backend/
 │       ├── documents/                Renderizado PDF y plantillas compartidas
 │       ├── appointments/             Agenda, reservas y horarios del taller
 │       ├── suppliers/                Futuro
-│       ├── purchases/                Futuro
+│       ├── purchases/                Carga e ingresos de productos
 │       ├── fiscal-invoicing/         Futuro, integración ARCA encapsulada
 │       ├── subscriptions/            Lanzamiento comercial
 │       └── saas-admin/               Administración de plataforma autorizada

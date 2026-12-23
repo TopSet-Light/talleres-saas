@@ -60,6 +60,31 @@ test('TS-76 · tolera redondeo, detecta diferencias y acepta comprobantes sin im
   assert.equal(check({}, [d('100')]), true);
 });
 
+test('TS-76 · sin factura o con un costo sin informar no hay total que comparar', () => {
+  const none = { net: null, vat: null, perceptions: null };
+  assert.equal(
+    checkTotals({ ...none, documentType: null, total: null }, [d('100')])
+      .matches,
+    true,
+  );
+  assert.deepEqual(
+    checkTotals({ ...none, documentType: 'INVOICE_B', total: d('500') }, [
+      d('100'),
+      null,
+    ]),
+    { linesTotal: '100.00', expectedTotal: '100.00', matches: true },
+  );
+  assert.equal(
+    stockUnitCost({
+      quantity: d('2'),
+      unitCost: null,
+      discountPercent: d('0'),
+      unitsPerPackage: d('1'),
+    }),
+    null,
+  );
+});
+
 test('TS-76 · el número de comprobante se compara sin importar los ceros', () => {
   assert.equal(normalizeDocumentNumber('1-1234'), '00001-00001234');
   assert.equal(normalizeDocumentNumber('0001 - 00001234'), '00001-00001234');

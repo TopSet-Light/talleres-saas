@@ -31,6 +31,8 @@ import {
 type Tx = Prisma.TransactionClient;
 
 const MAX_STOCK_DECIMALS = 3;
+/** Nombres que el listado muestra antes de «y 3 más». */
+const LISTED_PRODUCTS = 2;
 const MAX_AMOUNT = new Prisma.Decimal('999999999999.99');
 const MAX_QUANTITY = new Prisma.Decimal('999999999.999');
 // Una factura larga hace varias escrituras por renglón: supera los 5 s por defecto de Prisma.
@@ -73,7 +75,7 @@ function purchaseNotFound() {
   return new NotFoundException({
     statusCode: 404,
     code: 'PURCHASE_NOT_FOUND',
-    message: 'No se encontró la compra.',
+    message: 'No se encontró el ingreso.',
   });
 }
 
@@ -81,15 +83,15 @@ function rejectNotDraft(status: PurchaseStatus): never {
   throw conflict(
     'PURCHASE_NOT_DRAFT',
     status === 'VOIDED'
-      ? 'La compra está anulada y no se puede cambiar.'
-      : 'La compra ya está confirmada. Para corregirla, anulala y cargala de nuevo.',
+      ? 'El ingreso está anulado y no se puede cambiar.'
+      : 'El ingreso ya está cargado. Para corregirlo, anulalo y cargalo de nuevo.',
   );
 }
 
 function purchaseChanged() {
   return conflict(
     'PURCHASE_CHANGED',
-    'La compra cambió desde que la abriste. Actualizá y revisá los datos.',
+    'El ingreso cambió desde que lo abriste. Actualizá y revisá los datos.',
   );
 }
 
@@ -102,13 +104,13 @@ function lineView(line: Line, suggestion: Suggestion | null) {
     code: line.code,
     description: line.description,
     quantity: line.quantity.toFixed(),
-    unitCost: line.unitCost.toFixed(),
+    unitCost: line.unitCost?.toFixed() ?? null,
     discountPercent: line.discountPercent.toFixed(),
     subtotal: line.subtotal.toFixed(2),
     resolution: line.resolution,
     unitsPerPackage: line.unitsPerPackage.toFixed(),
     stockQuantity: stockQuantity(line).toFixed(),
-    stockUnitCost: stockUnitCost(line).toFixed(2),
+    stockUnitCost: stockUnitCost(line)?.toFixed(2) ?? null,
     product: line.product,
     newProduct:
       line.resolution === 'NEW'
@@ -144,10 +146,7 @@ function detailView(
     perceptions: purchase.perceptions?.toFixed(2) ?? null,
     total: purchase.total?.toFixed(2) ?? null,
     updateCosts: purchase.updateCosts,
-    totals: checkTotals(
-      purchase,
-      purchase.lines.map(({ subtotal }) => subtotal),
-    ),
+    totals: checkTotals(purchase, knownSubtotals(purchase.lines)),
     createdAt: purchase.createdAt,
     createdBy: person(purchase.createdBy),
     confirmedAt: purchase.confirmedAt,
@@ -161,11 +160,15 @@ function detailView(
   };
 }
 
+/** El flete y demás renglones ignorados también cuentan para el total. */
+const knownSubtotals = (lines: Line[]) =>
+  lines.map(({ unitCost, subtotal }) => (unitCost ? subtotal : null));
+
 function headerData(dto: CreatePurchaseDto) {
   return {
     supplierName: dto.supplierName ?? null,
     supplierTaxId: dto.supplierTaxId ?? null,
-    documentType: dto.documentType,
+    documentType: dto.documentType ?? null,
     documentNumber: dto.documentNumber ?? null,
     issuedOn: dto.issuedOn ? new Date(`${dto.issuedOn}T00:00:00Z`) : null,
     net: dto.net ?? null,
@@ -179,7 +182,7 @@ function headerData(dto: CreatePurchaseDto) {
 function lineData(line: PurchaseLineDto, position: number) {
   const amounts = {
     quantity: new Prisma.Decimal(line.quantity),
-    unitCost: new Prisma.Decimal(line.unitCost),
+    unitCost: line.unitCost ? new Prisma.Decimal(line.unitCost) : null,
     discountPercent: new Prisma.Decimal(line.discountPercent ?? 0),
     unitsPerPackage: new Prisma.Decimal(line.unitsPerPackage ?? 1),
   };
@@ -272,7 +275,7 @@ export class PurchasesService {
       });
       if (!cursor) {
         throw invalid({
-          before: 'El cursor no corresponde a una compra del taller.',
+          before: 'El cursor no corresponde a un ingreso del taller.',
         });
       }
       where.OR = [
@@ -295,15 +298,37 @@ export class PurchasesService {
         total: true,
         createdAt: true,
         confirmedAt: true,
-        _count: { select: { lines: true } },
+        lines: {
+          where: { resolution: { not: 'IGNORED' } },
+          orderBy: { position: 'asc' },
+          select: {
+            description: true,
+            newName: true,
+            quantity: true,
+            unitsPerPackage: true,
+            product: { select: { name: true } },
+          },
+        },
       },
     });
     return {
-      items: rows.slice(0, limit).map(({ _count, ...purchase }) => ({
+      items: rows.slice(0, limit).map(({ lines, ...purchase }) => ({
         ...purchase,
         issuedOn: purchase.issuedOn?.toISOString().slice(0, 10) ?? null,
         total: purchase.total?.toFixed(2) ?? null,
-        lineCount: _count.lines,
+        productCount: lines.length,
+        productNames: lines
+          .slice(0, LISTED_PRODUCTS)
+          .map(
+            ({ product, newName, description }) =>
+              product?.name ?? newName ?? description,
+          ),
+        units: lines
+          .reduce(
+            (total, line) => total.plus(stockQuantity(line)),
+            new Prisma.Decimal(0),
+          )
+          .toFixed(),
       })),
       nextCursor: rows.length > limit ? rows[limit - 1].id : null,
     };
@@ -349,14 +374,11 @@ export class PurchasesService {
           include: detailInclude,
         });
         await this.assertComplete(tx, access, purchase);
-        const totals = checkTotals(
-          purchase,
-          purchase.lines.map(({ subtotal }) => subtotal),
-        );
+        const totals = checkTotals(purchase, knownSubtotals(purchase.lines));
         if (!totals.matches && !dto.acceptDifference) {
           throw conflict(
             'PURCHASE_TOTALS_MISMATCH',
-            'Los renglones no coinciden con los importes del comprobante. Revisalos o aceptá la diferencia.',
+            'Los productos no coinciden con los importes de la factura. Revisalos o aceptá la diferencia.',
             { totals },
           );
         }
@@ -395,7 +417,7 @@ export class PurchasesService {
       if (locked.status === 'DRAFT') {
         throw conflict(
           'PURCHASE_NOT_CONFIRMED',
-          'La compra todavía es un borrador. Podés borrarla.',
+          'El ingreso todavía es un borrador. Podés borrarlo.',
         );
       }
       const entries = await tx.stockMovement.findMany({
@@ -415,7 +437,7 @@ export class PurchasesService {
       if (short.length && !dto.negativeStockReason) {
         throw conflict(
           'INSUFFICIENT_STOCK',
-          `Ya se usó parte de esta compra: ${short.slice(0, 5).join(', ')}${short.length > 5 ? ` y ${short.length - 5} más` : ''}.`,
+          `Ya se usó parte de lo que entró: ${short.slice(0, 5).join(', ')}${short.length > 5 ? ` y ${short.length - 5} más` : ''}.`,
         );
       }
       for (const entry of entries) {
@@ -423,7 +445,7 @@ export class PurchasesService {
           operationId: randomUUID(),
           type: 'ADJUSTMENT',
           quantity: entry.quantity.negated(),
-          reason: `Anulación de compra: ${dto.reason}`,
+          reason: `Anulación de ingreso: ${dto.reason}`,
           negativeStockReason: dto.negativeStockReason,
           purchaseId: id,
           purchaseLineId: entry.purchaseLineId!,
@@ -476,6 +498,9 @@ export class PurchasesService {
         else fields[`lines.${index}.productId`] = 'Elegí el producto.';
       }
       const row = lineData(line, index);
+      if (row.quantity.isZero() && line.resolution !== 'NEW')
+        fields[`lines.${index}.quantity`] =
+          'Ingresá una cantidad mayor que cero.';
       if (row.subtotal.greaterThan(MAX_AMOUNT))
         fields[`lines.${index}.unitCost`] = 'El importe supera el máximo.';
       return row;
@@ -536,7 +561,14 @@ export class PurchasesService {
 
   private async assertComplete(tx: Tx, access: Access, purchase: Detail) {
     const fields: Record<string, string> = {};
-    if (!purchase.supplierName) fields.supplierName = 'Ingresá el proveedor.';
+    // El comprobante es opcional; si se identifica, hace falta saber de quién es.
+    if (
+      !purchase.supplierName &&
+      (purchase.documentNumber || purchase.supplierTaxId)
+    )
+      fields.supplierName = 'Ingresá el proveedor.';
+    if (purchase.documentNumber && !purchase.documentType)
+      fields.documentType = 'Elegí el tipo de comprobante.';
     if (!purchase.lines.some(({ resolution }) => resolution !== 'IGNORED'))
       fields.lines = 'Agregá al menos un producto que sume stock.';
 
@@ -547,11 +579,7 @@ export class PurchasesService {
     for (const line of purchase.lines) {
       if (line.resolution === 'IGNORED') continue;
       if (line.resolution === 'PENDING') {
-        add(
-          line,
-          'resolution',
-          'Elegí un producto, crealo o ignorá el renglón.',
-        );
+        add(line, 'resolution', 'Elegí el producto o quitalo.');
         continue;
       }
       const quantity = stockQuantity(line);
@@ -560,16 +588,17 @@ export class PurchasesService {
         quantity.greaterThan(MAX_QUANTITY)
       )
         add(line, 'unitsPerPackage', 'La cantidad resultante no es válida.');
-      if (stockUnitCost(line).greaterThan(MAX_AMOUNT))
+      if (stockUnitCost(line)?.greaterThan(MAX_AMOUNT))
         add(line, 'unitCost', 'El costo por unidad supera el máximo.');
       if (line.resolution !== 'NEW') continue;
+      if (!line.unitCost) add(line, 'unitCost', 'Ingresá el costo.');
       if (!line.newName) add(line, 'newProduct.name', 'Ingresá el nombre.');
       if (!line.newSalePrice)
         add(line, 'newProduct.salePrice', 'Ingresá el precio de venta.');
       if (!line.newCode)
         add(line, 'newProduct.code', 'Ingresá el código o SKU.');
       else if (newCodes.has(line.newCode))
-        add(line, 'newProduct.code', 'El código se repite en otro renglón.');
+        add(line, 'newProduct.code', 'El código se repite en otro producto.');
       else newCodes.add(line.newCode);
     }
     const taken = await tx.product.findMany({
@@ -618,11 +647,12 @@ export class PurchasesService {
 
   private async resolveSupplier(tx: Tx, access: Access, purchase: Detail) {
     const { workshopId } = access;
-    const { supplierTaxId: taxId } = purchase;
+    const { supplierName, supplierTaxId: taxId } = purchase;
+    if (!supplierName) return null;
     const supplier = await this.findSupplier(tx, access, purchase);
     if (!supplier) {
       const created = await tx.supplier.create({
-        data: { workshopId, name: purchase.supplierName!, taxId },
+        data: { workshopId, name: supplierName, taxId },
       });
       return created.id;
     }
@@ -639,9 +669,9 @@ export class PurchasesService {
     tx: Tx,
     { workshopId }: Access,
     { documentNumber, documentType }: Detail,
-    supplierId: string,
+    supplierId: string | null,
   ) {
-    if (!documentNumber) return;
+    if (!documentNumber || !supplierId) return;
     const existing = await tx.purchase.findFirst({
       where: {
         workshopId,
@@ -665,10 +695,10 @@ export class PurchasesService {
     tx: Tx,
     access: Access,
     purchase: Detail,
-    supplierId: string,
+    supplierId: string | null,
   ) {
     const { workshopId } = access;
-    const reason = ['Compra', purchase.supplierName, purchase.documentNumber]
+    const reason = ['Ingreso', purchase.supplierName, purchase.documentNumber]
       .filter(Boolean)
       .join(' · ');
     // Mismo orden de bloqueo en todas las compras y anulaciones.
@@ -689,7 +719,7 @@ export class PurchasesService {
           category: line.newCategory,
           brand: line.newBrand,
           supplier: purchase.supplierName,
-          cost: cost.toFixed(2),
+          cost: cost!.toFixed(2),
           salePrice: line.newSalePrice!.toFixed(2),
           minimumStock: line.newMinimumStock?.toFixed() ?? '0',
         });
@@ -698,18 +728,21 @@ export class PurchasesService {
           where: { id: line.id },
           data: { productId },
         });
-      } else if (purchase.updateCosts) {
+      } else if (purchase.updateCosts && cost) {
         await this.products.updateCostWithin(tx, access, productId, cost);
       }
-      await this.inventory.recordPurchase(tx, access, productId, {
-        operationId: randomUUID(),
-        type: 'ENTRY',
-        quantity: stockQuantity(line),
-        reason,
-        purchaseId: purchase.id,
-        purchaseLineId: line.id,
-      });
-      if (line.code) {
+      const quantity = stockQuantity(line);
+      if (!quantity.isZero()) {
+        await this.inventory.recordPurchase(tx, access, productId, {
+          operationId: randomUUID(),
+          type: 'ENTRY',
+          quantity,
+          reason,
+          purchaseId: purchase.id,
+          purchaseLineId: line.id,
+        });
+      }
+      if (line.code && supplierId) {
         const { unitsPerPackage } = line;
         await tx.supplierProductCode.upsert({
           where: {

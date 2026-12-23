@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Link, Outlet, RouteObject } from 'react-router';
+import { Link, Navigate, Outlet, RouteObject } from 'react-router';
 import { App } from '../App';
 import { AcceptInvitationPage } from '../features/auth/pages/invitations/AcceptInvitationPage';
 import { LoginPage } from '../features/auth/pages/local/LoginPage';
@@ -50,7 +50,11 @@ import {
 import { ProductsLayout } from '../features/products/ProductsLayout';
 import { ProductsPage } from '../features/products/pages/ProductsPage';
 import { ProductPage } from '../features/products/pages/ProductPage';
-import { NewProductPage } from '../features/products/pages/NewProductPage';
+import {
+  NewPurchasePage,
+  PurchasePage,
+} from '../features/purchases/pages/PurchasePage';
+import { PurchasesPage } from '../features/purchases/pages/PurchasesPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
 
 import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
@@ -214,12 +218,29 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <ProductsPage /> },
           {
-            path: 'nuevo',
+            path: 'cargar',
             element: (
-              <RequireSession permission="pricing.manage">
-                <NewProductPage />
+              <RequireSession permission="inventory.receive">
+                <NewPurchasePage />
               </RequireSession>
             ),
+          },
+          // El alta suelta de productos se reemplazó por la carga.
+          {
+            path: 'nuevo',
+            element: <Navigate to="/productos/cargar" replace />,
+          },
+          {
+            path: 'ingresos',
+            element: (
+              <RequireSession permission="inventory.receive">
+                <Outlet />
+              </RequireSession>
+            ),
+            children: [
+              { index: true, element: <PurchasesPage /> },
+              { path: ':id', element: <PurchasePage /> },
+            ],
           },
           { path: ':id', element: <ProductPage /> },
         ],

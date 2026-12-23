@@ -3,7 +3,7 @@ import { Prisma, type PurchaseDocumentType } from '@prisma/client';
 type Decimal = Prisma.Decimal;
 type LineAmounts = {
   quantity: Decimal;
-  unitCost: Decimal;
+  unitCost: Decimal | null;
   discountPercent: Decimal;
 };
 
@@ -11,7 +11,9 @@ type LineAmounts = {
 const ROUNDING_TOLERANCE = 1;
 
 const discounted = ({ unitCost, discountPercent }: LineAmounts) =>
-  unitCost.times(new Prisma.Decimal(100).minus(discountPercent)).dividedBy(100);
+  (unitCost ?? new Prisma.Decimal(0))
+    .times(new Prisma.Decimal(100).minus(discountPercent))
+    .dividedBy(100);
 
 export function lineSubtotal(line: LineAmounts) {
   return discounted(line).times(line.quantity).toDecimalPlaces(2);
@@ -25,32 +27,36 @@ export function stockQuantity(line: {
   return line.quantity.times(line.unitsPerPackage);
 }
 
-/** Costo por unidad de stock, con el descuento del renglón aplicado. */
+/** Costo por unidad de stock con el descuento aplicado, o `null` si no se informó. */
 export function stockUnitCost(
   line: LineAmounts & { unitsPerPackage: Decimal },
 ) {
+  if (line.unitCost === null) return null;
   return discounted(line).dividedBy(line.unitsPerPackage).toDecimalPlaces(2);
 }
 
 /**
  * Compara los renglones con los importes impresos. En A y M los precios van sin IVA y se suma
- * aparte; en el resto el IVA ya está adentro y es solo informativo.
+ * aparte; en el resto el IVA ya está adentro y es solo informativo. Un subtotal `null` es un
+ * renglón sin costo: con la suma incompleta no hay nada que comparar.
  */
 export function checkTotals(
   purchase: {
-    documentType: PurchaseDocumentType;
+    documentType: PurchaseDocumentType | null;
     net: Decimal | null;
     vat: Decimal | null;
     perceptions: Decimal | null;
     total: Decimal | null;
   },
-  subtotals: Decimal[],
+  subtotals: (Decimal | null)[],
 ) {
-  const sum = subtotals.reduce(
-    (total, value) => total.plus(value),
+  const sum = subtotals.reduce<Decimal>(
+    (total, value) => total.plus(value ?? 0),
     new Prisma.Decimal(0),
   );
-  const addsVat = ['INVOICE_A', 'INVOICE_M'].includes(purchase.documentType);
+  const addsVat =
+    purchase.documentType === 'INVOICE_A' ||
+    purchase.documentType === 'INVOICE_M';
   const expected = sum
     .plus((addsVat && purchase.vat) || 0)
     .plus(purchase.perceptions ?? 0);
@@ -61,8 +67,9 @@ export function checkTotals(
     linesTotal: sum.toFixed(2),
     expectedTotal: expected.toFixed(2),
     matches:
-      !differs(purchase.total, expected) &&
-      !(addsVat && differs(purchase.net, sum)),
+      subtotals.includes(null) ||
+      (!differs(purchase.total, expected) &&
+        !(addsVat && differs(purchase.net, sum))),
   };
 }
 

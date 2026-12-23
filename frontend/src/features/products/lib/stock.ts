@@ -1,3 +1,4 @@
+import { pesos } from '../../estimates/lib/format';
 import { scaledDecimal } from '../../estimates/lib/format';
 
 const stock = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 });
@@ -85,4 +86,19 @@ export function missingStock(product: Stocked) {
 /** Existencia que quedaría después de descontar `requested`. */
 export function stockAfter(product: Stocked, requested: string) {
   return fromMilli(milli(product.currentStock) - milli(requested));
+}
+
+/** Existencia que quedaría después de sumar milésimas exactas. */
+export const stockWith = (product: Stocked, added: bigint) =>
+  fromMilli(milli(product.currentStock) + added);
+
+/** Importe sin centavos cuando son cero: «$ 41.000». */
+export const shortPesos = (value: Parameters<typeof pesos>[0]) =>
+  pesos(value).replace(/,00$/, '');
+
+/** Los títulos llevan la segunda mitad en azul. */
+export function splitTitle(title: string): [string, string] {
+  const words = title.trim().split(/\s+/);
+  const half = Math.ceil(words.length / 2);
+  return [words.slice(0, half).join(' '), words.slice(half).join(' ')];
 }

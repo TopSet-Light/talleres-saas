@@ -119,18 +119,21 @@ export class PurchaseLineDto {
   @RequiredText(300, 'Ingresá la descripción.')
   description!: string;
 
-  @DecimalText(9, 3, true)
+  /** Cero solo vale para crear un producto que todavía no entró. */
+  @DecimalText(9, 3)
   quantity!: string;
 
+  /** Sin costo, el producto conserva el último que tenía. */
+  @IsOptional()
   @DecimalText(12, 4)
-  unitCost!: string;
+  unitCost?: string | null;
 
   @IsOptional()
   @DecimalText(2, 2)
   discountPercent?: string | null;
 
   @IsEnum(PurchaseLineResolution, {
-    message: 'Elegí qué hacer con el renglón.',
+    message: 'Elegí qué hacer con el producto.',
   })
   resolution!: PurchaseLineResolution;
 
@@ -161,8 +164,9 @@ export class CreatePurchaseDto {
   @Validate(SupplierTaxIdConstraint)
   supplierTaxId?: string | null;
 
+  @IsOptional()
   @IsEnum(PurchaseDocumentType, { message: 'Elegí el tipo de comprobante.' })
-  documentType!: PurchaseDocumentType;
+  documentType?: PurchaseDocumentType | null;
 
   @OptionalText(30, (value) =>
     typeof value === 'string' ? normalizeDocumentNumber(value) : value,
@@ -195,9 +199,9 @@ export class CreatePurchaseDto {
   @IsBoolean({ message: 'Indicá si se actualizan los costos.' })
   updateCosts?: boolean;
 
-  @IsArray({ message: 'Ingresá los renglones.' })
+  @IsArray({ message: 'Ingresá los productos.' })
   @ArrayMaxSize(MAX_LINES, {
-    message: `Una compra admite hasta ${MAX_LINES} renglones.`,
+    message: `Un ingreso admite hasta ${MAX_LINES} productos.`,
   })
   @ValidateNested({ each: true })
   @Type(() => PurchaseLineDto)
@@ -206,12 +210,12 @@ export class CreatePurchaseDto {
 
 /** Versión que la persona tiene en pantalla: evita pisar o confirmar cambios que no vio. */
 export class UpdatePurchaseDto extends CreatePurchaseDto {
-  @IsInt({ message: 'Falta la versión de la compra.' })
+  @IsInt({ message: 'Falta la versión del ingreso.' })
   version!: number;
 }
 
 export class ConfirmPurchaseDto {
-  @IsInt({ message: 'Falta la versión de la compra.' })
+  @IsInt({ message: 'Falta la versión del ingreso.' })
   version!: number;
 
   @IsOptional()

@@ -247,6 +247,58 @@ test('TS-76 · Compras recibidas con PostgreSQL real', async (t) => {
   );
 
   await t.test(
+    'se carga sin factura, sin costo y con productos que todavía no entraron',
+    async () => {
+      const item = await product(owner, 'SIN-1');
+      const bare = (lines, more) =>
+        expect(owner.post('/purchases', { lines, ...more }), 201);
+      const saved = await bare([
+        existing(item.id, { unitCost: null }),
+        fresh('SIN-NUEVO', { quantity: '0' }),
+        fresh('SIN-OTRO', { quantity: '4' }),
+      ]);
+      assert.equal(saved.documentType, null);
+      assert.equal(saved.lines[0].unitCost, null);
+      const done = await expect(confirm(owner, saved));
+      assert.equal(done.status, 'CONFIRMED');
+      assert.equal(done.supplierId, null);
+      const updated = await read(item.id);
+      assert.equal(updated.currentStock, '2');
+      assert.equal(updated.cost, '10.00');
+      const { id: createdId } = done.lines[1].product;
+      assert.equal((await read(createdId)).currentStock, '0');
+      assert.deepEqual(await movements(createdId), []);
+      const { items } = await expect(owner.get('/purchases?limit=1'));
+      assert.equal(items[0].id, saved.id);
+      assert.equal(items[0].productCount, 3);
+      assert.equal(items[0].units, '6');
+      assert.deepEqual(items[0].productNames, [
+        'Producto SIN-1',
+        'Nuevo SIN-NUEVO',
+      ]);
+      await expect(owner.post(path(saved, '/void'), { reason: 'Error' }));
+      assert.equal((await read(item.id)).currentStock, '0');
+
+      await expect(
+        owner.post('/purchases', {
+          lines: [existing(item.id, { quantity: '0' })],
+        }),
+        400,
+      );
+      const incomplete = await bare(
+        [existing(item.id), fresh('SIN-COSTO', { unitCost: null })],
+        { documentNumber: '1-1' },
+      );
+      const { fields } = await expect(confirm(owner, incomplete), 400);
+      assert.deepEqual(Object.keys(fields).sort(), [
+        'documentType',
+        'lines.1.unitCost',
+        'supplierName',
+      ]);
+    },
+  );
+
+  await t.test(
     'un comprobante repetido se bloquea, aun en simultáneo',
     async () => {
       const item = await product(owner, 'DUP-1');

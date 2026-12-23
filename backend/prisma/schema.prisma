@@ -490,7 +490,7 @@ model Purchase {
   supplierId     String?              @map("proveedor_id") @db.Uuid
   supplierName   String?              @map("proveedor_nombre") @db.VarChar(160)
   supplierTaxId  String?              @map("proveedor_cuit") @db.VarChar(11)
-  documentType   PurchaseDocumentType @map("tipo_comprobante")
+  documentType   PurchaseDocumentType? @map("tipo_comprobante")
   documentNumber String?              @map("numero_comprobante") @db.VarChar(30)
   issuedOn       DateTime?            @map("fecha_comprobante") @db.Date
   net            Decimal?             @map("neto") @db.Decimal(14, 2)
@@ -526,7 +526,7 @@ model PurchaseLine {
   code            String?                @map("codigo") @db.VarChar(60)
   description     String                 @map("descripcion") @db.VarChar(300)
   quantity        Decimal                @map("cantidad") @db.Decimal(12, 3)
-  unitCost        Decimal                @map("costo_unitario") @db.Decimal(16, 4)
+  unitCost        Decimal?               @map("costo_unitario") @db.Decimal(16, 4)
   discountPercent Decimal                @default(0) @map("descuento_porcentaje") @db.Decimal(5, 2)
   subtotal        Decimal                @db.Decimal(14, 2)
   resolution      PurchaseLineResolution @default(PENDING) @map("destino")

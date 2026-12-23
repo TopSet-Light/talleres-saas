@@ -5,7 +5,6 @@ import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { decimalInput } from '../../estimates/lib/format';
 import {
-  createProduct,
   updateProduct,
   type Product,
   type ProductInput,
@@ -34,7 +33,7 @@ const optionalFields = [
 ] as const;
 
 type ProductFormProps = Readonly<{
-  initial?: Product;
+  initial: Product;
   pending: boolean;
   onPending: (pending: boolean) => void;
   onSaved: (product: Product) => void;
@@ -45,14 +44,14 @@ export function ProductDialog({
   onDismiss,
   onSaved,
 }: Readonly<{
-  initial?: Product;
+  initial: Product;
   onDismiss: () => void;
   onSaved: (product: Product) => void;
 }>) {
   const [pending, setPending] = useState(false);
   return (
     <Modal
-      title={initial ? 'Editar producto' : 'Nuevo producto'}
+      title="Editar producto"
       size="form"
       busy={pending}
       onDismiss={onDismiss}
@@ -67,7 +66,7 @@ export function ProductDialog({
   );
 }
 
-export function ProductForm({
+function ProductForm({
   initial,
   pending,
   onPending,
@@ -96,10 +95,8 @@ export function ProductForm({
         salePrice: decimalInput(value('salePrice')),
         minimumStock: decimalInput(value('minimumStock')),
       };
-      const product = initial
-        ? await updateProduct(initial.id, input)
-        : await createProduct(input);
-      notify(initial ? 'Producto actualizado.' : 'Producto creado.');
+      const product = await updateProduct(initial.id, input);
+      notify('Producto actualizado.');
       onSaved(product);
     } catch (cause) {
       setError(toApiError(cause));
@@ -114,7 +111,7 @@ export function ProductForm({
       <fieldset disabled={pending}>
         <Field
           name="code"
-          defaultValue={initial?.code}
+          defaultValue={initial.code}
           label="Código"
           maxLength={60}
           required
@@ -126,7 +123,7 @@ export function ProductForm({
         <div className="product-form-identity">
           <Field
             name="name"
-            defaultValue={initial?.name}
+            defaultValue={initial.name}
             label="Nombre"
             maxLength={160}
             required
@@ -134,7 +131,7 @@ export function ProductForm({
           />
           <Field
             name="category"
-            defaultValue={initial?.category ?? undefined}
+            defaultValue={initial.category ?? undefined}
             label="Categoría"
             maxLength={120}
             error={error?.fields.category}
@@ -144,7 +141,7 @@ export function ProductForm({
           <Field
             key={field.name}
             {...field}
-            defaultValue={initial?.[field.name]}
+            defaultValue={initial[field.name]}
             required
             error={error?.fields[field.name]}
           />
@@ -160,7 +157,7 @@ export function ProductForm({
             <Field
               key={field.name}
               {...field}
-              defaultValue={initial?.[field.name] ?? undefined}
+              defaultValue={initial[field.name] ?? undefined}
               error={error?.fields[field.name]}
             />
           ))}

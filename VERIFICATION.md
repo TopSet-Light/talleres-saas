@@ -845,3 +845,10 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Pasaron la compilación del backend, ESLint, Prettier, `git diff --check`, las 58 pruebas sin base y las 208 de integración con PostgreSQL 17 descartable.
 - Con PostgreSQL real se verificaron permisos, accesos cruzados entre dos talleres, confirmaciones simultáneas, comprobantes repetidos, reversión completa ante una falla intermedia y anulación compensatoria. Una compra de 100 renglones se confirmó en 1 a 2,3 segundos.
 - La migración `202612230001_purchases` se aplicó solo en bases descartables. Queda pendiente aplicarla en la base local. No hubo cambios de pantallas ni se ejecutaron las pruebas de frontend.
+
+## Cargar productos, pantallas (TS-76) — 23 de diciembre de 2026
+
+- Pasaron typecheck, compilación de frontend y backend, ESLint, Prettier, `git diff --check` y las 210 pruebas de integración con PostgreSQL 17 descartable, que incluyen un ingreso sin factura, sin costo y con cantidad cero.
+- En el frontend falla una prueba de presupuestos ajena a este cambio, en Node 26: `estimates.test.tsx`, «comparte el PDF de la versión emitida…», compara el contenido de un `Blob`. No se verificó en la versión de Node del proyecto.
+- En el navegador, con la API real y datos ficticios, se cargaron un producto existente y uno nuevo sin factura: el stock pasó de 32 a 36 y el producto conservó su último costo. Se revisaron el guardado para después, el aviso, el listado y la ficha contra los tableros a 375, 390 y 1440 px; el catálogo, también a 2200 px.
+- La migración `202612230002_purchase_optional_document` se aplicó solo en bases descartables. La lectura de facturas con foto no está incluida.

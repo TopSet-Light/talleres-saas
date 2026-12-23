@@ -51,9 +51,6 @@ export const listProductWorkOrders = (id: string) =>
     `/products/${encodeURIComponent(id)}/work-orders`,
   );
 
-export const createProduct = (input: ProductInput) =>
-  request<Product>('/products', { method: 'POST', body: input });
-
 export const updateProduct = (id: string, input: ProductInput) =>
   request<Product>(`/products/${encodeURIComponent(id)}`, {
     method: 'PUT',

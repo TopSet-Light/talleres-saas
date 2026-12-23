@@ -1,42 +1,25 @@
-import { useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { useMe } from '../../auth/providers/session';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { BackButton } from '../../../shared/ui/BackButton';
-import { pesos } from '../../estimates/lib/format';
 import { listProducts, type Product } from '../api/products';
-import { ProductDialog } from '../components/ProductForm';
 import { ProductQueryError, StockBadge } from '../components/StockBadge';
-import { quantity, stockState, type StockState } from '../lib/stock';
+import { matchesProduct } from '../lib/search';
+import {
+  quantity,
+  shortPesos,
+  stockState,
+  type StockState,
+} from '../lib/stock';
+import { PurchaseIcon } from '../../purchases/components/PurchaseIcon';
+import { PurchasesNotice } from '../../purchases/components/PurchasesNotice';
 
 const searchLabel = 'Buscar por código, nombre, marca o proveedor';
 const stateFilters = { bajo: 'low', sin: 'out' } as const;
 type StateFilter = keyof typeof stateFilters;
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
-
-// Búsqueda sin distinguir mayúsculas ni tildes, sobre el catálogo ya cargado.
-const normalize = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-function matches(product: Product, query: string) {
-  const text = normalize(query.trim());
-  return (
-    !text ||
-    [
-      product.code,
-      product.name,
-      product.category,
-      product.brand,
-      product.supplier,
-      product.description,
-    ].some((value) => value && normalize(value).includes(text))
-  );
-}
 
 /** Valor a último costo de la existencia positiva, en centavos exactos. */
 function stockValue(products: Product[]) {
@@ -62,22 +45,9 @@ function topCategories(products: Product[]) {
     .map(([category]) => category);
 }
 
-function Usage({ product }: Readonly<{ product: Product }>) {
-  const usage = product.usage30Days;
-  if (!usage || usage.workOrders === 0)
-    return <span className="product-muted">Sin uso</span>;
-  return (
-    <>
-      {quantity(usage.quantity)} en {plural(usage.workOrders, 'OT', 'OT')}
-    </>
-  );
-}
-
 export function ProductsPage() {
   const me = useMe();
-  const navigate = useNavigate();
-  const [creating, setCreating] = useState(false);
-  const canCreate = me?.permissions.includes('pricing.manage');
+  const canReceive = me?.permissions.includes('inventory.receive');
   const { search } = useLocation();
   const [params, setParams] = useSearchParams();
   const raw = params.get('stock');
@@ -111,33 +81,19 @@ export function ProductsPage() {
   const out = count('out');
   const categories = topCategories(catalog);
   const priced = catalog.some((product) => product.cost !== undefined);
-  const showUsage = catalog.some((product) => product.usage30Days);
   const products = catalog.filter(
     (product) =>
-      matches(product, query) &&
+      matchesProduct(product, query) &&
       (!filter || stockState(product) === stateFilters[filter]) &&
       (!category || product.category === category),
   );
   const productPath = (product: Product) =>
     `/productos/${encodeURIComponent(product.id)}${search}`;
-  const chips: ReadonlyArray<
-    readonly [string, string, 'stock' | 'categoria', string]
-  > = [
-    ['todos', 'Todos', 'stock', ''],
-    ['bajo', `Bajo mínimo · ${low.length}`, 'stock', 'bajo'],
-    ['sin', `Sin stock · ${out.length}`, 'stock', 'sin'],
-    ...categories
-      .slice(0, 4)
-      .map(
-        (name) =>
-          [`c:${name}`, name, 'categoria', name] as [
-            string,
-            string,
-            'categoria',
-            string,
-          ],
-      ),
-  ];
+  const stateOptions = [
+    ['', 'Todos'],
+    ['bajo', `Bajo mínimo · ${low.length}`],
+    ['sin', `Sin stock · ${out.length}`],
+  ] as const;
 
   return (
     <main className="products-page products-list">
@@ -149,50 +105,40 @@ export function ProductsPage() {
             label="Volver al menú"
           />
           <div>
-            {result.status === 'success' && (
-              <p className="products-eyebrow">
-                {plural(catalog.length, 'producto', 'productos')} · {low.length}{' '}
-                bajo mínimo · {out.length} sin stock
-              </p>
-            )}
+            <p className="products-eyebrow products-desktop-inline">
+              Inventario del taller
+            </p>
             <h1>
-              Productos <span className="products-accent">y stock</span>
-              <span aria-hidden="true">.</span>
+              Productos
+              <span className="products-accent products-desktop-inline">
+                {' '}
+                y stock
+              </span>
+              <span
+                className="products-accent products-desktop-inline"
+                aria-hidden="true"
+              >
+                .
+              </span>
             </h1>
           </div>
         </div>
-      </header>
-      <div className="products-heading-actions">
-        <label className="products-search">
-          <span aria-hidden="true">⌕</span>
-          <span className="visually-hidden">{searchLabel}</span>
-          <input
-            type="search"
-            placeholder="Código, nombre o proveedor"
-            value={searchText.value}
-            onChange={(event) => searchText.onChange(event.target.value)}
-            maxLength={160}
-            autoComplete="off"
-          />
-        </label>
-        {canCreate && (
-          <button
-            className="products-new primary"
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setCreating(true)}
+        {canReceive && (
+          <Link
+            className="purchase-button products-receipts"
+            to="/productos/ingresos"
           >
-            + Nuevo producto
-          </button>
+            <PurchaseIcon name="document" /> Ingresos
+          </Link>
         )}
-      </div>
-      {canCreate && creating && (
-        <ProductDialog
-          onDismiss={() => setCreating(false)}
-          onSaved={({ id }) =>
-            navigate(`/productos/${encodeURIComponent(id)}${search}`)
-          }
-        />
+      </header>
+      {canReceive && (
+        <Link
+          className="purchase-strong products-receive"
+          to="/productos/cargar"
+        >
+          <PurchaseIcon name="plus" /> Cargar productos
+        </Link>
       )}
       {result.status === 'success' && catalog.length > 0 && (
         <section className="products-kpis" aria-label="Resumen del stock">
@@ -229,40 +175,61 @@ export function ProductsPage() {
           {priced && (
             <div className="products-kpi products-kpi-dark">
               <small>Valor del stock</small>
-              <strong>{pesos(stockValue(catalog))}</strong>
+              <strong>{shortPesos(stockValue(catalog))}</strong>
               <span>A último costo</span>
             </div>
           )}
         </section>
       )}
-      <div
-        className="products-chips"
-        role="group"
-        aria-label="Filtrar productos"
-      >
-        {chips.map(([key, label, name, value]) => (
-          <button
-            type="button"
-            key={key}
-            aria-pressed={
-              key === 'todos'
-                ? !filter && !category
-                : name === 'stock'
-                  ? filter === value
-                  : category === value
-            }
-            onClick={() => {
-              if (key === 'todos') update({ stock: '', categoria: '' });
-              else
-                update({
-                  [name]:
-                    name === 'categoria' && category === value ? '' : value,
-                });
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      {canReceive && <PurchasesNotice />}
+      <div className="products-filters">
+        <label className="products-search">
+          <PurchaseIcon name="search" />
+          <span className="visually-hidden">{searchLabel}</span>
+          <input
+            type="search"
+            placeholder="Código, nombre, marca o proveedor"
+            value={searchText.value}
+            onChange={(event) => searchText.onChange(event.target.value)}
+            maxLength={160}
+            autoComplete="off"
+          />
+        </label>
+        <div
+          className="purchase-segments"
+          role="group"
+          aria-label="Filtrar por stock"
+        >
+          {stateOptions.map(([value, label]) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={filter === value}
+              onClick={() => update({ stock: value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {(categories.length > 0 || category) && (
+          <label className="products-category">
+            <span>Categoría</span>
+            <select
+              value={category}
+              onChange={(event) => update({ categoria: event.target.value })}
+            >
+              <option value="">Todas</option>
+              {category && !categories.includes(category) && (
+                <option value={category}>{category}</option>
+              )}
+              {categories.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       <div className="products-results">
         {result.status === 'loading' && <output>Cargando productos…</output>}
@@ -281,7 +248,7 @@ export function ProductsPage() {
                     <tr>
                       <th scope="col">Código</th>
                       <th scope="col">Producto</th>
-                      <th scope="col">Proveedor habitual</th>
+                      <th scope="col">Proveedor</th>
                       <th scope="col" className="product-number">
                         Stock
                       </th>
@@ -293,7 +260,11 @@ export function ProductsPage() {
                           Último costo
                         </th>
                       )}
-                      {showUsage && <th scope="col">Uso 30 días</th>}
+                      {priced && (
+                        <th scope="col" className="product-number">
+                          Venta
+                        </th>
+                      )}
                       <th scope="col">Estado</th>
                     </tr>
                   </thead>
@@ -321,7 +292,11 @@ export function ProductsPage() {
                         </td>
                         <td>{product.supplier ?? '—'}</td>
                         <td className="product-number">
-                          <strong>{quantity(product.currentStock)}</strong>
+                          <strong
+                            className={`product-stock-${stockState(product)}`}
+                          >
+                            {quantity(product.currentStock)}
+                          </strong>
                         </td>
                         <td className="product-number">
                           {quantity(product.minimumStock)}
@@ -330,12 +305,14 @@ export function ProductsPage() {
                           <td className="product-number">
                             {product.cost === undefined
                               ? '—'
-                              : pesos(product.cost)}
+                              : shortPesos(product.cost)}
                           </td>
                         )}
-                        {showUsage && (
-                          <td>
-                            <Usage product={product} />
+                        {priced && (
+                          <td className="product-number">
+                            {product.salePrice === undefined
+                              ? '—'
+                              : shortPesos(product.salePrice)}
                           </td>
                         )}
                         <td>
@@ -349,27 +326,30 @@ export function ProductsPage() {
               <ul className="products-cards products-mobile">
                 {products.map((product) => (
                   <li key={product.id}>
-                    <Link to={productPath(product)}>
-                      <span className="product-card-top">
-                        <span className="product-code">{product.code}</span>
-                        <StockBadge product={product} />
+                    <Link
+                      to={productPath(product)}
+                      aria-label={`${product.name}, ${product.code}`}
+                    >
+                      <span className="product-card-text">
+                        <strong>{product.name}</strong>
+                        <span className="product-card-caption">
+                          {[product.code, product.category]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        {stockState(product) !== 'available' && (
+                          <StockBadge product={product} />
+                        )}
                       </span>
-                      <strong>{product.name}</strong>
-                      <span className="product-card-caption">
-                        {[
-                          product.brand,
-                          `${quantity(product.currentStock)} ${
-                            Number(product.currentStock) === 1
-                              ? 'disponible'
-                              : 'disponibles'
-                          }`,
-                          `mínimo ${quantity(product.minimumStock)}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                      <span className="product-card-chevron" aria-hidden="true">
-                        ›
+                      <span className="product-card-stock">
+                        <strong
+                          className={`product-stock-${stockState(product)}`}
+                        >
+                          {quantity(product.currentStock)}
+                        </strong>
+                        <span className="product-card-caption">
+                          Mín. {quantity(product.minimumStock)}
+                        </span>
                       </span>
                     </Link>
                   </li>
