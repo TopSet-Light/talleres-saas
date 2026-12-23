@@ -833,3 +833,9 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - En Chrome con API simulada se verificaron las cuatro pantallas, el botón Atrás y el orden y la alineación a la izquierda de las confirmaciones destructivas a 320, 390 y 1440 px.
 
 - Ajuste del guardado móvil: se quitó la posición flotante de las acciones de Datos del taller, Órdenes y Horarios y cupos. Compilación de frontend y `git diff --check` aprobados. En Chrome con API simulada, a 320, 390 y 1440 px se verificó que las acciones quedan en el flujo del formulario y son visibles al llegar al final.
+
+## Compras recibidas, API (TS-76) — 23 de diciembre de 2026
+
+- Pasaron la compilación del backend, ESLint, Prettier, `git diff --check`, las 58 pruebas sin base y las 208 de integración con PostgreSQL 17 descartable.
+- Con PostgreSQL real se verificaron permisos, accesos cruzados entre dos talleres, confirmaciones simultáneas, comprobantes repetidos, reversión completa ante una falla intermedia y anulación compensatoria. Una compra de 100 renglones se confirmó en 1 a 2,3 segundos.
+- La migración `202612230001_purchases` se aplicó solo en bases descartables. Queda pendiente aplicarla en la base local. No hubo cambios de pantallas ni se ejecutaron las pruebas de frontend.

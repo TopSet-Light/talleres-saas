@@ -93,6 +93,7 @@ backend/
     modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
     modules/products/     # Catálogo, búsqueda y consulta de stock bajo
     modules/inventory/    # Existencia e historial de movimientos de stock
+    modules/purchases/    # Facturas y remitos de mercadería recibida, y proveedores
     modules/dashboard/    # Indicadores de Inicio y pendientes de Recepción
     modules/appointments/ # Horarios, disponibilidad, turnos e historial
     modules/search/       # Búsqueda global de vehículos, clientes y OT
@@ -103,6 +104,7 @@ backend/
   prisma/migrations/      # Migraciones SQL versionadas y restricciones de integridad
   prisma/seed-demo.cjs     # Carga explícita de datos ficticios de dos talleres
   scripts/test-data.cjs    # PostgreSQL descartable para pruebas de integración
+  scripts/invoice-benchmark/ # Comparación de modelos que leen facturas (docs/operacion/prueba-lectura-facturas.md)
   Dockerfile
 .dockerignore             # Ambos Dockerfiles compilan desde la raíz del monorepo
 docker-compose.yml
@@ -1130,6 +1132,35 @@ En la ficha del producto, Dueño y Recepción pueden registrar entradas y consul
 En **Repuestos y servicios** de una OT, elegí **Repuesto** y **Catálogo** para buscar por código, nombre o categoría y cargar la cantidad utilizada. Si el saldo es insuficiente, podés corregir la cantidad con el mismo repuesto seleccionado. El reintento de un consumo con los mismos datos conserva el identificador de la operación.
 
 Para reponer unidades, elegí **Registrar devolución** en la línea de catálogo. El formulario muestra la cantidad original y la pendiente de devolución. La confirmación muestra lo repuesto y la existencia resultante. La devolución está disponible para quienes pueden operar la OT, también para consumos de líneas anuladas o de órdenes cerradas.
+
+## API de compras recibidas (TS-76)
+
+Una compra es la factura o el remito de mercadería que ya llegó. Se guarda como borrador, se revisa y recién suma stock al confirmarla. La carga desde una foto usará este mismo borrador; por ahora solo está la API, sin pantallas ni lectura con IA. No contempla pedidos a proveedores ni gastos.
+
+| Método y ruta                     | Permiso           | Cuerpo y resultado                                                                                         |
+| --------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `POST /api/purchases`             | Dueño y Recepción | Crea el borrador con cabecera y `lines` (hasta 100).                                                       |
+| `GET /api/purchases`              | Dueño y Recepción | `{ items, nextCursor }`. Admite `status`, `limit` de 1 a 100 y `before`.                                   |
+| `GET /api/purchases/suppliers`    | Dueño y Recepción | Hasta 20 proveedores. Admite `q` por nombre o CUIT.                                                        |
+| `GET /api/purchases/:id`          | Dueño y Recepción | Detalle con `totals` y, en borradores, una `suggestion` por renglón pendiente.                             |
+| `PUT /api/purchases/:id`          | Dueño y Recepción | Reemplaza el borrador completo. Requiere `version`.                                                        |
+| `DELETE /api/purchases/:id`       | Dueño y Recepción | Borra un borrador. Devuelve HTTP 204.                                                                      |
+| `POST /api/purchases/:id/confirm` | Dueño y Recepción | `version` y `acceptDifference` opcional. Crea productos, suma stock y actualiza costos en una transacción. |
+| `POST /api/purchases/:id/void`    | Dueño             | `reason` y `negativeStockReason` opcional. Descuenta lo recibido con movimientos compensatorios.           |
+
+- **Cabecera.** `documentType` es `INVOICE_A`, `INVOICE_B`, `INVOICE_C`, `INVOICE_M`, `DELIVERY_NOTE` u `OTHER`. `supplierName`, `supplierTaxId`, `documentNumber`, `issuedOn` (`AAAA-MM-DD`), `net`, `vat`, `perceptions` y `total` son opcionales. El proveedor es obligatorio para confirmar.
+- **Renglones.** `description`, `quantity`, `unitCost` (hasta 4 decimales), `resolution` y, opcionales, `code`, `discountPercent` y `unitsPerPackage`. Con 2 cajas de 12, `quantity` es 2 y `unitsPerPackage` es 12: suma 24 unidades y divide el costo.
+- **Destino.** `PENDING` falta revisar e impide confirmar; `EXISTING` usa `productId`; `NEW` crea el producto con `newProduct`; `IGNORED` no toca el stock, por ejemplo un flete.
+- **Proveedores.** Se crean al confirmar. Se reconocen por CUIT y, si no hay coincidencia, por nombre. También se guarda qué producto corresponde a cada código del proveedor, para sugerirlo la próxima vez.
+- **Costos.** Se guarda el precio del renglón con su descuento: sin IVA en facturas A y M, y con IVA en el resto. `updateCosts: false` conserva el costo de los productos existentes. El precio de venta de los existentes no cambia. Los cambios quedan en la auditoría de precios.
+- **Importes.** Si los renglones difieren en más de $1 de lo impreso, confirmar devuelve `PURCHASE_TOTALS_MISMATCH` hasta enviar `acceptDifference: true`.
+- **Repetidos.** El mismo proveedor, tipo y número devuelve `PURCHASE_DUPLICATED` con `purchaseId`. Sin número no se puede detectar, y cargar un remito y después su factura suma dos veces. Anular la compra libera el número.
+- **Reintentos.** Confirmar o anular otra vez devuelve la misma compra sin repetir movimientos. Una `version` vieja devuelve `PURCHASE_CHANGED`.
+- **Anulación.** Si parte de la mercadería ya se usó, devuelve `INSUFFICIENT_STOCK`; Dueño puede autorizar el saldo negativo. No restaura los costos anteriores ni borra los productos creados.
+
+Los movimientos de stock de una compra incluyen `purchase { id, supplierName, documentNumber }`.
+
+Aplicá la migración `202612230001_purchases` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
 
 ## API del dashboard (TS-55)
 

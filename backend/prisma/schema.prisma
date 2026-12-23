@@ -79,6 +79,28 @@ enum StockMovementType {
   RETURN
 }
 
+enum PurchaseStatus {
+  DRAFT
+  CONFIRMED
+  VOIDED
+}
+
+enum PurchaseDocumentType {
+  INVOICE_A
+  INVOICE_B
+  INVOICE_C
+  INVOICE_M
+  DELIVERY_NOTE
+  OTHER
+}
+
+enum PurchaseLineResolution {
+  PENDING
+  EXISTING
+  NEW
+  IGNORED
+}
+
 // `name` es el nombre comercial; los demás datos comerciales están en WorkshopSettings.
 model Workshop {
   orderSettings Json? @map("config_ordenes")
@@ -96,6 +118,8 @@ model Workshop {
   workOrders  WorkOrder[]
   estimates   Estimate[]
   products    Product[]
+  suppliers   Supplier[]
+  purchases   Purchase[]
 
   @@map("taller")
 }
@@ -118,6 +142,8 @@ model Product {
   workshop     Workshop @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   movements    StockMovement[]
   workOrderItems WorkOrderItem[]
+  supplierCodes SupplierProductCode[]
+  purchaseLines PurchaseLine[]
 
   @@unique([workshopId, code])
   @@unique([workshopId, id])
@@ -176,6 +202,9 @@ model Membership {
   registeredPayments   WorkOrderPayment[]
   paymentAdjustments   WorkOrderPaymentAdjustment[]
   auditEvents          AuditEvent[]
+  createdPurchases     Purchase[]              @relation("PurchaseCreatedBy")
+  confirmedPurchases   Purchase[]              @relation("PurchaseConfirmedBy")
+  voidedPurchases      Purchase[]              @relation("PurchaseVoidedBy")
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -399,12 +428,16 @@ model StockMovement {
   workOrderId         String?           @map("orden_id") @db.Uuid
   workOrderItemId     String?           @map("item_ot_id") @db.Uuid
   originalMovementId  String?           @map("movimiento_original_id") @db.Uuid
+  // TS-76. Entrada por compra y, si se anula, su ajuste compensatorio.
+  purchaseId          String?           @map("compra_id") @db.Uuid
+  purchaseLineId      String?           @map("renglon_compra_id") @db.Uuid
   userId              String            @map("usuario_id") @db.Uuid
   createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   product             Product           @relation(fields: [workshopId, productId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
   workOrderItem       WorkOrderItem?    @relation(fields: [workshopId, workOrderId, workOrderItemId, productId], references: [workshopId, workOrderId, id, productId], onDelete: Restrict, onUpdate: Restrict)
   originalMovement    StockMovement?    @relation("StockMovementReturns", fields: [workshopId, productId, workOrderItemId, originalMovementId], references: [workshopId, productId, workOrderItemId, id], onDelete: Restrict, onUpdate: Restrict)
   returns             StockMovement[]   @relation("StockMovementReturns")
+  purchaseLine        PurchaseLine?     @relation(fields: [workshopId, purchaseId, purchaseLineId, productId], references: [workshopId, purchaseId, id, productId], onDelete: Restrict, onUpdate: Restrict)
   user                Membership        @relation(fields: [workshopId, userId], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([workshopId, operationId])
@@ -412,7 +445,108 @@ model StockMovement {
   @@index([workshopId, productId, createdAt, id])
   @@index([workshopId, workOrderId, workOrderItemId])
   @@index([originalMovementId])
+  @@index([workshopId, purchaseId])
   @@map("movimiento_stock")
+}
+
+// TS-76. Se identifica por CUIT; sin CUIT, por nombre dentro del taller.
+model Supplier {
+  id         String                @id @default(uuid()) @db.Uuid
+  workshopId String                @map("taller_id") @db.Uuid
+  name       String                @map("nombre") @db.VarChar(160)
+  taxId      String?               @map("cuit") @db.VarChar(11)
+  createdAt  DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  workshop   Workshop              @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  codes      SupplierProductCode[]
+  purchases  Purchase[]
+
+  @@unique([workshopId, id])
+  @@unique([workshopId, taxId])
+  @@map("proveedor")
+}
+
+// Código con el que cada proveedor nombra un producto. Se aprende al confirmar una compra.
+model SupplierProductCode {
+  workshopId      String   @map("taller_id") @db.Uuid
+  supplierId      String   @map("proveedor_id") @db.Uuid
+  code            String   @map("codigo") @db.VarChar(60)
+  productId       String   @map("producto_id") @db.Uuid
+  unitsPerPackage Decimal  @map("unidades_por_envase") @db.Decimal(12, 3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  supplier        Supplier @relation(fields: [workshopId, supplierId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  product         Product  @relation(fields: [workshopId, productId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([workshopId, supplierId, code])
+  @@index([workshopId, productId])
+  @@map("codigo_proveedor")
+}
+
+// El borrador guarda el proveedor como texto; el vínculo se crea al confirmar.
+model Purchase {
+  id             String               @id @default(uuid()) @db.Uuid
+  workshopId     String               @map("taller_id") @db.Uuid
+  status         PurchaseStatus       @default(DRAFT) @map("estado")
+  version        Int                  @default(1)
+  supplierId     String?              @map("proveedor_id") @db.Uuid
+  supplierName   String?              @map("proveedor_nombre") @db.VarChar(160)
+  supplierTaxId  String?              @map("proveedor_cuit") @db.VarChar(11)
+  documentType   PurchaseDocumentType @map("tipo_comprobante")
+  documentNumber String?              @map("numero_comprobante") @db.VarChar(30)
+  issuedOn       DateTime?            @map("fecha_comprobante") @db.Date
+  net            Decimal?             @map("neto") @db.Decimal(14, 2)
+  vat            Decimal?             @map("iva") @db.Decimal(14, 2)
+  perceptions    Decimal?             @map("percepciones") @db.Decimal(14, 2)
+  total          Decimal?             @map("total") @db.Decimal(14, 2)
+  updateCosts    Boolean              @default(true) @map("actualiza_costos")
+  createdById    String               @map("creada_por_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  confirmedById  String?              @map("confirmada_por_id") @db.Uuid
+  confirmedAt    DateTime?            @map("confirmada_at") @db.Timestamptz(3)
+  voidedById     String?              @map("anulada_por_id") @db.Uuid
+  voidedAt       DateTime?            @map("anulada_at") @db.Timestamptz(3)
+  voidReason     String?              @map("motivo_anulacion") @db.VarChar(400)
+  workshop       Workshop             @relation(fields: [workshopId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supplier       Supplier?            @relation(fields: [workshopId, supplierId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy      Membership           @relation("PurchaseCreatedBy", fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  confirmedBy    Membership?          @relation("PurchaseConfirmedBy", fields: [workshopId, confirmedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy       Membership?          @relation("PurchaseVoidedBy", fields: [workshopId, voidedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  lines          PurchaseLine[]
+
+  @@unique([workshopId, id])
+  @@index([workshopId, status, createdAt, id])
+  @@map("compra")
+}
+
+model PurchaseLine {
+  id              String                 @id @default(uuid()) @db.Uuid
+  workshopId      String                 @map("taller_id") @db.Uuid
+  purchaseId      String                 @map("compra_id") @db.Uuid
+  position        Int                    @map("posicion")
+  code            String?                @map("codigo") @db.VarChar(60)
+  description     String                 @map("descripcion") @db.VarChar(300)
+  quantity        Decimal                @map("cantidad") @db.Decimal(12, 3)
+  unitCost        Decimal                @map("costo_unitario") @db.Decimal(16, 4)
+  discountPercent Decimal                @default(0) @map("descuento_porcentaje") @db.Decimal(5, 2)
+  subtotal        Decimal                @db.Decimal(14, 2)
+  resolution      PurchaseLineResolution @default(PENDING) @map("destino")
+  productId       String?                @map("producto_id") @db.Uuid
+  unitsPerPackage Decimal                @default(1) @map("unidades_por_envase") @db.Decimal(12, 3)
+  // Datos del producto a crear cuando el destino es NEW.
+  newCode         String?                @map("nuevo_codigo") @db.VarChar(60)
+  newName         String?                @map("nuevo_nombre") @db.VarChar(160)
+  newCategory     String?                @map("nuevo_categoria") @db.VarChar(120)
+  newBrand        String?                @map("nuevo_marca") @db.VarChar(120)
+  newSalePrice    Decimal?               @map("nuevo_precio_venta") @db.Decimal(14, 2)
+  newMinimumStock Decimal?               @map("nuevo_stock_minimo") @db.Decimal(12, 3)
+  purchase        Purchase               @relation(fields: [workshopId, purchaseId], references: [workshopId, id], onDelete: Cascade, onUpdate: Restrict)
+  product         Product?               @relation(fields: [workshopId, productId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+  movements       StockMovement[]
+
+  @@unique([workshopId, purchaseId, position])
+  @@unique([workshopId, purchaseId, id, productId])
+  @@index([workshopId, productId])
+  @@map("renglon_compra")
 }
 
 model Settlement {
