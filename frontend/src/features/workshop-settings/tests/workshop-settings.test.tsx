@@ -420,3 +420,53 @@ it.each([
     ).toBe(true);
   },
 );
+
+it('anima el indicador desde la sección anterior al cambiar de pantalla', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(
+    function (this: HTMLElement) {
+      return this.getAttribute('href') === '/configuracion/horarios' ? 200 : 4;
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(40);
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+  try {
+    mockApi({
+      'GET /api/auth/me': () => json(200, owner),
+      'GET /api/workshop-settings': () => json(200, settings),
+      'GET /api/appointments/schedule': () =>
+        json(200, { capacity: 1, windows: [] }),
+    });
+    renderAt('/configuracion');
+    const label = { name: 'Secciones de configuración' };
+    const firstNav = await screen.findByRole('navigation', label);
+    expect(firstNav.style.getPropertyValue('--selection-left')).toBe('4px');
+    fireEvent.click(
+      within(firstNav).getByRole('link', { name: 'Horarios y cupos' }),
+    );
+
+    await screen.findByRole('heading', { name: /Horarios y cupos/ });
+    const scheduleNav = screen.getByRole('navigation', label);
+    expect(scheduleNav).toHaveAttribute('data-selection-from-previous', 'true');
+    expect(scheduleNav).toHaveAttribute('data-direction', 'forward');
+    expect(scheduleNav.style.getPropertyValue('--selection-from-left')).toBe(
+      '4px',
+    );
+    expect(scheduleNav.style.getPropertyValue('--selection-left')).toBe(
+      '200px',
+    );
+
+    fireEvent.click(
+      within(scheduleNav).getByRole('link', { name: 'Datos del taller' }),
+    );
+    await screen.findByRole('heading', { name: /Datos del taller/ });
+    const returned = screen.getByRole('navigation', label);
+    expect(returned).toHaveAttribute('data-direction', 'backward');
+    expect(returned.style.getPropertyValue('--selection-from-left')).toBe(
+      '200px',
+    );
+    expect(returned.style.getPropertyValue('--selection-left')).toBe('4px');
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

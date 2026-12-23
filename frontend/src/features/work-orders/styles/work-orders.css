@@ -758,7 +758,6 @@ fieldset.work-order-main {
 }
 @media (max-width: 899px) {
   .work-order-detail-tools .animated-selection {
-    --selection-color: var(--taller-ink, #0b1225);
     --selection-radius: 999px;
   }
 }

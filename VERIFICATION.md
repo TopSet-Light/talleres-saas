@@ -855,3 +855,7 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Se verificó que el cambio excluye las rutas de Productos y stock y no modifica archivos de ese módulo. Queda pendiente la comprobación visual en navegadores y dispositivos móviles.
 
 - Segunda verificación tras corregir la prueba de WhatsApp: se usaron `Blob` y `File` de Node.js juntos en el test para conservar los bytes del PDF. La suite completa de frontend pasó (343/343) y la suite de backend pasó (44/44), previa generación de Prisma y compilación TypeScript. El test HTTP del backend se repitió con permiso de escucha en localhost y consulta de base sustituida. Typecheck, lint de la prueba y `git diff --check` aprobados.
+
+- Corrección de contraste en las pestañas del detalle de OT: compilación Vite y 85 pruebas de Órdenes aprobadas. Chrome confirmó el texto azul oscuro sobre el indicador celeste a 1440 y 500 px, tanto con el indicador medido como con el fondo de selección alternativo.
+
+- Indicador de Configuración: se recupera la posición de la sección anterior al reconstruir la navegación de Datos del taller, Órdenes, Horarios y cupos o Equipo y accesos. Nueva prueba de ida y vuelta aprobada. Chrome, con los estilos compilados, confirmó la transición de la posición anterior a la nueva en una barra recreada. Frontend completo: 344/344 pruebas, compilación, typecheck y lint de los archivos modificados aprobados.

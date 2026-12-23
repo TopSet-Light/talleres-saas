@@ -26,9 +26,16 @@
 }
 .settings-nav a[aria-current='page'],
 .settings-nav a[aria-current='page']:hover {
-  color: white;
-  background: var(--taller-ink);
-  border-color: var(--taller-ink);
+  color: #1e40af;
+  background: #dbeafe;
+  border-color: var(--taller-primary);
+}
+.settings-nav.animated-selection {
+  --selection-color: #dbeafe;
+  --selection-shadow: none;
+}
+.settings-nav.animated-selection[data-selection-ready='true'] > a {
+  background: transparent;
 }
 .settings-nav a:focus-visible {
   outline: 3px solid var(--taller-sky);

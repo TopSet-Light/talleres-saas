@@ -218,6 +218,13 @@ export function AppLayout() {
 function LayoutContent() {
   const { state } = useSession();
   const { pathname, search } = useLocation();
+  const [navigation, setNavigation] = useState({
+    pathname,
+    previousPathname: '',
+  });
+  if (navigation.pathname !== pathname) {
+    setNavigation({ pathname, previousPathname: navigation.pathname });
+  }
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // Customers and vehicles already use the original view transitions.
@@ -266,7 +273,7 @@ function LayoutContent() {
                 <GoogleFeedback search={search} />
               </div>
             )}
-          <Outlet />
+          <Outlet context={navigation.previousPathname} />
         </div>
       </div>
     </OnboardingProvider>

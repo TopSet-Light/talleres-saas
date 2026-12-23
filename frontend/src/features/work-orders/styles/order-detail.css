@@ -312,6 +312,12 @@
 }
 
 /* Secciones de la orden: una sola fila que se desliza en el celular. */
+.work-order-detail-tools .work-order-switch button[aria-pressed='true'] {
+  border-color: var(--taller-primary);
+  background: #dbeafe;
+  color: #1e40af;
+}
+
 @media (max-width: 899px) {
   /* Estado operativo: hasta tres botones en una fila, con «···» angosto. */
   .work-order-panel > .ot-status-row {
@@ -351,12 +357,6 @@
     border-radius: 999px;
     white-space: nowrap;
     font-weight: 700;
-  }
-
-  .work-order-detail-tools .work-order-switch button[aria-pressed='true'] {
-    border-color: var(--taller-ink, #0b1225);
-    background: var(--taller-ink, #0b1225);
-    color: white;
   }
 }
 
