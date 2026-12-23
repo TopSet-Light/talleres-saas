@@ -394,6 +394,15 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
   renderAt(`/invitacion#token=${TOKEN}`);
   expect(await screen.findByText('Taller ficticio Norte')).toBeInTheDocument();
   expect(screen.getByText('Mecánico')).toBeInTheDocument();
+  const google = screen.getByRole('button', { name: 'Continuar con Google' });
+  const googleForm = google.closest('form')!;
+  expect(googleForm).toHaveAttribute('method', 'post');
+  expect(googleForm).toHaveAttribute(
+    'action',
+    '/api/auth/google/invitation/start',
+  );
+  expect(new FormData(googleForm).get('token')).toBe(TOKEN);
+
   fill('Tu nombre', 'Mecánico Norte');
   fill('Contraseña', 'contraseña de prueba');
   fill('Repetí la contraseña', 'contraseña de prueba');
@@ -405,6 +414,29 @@ it('acepta una invitación mostrando taller, rol y email de la invitación', asy
   expect(calls(fetchMock, 'POST /api/invitations/accept')).toEqual([
     { token: TOKEN, name: 'Mecánico Norte', password: 'contraseña de prueba' },
   ]);
+});
+
+it('permite reintentar Google desde la invitación cuando el email no coincide', async () => {
+  mockApi({
+    'GET /api/auth/me': anonymous,
+    'POST /api/invitations/preview': () =>
+      json(200, {
+        workshopName: 'Taller ficticio Norte',
+        email: 'mecanico@example.invalid',
+        role: 'MECHANIC',
+        expiresAt: '2026-11-12T12:00:00.000Z',
+      }),
+  });
+  renderAt(`/invitacion?google=invitation-email#token=${TOKEN}`);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Elegí la cuenta de Google que coincide con el email de la invitación.',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Continuar con Google' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Aceptar invitación' }),
+  ).toBeInTheDocument();
 });
 
 it('una invitación vencida o usada muestra el motivo', async () => {
@@ -425,6 +457,9 @@ it('una invitación vencida o usada muestra el motivo', async () => {
   ).toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'Aceptar invitación' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Continuar con Google' }),
   ).not.toBeInTheDocument();
 });
 

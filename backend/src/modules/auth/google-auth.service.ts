@@ -14,6 +14,10 @@ import {
   normalizeEmail,
   TOKEN_PATTERN,
 } from '../../common/tokens';
+import {
+  assertPending,
+  createInvitedMember,
+} from '../users/invitations.service';
 import { PrismaService } from '../../database/prisma.service';
 import {
   createWorkshopOwner,
@@ -45,9 +49,11 @@ export type GoogleFailure =
   | 'conflict'
   | 'error'
   | 'already-registered'
-  | 'email-needs-verification';
+  | 'email-needs-verification'
+  | 'invitation-email'
+  | 'invitation-unavailable';
 
-type GoogleDestination = 'login' | 'home' | 'register';
+type GoogleDestination = 'login' | 'home' | 'register' | 'invitation';
 
 /** `home`: el error ocurre en una vinculación con sesión iniciada, se informa en la app y no en el login. */
 export class GoogleLoginError extends Error {
@@ -90,7 +96,10 @@ export class GoogleAuthService {
    */
   async start(
     now = new Date(),
-    intent?: 'register' | { userId: string; sessionId: string },
+    intent?:
+      | 'register'
+      | { userId: string; sessionId: string }
+      | { invitationToken: string },
   ) {
     if (!this.google.isEnabled()) {
       throw new NotFoundException({
@@ -106,13 +115,27 @@ export class GoogleAuthService {
       .update(codeVerifier)
       .digest('base64url');
     const registration = intent === 'register';
-    const link = typeof intent === 'object' ? intent : undefined;
+    const link =
+      typeof intent === 'object' && 'userId' in intent ? intent : undefined;
+    const invitationTokenHash =
+      typeof intent === 'object' && 'invitationToken' in intent
+        ? hashToken(intent.invitationToken)
+        : undefined;
+    if (invitationTokenHash) {
+      assertPending(
+        await this.prisma.invitation.findUnique({
+          where: { tokenHash: invitationTokenHash },
+        }),
+        now,
+      );
+    }
     await this.prisma.googleLoginAttempt.create({
       data: {
         stateHash: hashToken(state),
         nonce,
         codeVerifier,
         registration,
+        invitationTokenHash,
         userId: link?.userId,
         sessionId: link?.sessionId,
         createdAt: now,
@@ -125,7 +148,7 @@ export class GoogleAuthService {
         state,
         nonce,
         codeChallenge,
-        registration,
+        registration: registration || Boolean(invitationTokenHash),
       }),
     };
   }
@@ -158,7 +181,11 @@ export class GoogleAuthService {
       where: { id: attempt.id, usedAt: null, expiresAt: { gt: now } },
       data: { usedAt: now },
     });
-    if (used.count !== 1) throw new GoogleLoginError('invalid');
+    if (used.count !== 1)
+      throw new GoogleLoginError(
+        'invalid',
+        attempt.invitationTokenHash ? 'invitation' : 'login',
+      );
 
     // Una vinculación solo la completa la misma sesión que la inició: se compara la sesión, no el
     // usuario. Volver a iniciar sesión con la misma cuenta crea otra sesión y no alcanza.
@@ -173,9 +200,11 @@ export class GoogleAuthService {
     }
     const destination = attempt.userId
       ? 'home'
-      : attempt.registration
-        ? 'register'
-        : 'login';
+      : attempt.invitationTokenHash
+        ? 'invitation'
+        : attempt.registration
+          ? 'register'
+          : 'login';
     if (query.error !== undefined)
       throw new GoogleLoginError('cancelled', destination);
     if (
@@ -208,6 +237,9 @@ export class GoogleAuthService {
       );
       return { mode: 'link' as const };
     }
+    if (attempt.invitationTokenHash) {
+      return this.acceptInvitation(attempt.invitationTokenHash, profile, now);
+    }
     const identity = await this.prisma.googleIdentity.findUnique({
       where: { subject: profile.subject },
     });
@@ -230,6 +262,40 @@ export class GoogleAuthService {
       if (error instanceof StaleAccessError)
         throw new GoogleLoginError('disabled', destination);
       throw error;
+    }
+  }
+
+  private async acceptInvitation(
+    tokenHash: string,
+    profile: GoogleProfile,
+    now: Date,
+  ) {
+    try {
+      const invitation = await this.prisma.invitation.findUnique({
+        where: { tokenHash },
+      });
+      assertPending(invitation, now);
+      if (normalizeEmail(profile.email) !== invitation.email) {
+        throw new GoogleLoginError('invitation-email', 'invitation');
+      }
+      const name = (
+        profile.name?.trim() || invitation.email.split('@')[0]
+      ).slice(0, 160);
+      const session = await this.prisma.$transaction(async (tx) => {
+        const user = await createInvitedMember(tx, invitation, name, now);
+        await tx.googleIdentity.create({
+          data: { subject: profile.subject, userId: user.id },
+        });
+        return this.sessions.issue(tx, user.id, now);
+      });
+      return { mode: 'login' as const, session };
+    } catch (error) {
+      if (error instanceof GoogleLoginError) throw error;
+      if (isUniqueViolation(error) || error instanceof BadRequestException) {
+        throw new GoogleLoginError('invitation-unavailable', 'invitation');
+      }
+      this.logger.warn('No se pudo aceptar la invitación con Google.');
+      throw new GoogleLoginError('error', 'invitation');
     }
   }
 
