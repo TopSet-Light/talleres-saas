@@ -367,7 +367,7 @@ export function CustomerForm({
           </fieldset>
         </div>
         <div className="record-form-actions">
-          {modal && saveButton}
+          {saveButton}
           {modal ? (
             <button
               type="button"
@@ -385,7 +385,6 @@ export function CustomerForm({
               Cancelar
             </Link>
           )}
-          {!modal && saveButton}
         </div>
       </form>
     </>

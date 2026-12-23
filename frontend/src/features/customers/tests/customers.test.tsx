@@ -105,7 +105,11 @@ describe('Clientes · TS-27', () => {
     expect(dialog.getByLabelText('Teléfono / WhatsApp')).toHaveValue(
       saved.phone,
     );
-    fireEvent.click(dialog.getByRole('button', { name: 'Guardar cliente' }));
+    const saveButton = dialog.getByRole('button', { name: 'Guardar cliente' });
+    expect(saveButton.nextElementSibling).toBe(
+      dialog.getByRole('button', { name: 'Cancelar' }),
+    );
+    fireEvent.click(saveButton);
 
     expect(
       await screen.findByText('Cliente guardado correctamente.'),
