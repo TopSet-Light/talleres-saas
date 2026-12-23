@@ -1,3 +1,5 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useLocation, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
@@ -78,7 +80,7 @@ export function WorkOrderPage() {
       <WorkOrderHeader title="Orden de trabajo" back={back ?? ordersBack} />
       <div className="work-order-content">
         {result.status === 'loading' ? (
-          <output>Cargando orden…</output>
+          <RecordSkeleton label="Cargando orden…" variant="profile" />
         ) : (
           <VehicleQueryError
             title="No pudimos cargar la orden."
@@ -103,6 +105,7 @@ function WorkOrderDetails({
   const back = useOrdersBack();
   const { state } = useLocation();
   const [order, setOrder] = useState(initial);
+  const selection = useAnimatedSelection<HTMLElement>();
   const [section, setSection] = useState<Section>('summary');
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -321,7 +324,11 @@ function WorkOrderDetails({
         </Modal>
       )}
       <div className="work-order-content work-order-detail-tools">
-        <nav className="work-order-switch" aria-label="Secciones de la orden">
+        <nav
+          ref={selection}
+          className="work-order-switch animated-selection"
+          aria-label="Secciones de la orden"
+        >
           {(Object.keys(tabs) as (keyof typeof tabs)[])
             .filter((tab) =>
               tab === 'pdf' ? canOpenPdf : tab !== 'billing' || canReadBilling,
@@ -359,7 +366,7 @@ function WorkOrderDetails({
       </div>
       {section !== 'summary' && (
         <div
-          key={draftReset}
+          key={`${section}-${draftReset}`}
           className={`work-order-content${section === 'billing' ? '' : ' work-order-detail-section'}`}
         >
           {section === 'reception' && (
@@ -414,7 +421,12 @@ function WorkOrderDetails({
           )}
           {section === 'billing' && canReadBilling && (
             <Suspense
-              fallback={<output>Cargando liquidación y cobros…</output>}
+              fallback={
+                <RecordSkeleton
+                  label="Cargando liquidación y cobros…"
+                  variant="form"
+                />
+              }
             >
               <WorkOrderBillingPanel
                 order={order}

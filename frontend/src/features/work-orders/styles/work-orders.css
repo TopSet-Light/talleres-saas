@@ -750,3 +750,27 @@ fieldset.work-order-main {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+
+.work-order-detail-tools .animated-selection {
+  --selection-color: #dbeafe;
+  --selection-shadow: none;
+  --selection-radius: 9px;
+}
+@media (max-width: 899px) {
+  .work-order-detail-tools .animated-selection {
+    --selection-color: var(--taller-ink, #0b1225);
+    --selection-radius: 999px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-order-detail-section {
+    animation: record-content-fade 180ms ease-out;
+  }
+}
+
+.work-order-detail-tools
+  .animated-selection[data-selection-ready='true']
+  > button {
+  background: transparent;
+}

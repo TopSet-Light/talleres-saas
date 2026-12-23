@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useQuery } from '../../../shared/api/useQuery';
 import {
   formatDateTime,
@@ -34,7 +35,9 @@ export function WorkOrderHistory({ id }: Readonly<{ id: string }>) {
   return (
     <section className="work-order-panel work-order-edit-panel">
       <h2>Historial de la orden</h2>
-      {result.status === 'loading' && <output>Cargando historial…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando historial…" variant="rows" />
+      )}
       {result.status === 'error' && (
         <VehicleQueryError
           title="No pudimos cargar el historial."

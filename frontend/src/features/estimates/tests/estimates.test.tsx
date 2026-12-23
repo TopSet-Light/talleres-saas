@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { File as NodeFile } from 'node:buffer';
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
 import { afterEach, expect, test, vi } from 'vitest';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { Estimate, EstimateItemInput } from '../api/estimates';
@@ -887,6 +887,8 @@ test('en celular comparte la versión emitida con el mensaje desde el pie del mo
     .mockRejectedValueOnce(new DOMException('No disponible', 'NotAllowedError'))
     .mockResolvedValueOnce(undefined);
   const canShare = vi.fn(() => true);
+  // Keep Response.blob() and File in the same runtime to preserve PDF bytes.
+  vi.stubGlobal('Blob', NodeBlob);
   vi.stubGlobal('File', NodeFile);
   vi.stubGlobal(
     'navigator',

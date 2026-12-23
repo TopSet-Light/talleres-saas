@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { EstimatePriceField } from '../../estimates/components/EstimatePriceField';
 import '../../estimates/styles/estimates.css';
@@ -198,7 +199,9 @@ export function NewPaymentDialog({
             }}
           />
         </label>
-        {result.status === 'loading' && <output>Buscando órdenes…</output>}
+        {result.status === 'loading' && (
+          <RecordSkeleton label="Buscando órdenes…" variant="rows" />
+        )}
         {result.status === 'error' && (
           <div className="billing-dialog-error">
             <p role="alert" className="field-error">

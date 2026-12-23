@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
@@ -82,7 +83,7 @@ function VehicleIntake({ id }: Readonly<{ id: string }>) {
       />
       <div className="work-order-content">
         {result.status === 'loading' ? (
-          <output>Cargando vehículo…</output>
+          <RecordSkeleton label="Cargando vehículo…" variant="form" />
         ) : result.status === 'success' ? (
           <Alert tone="error">
             El vehículo está archivado. Elegí un vehículo activo para registrar
@@ -113,7 +114,7 @@ function PrefilledIntake({
           back={{ to: back, label: 'Volver al vehículo' }}
         />
         <div className="work-order-content">
-          <output>Cargando cliente…</output>
+          <RecordSkeleton label="Cargando cliente…" variant="form" />
         </div>
       </main>
     );

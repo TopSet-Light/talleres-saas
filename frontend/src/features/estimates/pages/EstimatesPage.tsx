@@ -1,3 +1,5 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -59,6 +61,7 @@ export function EstimatesPage() {
     estimate: EstimateSummary;
   }>();
   const [params, setParams] = useSearchParams();
+  const selection = useAnimatedSelection<HTMLDivElement>();
   const status =
     filters.find(([value]) => value === params.get('estado'))?.[0] ?? '';
   const requestedValidity = params.get('vigencia');
@@ -183,7 +186,12 @@ export function EstimatesPage() {
           />
         </label>
         <div className="quote-segments-scroll">
-          <div className="quote-segments" role="group" aria-label="Estado">
+          <div
+            ref={selection}
+            className="quote-segments animated-selection"
+            role="group"
+            aria-label="Estado"
+          >
             {filters.map(([value, label]) => (
               <button
                 key={value}
@@ -215,7 +223,12 @@ export function EstimatesPage() {
           {filtered && rows.length > 0 && clear}
         </div>
       </div>
-      {result.status === 'loading' && <output>Cargando presupuestos…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton
+          label="Cargando presupuestos…"
+          variant={wide ? 'table' : 'cards'}
+        />
+      )}
       {result.status === 'error' && (
         <EstimateLoadError
           title="No pudimos cargar los presupuestos."

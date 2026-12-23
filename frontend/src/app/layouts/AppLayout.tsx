@@ -218,6 +218,25 @@ export function AppLayout() {
 function LayoutContent() {
   const { state } = useSession();
   const { pathname, search } = useLocation();
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Customers and vehicles already use the original view transitions.
+    // The products module is being developed independently.
+    const existingDirectory = /^\/(clientes|vehiculos)(?:\/|$)/i.test(pathname);
+    const intake = /^\/vehiculos\/[^/]+\/ingreso\/?$/i.test(pathname);
+    if (
+      /^\/productos(?:\/|$)/i.test(pathname) ||
+      (existingDirectory && !intake)
+    )
+      return;
+    if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)
+      return;
+    const animation = content.current?.animate?.(
+      [{ opacity: 0.75 }, { opacity: 1 }],
+      { duration: 180, easing: 'ease-out' },
+    );
+    return () => animation?.cancel();
+  }, [pathname]);
   const authenticated = state.status === 'authenticated';
   const [collapsed, setCollapsed] = useState(false);
   const customers =
@@ -239,7 +258,7 @@ function LayoutContent() {
             onToggle={() => setCollapsed((value) => !value)}
           />
         )}
-        <div className="workspace-content">
+        <div className="workspace-content" ref={content}>
           {authenticated &&
             pathname === '/' &&
             new URLSearchParams(search).has('google') && (

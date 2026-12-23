@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { recommendations } from '../../work-orders/lib/inspection';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -77,7 +78,7 @@ export function EstimateFromOrderPage() {
       {(dismiss) => (
         <>
           {result.status === 'loading' && (
-            <output>Cargando orden de trabajo…</output>
+            <RecordSkeleton label="Cargando orden de trabajo…" variant="form" />
           )}
           {result.status === 'error' && (
             <EstimateLoadError
@@ -195,7 +196,10 @@ function EstimateFromOrderForm({
             )}
             {(customer.result.status === 'loading' ||
               vehicle.result.status === 'loading') && (
-              <output>Cargando cliente y vehículo…</output>
+              <RecordSkeleton
+                label="Cargando cliente y vehículo…"
+                variant="compact"
+              />
             )}
             {ready && (
               <>

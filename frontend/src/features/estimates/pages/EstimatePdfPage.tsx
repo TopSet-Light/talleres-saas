@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useLayoutEffect, useState } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
 import { getEstimatePdf, type Estimate } from '../api/estimates';
@@ -66,7 +67,9 @@ export function EstimatePdfPage({
       back={{ to: estimateUrl(estimate.id), label: 'Volver al presupuesto' }}
       actions={desktop && actions}
     >
-      {result.status === 'loading' && <output>Preparando vista previa…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Preparando vista previa…" variant="form" />
+      )}
       {result.status === 'error' && (
         <EstimateLoadError
           title="No pudimos cargar la vista previa."

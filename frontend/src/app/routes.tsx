@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, Outlet, RouteObject } from 'react-router';
 import { App } from '../App';
+import { RecordSkeleton } from '../shared/ui/RecordSkeleton';
 import { AcceptInvitationPage } from '../features/auth/pages/invitations/AcceptInvitationPage';
 import { LoginPage } from '../features/auth/pages/local/LoginPage';
 import { RegisterPage } from '../features/auth/pages/local/RegisterPage';
@@ -231,7 +232,10 @@ export const routes: RouteObject[] = [
             <Suspense
               fallback={
                 <main className="page">
-                  <output>Cargando presupuesto…</output>
+                  <RecordSkeleton
+                    label="Cargando presupuesto…"
+                    variant="profile"
+                  />
                 </main>
               }
             >
