@@ -15,6 +15,7 @@ type Back = { to: string; label: string; state?: unknown };
 export function SettingsLayout({
   section,
   description,
+  desktopTitlePrefix,
   back,
   action,
   className,
@@ -22,6 +23,7 @@ export function SettingsLayout({
 }: Readonly<{
   section: string;
   description: string;
+  desktopTitlePrefix?: string;
   /** Regreso explícito (por ejemplo, al tablero de órdenes). Sin él, en celular se vuelve al menú. */
   back?: Back;
   action?: ReactNode;
@@ -29,6 +31,9 @@ export function SettingsLayout({
   children: ReactNode;
 }>) {
   const me = useMe();
+  const lastSpace = section.lastIndexOf(' ');
+  const titleStart = section.slice(0, lastSpace + 1);
+  const titleAccent = section.slice(lastSpace + 1);
   return (
     <>
       <div className="home-toolbar settings-toolbar">
@@ -55,7 +60,18 @@ export function SettingsLayout({
             )}
             <div>
               <span className="settings-eyebrow">Configuración</span>
-              <h1>{section}</h1>
+              <h1>
+                {desktopTitlePrefix && (
+                  <span
+                    className="settings-desktop-title-prefix"
+                    aria-hidden="true"
+                  >
+                    {desktopTitlePrefix}{' '}
+                  </span>
+                )}
+                {titleStart}
+                <span className="settings-title-accent">{titleAccent}</span>
+              </h1>
               <p>{description}</p>
             </div>
           </div>
