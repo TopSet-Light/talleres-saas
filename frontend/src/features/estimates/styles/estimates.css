@@ -1,4 +1,6 @@
-.estimate-page {
+/* Piezas de cotización que comparten Presupuestos, Liquidaciones y los
+   comprobantes. Las pantallas de Presupuestos usan estimate-pages.css. */
+.estimate-page:where(:not(.quote-page)) {
   width: 100%;
   max-width: none;
   margin: 0;
@@ -8,16 +10,21 @@
   line-height: 1.43;
   overflow-wrap: anywhere;
 }
-
-.estimate-content {
-  display: grid;
-  gap: 14px;
-  padding: 20px 16px 18px;
+.estimate-page:where(:not(.quote-page)) button {
+  min-height: 44px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-align: center;
+}
+.estimate-page:where(:not(.quote-page)) button.secondary:hover {
+  border-color: var(--taller-primary);
+  color: var(--taller-primary);
+}
+.estimate-page:where(:not(.quote-page)) button:focus-visible {
+  outline: 3px solid var(--taller-primary);
+  outline-offset: 2px;
 }
 
-.estimate-heading,
-.estimate-stack,
-.estimate-grid,
 .estimate-fields,
 .estimate-fields-pair,
 .estimate-panel {
@@ -26,35 +33,6 @@
   gap: 14px;
   align-content: start;
 }
-.estimate-stack > :is(a, button) {
-  justify-self: start;
-}
-.estimate-toolbar a {
-  color: inherit;
-  text-decoration: none;
-}
-.estimate-toolbar span {
-  margin-inline: 8px;
-}
-.estimate-page .estimate-heading h1 {
-  margin: 0;
-  font-size: 22px;
-  line-height: 32px;
-  letter-spacing: -0.025em;
-}
-.estimate-subtitle {
-  margin: 4px 0 0 56px;
-  color: #475569;
-  font-size: 13px;
-}
-.estimate-eyebrow,
-.estimate-desktop {
-  display: none;
-}
-.estimate-page :is(a, button).estimate-mobile {
-  justify-self: start;
-}
-
 .estimate-panel {
   margin: 0;
   padding: 14px;
@@ -62,43 +40,23 @@
   border-radius: 12px;
   background: white;
 }
-.estimate-panel :is(h2, h3, p, dl, dd) {
-  margin: 0;
-}
-.estimate-panel :is(h2, h3) {
-  font-size: 15px;
-  line-height: 1.4;
-}
 .estimate-panel p {
+  margin: 0;
   line-height: 1.5;
 }
-.estimate-panel > :is(button, a.button-link) {
+.estimate-panel > a.button-link {
   justify-self: start;
 }
-.estimate-page form > .alert {
-  margin-bottom: 14px;
-}
-.estimate-editor {
-  margin: 0;
-}
-fieldset.estimate-grid,
-fieldset.estimate-fields {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.estimate-page .field,
+
 .estimate-fields .field {
   margin: 0;
 }
-.estimate-page .field > :is(label, span:first-child),
 .estimate-fields .field > :is(label, span:first-child) {
   display: block;
   color: #0f172a;
   font-size: 12px;
   font-weight: 600;
 }
-.estimate-page :is(input, select, textarea),
 .estimate-fields :is(input, select, textarea) {
   min-width: 0;
   width: 100%;
@@ -110,181 +68,55 @@ fieldset.estimate-fields {
   background: white;
   font: inherit;
 }
-.estimate-page textarea {
-  resize: vertical;
+.estimate-fields select {
+  max-width: 100%;
 }
-.estimate-page :is(input, select, textarea):focus-visible,
 .estimate-fields :is(input, select, textarea):focus-visible {
   outline: 2px solid #60a5fa;
   outline-offset: 2px;
 }
-.estimate-page input[aria-invalid='true'],
 .estimate-fields input[aria-invalid='true'] {
   border-color: #b91c1c;
 }
-.estimate-page .field-error,
 .estimate-fields .field-error {
   color: #b91c1c;
   font-size: 12px;
 }
-.estimate-page .field-hint {
-  font-size: 12px;
-}
-
-.estimate-actions,
-.estimate-choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.estimate-filters,
-.estimate-selects {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.estimate-selects {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.estimate-selects select {
-  font-weight: 600;
-}
-.estimate-search {
-  position: relative;
-  min-width: 0;
-}
-.estimate-search input {
-  padding-left: 40px;
-}
-.estimate-search > svg {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #64748b;
-  pointer-events: none;
-  font-size: 20px;
-}
-.estimate-results {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-  color: #475569;
-}
-.estimate-page select,
-.estimate-fields select {
-  min-width: 0;
-  max-width: 100%;
-}
-.estimate-page :is(button, .button-link):where(:not(.back-button)),
 .estimate-fields button {
   min-height: 44px;
   border-radius: 8px;
   font-weight: 600;
   text-align: center;
 }
-.estimate-page .estimate-choice button {
-  min-height: 44px;
-  padding: 6px 9px;
-  border: 1px solid var(--taller-line, #e2e8f0);
-  color: #475569;
-  background: white;
-  font-size: 11px;
+.estimate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
-.estimate-page .estimate-choice button[aria-pressed='true'] {
-  border-color: #dbeafe;
-  background: #dbeafe;
-  color: #1e40af;
-}
-.estimate-price {
-  font-variant-numeric: tabular-nums;
-}
-.estimate-table .estimate-price {
-  text-align: right;
-}
-.estimate-expired {
-  color: #b45309;
-  font-size: 12px;
-  font-weight: 600;
-}
-.estimate-page button.estimate-reject {
-  border-color: #fecaca;
-  color: #991b1b;
-}
-.estimate-page button.estimate-reject:hover {
-  background: #fef2f2;
-}
-.estimate-sharing .estimate-download {
-  justify-items: stretch;
-}
-.estimate-sharing > .button-link,
-.estimate-stack .estimate-panel > .button-link,
-.estimate-editor-summary .estimate-actions > *,
-.estimate-sharing button,
-.estimate-stack .estimate-actions > :is(button, a) {
-  width: 100%;
-  justify-content: center;
-}
-.estimate-page .button-link:hover:not(.primary, .back-button, .whatsapp-link),
-.estimate-page
-  button.secondary:hover:not(.estimate-reject, .record-actions button) {
-  border-color: var(--taller-primary);
-  color: var(--taller-primary);
-}
-.estimate-page :is(button, a):focus-visible {
-  outline: 3px solid var(--taller-primary);
-  outline-offset: 2px;
-}
-.estimate-table {
-  width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-  overflow: hidden;
-  border: 1px solid var(--taller-line, #e2e8f0);
-  border-radius: 12px;
-  background: white;
-}
-.estimate-table :is(th, td) {
-  text-align: start;
-  padding: 14px clamp(6px, 1vw, 16px);
-  border-bottom: 1px solid var(--taller-line, #e2e8f0);
-}
-.estimate-table thead {
-  font-size: 11px;
-  background: #f6f8fa;
-  color: #475569;
-}
-.estimate-table td {
-  height: 55px;
-  color: #475569;
-  font-size: 12px;
-}
-.estimate-table tr {
+
+.estimate-price-input {
   position: relative;
 }
-.estimate-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-.estimate-table a,
-.estimate-card {
-  color: #0f172a;
-  font-weight: 600;
-  text-decoration: none;
-}
-.estimate-table a::after {
+.estimate-price-input > span {
   position: absolute;
-  inset: 0;
-  content: '';
+  inset: 0 auto 0 12px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  font-weight: 600;
+  color: #475569;
 }
-.estimate-table tbody tr:hover,
-.estimate-table tbody tr:focus-within {
-  background: #eff6ff;
+.estimate-fields .estimate-price-input input {
+  padding-left: 27px;
+  font-variant-numeric: tabular-nums;
 }
-.estimate-cards,
+
+.estimate-muted {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 400;
+}
 .estimate-item-list {
   display: grid;
   gap: 14px;
@@ -292,85 +124,39 @@ fieldset.estimate-fields {
   margin: 0;
   padding: 0;
 }
-.estimate-page .record-actions button.secondary {
+.estimate-editor-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.estimate-editor-item strong {
+  text-align: right;
+}
+.estimate-page .estimate-text-button {
+  justify-self: start;
+  padding: 0;
+  min-height: 44px;
   border: 0;
   background: transparent;
-}
-.estimate-page .record-actions button:hover svg {
-  stroke-width: 2.3;
-}
-.estimate-table .record-actions {
-  position: relative;
-  z-index: 1;
-}
-.estimate-table .record-actions-heading {
-  width: 120px;
-}
-.estimate-cards .record-actions {
-  justify-self: end;
-}
-.estimate-card {
-  display: grid;
-  min-width: 0;
-  position: relative;
-  gap: 4px;
-  min-height: 130px;
-  align-content: start;
-  padding-right: 32px;
-}
-.estimate-card small {
   color: var(--taller-primary, #1d4ed8);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
+  text-align: start;
 }
-.estimate-card > strong {
-  font-size: 15px;
+.estimate-page .estimate-text-button:hover {
+  text-decoration: underline;
 }
-.estimate-muted {
-  color: #475569;
-  font-size: 12px;
-  font-weight: 400;
-}
-.estimate-card .estimate-price {
-  margin: 6px 0 2px;
-}
-.estimate-card .estimate-badge {
-  margin-top: 6px;
-}
-.estimate-card-chevron {
-  position: absolute;
-  top: 22px;
-  right: 14px;
-  color: #64748b;
+.estimate-page .estimate-remove {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px;
+  background: white;
+  color: #991b1b;
+  border: 1px solid var(--taller-line, #e2e8f0);
   font-size: 18px;
 }
-.estimate-badge {
-  width: fit-content;
-  display: inline-block;
-  border-radius: 999px;
-  padding: 4px 9px;
-  color: #1e40af;
-  background: #dbeafe;
-  font-size: 11px;
-  font-weight: 600;
-}
-.estimate-badge[data-status='DRAFT'] {
-  background: #ede9fe;
-  color: #5b21b6;
-}
-.estimate-badge[data-status='ACCEPTED'] {
-  background: #dcfce7;
-  color: #166534;
-}
-.estimate-badge[data-status='REJECTED'] {
-  background: #fee2e2;
-  color: #991b1b;
-}
-.estimate-detail-status {
-  display: grid;
-  gap: 5px;
-  justify-items: start;
+.estimate-discount {
+  border-top: 1px solid var(--taller-line, #e2e8f0);
+  padding-top: 12px;
 }
 
 .estimate-amounts {
@@ -393,137 +179,12 @@ fieldset.estimate-fields {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.estimate-total {
+.estimate-amounts .estimate-total {
   border-top: 1px solid var(--taller-line, #e2e8f0);
   padding-top: 11px;
 }
-.estimate-multiline {
-  white-space: pre-wrap;
-}
-.estimate-page .estimate-text-button {
-  justify-self: start;
-  padding: 0;
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--taller-primary, #1d4ed8);
-  text-align: start;
-}
-.estimate-page .estimate-text-button:hover {
-  text-decoration: underline;
-}
-.estimate-extra summary {
-  color: #475569;
-  cursor: pointer;
-  font-weight: 600;
-}
-.estimate-extra > div {
-  margin-top: 12px;
-}
-.estimate-editor-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px;
-}
-.estimate-editor-item strong {
-  text-align: right;
-}
-.estimate-page .estimate-remove {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 2px;
-  background: white;
-  color: #991b1b;
-  border: 1px solid var(--taller-line, #e2e8f0);
-  font-size: 18px;
-}
-.estimate-discount {
-  border-top: 1px solid var(--taller-line, #e2e8f0);
-  padding-top: 12px;
-}
-.estimate-form-section-title {
-  display: none;
-}
-
-.estimate-download {
-  display: grid;
-  gap: 10px;
-  justify-items: start;
-}
-.estimate-download output {
-  color: #166534;
-  font-size: 12px;
-}
-.estimate-pdf-sheet {
-  padding: 20px;
-  border: 1px solid var(--taller-line, #e2e8f0);
-  border-radius: 12px;
-}
-.estimate-pdf-frame {
-  display: block;
-  width: min(100%, 595px);
-  margin: auto;
-  aspect-ratio: 595 / 842;
-  border: 0;
-  background: white;
-}
-.estimate-pdf-share {
-  background: transparent;
-  padding: 0;
-  border: 0;
-}
-.estimate-message {
-  line-height: 1.5;
-  padding: 12px;
-  border: 1px solid var(--taller-line, #e2e8f0);
-  border-radius: 8px;
-}
-.estimate-message-card {
-  display: grid;
-  gap: 12px;
-}
-.estimate-pdf-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.estimate-pdf-actions .estimate-download {
-  display: contents;
-}
-.estimate-pdf-actions :is(output, .alert) {
-  grid-column: 1 / -1;
-}
-.estimate-pdf-actions :is(button, .button-link) {
-  padding-inline: 6px;
-  justify-content: center;
-}
-.estimate-whatsapp .alert-info {
-  margin: 0;
-  border: 0;
-  border-radius: 8px;
-  background: #dbeafe;
-  color: #1e40af;
-  font-size: 13px;
-}
-.estimate-page .alert button {
-  margin-top: 8px;
-}
 
 @media (max-width: 899px) {
-  .estimate-editor .field:has(> input[type='date']) {
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .estimate-editor input[type='date'] {
-    display: block;
-    max-width: 100%;
-    appearance: none;
-  }
-  .estimate-heading .estimate-actions > .button-link {
-    width: 100%;
-    justify-content: center;
-  }
   .estimate-editor-item {
     grid-template-columns: minmax(0, 1fr) 44px;
     gap: 4px 8px;
@@ -536,326 +197,22 @@ fieldset.estimate-fields {
     grid-column: 2;
     grid-row: 1/3;
   }
-  .estimate-whatsapp {
-    border: 0;
-    padding: 0;
-    background: transparent;
-  }
-  .estimate-message-card {
-    border: 1px solid var(--taller-line, #e2e8f0);
-    border-radius: 12px;
-    padding: 14px;
-    background: white;
-  }
-  .estimate-message-card h2 {
-    color: var(--taller-primary, #1d4ed8);
-    text-transform: uppercase;
-    font-size: 11px;
-  }
-  .estimate-message-card .estimate-message {
-    border: 0;
-    padding: 0;
-  }
-  .estimate-table.estimate-desktop,
-  .estimate-page .estimate-desktop,
-  .estimate-page .estimate-actions:empty,
-  .estimate-heading .estimate-actions:has(> .estimate-desktop:only-child) {
-    display: none;
-  }
 }
 
 @media (min-width: 900px) {
-  .estimate-page .estimate-mobile {
-    display: none;
-  }
-  .estimate-page .estimate-desktop {
-    display: revert;
-  }
-  .estimate-content {
-    padding: 27px 32px 24px;
-    gap: 23px;
-  }
-  .estimate-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .estimate-eyebrow {
-    display: block;
-    margin: 0 0 6px;
-    color: var(--taller-primary, #1d4ed8);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-  .estimate-page .estimate-heading h1 {
-    font-size: 32px;
-    line-height: 40px;
-  }
-  .estimate-subtitle {
-    font-size: 14px;
-    margin: 6px 0 0;
-  }
-  .estimate-grid {
-    grid-template-columns: minmax(0, 1.89fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 20px;
-  }
-  .estimate-grid > .estimate-sharing {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .estimate-stack {
-    gap: 16px;
-  }
   .estimate-panel {
     padding: 20px;
     gap: 16px;
-  }
-  .estimate-panel h2 {
-    font-size: 17px;
   }
   .estimate-fields-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     align-items: start;
   }
-  .estimate-form-section-title {
-    display: block;
-  }
-  .estimate-page .estimate-eyebrow {
-    letter-spacing: 0;
-  }
-  .estimate-filters {
-    grid-template-columns: minmax(0, 410px) auto;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .estimate-pdf-share {
-    background: white;
-    border: 1px solid var(--taller-line, #e2e8f0);
-  }
-}
-
-.estimate-origin,
-.estimate-outcome .alert {
-  margin: 0;
-}
-
-.estimate-origin .alert {
-  margin: 0;
-}
-
-.estimate-origin-notes {
-  display: grid;
-  gap: 5px;
-}
-
-.estimate-origin .alert-info,
-.estimate-outcome .alert-info {
-  border: 0;
-  border-radius: 8px;
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.estimate-outcome .alert-success {
-  border: 0;
-  border-radius: 8px;
-  background: #dcfce7;
-  color: #166534;
-}
-
-.estimate-outcome .alert p,
-.estimate-origin .alert p {
-  margin-top: 3px;
-  font-size: 13px;
-}
-
-.estimate-convert-description {
-  margin: 0 0 8px;
-  color: #475569;
-}
-
-.estimate-conversion-actions > :is(button, .button-link) {
-  flex: 1 1 136px;
-  justify-content: center;
-  padding-inline: 10px;
-}
-
-.estimate-outcome-summary {
-  display: grid;
-  gap: 12px;
-}
-
-@media (max-width: 899px) {
-  #cotizacion .estimate-outcome > :is(button, .button-link) {
-    width: 100%;
-    justify-content: center;
-  }
-}
-
-.estimate-page .workspace-modal-header > button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.estimate-versions .alert {
-  margin: 0;
-}
-
-.estimate-versions .alert-info {
-  border: 0;
-  border-radius: 8px;
-  background: #dbeafe;
-  color: #1e40af;
-}
-
-.estimate-versions .alert-info p {
-  margin-top: 3px;
-  font-size: 13px;
-}
-
-.estimate-version-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.estimate-version-link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 9px;
-  min-height: 44px;
-  padding: 9px 12px;
-  border: 1px solid var(--taller-line, #e2e8f0);
-  border-radius: 8px;
-  color: #0f172a;
-  text-decoration: none;
-}
-
-.estimate-version-link[aria-current='true'] {
-  border-color: #93c5fd;
-  background: #eff6ff;
-}
-
-.estimate-version-link:hover {
-  border-color: #60a5fa;
-}
-
-.estimate-version-link > .estimate-muted {
-  margin-inline-start: auto;
-}
-
-.workspace-layout .estimate-version-detail {
-  display: grid;
-  min-width: 0;
-  gap: 14px;
-  margin: 0;
-  padding: 14px 0 0;
-  border: 0;
-  border-top: 1px solid var(--taller-line, #e2e8f0);
-  border-radius: 0;
-  background: transparent;
-}
-
-.estimate-version-facts {
-  display: grid;
-  gap: 9px;
-}
-
-.estimate-version-facts > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 6px;
-  align-items: baseline;
-}
-
-.estimate-version-facts dt {
-  color: #475569;
-  font-size: 13px;
-}
-
-.estimate-version-facts dd {
-  text-align: right;
-  font-weight: 600;
-}
-
-.estimate-version-items small {
-  display: block;
-  color: #475569;
-}
-
-.estimate-version-identifiers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 9px;
-}
-
-@media (max-width: 359px) {
-  .estimate-selects {
-    grid-template-columns: 1fr;
-  }
 }
 @media (min-width: 900px) and (max-width: 1130px) {
-  .estimate-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(238px, 0.75fr);
-  }
-  .estimate-fields-pair:not(.estimate-vehicle-fields) {
+  .estimate-fields-pair {
     grid-template-columns: 1fr;
-  }
-  .estimate-table :is(th, td) {
-    padding-inline: 6px;
-  }
-}
-
-.estimate-price-input {
-  position: relative;
-}
-.estimate-price-input > span {
-  position: absolute;
-  inset: 0 auto 0 12px;
-  display: flex;
-  align-items: center;
-  pointer-events: none;
-  font-weight: 600;
-  color: #475569;
-}
-.estimate-fields .estimate-price-input input {
-  padding-left: 27px;
-  font-variant-numeric: tabular-nums;
-}
-
-.estimate-share-phone {
-  display: grid;
-  gap: 4px;
-}
-.estimate-phone-warning {
-  display: flex;
-  gap: 6px;
-  color: #92400e;
-  font-size: 13px;
-}
-@media (max-width: 899px) {
-  .estimate-pdf-sheet {
-    min-width: 0;
-    padding: 0;
-    border: 0;
-  }
-  .estimate-pdf-share {
-    gap: 8px;
-  }
-  .estimate-pdf-share > .button-link,
-  .estimate-pdf-share .estimate-download > button {
-    width: 100%;
-    justify-content: center;
-  }
-  .estimate-pdf-share .estimate-download {
-    grid-row: 1;
   }
 }
 

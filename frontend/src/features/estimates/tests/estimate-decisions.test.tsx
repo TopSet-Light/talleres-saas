@@ -149,7 +149,7 @@ test('un error al enviar conserva el borrador y permite confirmar de nuevo', asy
   });
   renderAt(quotePath);
   const dialog = await openAction('Marcar como enviado');
-  expect(dialog.getByText(/se guardará una copia/i)).toBeVisible();
+  expect(dialog.getByText(/se guarda una copia/i)).toBeVisible();
   expect(calls(fetchMock, 'POST ' + quoteApi + '/send')).toHaveLength(0);
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar envío' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent(
@@ -195,20 +195,19 @@ test('acepta la versión que se confirmó y exige actualizar antes de aceptar un
   expect(calls(fetchMock, 'POST ' + quoteApi + '/accept')).toEqual([
     { version: 2 },
   ]);
-  expect(latestDialog.getByText('3', { exact: true })).toBeVisible();
+  expect(latestDialog.getByText('PRE-0001 · Versión 3')).toBeVisible();
   fireEvent.click(
     latestDialog.getByRole('button', { name: 'Confirmar aceptación' }),
   );
   expect(
-    await screen.findByRole('heading', { name: 'Presupuesto aceptado' }),
+    await screen.findByRole('heading', { name: 'Aceptado por el cliente' }),
   ).toBeVisible();
-  expect(screen.getByText('Fecha de aceptación')).toBeVisible();
-  expect(screen.queryByRole('heading', { name: 'Seguimiento' })).toBeNull();
-  const sharing = screen.getByRole('heading', { name: 'PDF y envío' });
   expect(
-    sharing.compareDocumentPosition(screen.getByText('Cotización comercial')) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+    screen.getByText('Versión aceptada').nextElementSibling,
+  ).toHaveTextContent('3');
+  expect(
+    screen.queryByRole('button', { name: 'Registrar aceptación' }),
+  ).toBeNull();
   expect(screen.getByRole('link', { name: 'Ver PDF' })).toHaveAttribute(
     'href',
     quotePath + '/pdf',
@@ -256,7 +255,7 @@ test('un presupuesto vencido permite rechazar y conserva el motivo si la API fal
   expect(screen.getByText('Enviado', { exact: true })).toBeVisible();
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar rechazo' }));
   expect(
-    await screen.findByRole('heading', { name: 'Presupuesto rechazado' }),
+    await screen.findByRole('heading', { name: 'Rechazado por el cliente' }),
   ).toBeVisible();
   expect(screen.getByText('Cliente pospuso el arreglo.')).toBeVisible();
   expect(calls(fetchMock, 'POST ' + quoteApi + '/reject')).toEqual([
@@ -289,10 +288,7 @@ test('convierte con los datos vinculados, conserva el ingreso tras un error y pe
     ...linkedRecords,
   });
   const router = renderAt(quotePath);
-  const dialog = await openAction(
-    'Convertir en OT',
-    'Convertir en orden de trabajo',
-  );
+  const dialog = await openAction('Convertir en OT', 'Convertir en orden');
   expect(dialog.getByLabelText('Cliente vinculado')).toHaveAttribute(
     'readonly',
   );
@@ -305,9 +301,7 @@ test('convierte con los datos vinculados, conserva el ingreso tras un error y pe
   fireEvent.change(dialog.getByLabelText('Motivo del ingreso'), {
     target: { value: 'Cambio de filtro' },
   });
-  fireEvent.click(
-    dialog.getByRole('button', { name: 'Generar orden de trabajo' }),
-  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Crear orden' }));
   expect(await dialog.findByRole('alert')).toHaveTextContent(
     'Revisá los datos de ingreso',
   );
@@ -315,11 +309,9 @@ test('convierte con los datos vinculados, conserva el ingreso tras un error y pe
     'Cambio de filtro',
   );
   expect(
-    screen.getByRole('heading', { name: 'Presupuesto aceptado' }),
+    screen.getByRole('heading', { name: 'Aceptado por el cliente' }),
   ).toBeVisible();
-  fireEvent.click(
-    dialog.getByRole('button', { name: 'Generar orden de trabajo' }),
-  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Crear orden' }));
   let orderLink = await screen.findByRole('link', { name: 'Ver OT-0001' });
   expect(screen.getByRole('status')).toHaveTextContent(
     'Orden de trabajo OT-0001 vinculada.',
@@ -366,10 +358,7 @@ test.each([
       ['GET ' + quoteApi]: () => json(200, data),
     });
     renderAt(quotePath);
-    const dialog = await openAction(
-      'Convertir en OT',
-      'Convertir en orden de trabajo',
-    );
+    const dialog = await openAction('Convertir en OT', 'Convertir en orden');
     expect(dialog.getByLabelText('Patente')).toHaveValue(plate);
     expect(dialog.getByLabelText('Modelo')).toHaveValue(model);
     expect(
@@ -396,10 +385,7 @@ test('permite registrar cliente y vehículo al convertir una cotización de cont
     ['POST ' + quoteApi + '/work-order']: () => json(201, order),
   });
   renderAt(quotePath);
-  const dialog = await openAction(
-    'Convertir en OT',
-    'Convertir en orden de trabajo',
-  );
+  const dialog = await openAction('Convertir en OT', 'Convertir en orden');
   expect(dialog.getByLabelText('Nombre', { exact: false })).toHaveValue(
     'Ana Pérez',
   );
@@ -413,9 +399,7 @@ test('permite registrar cliente y vehículo al convertir una cotización de cont
   fireEvent.change(dialog.getByLabelText('Motivo del ingreso'), {
     target: { value: 'Revisión inicial' },
   });
-  fireEvent.click(
-    dialog.getByRole('button', { name: 'Generar orden de trabajo' }),
-  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Crear orden' }));
   expect(
     await screen.findByRole('link', { name: 'Ver OT-0001' }),
   ).toBeVisible();
@@ -456,26 +440,26 @@ test('inicia el borrador desde una OT abierta y ofrece volver a la orden de orig
     ...linkedRecords,
   });
   const router = renderAt('/ordenes/o1');
-  await screen.findByRole('button', { name: 'Resumen' });
-  expect(
-    screen.queryByRole('link', { name: 'Nuevo presupuesto desde OT' }),
-  ).toBeNull();
-  await router.navigate('/presupuestos/desde-orden/o1');
-  expect(await screen.findByLabelText('Contacto vinculado')).toHaveValue(
-    customer.name,
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Presupuesto desde OT' }),
   );
+  expect(await screen.findByLabelText('Cliente')).toHaveValue(customer.name);
   expect(screen.getByLabelText('Vehículo')).toHaveValue(
-    'Fiat Cronos · AB123CD',
+    'Fiat Cronos · AB 123 CD',
   );
   expect(screen.getByText('Filtro deteriorado')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
   expect(
-    await screen.findByRole('heading', { name: 'Presupuesto guardado' }),
+    await screen.findByText(
+      'Presupuesto guardado. Quedó vinculado a la orden de origen.',
+    ),
   ).toBeVisible();
   expect(calls(fetchMock, 'POST /api/estimates/from-work-order')).toEqual([
     { workOrderId: order.id },
   ]);
-  fireEvent.click(screen.getByRole('link', { name: 'Volver a la OT OT-0001' }));
+  fireEvent.click(
+    screen.getByRole('link', { name: 'Volver a la orden OT-0001' }),
+  );
   await waitFor(() =>
     expect(router.state.location.pathname).toBe('/ordenes/o1'),
   );
@@ -488,7 +472,7 @@ test('el permiso de presupuestos habilita el vínculo comercial y la conversión
   });
   renderAt(quotePath);
   expect(
-    await screen.findByRole('heading', { name: 'Presupuesto aceptado' }),
+    await screen.findByRole('heading', { name: 'Aceptado por el cliente' }),
   ).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Convertir en OT' })).toBeNull();
 });
@@ -509,6 +493,101 @@ test('una orden cerrada mantiene la cotización original y no permite iniciar un
     await screen.findByRole('link', { name: 'Ver cotización original' }),
   ).toHaveAttribute('href', quotePath);
   expect(
-    screen.queryByRole('link', { name: 'Nuevo presupuesto desde OT' }),
+    screen.queryByRole('link', { name: 'Presupuesto desde OT' }),
   ).toBeNull();
+});
+
+test('la orden no ofrece crear un presupuesto sin el permiso de Presupuestos', async () => {
+  mockApi({
+    'GET /api/auth/me': () => me(['workOrders.read', 'workOrders.open']),
+    ['GET ' + orderApi]: () => json(200, order),
+    ...linkedRecords,
+  });
+  renderAt('/ordenes/o1');
+  await screen.findByRole('button', { name: 'Resumen' });
+  expect(
+    screen.queryByRole('link', { name: 'Presupuesto desde OT' }),
+  ).toBeNull();
+});
+
+test('al cancelar el presupuesto desde OT la orden conserva el regreso al tablero filtrado', async () => {
+  mockApi({
+    'GET /api/auth/me': () => me(),
+    ['GET ' + orderApi]: () => json(200, order),
+    ...linkedRecords,
+  });
+  const router = renderAt('/ordenes/o1');
+  await screen.findByRole('link', { name: 'Presupuesto desde OT' });
+  await router.navigate('/ordenes/o1', { state: { board: '?q=cronos' } });
+  await waitFor(() =>
+    expect(
+      screen.getByRole('link', { name: 'Volver a órdenes' }),
+    ).toHaveAttribute('href', '/ordenes?q=cronos'),
+  );
+  fireEvent.click(
+    await screen.findByRole('link', { name: 'Presupuesto desde OT' }),
+  );
+  await screen.findByLabelText('Observaciones del borrador');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(
+    await screen.findByRole('link', { name: 'Volver a órdenes' }),
+  ).toHaveAttribute('href', '/ordenes?q=cronos');
+});
+
+test('cancela la conversión sin crear la orden', async () => {
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => me(),
+    ['GET ' + quoteApi]: () => json(200, accepted),
+    ...linkedRecords,
+  });
+  renderAt(quotePath);
+  const dialog = await openAction('Convertir en OT', 'Convertir en orden');
+  expect(dialog.getByText('PRE-0001 · Versión 2')).toBeVisible();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls(fetchMock, 'POST ' + quoteApi + '/work-order')).toHaveLength(0);
+});
+
+test('al cerrar el popup de presupuesto desde OT vuelve a la orden y cuida las observaciones cargadas', async () => {
+  const fetchMock = mockApi({
+    'GET /api/auth/me': () => me(),
+    ['GET ' + orderApi]: () => json(200, order),
+    ...linkedRecords,
+  });
+  const router = renderAt('/presupuestos/desde-orden/o1');
+  await screen.findByLabelText('Observaciones del borrador');
+  const popup = within(
+    screen.getByRole('dialog', { name: 'Presupuesto desde OT' }),
+  );
+  fireEvent.change(popup.getByLabelText('Observaciones del borrador'), {
+    target: { value: 'Cotizar con repuesto original' },
+  });
+  fireEvent.click(popup.getByRole('button', { name: 'Cancelar' }));
+  const unsaved = within(
+    await screen.findByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(unsaved.getByRole('button', { name: 'Seguir editando' }));
+  expect(popup.getByLabelText('Observaciones del borrador')).toHaveValue(
+    'Cotizar con repuesto original',
+  );
+  fireEvent.click(popup.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe('/ordenes/o1'),
+  );
+  expect(calls(fetchMock, 'POST /api/estimates/from-work-order')).toHaveLength(
+    0,
+  );
+});
+
+test('una orden cerrada no permite cargar el presupuesto desde su enlace directo', async () => {
+  mockApi({
+    'GET /api/auth/me': () => me(),
+    ['GET ' + orderApi]: () => json(200, { ...order, status: 'DELIVERED' }),
+  });
+  renderAt('/presupuestos/desde-orden/o1');
+  expect(
+    await screen.findByText(/la orden tiene que estar abierta/),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
 });

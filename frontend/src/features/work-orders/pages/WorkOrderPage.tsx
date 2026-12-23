@@ -103,6 +103,7 @@ function WorkOrderDetails({
   reload: () => void;
 }>) {
   const back = useOrdersBack();
+  const { state } = useLocation();
   const [order, setOrder] = useState(initial);
   const [section, setSection] = useState<Section>('summary');
   const [editing, setEditing] = useState(false);
@@ -500,6 +501,26 @@ function WorkOrderDetails({
                     }
                   />
                 )}
+              {canEstimate && open && (
+                <Link
+                  className="button-link secondary work-order-next"
+                  to={
+                    '/presupuestos/desde-orden/' + encodeURIComponent(order.id)
+                  }
+                  state={{ orderState: state }}
+                  onClick={(event) => {
+                    if (
+                      inspectionDirty &&
+                      !window.confirm(
+                        '¿Salir sin guardar los cambios del control general?',
+                      )
+                    )
+                      event.preventDefault();
+                  }}
+                >
+                  Presupuesto desde OT
+                </Link>
+              )}
             </section>
             <VehicleInspection
               key={

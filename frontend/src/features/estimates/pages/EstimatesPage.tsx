@@ -1,30 +1,33 @@
-import SearchRounded from '@mui/icons-material/SearchRounded';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useRef, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { toApiError } from '../../../shared/api/http';
+import { useQuery } from '../../../shared/api/useQuery';
+import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
+import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
+import { Modal } from '../../../shared/ui/Modal';
+import { RecordActions } from '../../../shared/ui/RecordActions';
 import {
   RecordPagination,
   usePageSize,
 } from '../../../shared/ui/RecordPagination';
-import { useState } from 'react';
-import { RecordActions } from '../../../shared/ui/RecordActions';
-import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
-import { Modal } from '../../../shared/ui/Modal';
-import { toApiError } from '../../../shared/api/http';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { useQuery } from '../../../shared/api/useQuery';
-import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
+import { vehiclePlate } from '../../vehicles/lib/format';
 import {
   deleteEstimate,
   listEstimates,
   type EstimateSummary,
 } from '../api/estimates';
+import { EstimateIcon } from '../components/EstimateIcons';
 import {
-  EstimateError,
   EstimateLayout,
   EstimateLink,
+  EstimateLoadError,
   EstimateStatusBadge,
   estimateUrl,
   useEstimateList,
 } from '../components/EstimateLayout';
-import { dateOnly, localDate, pesos, estimateVehicle } from '../lib/format';
+import { EstimateRows } from '../components/EstimateRows';
+import { dateOnly, estimateVehicle, localDate, pesos } from '../lib/format';
 
 const filters = [
   ['', 'Todos'],
@@ -33,6 +36,9 @@ const filters = [
   ['ACCEPTED', 'Aceptados'],
   ['REJECTED', 'Rechazados'],
 ] as const;
+
+type DraftAction = 'more' | 'edit' | 'delete';
+type OnAction = (kind: DraftAction, estimate: EstimateSummary) => void;
 
 function nameOf(estimate: EstimateSummary) {
   return (
@@ -47,7 +53,12 @@ export function EstimatesPage() {
   const navigate = useNavigate();
   const list = useEstimateList();
   const notify = useSuccessNotice();
-  const [target, setTarget] = useState<EstimateSummary>();
+  // La tabla necesita más lugar que el resto del diseño de escritorio.
+  const wide = useMediaQuery('(min-width: 1360px)');
+  const [dialog, setDialog] = useState<{
+    kind: 'more' | 'delete';
+    estimate: EstimateSummary;
+  }>();
   const [params, setParams] = useSearchParams();
   const status =
     filters.find(([value]) => value === params.get('estado'))?.[0] ?? '';
@@ -57,6 +68,7 @@ export function EstimatesPage() {
       ? requestedValidity
       : '';
   const search = params.get('q') ?? '';
+  const filtered = Boolean(search || status || validity);
   const size = params.get('cantidad');
   const { desktop, limit } = usePageSize(size);
   const requestedPage = Number(params.get('pagina'));
@@ -79,24 +91,17 @@ export function EstimatesPage() {
     query.toString(),
     search ? 180 : 0,
   );
-  const today = localDate();
   const rows = result.status === 'success' ? result.data.items : [];
   const total = result.status === 'success' ? result.data.total : 0;
-  function actions(estimate: EstimateSummary) {
-    if (estimate.status !== 'DRAFT') return null;
-    return (
-      <RecordActions
-        label={'presupuesto ' + estimate.number}
-        editOpensDialog={false}
-        onEdit={() =>
-          navigate(estimateUrl(estimate.id) + '/editar', {
-            state: { ...list.state, editFromList: true },
-          })
-        }
-        onDelete={() => setTarget(estimate)}
-      />
-    );
-  }
+  const pages = Math.ceil(total / limit);
+
+  const act: OnAction = (kind, estimate) => {
+    if (kind === 'edit')
+      navigate(estimateUrl(estimate.id) + '/editar', {
+        state: { ...list.state, editFromList: true },
+      });
+    else setDialog({ kind, estimate });
+  };
 
   function updatedParams(name: string, value: string) {
     const next = new URLSearchParams(params);
@@ -132,167 +137,160 @@ export function EstimatesPage() {
     );
   }
 
+  const clear = (
+    <button
+      className={rows.length ? 'quote-link' : 'secondary'}
+      type="button"
+      onClick={() =>
+        setParams(size ? { cantidad: size } : {}, { replace: true })
+      }
+    >
+      Limpiar filtros
+    </button>
+  );
+
   return (
     <EstimateLayout
       title="Presupuestos"
-      section="Cotizaciones / Listado"
-      subtitle="Consultá presupuestos, vigencias y respuestas."
-      back={{ to: '/mas', label: 'Volver al menú' }}
+      long
+      eyebrow={desktop && 'Cotizaciones'}
+      back={desktop ? null : { to: '/mas', label: 'Volver al menú' }}
       actions={
-        <EstimateLink className="button-link primary" to="nuevo">
-          + Nuevo presupuesto
+        <EstimateLink
+          className="quote-strong"
+          to="nuevo"
+          aria-label="Nuevo presupuesto"
+        >
+          <EstimateIcon name="add" />
+          {desktop ? 'Nuevo presupuesto' : 'Nuevo'}
         </EstimateLink>
       }
     >
-      <div className="estimate-filters">
-        <div className="estimate-search">
-          <SearchRounded aria-hidden="true" />
+      <div className="quote-filters">
+        <label className="quote-search">
+          <EstimateIcon name="search" />
           <input
             type="search"
             maxLength={160}
             aria-label="Buscar presupuestos"
-            placeholder="Número, contacto o patente"
+            placeholder={
+              desktop
+                ? 'Buscar número, contacto o patente'
+                : 'Número, contacto o patente'
+            }
             value={searchText.value}
             autoComplete="off"
             onChange={(event) => searchText.onChange(event.target.value)}
           />
-        </div>
-        <div className="estimate-selects">
-          <select
-            aria-label="Estado"
-            value={status}
-            onChange={(event) => filter('estado', event.target.value)}
-          >
-            <option value="">Estado</option>
-            {filters.slice(1).map(([value, label]) => (
-              <option key={value} value={value}>
+        </label>
+        <div className="quote-segments-scroll">
+          <div className="quote-segments" role="group" aria-label="Estado">
+            {filters.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={status === value}
+                onClick={() => filter('estado', value)}
+              >
                 {label}
-              </option>
+              </button>
             ))}
-          </select>
-          <select
-            aria-label="Vigencia"
-            value={validity}
-            onChange={(event) => filter('vigencia', event.target.value)}
-          >
-            <option value="">Vigencia</option>
-            <option value="vigentes">Vigentes</option>
-            <option value="vencidos">Vencidos</option>
-          </select>
+          </div>
         </div>
-      </div>
-      <div className="estimate-results">
-        <span role="status">
-          {result.status === 'success' &&
-            (total === 1 ? '1 presupuesto' : total + ' presupuestos')}
-        </span>
-        {(search || status || validity) && (
-          <button
-            className="secondary"
-            type="button"
-            onClick={() =>
-              setParams(size ? { cantidad: size } : {}, { replace: true })
-            }
-          >
-            Limpiar filtros
-          </button>
-        )}
+        <select
+          aria-label="Vigencia"
+          value={validity}
+          onChange={(event) => filter('vigencia', event.target.value)}
+        >
+          <option value="">Toda vigencia</option>
+          <option value="vigentes">Vigentes</option>
+          <option value="vencidos">Vencidos</option>
+        </select>
+        <div className="quote-count">
+          <span role="status">
+            {result.status === 'success' &&
+              (total === 1
+                ? '1 presupuesto'
+                : total.toLocaleString('es-AR') + ' presupuestos')}
+          </span>
+          {filtered && rows.length > 0 && clear}
+        </div>
       </div>
       {result.status === 'loading' && <output>Cargando presupuestos…</output>}
       {result.status === 'error' && (
-        <EstimateError
+        <EstimateLoadError
           title="No pudimos cargar los presupuestos."
           message={result.message}
           retry={retry}
         />
       )}
       {result.status === 'success' && !rows.length && (
-        <div className="estimate-panel">
-          <p>
-            {search || status || validity
+        <div className="quote-card quote-message">
+          <strong>
+            {filtered
               ? 'No hay presupuestos que coincidan con los filtros.'
               : 'Todavía no hay presupuestos.'}
-          </p>
+          </strong>
+          {filtered ? (
+            clear
+          ) : (
+            <EstimateLink className="quote-button" to="nuevo">
+              Nuevo presupuesto
+            </EstimateLink>
+          )}
         </div>
       )}
-      {rows.length > 0 && (
-        <>
-          <table className="estimate-table estimate-desktop">
-            <thead>
-              <tr>
-                <th>Presupuesto</th>
-                <th>Contacto</th>
-                <th>Vehículo</th>
-                <th className="estimate-price">Total</th>
-                <th>Estado</th>
-                <th>Vencimiento</th>
-                <th className="record-actions-heading">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((estimate) => (
-                <tr key={estimate.id}>
-                  <td>
-                    <EstimateLink to={estimateUrl(estimate.id)}>
-                      {estimate.number}
-                    </EstimateLink>
-                  </td>
-                  <td>{nameOf(estimate)}</td>
-                  <td>{estimateVehicle(estimate) || 'Sin vehículo'}</td>
-                  <td className="estimate-price">{pesos(estimate.total)}</td>
-                  <td>
-                    <EstimateStatusBadge status={estimate.status} />
-                  </td>
-                  <td>
-                    <Validity date={estimate.validUntil} today={today} />
-                  </td>
-                  <td>{actions(estimate)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ul className="estimate-cards estimate-mobile">
-            {rows.map((estimate) => (
-              <li key={estimate.id} className="estimate-panel">
-                <EstimateLink
-                  className="estimate-card"
-                  to={estimateUrl(estimate.id)}
-                >
-                  <small>{estimate.number}</small>
-                  <strong>{nameOf(estimate)}</strong>
-                  <span className="estimate-muted">
-                    {estimateVehicle(estimate) || 'Sin vehículo'}
-                  </span>
-                  <strong className="estimate-price">
-                    {pesos(estimate.total)}
-                  </strong>
-                  <Validity date={estimate.validUntil} today={today} />
-                  <EstimateStatusBadge status={estimate.status} />
-                  <span className="estimate-card-chevron" aria-hidden="true">
-                    ›
-                  </span>
-                </EstimateLink>
-                {actions(estimate)}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {total > 0 && (
+      {rows.length > 0 &&
+        (wide ? (
+          <EstimateTable estimates={rows} onAction={act} />
+        ) : (
+          <EstimateCards estimates={rows} onAction={act} />
+        ))}
+      {total > 0 && desktop && (
         <RecordPagination
           {...{ page, limit, total, desktop, goToPage }}
           count={rows.length}
           singular="presupuesto"
           plural="presupuestos"
-          onSize={(size) => filter('cantidad', size)}
+          onSize={(value) => filter('cantidad', value)}
         />
       )}
-      {target && (
+      {!desktop && pages > 1 && (
+        <nav className="quote-pages" aria-label="Páginas de presupuestos">
+          <button
+            type="button"
+            className="secondary"
+            disabled={page === 1}
+            onClick={() => goToPage(page - 1)}
+          >
+            Anterior
+          </button>
+          <span>
+            Página {page} de {pages}
+          </span>
+          <button
+            type="button"
+            className="secondary"
+            disabled={page === pages}
+            onClick={() => goToPage(page + 1)}
+          >
+            Siguiente
+          </button>
+        </nav>
+      )}
+      {dialog?.kind === 'more' && (
+        <DraftActionsSheet
+          estimate={dialog.estimate}
+          onAction={act}
+          onDismiss={() => setDialog(undefined)}
+        />
+      )}
+      {dialog?.kind === 'delete' && (
         <DeleteDraft
-          estimate={target}
-          onCancel={() => setTarget(undefined)}
+          estimate={dialog.estimate}
+          onCancel={() => setDialog(undefined)}
           onDeleted={() => {
-            setTarget(undefined);
+            setDialog(undefined);
             retry();
             notify('Presupuesto eliminado.');
           }}
@@ -302,20 +300,166 @@ export function EstimatesPage() {
   );
 }
 
-function Validity({ date, today }: Readonly<{ date: string; today: string }>) {
-  const expired = date < today;
+type RowsProps = Readonly<{ estimates: EstimateSummary[]; onAction: OnAction }>;
+
+function EstimateTable({ estimates, onAction }: RowsProps) {
+  return (
+    <table className="quote-table" aria-label="Presupuestos">
+      <thead>
+        <tr>
+          <th scope="col">Presupuesto</th>
+          <th scope="col">Contacto</th>
+          <th scope="col">Vehículo</th>
+          <th scope="col">Total</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Vencimiento</th>
+          <th scope="col">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {estimates.map((estimate) => {
+          const vehicle = estimateVehicle(estimate);
+          return (
+            <tr key={estimate.id}>
+              <th scope="row">
+                <EstimateLink to={estimateUrl(estimate.id)}>
+                  {estimate.number}
+                </EstimateLink>
+              </th>
+              <td>
+                <strong>{nameOf(estimate)}</strong>
+              </td>
+              <td data-empty={vehicle ? undefined : true}>
+                {vehicle?.title ?? 'Sin vehículo'}
+                {vehicle?.plate && <small>{vehiclePlate(vehicle.plate)}</small>}
+              </td>
+              <td>{pesos(estimate.total)}</td>
+              <td>
+                <EstimateStatusBadge status={estimate.status} />
+              </td>
+              <td>
+                <Validity date={estimate.validUntil} />
+              </td>
+              <td>
+                {estimate.status === 'DRAFT' && (
+                  <RecordActions
+                    iconOnly
+                    label={'presupuesto ' + estimate.number}
+                    editOpensDialog={false}
+                    onEdit={() => onAction('edit', estimate)}
+                    onDelete={() => onAction('delete', estimate)}
+                  />
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function EstimateCards({ estimates, onAction }: RowsProps) {
+  return (
+    <ul className="quote-cards" aria-label="Presupuestos">
+      {estimates.map((estimate) => {
+        const vehicle = estimateVehicle(estimate);
+        return (
+          <li key={estimate.id}>
+            <EstimateLink to={estimateUrl(estimate.id)}>
+              <span className="quote-card-line">
+                <b>{estimate.number}</b>{' '}
+                <EstimateStatusBadge status={estimate.status} />
+              </span>{' '}
+              <strong>{nameOf(estimate)}</strong>{' '}
+              <small>
+                {vehicle
+                  ? [
+                      vehicle.title,
+                      vehicle.plate && vehiclePlate(vehicle.plate),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Sin vehículo'}
+              </small>{' '}
+              <span className="quote-card-line">
+                <strong>{pesos(estimate.total)}</strong>{' '}
+                <Validity date={estimate.validUntil} prefix="Vence el " />
+              </span>
+            </EstimateLink>
+            {estimate.status === 'DRAFT' && (
+              <button
+                type="button"
+                className="quote-more"
+                aria-haspopup="dialog"
+                aria-label={'Más acciones de ' + estimate.number}
+                onClick={() => onAction('more', estimate)}
+              >
+                <EstimateIcon name="more" />
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Validity({
+  date,
+  prefix = '',
+}: Readonly<{ date: string; prefix?: string }>) {
+  const expired = date < localDate();
   return (
     <time
       dateTime={date}
-      className={expired ? 'estimate-expired' : 'estimate-muted'}
+      className="quote-validity"
+      data-expired={expired || undefined}
     >
-      {expired ? (
-        'Vencido · '
-      ) : (
-        <span className="estimate-mobile">Vence el </span>
-      )}
+      {expired ? 'Vencido · ' : prefix}
       {dateOnly(date)}
     </time>
+  );
+}
+
+function DraftActionsSheet({
+  estimate,
+  onAction,
+  onDismiss,
+}: Readonly<{
+  estimate: EstimateSummary;
+  onAction: OnAction;
+  onDismiss: () => void;
+}>) {
+  return (
+    <Modal
+      title={estimate.number}
+      eyebrow="Presupuestos"
+      description={nameOf(estimate) + ' · Borrador'}
+      busy={false}
+      onDismiss={onDismiss}
+    >
+      <div className="quote-sheet-actions">
+        <button type="button" onClick={() => onAction('edit', estimate)}>
+          <EstimateIcon name="edit" />
+          <span>
+            <strong>Editar presupuesto</strong>{' '}
+            <small>Contacto, conceptos y vigencia</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          data-danger
+          onClick={() => onAction('delete', estimate)}
+        >
+          <EstimateIcon name="remove" />
+          <span>
+            <strong>Eliminar borrador</strong>{' '}
+            <small>Definitivo; pide confirmación</small>
+          </span>
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -328,10 +472,12 @@ function DeleteDraft({
   onCancel: () => void;
   onDeleted: () => void;
 }>) {
+  const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function confirm() {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError('');
     try {
@@ -340,41 +486,45 @@ function DeleteDraft({
     } catch (reason) {
       setError(toApiError(reason).message);
       setBusy(false);
+      inFlight.current = false;
     }
   }
   return (
     <Modal
       title="Eliminar borrador"
+      eyebrow="Presupuestos"
+      description="Esta acción no se puede deshacer."
       busy={busy}
-      hideCloseButton
       onDismiss={onCancel}
-      size="form"
     >
-      <div className="estimate-fields">
-        <p>
-          ¿Estás seguro que deseás eliminar el presupuesto{' '}
-          <strong>{estimate.number}</strong> de{' '}
-          <strong>{nameOf(estimate)}</strong>?
-        </p>
-        {error && <Alert tone="error">{error}</Alert>}
-        <div className="estimate-actions">
-          <button
-            type="button"
-            className="danger"
-            disabled={busy}
-            onClick={() => void confirm()}
-          >
-            {busy ? 'Eliminando…' : 'Eliminar borrador'}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            Cancelar
-          </button>
-        </div>
+      <EstimateRows
+        rows={[
+          ['Presupuesto', estimate.number],
+          ['Contacto', nameOf(estimate)],
+        ]}
+      />
+      {error && (
+        <Alert tone="error" persistent>
+          {error}
+        </Alert>
+      )}
+      <div className="workspace-modal-actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="danger-solid"
+          disabled={busy}
+          onClick={() => void confirm()}
+        >
+          {busy ? 'Eliminando…' : 'Eliminar borrador'}
+        </button>
       </div>
     </Modal>
   );

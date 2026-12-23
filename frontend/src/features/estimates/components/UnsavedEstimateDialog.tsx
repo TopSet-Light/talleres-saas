@@ -14,12 +14,12 @@ export function UnsavedEstimateDialog({
   return (
     <Modal
       title="Cambios sin guardar"
+      eyebrow="Presupuestos"
+      description="¿Qué querés hacer con el presupuesto?"
       busy={busy}
-      hideCloseButton
       onDismiss={onKeepEditing}
     >
-      <p>Tenés cambios sin guardar en el presupuesto. ¿Qué querés hacer?</p>
-      <div className="workspace-modal-actions">
+      <div className="workspace-modal-actions quote-unsaved-actions">
         <button
           type="button"
           className="secondary"
@@ -30,14 +30,14 @@ export function UnsavedEstimateDialog({
         </button>
         <button
           type="button"
-          className="danger"
+          className="secondary quote-discard"
           disabled={busy}
           onClick={onDiscard}
         >
-          Descartar cambios
+          Descartar
         </button>
         <button type="submit" form={formId} disabled={busy}>
-          {busy ? 'Guardando…' : 'Guardar cambios'}
+          {busy ? 'Guardando…' : 'Guardar'}
         </button>
       </div>
     </Modal>

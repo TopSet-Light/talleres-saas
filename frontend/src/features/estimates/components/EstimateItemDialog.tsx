@@ -20,6 +20,7 @@ export function EstimateItemDialog({
   canAddAnother = false,
   dockedForm = false,
   showCancel = true,
+  forEstimate = false,
   onSave,
   onClose,
 }: Readonly<{
@@ -27,6 +28,8 @@ export function EstimateItemDialog({
   canAddAnother?: boolean;
   dockedForm?: boolean;
   showCancel?: boolean;
+  /** Con el diseño de Presupuestos; Liquidaciones conserva el suyo. */
+  forEstimate?: boolean;
   initial?: EstimateItemInput;
   onSave: (input: EstimateItemInput, data: FormData, keepOpen: boolean) => void;
   onClose: () => void;
@@ -71,12 +74,20 @@ export function EstimateItemDialog({
       title={initial ? 'Editar concepto' : 'Agregar concepto'}
       busy={false}
       hasDraft={JSON.stringify(item) !== JSON.stringify(initial ?? emptyItem)}
-      size="form"
+      eyebrow={forEstimate ? 'Presupuestos' : undefined}
+      description={
+        forEstimate ? 'El importe se suma al total del presupuesto.' : undefined
+      }
+      size={forEstimate ? undefined : 'form'}
       dockedForm={dockedForm}
       onDismiss={onClose}
     >
       {(requestDismiss) => (
-        <form className="estimate-fields" onSubmit={submit} noValidate>
+        <form
+          className={forEstimate ? 'quote-dialog-form' : 'estimate-fields'}
+          onSubmit={submit}
+          noValidate
+        >
           {added > 0 && (
             <span role="status" className="field-hint">
               {added === 1
@@ -85,21 +96,41 @@ export function EstimateItemDialog({
               Podés cargar otro.
             </span>
           )}
-          <label className="field">
-            <span>Tipo de concepto</span>
-            <select
-              value={item.type}
-              onChange={(event) =>
-                change('type', event.target.value as EstimateItemType)
-              }
-            >
-              {Object.entries(estimateItemTypes).map(([type, label]) => (
-                <option key={type} value={type}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {forEstimate ? (
+            <fieldset className="quote-type">
+              <legend>Tipo de concepto</legend>
+              <div className="quote-segments">
+                {Object.entries(estimateItemTypes).map(([type, label]) => (
+                  <label key={type}>
+                    <input
+                      type="radio"
+                      name="type"
+                      value={type}
+                      checked={item.type === type}
+                      onChange={() => change('type', type as EstimateItemType)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <label className="field">
+              <span>Tipo de concepto</span>
+              <select
+                value={item.type}
+                onChange={(event) =>
+                  change('type', event.target.value as EstimateItemType)
+                }
+              >
+                {Object.entries(estimateItemTypes).map(([type, label]) => (
+                  <option key={type} value={type}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <Field
             label="Descripción"
             name="description"
@@ -133,14 +164,8 @@ export function EstimateItemDialog({
             />
           </div>
           {children}
-          <div className="estimate-actions">
-            {canAddAnother && (
-              <button type="submit" name="another" className="secondary">
-                Guardar y agregar otro
-              </button>
-            )}
-            <button type="submit">Guardar concepto</button>
-            {showCancel && (
+          {forEstimate ? (
+            <div className="workspace-modal-actions">
               <button
                 type="button"
                 className="secondary"
@@ -148,8 +173,27 @@ export function EstimateItemDialog({
               >
                 Cancelar
               </button>
-            )}
-          </div>
+              <button type="submit">Guardar concepto</button>
+            </div>
+          ) : (
+            <div className="estimate-actions">
+              {canAddAnother && (
+                <button type="submit" name="another" className="secondary">
+                  Guardar y agregar otro
+                </button>
+              )}
+              <button type="submit">Guardar concepto</button>
+              {showCancel && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={requestDismiss}
+                >
+                  Cancelar
+                </button>
+              )}
+            </div>
+          )}
         </form>
       )}
     </Modal>

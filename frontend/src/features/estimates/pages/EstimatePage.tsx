@@ -1,50 +1,61 @@
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
+import { initials } from '../../../shared/lib/format';
 import { Alert } from '../../../shared/ui/Alert';
 import { useMe } from '../../auth/providers/session';
-import { getEstimate, type Estimate } from '../api/estimates';
+import { VehiclePlate } from '../../vehicles/components/VehiclePlate';
 import {
   orderPath,
   type CreatedWorkOrder,
 } from '../../work-orders/api/work-orders';
+import { getEstimate, type Estimate } from '../api/estimates';
+import { EstimateConversionDialog } from '../components/EstimateConversionDialog';
 import {
   EstimateDecisionDialog,
   type EstimateDecision,
 } from '../components/EstimateDecisionDialog';
-import { EstimateConversionDialog } from '../components/EstimateConversionDialog';
 import {
-  EstimateOriginSummary,
-  EstimateOutcome,
-} from '../components/EstimateOutcome';
-import {
-  EstimateConcepts,
   EstimatePdfDownload,
-  EstimatePdfPage,
-  estimateRecipient,
-  estimatePhone,
-  EstimateWhatsAppPage,
-  EstimateWhatsAppLink,
+  WhatsAppButton,
 } from '../components/EstimateDocuments';
 import {
-  EstimateError,
   EstimateLayout,
   EstimateLink,
+  EstimateLoadError,
   EstimateStatusBadge,
-  EstimateTotals,
   estimateUrl,
+  useDesktop,
+  useEstimateList,
 } from '../components/EstimateLayout';
-import { dateOnly, localDate, estimateVehicle } from '../lib/format';
+import {
+  AcceptedCard,
+  LinkedOrderCard,
+  RejectedCard,
+} from '../components/EstimateOutcome';
+import { EstimateQuote } from '../components/EstimateQuote';
+import { EstimateRows } from '../components/EstimateRows';
+import { EstimateWhatsAppDialog } from '../components/EstimateWhatsAppDialog';
+import {
+  dateOnly,
+  estimatePhone,
+  estimateRecipient,
+  estimateVehicle,
+  localDate,
+} from '../lib/format';
 import { whatsappNumber } from '../lib/whatsapp';
 import { EstimateEditorPage } from './EstimateEditorPage';
+import { EstimatePdfPage } from './EstimatePdfPage';
 import { EstimateVersionsPage } from './EstimateVersionsPage';
 
 type View = 'detail' | 'edit' | 'revise' | 'versions' | 'pdf' | 'whatsapp';
 
 export function EstimatePage({ view = 'detail' }: Readonly<{ view?: View }>) {
   const { id = '' } = useParams();
-  return <EstimateRoute key={id + '/' + view} id={id} view={view} />;
+  // WhatsApp es un popup de la ficha: al cerrarlo no hay que volver a cargarla.
+  const page = view === 'whatsapp' ? 'detail' : view;
+  return <EstimateRoute key={id + '/' + page} id={id} view={view} />;
 }
 
 function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
@@ -55,9 +66,12 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
     return (
       <EstimateLayout
         title="Presupuesto"
-        section="Cotizaciones / Detalle"
+        long
+        eyebrow="Cotizaciones"
         back={
-          view === 'detail' || (view === 'edit' && state?.editFromList)
+          view === 'detail' ||
+          view === 'whatsapp' ||
+          (view === 'edit' && state?.editFromList)
             ? undefined
             : { to: estimateUrl(id), label: 'Volver al presupuesto' }
         }
@@ -65,7 +79,7 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
         {result.status === 'loading' ? (
           <output>Cargando presupuesto…</output>
         ) : (
-          <EstimateError
+          <EstimateLoadError
             title="No pudimos cargar el presupuesto."
             message={result.message}
             retry={retry}
@@ -99,8 +113,6 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
     );
   }
   if (view === 'pdf') return <EstimatePdfPage key={id} estimate={estimate} />;
-  if (view === 'whatsapp')
-    return <EstimateWhatsAppPage key={id} estimate={estimate} />;
   return (
     <EstimateDetails
       key={id}
@@ -113,6 +125,7 @@ function EstimateRoute({ id, view }: Readonly<{ id: string; view: View }>) {
       unavailableEditor={
         view === 'edit' || view === 'revise' ? view : undefined
       }
+      sharingRoute={view === 'whatsapp'}
       onRefresh={retry}
     />
   );
@@ -123,59 +136,51 @@ function EstimateDetails({
   justSaved,
   justRevised,
   unavailableEditor,
+  sharingRoute,
   onRefresh,
 }: Readonly<{
   initial: Estimate;
   justSaved: boolean;
   justRevised: boolean;
   unavailableEditor?: 'edit' | 'revise';
+  sharingRoute: boolean;
   onRefresh: () => void;
 }>) {
   const me = useMe();
+  const desktop = useDesktop();
+  const navigate = useNavigate();
+  const list = useEstimateList();
   const [estimate, setEstimate] = useState(initial);
-  const [decision, setDecision] = useState<EstimateDecision>();
-  const [converting, setConverting] = useState(false);
+  const [dialog, setDialog] = useState<
+    EstimateDecision | 'convert' | 'whatsapp'
+  >();
   const [changed, setChanged] = useState(false);
+  const { status, version, sourceWorkOrder, workOrder } = estimate;
   const url = estimateUrl(estimate.id);
   const recipient = estimateRecipient(estimate);
   const vehicle = estimateVehicle(estimate);
-  const draft = estimate.status === 'DRAFT';
-  const accepted = estimate.status === 'ACCEPTED';
-  const rejected = estimate.status === 'REJECTED';
-  const outcome = accepted || rejected;
-  const savedFromOrder =
-    justSaved && !changed && draft && estimate.sourceWorkOrder;
+  const draft = status === 'DRAFT';
+  const sent = status === 'SENT';
+  const accepted = status === 'ACCEPTED';
+  const savedFromOrder = justSaved && !changed && draft && sourceWorkOrder;
   const canDecide = me?.permissions.includes('estimates.manage') ?? false;
-  const canOpenOrder =
-    canDecide && Boolean(me?.permissions.includes('workOrders.open'));
   const canReadOrders = me?.permissions.includes('workOrders.read') ?? false;
   const canConvert =
     accepted &&
+    canDecide &&
+    Boolean(me?.permissions.includes('workOrders.open')) &&
     estimate.acceptedVersion !== null &&
-    !estimate.sourceWorkOrder &&
-    !estimate.workOrder;
+    !sourceWorkOrder &&
+    !workOrder;
   const expired = estimate.validUntil < localDate();
-  const canAccept = estimate.version !== null && !expired;
-  const phone = estimatePhone(estimate);
-  const canChat = whatsappNumber(phone) !== null;
-  const issued = estimate.sentAt
-    ? 'Emitido ' + dateOnly(localDate(new Date(estimate.sentAt)))
-    : null;
-  const expiry = dateOnly(estimate.validUntil);
-
-  const title = estimate.workOrder
-    ? 'Orden vinculada'
-    : accepted
-      ? 'Presupuesto aceptado'
-      : rejected
-        ? 'Presupuesto rechazado'
-        : savedFromOrder
-          ? 'Presupuesto guardado'
-          : estimate.number;
+  const canAccept = sent && canDecide && version !== null && !expired;
+  const sharing = dialog === 'whatsapp' || sharingRoute;
+  // «PRE-0096»: el correlativo va en celeste.
+  const split = estimate.number.lastIndexOf('-') + 1;
 
   function saveDecision(updated: Estimate) {
     setEstimate(updated);
-    setDecision(undefined);
+    setDialog(undefined);
     setChanged(true);
   }
 
@@ -184,88 +189,97 @@ function EstimateDetails({
       ...current,
       workOrder: { id: order.id, number: order.number, status: order.status },
     }));
-    setConverting(false);
+    setDialog(undefined);
   }
 
-  const sharing = (
-    <section className="estimate-panel estimate-sharing">
-      <h2>PDF y envío</h2>
-      {outcome && (
-        <p className="estimate-muted">
-          {estimate.customer ? 'Cliente registrado' : 'Contacto sin ficha'}
-        </p>
-      )}
-      <EstimateLink className="button-link primary" to={url + '/pdf'}>
-        Ver PDF
-      </EstimateLink>
-      <EstimatePdfDownload id={estimate.id} number={estimate.number} />
-      <div className="estimate-share-phone">
-        <strong>Teléfono</strong>
-        <span>{phone || 'Sin registrar'}</span>
-        {phone && !canChat && (
-          <p className="estimate-phone-warning">
-            <WarningAmberRounded aria-hidden="true" fontSize="small" />
-            Revisá el número antes de enviar.
-          </p>
-        )}
-      </div>
-      <EstimateWhatsAppLink id={estimate.id} />
-    </section>
+  function closeSharing() {
+    setDialog(undefined);
+    if (sharingRoute) navigate(url, { replace: true, state: list.state });
+  }
+
+  const validity = (
+    <>
+      {expired ? 'Venció el ' : 'Vence el '}
+      <time dateTime={estimate.validUntil}>
+        {dateOnly(estimate.validUntil)}
+      </time>
+    </>
   );
+  const versionAndValidity = (
+    <p
+      className="quote-muted"
+      data-expired={(expired && !accepted) || undefined}
+    >
+      {version !== null && <span>Versión {version}</span>}
+      {version !== null && !accepted && ' · '}
+      {!accepted && validity}
+    </p>
+  );
+
+  const primary = canAccept ? (
+    <button
+      type="button"
+      className="quote-strong"
+      aria-haspopup="dialog"
+      onClick={() => setDialog('accept')}
+    >
+      Registrar aceptación
+    </button>
+  ) : (
+    canConvert && (
+      <button
+        type="button"
+        className="quote-strong"
+        aria-haspopup="dialog"
+        onClick={() => setDialog('convert')}
+      >
+        Convertir en OT
+      </button>
+    )
+  );
+
+  const eyebrow = accepted
+    ? [recipient, vehicle?.label].filter(Boolean).join(' · ')
+    : [
+        recipient,
+        estimate.sentAt &&
+          'Emitido el ' + dateOnly(localDate(new Date(estimate.sentAt))),
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
   return (
     <EstimateLayout
-      title={title}
-      desktopTitle={
-        estimate.workOrder
-          ? 'Presupuesto convertido'
-          : outcome || savedFromOrder
-            ? undefined
-            : estimate.number + ' · ' + recipient
-      }
-      section={
-        estimate.workOrder
-          ? 'Cotizaciones / Conversión'
-          : outcome
-            ? 'Cotizaciones / Respuesta'
-            : 'Cotizaciones / Detalle'
-      }
-      subtitle={
-        outcome || savedFromOrder
-          ? [estimate.number, recipient, vehicle].filter(Boolean).join(' · ')
-          : [recipient, vehicle].filter(Boolean).join(' · ')
-      }
-      desktopSubtitle={
-        outcome || savedFromOrder
-          ? undefined
-          : [vehicle, issued].filter(Boolean).join(' · ')
-      }
+      title={estimate.number.slice(0, split)}
+      accent={estimate.number.slice(split)}
+      eyebrow={desktop ? eyebrow : recipient}
       back={
         savedFromOrder && canReadOrders
           ? {
               to: orderPath(savedFromOrder.id),
-              label: 'Volver a la OT ' + savedFromOrder.number,
+              label: 'Volver a la orden ' + savedFromOrder.number,
             }
           : undefined
       }
+      actions={desktop && primary}
     >
-      {savedFromOrder ? (
-        <EstimateOriginSummary estimate={estimate} source={savedFromOrder} />
-      ) : (
-        justSaved &&
-        draft &&
-        !changed && <Alert tone="success">Presupuesto guardado.</Alert>
-      )}
-      {changed && estimate.status === 'SENT' && (
-        <Alert tone="success">Presupuesto marcado como enviado.</Alert>
-      )}
-      {!initial.workOrder && estimate.workOrder && (
+      {justSaved && draft && !changed && (
         <Alert tone="success">
-          Orden de trabajo {estimate.workOrder.number} vinculada.
+          {savedFromOrder
+            ? 'Presupuesto guardado. Quedó vinculado a la orden de origen.'
+            : 'Presupuesto guardado.'}
         </Alert>
       )}
-      {justRevised && !changed && estimate.status === 'SENT' && (
-        <Alert tone="success">Versión {estimate.version} emitida.</Alert>
+      {changed && sent && (
+        <Alert tone="success">Presupuesto marcado como enviado.</Alert>
+      )}
+      {!initial.workOrder && workOrder && (
+        <Alert tone="success">
+          Orden de trabajo {workOrder.number} vinculada.
+        </Alert>
+      )}
+      {justRevised && !changed && sent && (
+        <Alert tone="success">Versión {version} emitida.</Alert>
       )}
       {unavailableEditor && (
         <Alert tone="info">
@@ -274,157 +288,197 @@ function EstimateDetails({
             : 'La edición está disponible para presupuestos en borrador.'}
         </Alert>
       )}
-      <div className="estimate-grid" id="cotizacion">
-        {outcome && (
-          <EstimateOutcome
-            estimate={estimate}
-            vehicle={vehicle}
-            canOpenOrder={canOpenOrder}
-            canConvert={canConvert}
-            canReadOrders={canReadOrders}
-            onConvert={() => setConverting(true)}
-          />
-        )}
-        {outcome && sharing}
-        <section className="estimate-panel">
-          <h2 className="estimate-desktop">Cotización comercial</h2>
-          <div className="estimate-detail-status">
-            <EstimateStatusBadge status={estimate.status} />
-            <p className={expired ? 'estimate-expired' : 'estimate-muted'}>
-              {expired ? 'Venció el ' : 'Vence el '}
-              <time dateTime={estimate.validUntil}>{expiry}</time>
-            </p>
-            {estimate.version !== null && (
-              <div className="estimate-version-identifiers">
-                <span>
-                  Versión vigente <strong>{estimate.version}</strong>
-                </span>
-                {estimate.acceptedVersion !== null && (
-                  <span className="estimate-badge" data-status="ACCEPTED">
-                    Versión aceptada {estimate.acceptedVersion}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-          <EstimateConcepts estimate={estimate} />
-          <EstimateTotals
-            subtotal={estimate.subtotal}
-            discount={estimate.discountAmount}
-            total={estimate.total}
-          />
-          {estimate.terms && (
-            <div>
-              <h3>Condiciones</h3>
-              <p className="estimate-multiline">{estimate.terms}</p>
+      <div className="quote-grid">
+        <div className="quote-column">
+          {accepted && <AcceptedCard estimate={estimate} />}
+          <section className="quote-card quote-commercial">
+            <div className="quote-card-head">
+              <h2>Cotización</h2>
+              {desktop && (
+                <div>
+                  {versionAndValidity}
+                  <EstimateStatusBadge status={status} />
+                </div>
+              )}
             </div>
+            <EstimateQuote {...estimate} />
+          </section>
+        </div>
+        <div className="quote-column">
+          {workOrder && (
+            <LinkedOrderCard
+              order={workOrder}
+              convertedAt={estimate.convertedAt}
+              canReadOrders={canReadOrders}
+            />
           )}
-          {estimate.notes && (
-            <div>
-              <h3>Observaciones</h3>
-              <p className="estimate-multiline">{estimate.notes}</p>
-            </div>
-          )}
-        </section>
-        {!outcome && (
-          <div className="estimate-stack">
-            <section className="estimate-panel">
+          {status === 'REJECTED' && <RejectedCard estimate={estimate} />}
+          <section className="quote-card quote-follow-up">
+            <div className="quote-card-head">
               <h2>Seguimiento</h2>
-              {estimate.version !== null && (
-                <EstimateLink className="button-link" to={url + '/versiones'}>
-                  Ver versiones
-                </EstimateLink>
-              )}
-              <p className="estimate-muted">
-                {estimate.customer
-                  ? 'Cliente registrado'
-                  : 'Contacto sin ficha'}
-              </p>
-              {estimate.sourceWorkOrder && canReadOrders && !savedFromOrder && (
-                <Link
-                  className="button-link"
-                  to={orderPath(estimate.sourceWorkOrder.id)}
-                >
-                  Volver a la OT {estimate.sourceWorkOrder.number}
-                </Link>
-              )}
+              {!desktop && <EstimateStatusBadge status={status} />}
+            </div>
+            {!desktop && versionAndValidity}
+            {sent &&
+              (expired ? (
+                <p className="quote-muted" data-expired>
+                  {desktop && <>{validity}. </>}
+                  Podés registrar el rechazo.
+                </p>
+              ) : (
+                desktop && (
+                  <p className="quote-muted">
+                    Esperando la respuesta del cliente.
+                  </p>
+                )
+              ))}
+            {sourceWorkOrder && (
+              <EstimateRows
+                rows={[['Orden de origen', sourceWorkOrder.number]]}
+              />
+            )}
+            <div className="quote-stack">
+              {!desktop && primary}
               {draft && canDecide && (
-                <div className="estimate-actions">
-                  <EstimateLink className="button-link" to={url + '/editar'}>
-                    Editar presupuesto
-                  </EstimateLink>
+                <>
                   <button
                     type="button"
+                    className="quote-strong"
+                    aria-haspopup="dialog"
                     disabled={!estimate.items.length || expired}
-                    onClick={() => setDecision('send')}
+                    onClick={() => setDialog('send')}
                   >
                     Marcar como enviado
                   </button>
-                </div>
+                  <EstimateLink className="quote-button" to={url + '/editar'}>
+                    Editar presupuesto
+                  </EstimateLink>
+                </>
               )}
-              {draft && canDecide && !estimate.items.length && (
-                <p className="estimate-muted">
-                  Agregá al menos un concepto para poder marcarlo como enviado.
-                </p>
-              )}
-              {draft && canDecide && expired && (
-                <p className="estimate-muted">
-                  Actualizá la vigencia para poder emitir el presupuesto.
-                </p>
-              )}
-              {estimate.status === 'SENT' && canDecide && (
+              {sent && canDecide && (
                 <>
-                  {estimate.version !== null && (
-                    <EstimateLink className="button-link" to={url + '/revisar'}>
+                  <button
+                    type="button"
+                    className="secondary quote-reject"
+                    aria-haspopup="dialog"
+                    onClick={() => setDialog('reject')}
+                  >
+                    Registrar rechazo
+                  </button>
+                  {version !== null && (
+                    <EstimateLink
+                      className="quote-button"
+                      to={url + '/revisar'}
+                    >
                       Emitir nueva versión
                     </EstimateLink>
                   )}
-
-                  <div className="estimate-actions">
-                    {canAccept && (
-                      <button
-                        type="button"
-                        onClick={() => setDecision('accept')}
-                      >
-                        Registrar aceptación
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="secondary estimate-reject"
-                      onClick={() => setDecision('reject')}
-                    >
-                      Registrar rechazo
-                    </button>
-                  </div>
-                  {expired && (
-                    <p className="estimate-muted">
-                      La vigencia terminó. Podés registrar el rechazo.
-                    </p>
-                  )}
                 </>
               )}
-            </section>
-            {sharing}
-          </div>
-        )}
+              {version !== null && (
+                <EstimateLink className="quote-button" to={url + '/versiones'}>
+                  Ver versiones
+                </EstimateLink>
+              )}
+              {sourceWorkOrder && canReadOrders && (
+                <Link
+                  className="quote-button"
+                  to={orderPath(sourceWorkOrder.id)}
+                >
+                  Volver a la {sourceWorkOrder.number}
+                </Link>
+              )}
+            </div>
+            {draft && canDecide && !estimate.items.length && (
+              <p className="quote-muted">
+                Agregá al menos un concepto para poder marcarlo como enviado.
+              </p>
+            )}
+            {draft && canDecide && expired && (
+              <p className="quote-muted">
+                Actualizá la vigencia para poder emitir el presupuesto.
+              </p>
+            )}
+          </section>
+          <section className="quote-card quote-documents">
+            <h2>PDF y envío</h2>
+            <div className="quote-stack">
+              <WhatsAppButton onClick={() => setDialog('whatsapp')} />
+              <EstimateLink className="quote-button" to={url + '/pdf'}>
+                Ver PDF
+              </EstimateLink>
+              <EstimatePdfDownload
+                id={estimate.id}
+                number={estimate.number}
+                label={desktop ? undefined : 'Descargar'}
+              />
+            </div>
+          </section>
+          <ContactCard estimate={estimate} />
+        </div>
       </div>
-      {decision && (
+      {(dialog === 'send' || dialog === 'accept' || dialog === 'reject') && (
         <EstimateDecisionDialog
-          decision={decision}
+          decision={dialog}
           estimate={estimate}
           onSaved={saveDecision}
-          onDismiss={() => setDecision(undefined)}
+          onDismiss={() => setDialog(undefined)}
           onRefresh={onRefresh}
         />
       )}
-      {converting && canOpenOrder && canConvert && (
+      {dialog === 'convert' && canConvert && (
         <EstimateConversionDialog
           estimate={estimate}
           onCreated={linkOrder}
-          onDismiss={() => setConverting(false)}
+          onDismiss={() => setDialog(undefined)}
         />
       )}
+      {sharing && (
+        <EstimateWhatsAppDialog estimate={estimate} onDismiss={closeSharing} />
+      )}
     </EstimateLayout>
+  );
+}
+
+function ContactCard({ estimate }: Readonly<{ estimate: Estimate }>) {
+  const recipient = estimateRecipient(estimate);
+  const vehicle = estimateVehicle(estimate);
+  const phone = estimatePhone(estimate);
+  return (
+    <section className="quote-card quote-contact">
+      <h2>Contacto y vehículo</h2>
+      <div className="quote-person">
+        <span className="quote-avatar" aria-hidden="true">
+          {initials(recipient)}
+        </span>
+        <div>
+          <strong>{recipient}</strong>
+          <small>
+            {estimate.customer ? 'Cliente registrado' : 'Contacto sin ficha'}
+            {' · '}
+            {phone || 'Sin teléfono'}
+          </small>
+        </div>
+      </div>
+      {phone && whatsappNumber(phone) === null && (
+        <p className="quote-phone-warning">
+          <WarningAmberRounded aria-hidden="true" fontSize="small" />
+          Revisá el número antes de enviar.
+        </p>
+      )}
+      <div className="quote-vehicle">
+        {vehicle ? (
+          <>
+            <VehiclePlate plate={vehicle.plate} />
+            <div>
+              <strong>{vehicle.name}</strong>
+              {vehicle.year && <small>{vehicle.year}</small>}
+            </div>
+          </>
+        ) : (
+          <p className="quote-muted">Sin vehículo</p>
+        )}
+      </div>
+    </section>
   );
 }

@@ -1,4 +1,3 @@
-import { ConceptList } from '../components/ConceptList';
 import { useUnsavedEstimate } from '../lib/useUnsavedEstimate';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -15,13 +14,18 @@ import {
   type Estimate,
   type EstimateItemInput,
 } from '../api/estimates';
-import { EstimateContactFields } from '../components/EstimateContactFields';
+import {
+  EstimateContactFields,
+  EstimateTermsFields,
+} from '../components/EstimateContactFields';
 import { EstimateItemDialog } from '../components/EstimateItemDialog';
+import { EstimateItemsEditor } from '../components/EstimateItemsEditor';
 import { UnsavedEstimateDialog } from '../components/UnsavedEstimateDialog';
 import {
   EstimateError,
   EstimateLayout,
   EstimateLink,
+  useDesktop,
   useEstimateList,
   EstimateTotals,
   estimateUrl,
@@ -31,9 +35,10 @@ import {
   estimateTotals,
   initialHeader,
   initialItems,
+  type DraftHeader,
   type DraftItem,
 } from '../lib/editor';
-import { localDate } from '../lib/format';
+import { discountLabel, localDate } from '../lib/format';
 
 export function EstimateEditorPage({
   initial,
@@ -52,6 +57,7 @@ export function EstimateEditorPage({
   const active = useRef(false);
   const itemCounter = useRef(0);
   const totals = estimateTotals(rows, form);
+  const desktop = useDesktop();
   const list = useEstimateList();
   const notify = useSuccessNotice();
   const back = saved && !fromList ? estimateUrl(saved.id) : list.to;
@@ -70,6 +76,9 @@ export function EstimateEditorPage({
       active.current = false;
     };
   }, []);
+
+  const changeForm = (patch: Partial<DraftHeader>) =>
+    setForm((current) => ({ ...current, ...patch }));
 
   function saveItem(input: EstimateItemInput) {
     if (!itemDialog) return;
@@ -234,25 +243,14 @@ export function EstimateEditorPage({
 
   return (
     <EstimateLayout
-      title={
-        revision
-          ? 'Nueva versión del presupuesto'
-          : initial
-            ? 'Editar presupuesto'
-            : 'Nuevo presupuesto'
-      }
-      section="Cotizaciones / Editor"
-      subtitle={
+      title={revision ? 'Nueva ' : initial ? 'Editar ' : 'Nuevo '}
+      accent={revision ? 'versión' : 'presupuesto'}
+      long
+      eyebrow={
         revision
           ? initial?.number + ' · Versión vigente ' + revisionVersion
-          : initial
-            ? initial.number
-            : 'Cotizá para un cliente o un contacto.'
-      }
-      desktopSubtitle={
-        initial
-          ? undefined
-          : 'Cotizá para un contacto nuevo o asociá una ficha existente.'
+          : (initial?.number ??
+            (desktop && 'Cotizá para un cliente o un contacto'))
       }
       back={
         saved && !fromList
@@ -262,7 +260,7 @@ export function EstimateEditorPage({
     >
       <form
         id={formId}
-        className="estimate-editor"
+        className="quote-form"
         onSubmit={(event) => void submit(event)}
         onInvalid={() => {
           if (blocker.state !== 'blocked') return;
@@ -285,52 +283,46 @@ export function EstimateEditorPage({
             }
           />
         )}
-        <fieldset className="estimate-grid" disabled={busy}>
-          <div className="estimate-stack">
+        <fieldset className="quote-grid" disabled={busy}>
+          <div className="quote-column">
             <EstimateContactFields
               form={form}
-              change={(patch) =>
-                setForm((current) => ({ ...current, ...patch }))
-              }
+              change={changeForm}
               fields={error?.fields ?? {}}
               hasSource={Boolean(initial?.sourceWorkOrder)}
+            />
+            <EstimateItemsEditor
+              rows={rows}
+              onEdit={setItemDialog}
+              onRemove={remove}
+            />
+            <EstimateTermsFields
+              form={form}
+              change={changeForm}
+              fields={error?.fields ?? {}}
               editing={Boolean(initial)}
             />
-            <section className="estimate-panel">
-              <h2>
-                <span className="estimate-desktop">Detalle</span>
-                <span className="estimate-mobile">Conceptos</span>
-              </h2>
-              <ConceptList
-                rows={rows}
-                onEdit={setItemDialog}
-                onRemove={remove}
-              />
-              <DiscountFields
-                form={form}
-                setForm={(next) => setForm({ ...form, ...next })}
-                error={
-                  error?.fields['discount.value'] ??
-                  (form.discountValue ? totals.error || undefined : undefined)
-                }
-              />
-            </section>
           </div>
-          <section className="estimate-panel estimate-editor-summary">
+          <section className="quote-card quote-summary">
             <h2>Resumen</h2>
-            {revision && (
-              <p className="estimate-muted">
-                Al emitir, esta cotización será la versión vigente. Las
-                anteriores quedan disponibles en el historial.
-              </p>
-            )}
+            <DiscountFields
+              typeLabel="Descuento"
+              form={form}
+              setForm={changeForm}
+              error={
+                error?.fields['discount.value'] ??
+                (form.discountValue ? totals.error || undefined : undefined)
+              }
+            />
             <EstimateTotals
+              className="quote-totals"
               subtotal={totals.subtotal}
               discount={totals.discountAmount}
+              discountLabel={discountLabel(totals.discount)}
               total={totals.total}
             />
-            <div className="estimate-actions">
-              <button type="submit">
+            <div className="quote-stack">
+              <button type="submit" className="quote-strong">
                 {busy
                   ? revision
                     ? 'Emitiendo…'
@@ -341,7 +333,7 @@ export function EstimateEditorPage({
               </button>
               <EstimateLink
                 to={back}
-                className="button-link"
+                className="quote-button"
                 aria-disabled={busy}
                 onClick={(event) => {
                   if (busy) event.preventDefault();
@@ -350,12 +342,20 @@ export function EstimateEditorPage({
                 Cancelar
               </EstimateLink>
             </div>
+            {(revision || !initial) && (
+              <p className="quote-muted">
+                {revision
+                  ? 'Al emitir, esta cotización será la versión vigente. Las anteriores quedan disponibles en el historial.'
+                  : 'Se guarda como borrador. Después lo marcás como enviado.'}
+              </p>
+            )}
           </section>
         </fieldset>
       </form>
       {itemDialog && (
         <EstimateItemDialog
           dockedForm
+          forEstimate
           initial={itemDialog === 'new' ? undefined : itemDialog.input}
           onSave={saveItem}
           onClose={() => setItemDialog(null)}

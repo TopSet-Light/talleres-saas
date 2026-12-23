@@ -1,0 +1,1491 @@
+/* Presupuestos según los tableros del artifact «Tu taller, a fondo»: listado,
+   detalle, editor, versiones, PDF y popups, en celular y escritorio. */
+.workspace-layout main.quote-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: none;
+  margin: 0;
+  padding: 18px 16px 24px;
+  color: var(--taller-ink, #0b1225);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.quote-page :where(h1, h2, h3, p, ul, dl, dd, .alert, .field-hint) {
+  margin: 0;
+}
+.quote-page small {
+  display: block;
+  margin-top: 3px;
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 500;
+}
+.quote-page h3 {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.quote-page .quote-muted {
+  color: #4b5a73;
+  font-size: 13px;
+}
+.quote-page .quote-muted[data-expired] {
+  color: #b91c1c;
+  font-weight: 700;
+}
+.quote-page time {
+  white-space: nowrap;
+}
+
+/* Encabezado: volver, título en mayúsculas y las acciones. */
+.quote-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.quote-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  gap: 6px;
+  min-width: 0;
+}
+.quote-eyebrow {
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.workspace-layout main.quote-page h1 {
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.workspace-layout main.quote-page h1[data-long] {
+  font-size: 24px;
+}
+.quote-title-dot {
+  display: none;
+}
+.quote-heading-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+/* Botones: la acción principal en noche; el resto, blancos con borde. */
+.quote-page .quote-strong,
+.quote-page .workspace-modal-actions > .quote-strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--taller-ink, #0b1225);
+  border-radius: 12px;
+  background: var(--taller-ink, #0b1225);
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+.quote-heading .quote-strong {
+  min-height: 44px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.quote-page .quote-button,
+.quote-page
+  :is(.quote-card, .quote-stack, .quote-pages, .quote-heading-actions)
+  > button.secondary,
+.quote-page :is(.quote-download, .quote-share, .quote-message) > button,
+.quote-page .quote-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #cfd8e3;
+  border-radius: 12px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+.quote-page
+  :is(.quote-button, .quote-add, .quote-download > button):not(
+    :disabled
+  ):hover {
+  border-color: var(--taller-ink, #0b1225);
+}
+.quote-page button.secondary.quote-whatsapp {
+  border-color: #86d3a5;
+  color: #166534;
+}
+.quote-page button.secondary.quote-reject {
+  color: #b91c1c;
+}
+.quote-page :is(button.quote-strong, button.quote-add):disabled {
+  opacity: 0.55;
+}
+.quote-page .quote-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 14px;
+  font-weight: 800;
+}
+.quote-page .quote-link:hover {
+  text-decoration: underline;
+}
+.quote-page :is(a, button, summary):focus-visible {
+  outline: 3px solid #4f9ef9;
+  outline-offset: 2px;
+}
+.quote-stack {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.quote-card > .quote-stack {
+  margin-top: 14px;
+}
+.quote-download {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.quote-download .alert {
+  white-space: normal;
+}
+
+/* Tarjetas con la franja celeste. */
+.workspace-layout .quote-card {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 18px 16px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(11 18 37 / 6%);
+  overflow-wrap: anywhere;
+}
+.quote-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 32px;
+  height: 4px;
+  background: #4f9ef9;
+  transform: skewX(-24deg);
+}
+.quote-page h2 {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.quote-page .workspace-modal h2 {
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.quote-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.quote-card-head > div:not(.quote-segments) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.quote-message strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.quote-message [role='alert'] strong {
+  color: #b91c1c;
+}
+.quote-message p {
+  margin-top: 6px;
+  color: #4b5a73;
+}
+.quote-message > :is(button, a) {
+  margin-top: 14px;
+}
+.quote-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: white;
+  box-shadow: inset 0 0 0 1px #cfd8e3;
+  color: #3b4a63;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.quote-pill[data-status='SENT'] {
+  background: #dbeafe;
+  box-shadow: none;
+  color: #1d4ed8;
+}
+.quote-pill[data-status='ACCEPTED'] {
+  background: #dcfce7;
+  box-shadow: none;
+  color: #166534;
+}
+.quote-pill[data-status='REJECTED'] {
+  background: #fee2e2;
+  box-shadow: none;
+  color: #b91c1c;
+}
+
+/* Listado: búsqueda, estado y vigencia. */
+.quote-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.quote-search {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid #cfd8e3;
+  border-radius: 12px;
+  background: white;
+  color: #4b5a73;
+}
+.quote-search svg {
+  flex: none;
+}
+.quote-search:focus-within {
+  border-color: #4f9ef9;
+  box-shadow: 0 0 0 3px #4f9ef933;
+}
+.quote-page .quote-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--taller-ink, #0b1225);
+  font-size: 16px;
+}
+.quote-search input::placeholder {
+  color: #4b5a73;
+}
+.quote-segments-scroll {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.quote-segments {
+  display: flex;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 12px;
+  background: #dfe6ef;
+}
+.quote-segments-scroll .quote-segments {
+  min-width: max-content;
+}
+.quote-page .quote-segments :is(button, label) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.quote-page
+  .quote-segments
+  :is(button[aria-pressed='true'], label:has(:checked)) {
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  box-shadow: 0 1px 3px rgb(11 18 37 / 14%);
+}
+.quote-page .quote-filters > select {
+  grid-column: 2;
+  width: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #cfd8e3;
+  border-radius: 12px;
+  background-color: white;
+  color: var(--taller-ink, #0b1225);
+  font: inherit;
+  font-weight: 700;
+}
+.quote-count {
+  display: flex;
+  flex-wrap: wrap;
+  grid-row: 3;
+  align-items: center;
+  gap: 0 14px;
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Listado en el celular: una tarjeta por presupuesto. */
+.quote-cards {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.quote-cards li {
+  position: relative;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 1px 3px rgb(11 18 37 / 6%);
+}
+.quote-cards a {
+  display: block;
+  padding: 14px;
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.quote-card-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.quote-cards li:has(.quote-more) .quote-card-line:first-child {
+  min-height: 32px;
+  padding-right: 48px;
+}
+.quote-cards b {
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 900;
+}
+.quote-cards a > strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.quote-cards .quote-card-line strong {
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.quote-cards .quote-card-line:last-child {
+  margin-top: 10px;
+  color: #4b5a73;
+  font-size: 13px;
+}
+.quote-cards .quote-card-line:last-child strong {
+  color: var(--taller-ink, #0b1225);
+}
+.quote-page .quote-more {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #f1f4f9;
+  color: var(--taller-ink, #0b1225);
+}
+.quote-validity[data-expired] {
+  color: #b91c1c;
+  font-weight: 700;
+}
+.quote-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 700;
+}
+.quote-page .quote-pages button.secondary {
+  min-height: 44px;
+}
+.quote-page .quote-pages button:disabled {
+  color: #64748b;
+}
+.quote-sheet-actions {
+  display: grid;
+  gap: 14px;
+}
+.workspace-modal .quote-sheet-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  text-align: start;
+}
+.workspace-modal .quote-sheet-actions button[data-danger] {
+  color: #b91c1c;
+}
+.quote-sheet-actions strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Detalle, editor y versiones: en el celular todo va en una columna. */
+.quote-page fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.workspace-layout .quote-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+}
+.quote-grid,
+.quote-form .quote-column {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.quote-column {
+  display: contents;
+}
+:is(.quote-accepted, .quote-rejected, .quote-order) {
+  order: 1;
+}
+.quote-follow-up {
+  order: 2;
+}
+.quote-commercial {
+  order: 3;
+}
+.quote-documents {
+  order: 4;
+}
+.quote-contact {
+  order: 5;
+}
+.workspace-layout .quote-accepted {
+  box-shadow: inset 0 0 0 2px #86d3a5;
+}
+.workspace-layout .quote-rejected {
+  box-shadow: inset 0 0 0 2px #f3b4b4;
+}
+.quote-card-head + .quote-muted,
+.quote-card > .quote-muted {
+  margin-top: 10px;
+}
+
+.quote-items {
+  padding: 0;
+  list-style: none;
+}
+.quote-card-head + .quote-items {
+  margin-top: 14px;
+}
+.quote-items li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid #e6ebf2;
+  font-size: 15px;
+}
+.quote-items li strong {
+  font-weight: 700;
+}
+.quote-items li > strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.quote-page .quote-no-items {
+  margin-top: 14px;
+  padding: 14px 0;
+}
+.quote-totals {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 2px solid #d5dde8;
+}
+.quote-totals > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.quote-totals dt {
+  color: #4b5a73;
+}
+.quote-totals dd {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.quote-totals .estimate-total {
+  padding-top: 10px;
+  border-top: 1px solid #e6ebf2;
+}
+.quote-totals .estimate-total :is(dt, dd) {
+  color: var(--taller-ink, #0b1225);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.quote-texts {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e6ebf2;
+}
+:is(.quote-texts, .quote-reason) p {
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.quote-reason {
+  margin-top: 14px;
+}
+
+.quote-rows {
+  font-size: 14px;
+}
+.quote-card > .quote-rows {
+  margin-top: 10px;
+}
+.quote-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid #e6ebf2;
+}
+.quote-rows > div:first-child {
+  border-top: 0;
+}
+.quote-rows dt {
+  flex: none;
+  color: #4b5a73;
+}
+.quote-rows dd {
+  min-width: 0;
+  font-weight: 700;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.quote-order .quote-strong {
+  width: 100%;
+  margin-top: 8px;
+}
+.quote-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+  margin-top: 14px;
+}
+.quote-facts dt {
+  color: #4b5a73;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.quote-facts dd {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.quote-facts + .quote-items {
+  margin-top: 18px;
+}
+
+.quote-person,
+.quote-vehicle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.quote-vehicle {
+  padding-top: 14px;
+  border-top: 1px solid #e6ebf2;
+}
+:is(.quote-person, .quote-vehicle) > div {
+  min-width: 0;
+}
+:is(.quote-person, .quote-vehicle) strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+.quote-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--taller-ink, #0b1225);
+  color: white;
+  font-size: 14px;
+  font-weight: 900;
+}
+.quote-vehicle .vehicle-plate {
+  flex: none;
+  width: 104px;
+  border-width: 2px;
+  border-radius: 6px;
+}
+.quote-page .quote-phone-warning {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Campos del editor y de los popups. */
+.quote-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.quote-contact-fields > .quote-fields {
+  margin-top: 16px;
+}
+.quote-contact-fields > .quote-link {
+  margin-top: 6px;
+}
+.quote-contact-fields > .quote-card-head > .quote-segments {
+  width: 100%;
+}
+.quote-page .quote-contact-fields .quote-segments button {
+  padding: 0 8px;
+}
+.quote-page .field {
+  min-width: 0;
+  margin: 0;
+}
+.quote-page .field > :is(label, span:first-child) {
+  color: var(--taller-ink, #0b1225);
+  font-size: 13px;
+  font-weight: 700;
+}
+.quote-page .field :is(input, textarea) {
+  display: block;
+}
+.quote-page .field :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid #cfd8e3;
+  border-radius: 8px;
+  background-color: white;
+  color: var(--taller-ink, #0b1225);
+  font: inherit;
+  font-size: 16px;
+}
+.quote-page .field textarea {
+  padding-block: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.quote-page .field input[readonly] {
+  text-overflow: ellipsis;
+  background-color: #f1f4f9;
+}
+.quote-page .field :is(input, select, textarea):focus-visible {
+  border-color: #4f9ef9;
+  outline: 0;
+  box-shadow: 0 0 0 3px #4f9ef933;
+}
+.quote-page .field [aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+.quote-page .field-error {
+  color: #b91c1c;
+  font-size: 12px;
+}
+.quote-page .field-hint {
+  color: #4b5a73;
+  font-size: 12px;
+}
+.quote-page .field input[type='date'] {
+  appearance: none;
+}
+.quote-page .estimate-price-input input {
+  padding-left: 27px;
+  font-variant-numeric: tabular-nums;
+}
+.quote-page .record-lookup-selection > button {
+  min-height: 48px;
+  border-color: #cfd8e3;
+  border-radius: 8px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  font-weight: 800;
+}
+.quote-page .record-lookup-results button {
+  min-height: 44px;
+  border-color: #dbe3ec;
+  border-radius: 8px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  font-weight: 600;
+}
+.quote-page .estimate-fields-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.quote-page .estimate-fields-pair > :only-child {
+  grid-column: 1 / -1;
+}
+.quote-page .estimate-discount {
+  margin: 14px 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.quote-items-editor li {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.quote-page .quote-item-row {
+  display: block;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  text-align: start;
+}
+.quote-item-row strong {
+  display: block;
+}
+.quote-items .quote-item-row strong:last-child {
+  margin-top: 6px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.quote-page .quote-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #dbe3ec;
+  border-radius: 10px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+}
+.quote-page .quote-icon[data-danger] {
+  color: #b91c1c;
+}
+.quote-page .quote-icon:hover {
+  border-color: currentColor;
+}
+.quote-card > .quote-add {
+  width: 100%;
+}
+.quote-validity-field {
+  margin-top: 14px;
+}
+.quote-extra {
+  margin-top: 14px;
+}
+.quote-extra summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.quote-extra summary::-webkit-details-marker {
+  display: none;
+}
+.quote-extra summary svg {
+  flex: none;
+}
+.quote-extra[open] summary svg {
+  transform: rotate(180deg);
+}
+.quote-extra summary small {
+  margin-top: 1px;
+}
+.quote-extra > div {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+/* Versiones: en el celular, primero la lista. */
+.quote-versions > :last-child {
+  order: -1;
+}
+.quote-version-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+.quote-version-list a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.quote-version-list a > span:first-child {
+  flex: 1;
+}
+.quote-version-list a[aria-current] {
+  margin: 0;
+  padding: 13px 15px;
+  border: 2px solid #4f9ef9;
+}
+.quote-version-list a:hover {
+  border-color: #4f9ef9;
+}
+.quote-version-list strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* PDF */
+.quote-pdf-sheet {
+  min-width: 0;
+}
+.quote-pdf-frame {
+  display: block;
+  width: min(100%, 620px);
+  margin: auto;
+  aspect-ratio: 595 / 842;
+  border: 0;
+  background: white;
+}
+
+/* Popups. */
+.quote-dialog-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+}
+.workspace-modal-body > .quote-dialog-form > .workspace-modal-actions {
+  margin-top: 6px;
+}
+.workspace-modal-body > .quote-rows:first-child > div:first-child,
+.quote-dialog-form > .quote-rows > div:first-child {
+  padding-top: 0;
+}
+.quote-page
+  .workspace-modal-actions
+  > :is(button[type='submit'], .quote-strong) {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.quote-page .workspace-modal-actions > .danger-solid {
+  border-color: #b91c1c;
+  background: #b91c1c;
+}
+.quote-page .workspace-modal-actions > button.quote-discard {
+  color: #b91c1c;
+}
+.workspace-modal-body > .quote-unsaved-actions:first-child {
+  margin-top: -16px;
+  border-top: 0;
+}
+.quote-type legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.quote-type label {
+  position: relative;
+}
+.quote-page .quote-type .quote-segments label {
+  padding: 0 8px;
+}
+.quote-type input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.quote-type label:has(:focus-visible) {
+  outline: 3px solid #4f9ef9;
+  outline-offset: 1px;
+}
+.quote-page .quote-bubble {
+  padding: 14px 16px;
+  border-radius: 4px 14px 14px 14px;
+  background: #e9f7ee;
+  line-height: 1.55;
+}
+.quote-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.quote-file > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.quote-share {
+  display: grid;
+  gap: 6px;
+}
+.quote-suggestions {
+  display: grid;
+  gap: 8px;
+}
+.quote-page .quote-suggestions h3 {
+  margin: 0;
+}
+.quote-page .quote-suggestions button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #cfd8e3;
+  border-radius: 10px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  font-weight: 700;
+  text-align: start;
+}
+
+/* El ingreso de la conversión, con la barra de botones de los popups. */
+.quote-conversion {
+  margin-top: 4px;
+}
+.quote-conversion .work-order-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace-layout .quote-conversion .intake-preview {
+  position: sticky;
+  z-index: 1;
+  bottom: -16px;
+  margin: 0 -16px -16px;
+  padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid #e6ebf2;
+  border-radius: 0;
+  background: #f7f9fc;
+}
+.quote-conversion .intake-preview > :not(.intake-actions) {
+  display: none;
+}
+.quote-conversion .work-order-main:has(+ .intake-preview) > :last-child {
+  border-bottom: 1px solid var(--taller-line);
+  border-radius: 12px;
+}
+.quote-conversion .intake-preview .intake-actions {
+  flex-flow: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.quote-page .quote-conversion .intake-actions button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid #cfd8e3;
+  border-radius: 8px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
+  font-weight: 800;
+}
+.quote-page .quote-conversion .intake-actions button[type='submit'] {
+  border-color: var(--taller-ink, #0b1225);
+  background: var(--taller-ink, #0b1225);
+  color: white;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 899px) {
+  /* Al lado del botón, el título entra en una línea también en 320 px. */
+  .workspace-layout
+    main.quote-page
+    .quote-heading:has(.quote-heading-actions)
+    h1[data-long] {
+    font-size: clamp(15px, calc((100vw - 206px) / 7.6), 24px);
+  }
+  .quote-documents .quote-stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .quote-documents .quote-stack > .quote-whatsapp {
+    grid-column: 1 / -1;
+  }
+  .quote-documents .quote-download:has(.alert) {
+    grid-column: 1 / -1;
+  }
+  .quote-conversion .intake-actions button {
+    flex: 1 1 auto;
+  }
+  .quote-page .workspace-modal-actions > .quote-strong {
+    border-radius: 8px;
+  }
+}
+@media (max-width: 389px) {
+  .quote-page .quote-type .quote-segments label {
+    padding: 0 4px;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 900px) {
+  .workspace-layout main.quote-page {
+    gap: 20px;
+    padding: 32px 40px;
+  }
+  .quote-heading {
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 0;
+  }
+  .quote-heading .button-link.back-button {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 10px;
+  }
+  .quote-heading .back-button span {
+    display: none;
+  }
+  .quote-title {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .quote-eyebrow {
+    font-size: 14px;
+  }
+  .workspace-layout main.quote-page :is(h1, h1[data-long]) {
+    font-size: clamp(36px, 3.4vw, 48px);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
+  .quote-title-accent {
+    color: #2f7fe0;
+  }
+  .quote-title-dot {
+    display: inline;
+  }
+  .quote-page .quote-strong {
+    border-radius: 10px;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .quote-heading .quote-strong {
+    min-height: 48px;
+    padding: 0 22px;
+  }
+  .quote-page .quote-button,
+  .quote-page
+    :is(.quote-card, .quote-stack, .quote-heading-actions)
+    > button.secondary,
+  .quote-page :is(.quote-download, .quote-share, .quote-message) > button,
+  .quote-page .quote-add {
+    min-height: 44px;
+    border-radius: 10px;
+  }
+  .quote-heading-actions .quote-download {
+    position: relative;
+  }
+  .quote-heading-actions .alert {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 8px);
+    right: 0;
+    width: max-content;
+    max-width: 320px;
+  }
+
+  .workspace-layout .quote-card {
+    padding: 22px 24px 20px;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 7%);
+  }
+  .quote-card::before {
+    left: 24px;
+    width: 40px;
+    height: 5px;
+  }
+  .workspace-layout .quote-card.quote-message {
+    padding: 28px 24px;
+  }
+
+  .quote-grid,
+  .quote-form .quote-column {
+    gap: 20px;
+  }
+  .quote-segments-scroll {
+    margin: 0;
+    padding: 0;
+  }
+  .quote-segments-scroll .quote-segments {
+    width: max-content;
+  }
+  .quote-page .quote-filters > select {
+    min-height: 48px;
+  }
+  .quote-page .quote-search input {
+    font-size: 15px;
+  }
+
+  .quote-page .record-pagination {
+    gap: 16px;
+    color: #4b5a73;
+    font-size: 14px;
+  }
+  .quote-page .record-pagination nav {
+    gap: 6px;
+  }
+  .quote-page .record-pagination :is(select, button) {
+    border-color: #cfd8e3;
+    border-radius: 10px;
+    background-color: white;
+    color: var(--taller-ink, #0b1225);
+    font-weight: 800;
+  }
+  .quote-page .record-pagination button:disabled {
+    color: #64748b;
+  }
+  .quote-page .record-pagination button[aria-current] {
+    border-color: var(--taller-ink, #0b1225);
+    background: var(--taller-ink, #0b1225);
+    color: white;
+  }
+
+  .workspace-layout .quote-accepted {
+    box-shadow: inset 0 0 0 2px #86d3a5;
+  }
+  .workspace-layout .quote-rejected {
+    box-shadow: inset 0 0 0 2px #f3b4b4;
+  }
+  .quote-texts {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px 28px;
+  }
+  .quote-contact-fields > .quote-card-head > .quote-segments {
+    width: 380px;
+  }
+  .quote-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+  }
+  .quote-fields:has(.record-lookup-selection) {
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  }
+  .quote-fields > .quote-muted {
+    grid-column: 1 / -1;
+  }
+  .quote-page .field :is(input, select, textarea) {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .quote-page .record-lookup-selection > button {
+    min-height: 44px;
+  }
+  .quote-items-editor li {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  .quote-items-editor li > strong {
+    margin-right: 8px;
+  }
+  .quote-page .quote-icon {
+    width: 40px;
+    min-height: 40px;
+  }
+  .quote-validity-field .field {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 16px;
+  }
+  .quote-validity-field .field > :is(label, .field-error) {
+    grid-column: 1 / -1;
+  }
+  .quote-extra > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quote-pdf-sheet {
+    padding: 28px;
+    border-radius: 14px;
+    background: #d5dce6;
+  }
+  .quote-dialog-form {
+    gap: 16px;
+  }
+  .quote-page .quote-conversion .intake-actions button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .quote-segments-scroll {
+    grid-column: 1;
+  }
+  .quote-count {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Dos columnas cuando la cotización entra cómoda al lado del seguimiento. */
+@media (min-width: 1200px) {
+  .quote-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: 20px;
+  }
+  .quote-column,
+  .quote-form .quote-column {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+  .quote-grid :is(.quote-card, .quote-column) {
+    order: 0;
+  }
+  .quote-versions > :last-child {
+    order: 0;
+  }
+}
+
+/* Tabla: desde este ancho entran las siete columnas sin apretarse. */
+@media (min-width: 1360px) {
+  .quote-filters {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .quote-search {
+    grid-column: 1;
+  }
+  .quote-segments-scroll {
+    grid-column: 2;
+  }
+  .quote-page .quote-filters > select {
+    grid-column: 3;
+  }
+  .quote-count {
+    grid-row: 2;
+  }
+  .quote-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: 14px;
+    background: white;
+    box-shadow: 0 1px 2px rgb(11 18 37 / 7%);
+    table-layout: fixed;
+  }
+  .quote-table th[scope='col'] {
+    box-sizing: border-box;
+    padding: 14px 12px 12px;
+    border-bottom: 2px solid #d5dde8;
+    color: #4b5a73;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-align: start;
+    text-transform: uppercase;
+  }
+  .quote-table th[scope='col']:nth-child(1) {
+    width: 126px;
+  }
+  .quote-table th[scope='col']:nth-child(4) {
+    width: 146px;
+  }
+  .quote-table th[scope='col']:nth-child(5) {
+    width: 136px;
+  }
+  .quote-table th[scope='col']:nth-child(6) {
+    width: 132px;
+  }
+  .quote-table th[scope='col']:nth-child(7) {
+    width: 120px;
+  }
+  .quote-table tbody :is(td, th) {
+    box-sizing: border-box;
+    height: 62px;
+    padding: 6px 12px;
+    border-bottom: 1px solid #e6ebf2;
+    font-weight: 500;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .quote-table tbody tr:last-child :is(td, th) {
+    border-bottom: 0;
+  }
+  .quote-table tr > :first-child {
+    padding-left: 24px;
+  }
+  .quote-table tr > :nth-child(4) {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .quote-table td:nth-child(4) {
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .quote-table tr > :nth-child(5) {
+    padding-left: 28px;
+  }
+  .quote-table tr > :last-child {
+    padding-right: 20px;
+    text-align: end;
+  }
+  .quote-table tbody a {
+    color: inherit;
+    font-weight: 900;
+    text-decoration: none;
+  }
+  /* Toda la fila abre el presupuesto. */
+  .quote-table tbody tr {
+    position: relative;
+  }
+  .quote-table tbody a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .quote-table tbody tr:hover {
+    background: #f7f9fc;
+  }
+  .quote-table strong {
+    font-weight: 700;
+  }
+  .quote-table time {
+    white-space: normal;
+  }
+  .quote-table td[data-empty] {
+    color: #4b5a73;
+  }
+  .quote-table .record-actions {
+    position: relative;
+    z-index: 1;
+    justify-content: flex-end;
+  }
+  .quote-table .record-actions button.secondary {
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+    border: 1px solid #dbe3ec;
+    border-radius: 10px;
+    background: white;
+    color: var(--taller-ink, #0b1225);
+  }
+  .quote-table .record-actions button.secondary:not(.record-edit) {
+    color: #b91c1c;
+  }
+  .quote-table .record-actions button.secondary:hover {
+    border-color: currentColor;
+  }
+}
+@media (min-width: 1440px) {
+  .quote-table th[scope='col']:nth-child(6) {
+    width: 176px;
+  }
+}
+
+@media (max-width: 359px) {
+  .quote-page .workspace-modal .workspace-modal-actions > button {
+    padding: 0 10px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+}

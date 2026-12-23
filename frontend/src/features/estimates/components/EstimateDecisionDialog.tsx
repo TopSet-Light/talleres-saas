@@ -7,28 +7,28 @@ import {
   sendEstimate,
   type Estimate,
 } from '../api/estimates';
-import { dateOnly, pesos } from '../lib/format';
-import { EstimateError } from './EstimateLayout';
+import { dateOnly, estimateReference, pesos } from '../lib/format';
+import { EstimateError, useDesktop } from './EstimateLayout';
+import { EstimateRows } from './EstimateRows';
 
 export type EstimateDecision = 'send' | 'accept' | 'reject';
 
 const decisionLabels = {
   send: {
     title: 'Marcar como enviado',
-    description:
-      'Se guardará una copia de la cotización emitida con sus conceptos, precios y condiciones.',
+    description: 'Se guarda una copia con sus precios y condiciones.',
     submit: 'Confirmar envío',
     error: 'No pudimos marcarlo como enviado.',
   },
   accept: {
     title: 'Registrar aceptación',
-    description: 'El presupuesto quedará aceptado en la versión indicada.',
+    description: 'Queda aceptado en la versión indicada.',
     submit: 'Confirmar aceptación',
     error: 'No pudimos registrar la aceptación.',
   },
   reject: {
     title: 'Registrar rechazo',
-    description: 'La cotización seguirá disponible en el historial del taller.',
+    description: 'La cotización sigue disponible en el historial.',
     submit: 'Confirmar rechazo',
     error: 'No pudimos registrar el rechazo.',
   },
@@ -47,6 +47,7 @@ export function EstimateDecisionDialog({
   onDismiss: () => void;
   onRefresh: () => void;
 }>) {
+  const desktop = useDesktop();
   const reasonId = useId();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<ApiError>();
@@ -96,33 +97,25 @@ export function EstimateDecisionDialog({
   }
 
   return (
-    <Modal title={labels.title} busy={busy} size="form" onDismiss={onDismiss}>
+    <Modal
+      title={labels.title}
+      eyebrow="Presupuestos"
+      description={labels.description}
+      busy={busy}
+      onDismiss={onDismiss}
+    >
       <form
-        className="estimate-fields"
+        className="quote-dialog-form"
         onSubmit={(event) => void submit(event)}
         aria-busy={busy}
       >
-        <p>{labels.description}</p>
-        <dl className="estimate-amounts">
-          <div>
-            <dt>Presupuesto</dt>
-            <dd>{estimate.number}</dd>
-          </div>
-          {version !== null && (
-            <div>
-              <dt>Versión emitida</dt>
-              <dd>{version}</dd>
-            </div>
-          )}
-          <div>
-            <dt>Vigencia</dt>
-            <dd>{dateOnly(estimate.validUntil)}</dd>
-          </div>
-          <div className="estimate-total">
-            <dt>Total</dt>
-            <dd>{pesos(estimate.total)}</dd>
-          </div>
-        </dl>
+        <EstimateRows
+          rows={[
+            ['Presupuesto', estimateReference(estimate)],
+            ['Vigencia', dateOnly(estimate.validUntil)],
+            ['Total', pesos(estimate.total)],
+          ]}
+        />
         {decision === 'reject' && (
           <div className="field">
             <label htmlFor={reasonId}>Motivo del rechazo (opcional)</label>
@@ -139,19 +132,7 @@ export function EstimateDecisionDialog({
         {error && (
           <EstimateError title={labels.error} message={error.message} />
         )}
-        <div className="estimate-actions">
-          {shouldRefresh ? (
-            <button type="button" onClick={onRefresh}>
-              Actualizar ficha
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={busy || (decision === 'accept' && version === null)}
-            >
-              {busy ? 'Registrando…' : labels.submit}
-            </button>
-          )}
+        <div className="workspace-modal-actions">
           <button
             type="button"
             className="secondary"
@@ -160,6 +141,20 @@ export function EstimateDecisionDialog({
           >
             Cancelar
           </button>
+          {shouldRefresh ? (
+            <button type="button" onClick={onRefresh}>
+              Actualizar ficha
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className={decision === 'reject' ? 'danger-solid' : undefined}
+              aria-label={busy ? undefined : labels.submit}
+              disabled={busy || (decision === 'accept' && version === null)}
+            >
+              {busy ? 'Registrando…' : desktop ? labels.submit : 'Confirmar'}
+            </button>
+          )}
         </div>
       </form>
     </Modal>
