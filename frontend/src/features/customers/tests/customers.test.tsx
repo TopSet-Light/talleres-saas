@@ -20,6 +20,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** La PC y el celular dibujan el listado y las acciones de otra manera. */
+function useDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: /^\(min-width: (900|1360)px\)$/.test(query),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
 const me = {
   ...owner,
   permissions: [...owner.permissions, 'customers.read', 'customers.write'],
@@ -179,6 +188,7 @@ describe('Clientes · TS-27', () => {
   });
 
   it('edita en un modal y actualiza la grilla conservando la búsqueda y el filtro', async () => {
+    useDesktop();
     let current = profile;
     let reads = 0;
     const fetchMock = mockApi({
@@ -201,7 +211,10 @@ describe('Clientes · TS-27', () => {
     expect(await screen.findByLabelText('Teléfono / WhatsApp')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     expect(await screen.findByRole('searchbox')).toHaveValue('Persona');
-    expect(screen.getByLabelText('Estado del cliente')).toHaveValue('activos');
+    expect(screen.getByRole('button', { name: 'Activos' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     fireEvent.click(
       await screen.findByRole('button', {
         name: `Editar cliente ${profile.name}`,
@@ -227,7 +240,10 @@ describe('Clientes · TS-27', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/clientes');
     expect(await screen.findByRole('searchbox')).toHaveValue('Persona');
-    expect(screen.getByLabelText('Estado del cliente')).toHaveValue('activos');
+    expect(screen.getByRole('button', { name: 'Activos' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(calls(fetchMock, 'POST /api/customers')).toHaveLength(0);
     expect(calls(fetchMock, `PATCH ${path}`)).toEqual([
       { name: 'Persona actualizada' },
@@ -235,6 +251,7 @@ describe('Clientes · TS-27', () => {
   });
 
   it('conserva el formulario y muestra el error de campo hasta corregirlo y guardar', async () => {
+    useDesktop();
     let stored = profile;
     const fetchMock = mockApi({
       'GET /api/auth/me': () => json(200, me),
@@ -263,10 +280,13 @@ describe('Clientes · TS-27', () => {
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/clientes/cliente-a');
     const name = await screen.findByLabelText('Nombre o razón social');
-    const email = screen.getByLabelText('Email');
-    const type = screen.getByLabelText('Tipo de cliente');
-    const address = screen.getByLabelText('Dirección');
-    fireEvent.change(type, { target: { value: 'COMPANY' } });
+    const email = screen.getByLabelText('Email (opcional)');
+    const type = within(
+      screen.getByRole('radiogroup', { name: 'Tipo de cliente' }),
+    ).getByRole('radio', { name: 'Empresa' });
+    const address = screen.getByLabelText('Dirección (opcional)');
+    expect(type).not.toBeChecked();
+    fireEvent.click(type);
     fireEvent.change(name, { target: { value: 'Flota de prueba SRL' } });
     fireEvent.change(email, { target: { value: 'inválido' } });
     fireEvent.change(address, { target: { value: 'Dirección de prueba' } });
@@ -275,7 +295,7 @@ describe('Clientes · TS-27', () => {
     expect(await screen.findByText('Ingresá un email válido.')).toBeVisible();
     expect(email).toHaveAccessibleDescription('Ingresá un email válido.');
     expect(email).toHaveValue('inválido');
-    expect(type).toHaveValue('COMPANY');
+    expect(type).toBeChecked();
     expect(name).toHaveValue('Flota de prueba SRL');
     expect(address).toHaveValue('Dirección de prueba');
     expect(stored).toEqual(profile);
@@ -297,7 +317,7 @@ describe('Clientes · TS-27', () => {
       address: 'Dirección de prueba',
     });
     await router.navigate('/clientes/cliente-a/editar');
-    expect(await screen.findByLabelText('Email')).toHaveValue(
+    expect(await screen.findByLabelText('Email (opcional)')).toHaveValue(
       'flota@example.test',
     );
   });
@@ -378,6 +398,7 @@ describe('Clientes · TS-27', () => {
 });
 
 it('confirma el archivo desde la grilla y conserva la ficha en Archivados', async () => {
+  useDesktop();
   let current = profile;
   let attempts = 0;
   const fetchMock = mockApi({
@@ -417,9 +438,7 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
   expect(
     screen.queryByRole('link', { name: profile.name! }),
   ).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Estado del cliente'), {
-    target: { value: 'archivados' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Archivados' }));
   expect(
     await screen.findByRole('link', { name: profile.name! }),
   ).toBeVisible();
@@ -429,11 +448,7 @@ it('confirma el archivo desde la grilla y conserva la ficha en Archivados', asyn
 });
 
 it('pages customers and deletes only after explicit confirmation', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(min-width: 900px)',
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+  useDesktop();
   const item = { ...profile };
   const firstPage = Array.from({ length: 10 }, (_, index) => ({
     ...item,
@@ -521,4 +536,133 @@ it('pages customers and deletes only after explicit confirmation', async () => {
   expect(
     calls(requests, 'GET /api/customers?page=1&status=active&limit=25'),
   ).toHaveLength(1);
+});
+
+const listed: Customer[] = [
+  { ...profile, taxId: '32458117' },
+  {
+    ...profile,
+    id: 'cliente-b',
+    name: 'Flota de prueba SRL',
+    type: 'COMPANY',
+    taxId: '30714589632',
+  },
+  { ...profile, id: 'cliente-c', name: null, active: false },
+];
+const listing = {
+  'GET /api/auth/me': () => json(200, me),
+  'GET /api/customers?page=1&status=active': () =>
+    json(200, { items: listed, total: 11, page: 1 }),
+  'GET /api/customers?page=2&status=active': () =>
+    json(200, { items: listed.slice(0, 1), total: 11, page: 2 }),
+};
+
+it('dibuja la tabla en PC con iniciales, documento y acceso a los vehículos', async () => {
+  useDesktop();
+  mockApi(listing);
+  renderAt('/clientes#buscar-clientes');
+  const table = within(await screen.findByRole('table', { name: 'Clientes' }));
+  expect(screen.getByRole('searchbox')).toHaveFocus();
+  expect(
+    table.getAllByRole('columnheader').map((cell) => cell.textContent),
+  ).toEqual(['Cliente', 'Tipo', 'Teléfono', 'Vehículos', 'Estado', 'Acciones']);
+  const [, person, company, unnamed] = table.getAllByRole('row');
+  expect(person).toHaveTextContent('PDPersona de pruebaDNI 32.458.117');
+  expect(company).toHaveTextContent('CUIT 30-71458963-2');
+  expect(company).toHaveTextContent('Empresa');
+  expect(unnamed).toHaveTextContent('?Contacto sin nombreSin DNI/CUIT');
+  expect(within(unnamed).getByText('Archivado')).toBeVisible();
+  expect(
+    within(unnamed).queryByRole('button', { name: /Archivar cliente/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(company).getByRole('link', {
+      name: 'Ver vehículos de Flota de prueba SRL',
+    }),
+  ).toHaveAttribute('href', '/clientes/cliente-b#vehiculos');
+});
+
+it('en el celular usa tarjetas, una hoja de acciones y Anterior o Siguiente', async () => {
+  mockApi(listing);
+  renderAt('/clientes');
+  const cards = within(await screen.findByRole('list', { name: 'Clientes' }));
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(cards.getByText('Particular · DNI 32.458.117')).toBeVisible();
+  expect(screen.getByText('Mostrando 1–3 de 11 clientes')).toBeVisible();
+
+  fireEvent.click(
+    cards.getByRole('button', { name: 'Más acciones de Contacto sin nombre' }),
+  );
+  let sheet = within(
+    screen.getByRole('dialog', { name: 'Contacto sin nombre' }),
+  );
+  expect(sheet.getByRole('button', { name: /^Editar cliente/ })).toBeVisible();
+  expect(
+    sheet.queryByRole('button', { name: /^Archivar/ }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(sheet.getByRole('button', { name: 'Cerrar' }));
+
+  fireEvent.click(
+    cards.getByRole('button', { name: 'Más acciones de Persona de prueba' }),
+  );
+  sheet = within(screen.getByRole('dialog', { name: 'Persona de prueba' }));
+  fireEvent.click(sheet.getByRole('button', { name: /^Archivar/ }));
+  const confirm = within(
+    screen.getByRole('dialog', { name: '¿Archivar este cliente?' }),
+  );
+  fireEvent.click(confirm.getByRole('button', { name: 'Cancelar' }));
+
+  expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(await screen.findByText('Página 2 de 2')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+});
+
+it('sin permiso de escritura consulta el listado sin alta ni acciones', async () => {
+  mockApi({
+    ...listing,
+    'GET /api/auth/me': () =>
+      json(200, { ...me, role: 'MECHANIC', permissions: ['customers.read'] }),
+  });
+  renderAt('/clientes');
+  expect(
+    await screen.findByRole('link', { name: 'Persona de prueba' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /Nuevo cliente|Más acciones/ }),
+  ).not.toBeInTheDocument();
+});
+
+it('en el celular pide lo mínimo y despliega «Más datos» también ante un error', async () => {
+  const requests = mockApi({
+    ...listing,
+    'POST /api/customers': () =>
+      json(400, {
+        code: 'VALIDATION_ERROR',
+        message: 'Revisá los datos ingresados.',
+        fields: { taxId: 'Ingresá un DNI o CUIT válido.' },
+      }),
+  });
+  renderAt('/clientes/nuevo');
+  const more = await screen.findByRole('button', { name: /^Más datos/ });
+  const taxId = screen.getByLabelText('DNI / CUIT (opcional)');
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(taxId).not.toBeVisible();
+  fireEvent.click(more);
+  expect(taxId).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /^Menos datos/ }));
+  expect(taxId).not.toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cliente' }));
+  const phone = screen.getByLabelText('Teléfono / WhatsApp');
+  expect(phone).toHaveAccessibleDescription('Ingresá un teléfono.');
+  expect(phone).toHaveFocus();
+  expect(calls(requests, 'POST /api/customers')).toHaveLength(0);
+
+  fireEvent.change(phone, { target: { value: '1100000027' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cliente' }));
+  expect(
+    await screen.findByText('Ingresá un DNI o CUIT válido.'),
+  ).toBeVisible();
+  expect(taxId).toBeVisible();
 });

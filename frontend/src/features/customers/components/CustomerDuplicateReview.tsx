@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
+import { Modal } from '../../../shared/ui/Modal';
+import { RecordStatus } from '../../../shared/ui/RecordStatus';
 import type { DuplicateMatch } from '../api/customers';
 import { customerName } from '../lib/format';
-import { CustomerStatus } from './CustomerStatus';
 
 const fieldLabels = {
   phone: 'Teléfono',
@@ -10,75 +11,70 @@ const fieldLabels = {
   email: 'Email',
 };
 
+/** Aviso posterior al guardado: la ficha ya existe y se parece a otras. */
 export function CustomerDuplicateReview({
+  savedName,
   matches,
-  savedTo,
   onReturn,
+  onViewSaved,
+  onDismiss,
 }: Readonly<{
+  savedName: string;
   matches: DuplicateMatch[];
-  savedTo: string;
   onReturn: () => void;
+  onViewSaved: () => void;
+  onDismiss: () => void;
 }>) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
-
-  return (
-    <>
-      <header className="customer-heading">
-        <div>
-          <p className="customer-eyebrow">Clientes / Validación</p>
-          <h1 ref={heading} tabIndex={-1}>
-            Posible cliente duplicado
-          </h1>
-          <p>
-            La ficha se guardó. Hay datos que coinciden con otras fichas del
-            taller.
-          </p>
-        </div>
-      </header>
-      <section
-        className="customer-panel customer-review"
-        aria-labelledby="customer-duplicates-title"
-      >
-        <h2 id="customer-duplicates-title">Coincidencias</h2>
-        <ul className="customer-duplicate-list">
+  return createPortal(
+    <Modal
+      title="Posible cliente duplicado"
+      eyebrow="Clientes"
+      description="Revisá si ya lo tenías cargado."
+      busy={false}
+      onDismiss={onDismiss}
+    >
+      <div className="customer-duplicates">
+        <p className="customer-warning">
+          La ficha de <strong>{savedName}</strong> ya se guardó, pero sus datos
+          coinciden con otras fichas del taller.
+        </p>
+        <ul>
           {matches.map((match) => (
-            <li key={match.id} className="customer-review-warning">
-              <div className="customer-match-heading">
+            <li key={match.id}>
+              <div>
                 <strong>{customerName(match)}</strong>
-                <CustomerStatus active={match.active} />
+                <small>
+                  Coincide en{' '}
+                  {match.matchedFields
+                    .map((field) => fieldLabels[field])
+                    .join(', ')}
+                </small>
               </div>
-              <p>
-                Coincide en{' '}
-                {match.matchedFields
-                  .map((field) => fieldLabels[field])
-                  .join(', ')}
-                .
-              </p>
+              <RecordStatus active={match.active} />
               <Link
                 to={`/clientes/${encodeURIComponent(match.id)}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Ver ficha existente{' '}
+                Ver ficha{' '}
                 <span className="visually-hidden">
                   de {customerName(match)} (nueva pestaña)
                 </span>
+                <span aria-hidden="true">↗</span>
               </Link>
             </li>
           ))}
         </ul>
-        <div className="customer-review-actions">
-          <Link className="button-link primary" to={savedTo} replace>
-            Ver ficha guardada
-          </Link>
-          <button className="secondary" type="button" onClick={onReturn}>
-            Volver a editar
-          </button>
-        </div>
-      </section>
-    </>
+      </div>
+      <div className="workspace-modal-actions">
+        <button type="button" className="secondary" onClick={onReturn}>
+          Volver a editar
+        </button>
+        <button type="button" onClick={onViewSaved}>
+          Ver ficha guardada
+        </button>
+      </div>
+    </Modal>,
+    document.body,
   );
 }

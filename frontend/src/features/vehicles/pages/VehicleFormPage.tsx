@@ -16,7 +16,7 @@ import {
   updateVehicle,
   type Vehicle,
 } from '../api/vehicles';
-import { VehicleHeading } from '../components/VehicleHeading';
+import { RecordHeading } from '../../../shared/ui/RecordHeading';
 import { VehicleQueryError } from '../components/VehicleQueryError';
 import { CurrentVehicleOwner } from '../components/CurrentVehicleOwner';
 import {
@@ -68,7 +68,7 @@ export function VehicleEditor({
 
   const Container = modal ? 'div' : 'main';
   return (
-    <Container className={modal ? undefined : 'vehicle-page'}>
+    <Container className={modal ? undefined : 'record-page'}>
       {!modal && (
         <div className="heading-with-back">
           <BackButton
@@ -209,9 +209,9 @@ export function VehicleForm({
   }
   const Container = modal ? 'div' : 'main';
   return (
-    <Container className={modal ? 'record-form-shell' : 'vehicle-page'}>
+    <Container className={modal ? 'record-form-shell' : 'record-page'}>
       {!modal && (
-        <VehicleHeading
+        <RecordHeading
           title={vehicle ? 'Editar' : 'Nuevo'}
           accent="vehículo"
           eyebrow={
@@ -232,7 +232,7 @@ export function VehicleForm({
       )}
       <form
         ref={form}
-        className={`vehicle-form record-form${modal ? ' record-form-modal' : ' vehicle-card'}`}
+        className={`vehicle-form record-form${modal ? ' record-form-modal' : ' record-card'}`}
         onSubmit={submit}
         onChange={(event) => {
           const target = event.target;

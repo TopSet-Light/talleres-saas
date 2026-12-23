@@ -9,7 +9,6 @@ import {
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
-import '../../../shared/ui/record-list-controls.css';
 import {
   createInvitation,
   Employee,

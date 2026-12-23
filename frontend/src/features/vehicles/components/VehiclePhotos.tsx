@@ -5,7 +5,7 @@ import {
   listVehiclePhotos,
   vehiclePhotoUrl,
 } from '../api/vehicles';
-import { VehicleLoadError } from './VehicleLoadError';
+import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
 
 export function VehiclePhotos({
   vehicleId,
@@ -15,13 +15,13 @@ export function VehiclePhotos({
 
   return (
     <section
-      className="vehicle-card vehicle-photos"
+      className="record-card vehicle-photos"
       aria-labelledby="vehicle-photos-title"
     >
       <h2 id="vehicle-photos-title">Fotos</h2>
       {result.status === 'loading' && <output>Cargando fotografías…</output>}
       {result.status === 'error' && (
-        <VehicleLoadError
+        <RecordLoadError
           title="No pudimos cargar las fotografías."
           message={result.message}
           retry={retry}
@@ -41,7 +41,7 @@ export function VehiclePhotos({
             ))}
           </ul>
         ) : (
-          <p className="vehicle-caption">Sin fotos adjuntas.</p>
+          <p className="record-caption">Sin fotos adjuntas.</p>
         ))}
       {canWrite && (
         <PhotoUpload
