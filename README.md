@@ -1082,14 +1082,14 @@ El comprobante usa el modelo A4 de la sección **Documentos PDF** de Figma. Incl
 
 ## API de productos y stock bajo (TS-51)
 
-| Método y ruta                           | Operación                                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/products`                    | Da de alta un producto y devuelve la ficha con HTTP 201.                                                                                          |
-| `GET /api/products?q=texto`             | Devuelve una lista ordenada por nombre y código. Con `q`, busca coincidencias parciales por código, nombre o categoría sin distinguir mayúsculas. |
-| `GET /api/products/:id`                 | Devuelve la ficha. Un producto inexistente o de otro taller devuelve HTTP 404.                                                                    |
-| `PUT /api/products/:id`                 | Guarda los datos de catálogo, costo, precio y mínimo, y devuelve la ficha actualizada.                                                            |
-| `GET /api/products/low-stock?q=texto`   | Devuelve la lista filtrada por `currentStock <= minimumStock`. La búsqueda por texto es opcional.                                                 |
-| `PATCH /api/products/:id/minimum-stock` | Actualiza el mínimo con `{ "minimumStock": "2.500" }` y devuelve la ficha.                                                                        |
+| Método y ruta                           | Operación                                                                                                                                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/products`                    | Da de alta un producto y devuelve la ficha con HTTP 201.                                                                                                                                            |
+| `GET /api/products?q=texto`             | Devuelve una lista ordenada por nombre y código. Con `q`, busca coincidencias parciales por código, nombre, categoría, marca o proveedor sin distinguir mayúsculas (marca y proveedor desde TS-76). |
+| `GET /api/products/:id`                 | Devuelve la ficha. Un producto inexistente o de otro taller devuelve HTTP 404.                                                                                                                      |
+| `PUT /api/products/:id`                 | Guarda los datos de catálogo, costo, precio y mínimo, y devuelve la ficha actualizada.                                                                                                              |
+| `GET /api/products/low-stock?q=texto`   | Devuelve la lista filtrada por `currentStock <= minimumStock`. La búsqueda por texto es opcional.                                                                                                   |
+| `PATCH /api/products/:id/minimum-stock` | Actualiza el mínimo con `{ "minimumStock": "2.500" }` y devuelve la ficha.                                                                                                                          |
 
 El alta y la edición requieren `code` (código o SKU), `name`, `cost`, `salePrice` y `minimumStock`. `description`, `category`, `brand`, `location` y `supplier` son textos opcionales. En la edición, un campo opcional vacío se guarda como `null`. El código se guarda en mayúsculas, sin espacios en los extremos. Un duplicado dentro del taller devuelve HTTP 409. Cada taller puede usar su propio código.
 
@@ -1130,6 +1130,22 @@ En la ficha del producto, Dueño y Recepción pueden registrar entradas y consul
 En **Repuestos y servicios** de una OT, elegí **Repuesto** y **Catálogo** para buscar por código, nombre o categoría y cargar la cantidad utilizada. Si el saldo es insuficiente, podés corregir la cantidad con el mismo repuesto seleccionado. El reintento de un consumo con los mismos datos conserva el identificador de la operación.
 
 Para reponer unidades, elegí **Registrar devolución** en la línea de catálogo. El formulario muestra la cantidad original y la pendiente de devolución. La confirmación muestra lo repuesto y la existencia resultante. La devolución está disponible para quienes pueden operar la OT, también para consumos de líneas anuladas o de órdenes cerradas.
+
+### Rediseño de Productos y stock (TS-76)
+
+TS-76 lleva el catálogo, la ficha y el repuesto desde la OT al estilo «Tu taller, a fondo» de la propuesta de rediseño. Esta etapa es solo visual y usa la API existente con dos datos de lectura nuevos. La importación de catálogo, la carga de facturas, la lectura del QR de ARCA y los códigos por proveedor quedan fuera de esta entrega.
+
+- **Catálogo** (`/productos`): muestra los indicadores Productos, Bajo mínimo, Sin stock y Valor del stock. El valor sale de la existencia positiva por el último costo y se ve solo con permiso de precios. Tiene filtros rápidos Todos, Bajo mínimo, Sin stock y las categorías más usadas. La búsqueda incluye código, nombre, categoría, marca y proveedor, sin distinguir tildes. La tabla suma proveedor habitual, mínimo, último costo y uso en 30 días. En móvil se muestran tarjetas con el estado. El catálogo se pide una vez y se filtra en el navegador. La URL conserva `q`, `stock=bajo|sin` y `categoria`.
+- **Estados**: **Sin stock** cuando la existencia es cero o negativa, **Bajo mínimo** cuando es igual o menor que el mínimo y **Disponible** en el resto de los casos.
+- **Ficha** (`/productos/:id`): muestra los indicadores de stock disponible, mínimo (con «Comprá al menos N» cuando falta), último costo con el proveedor habitual y precio de venta con el recargo sobre el costo. Los movimientos se listan en una tabla con cantidad con signo, saldo, origen (OT o motivo) y usuario. **Usado en órdenes** muestra las OT donde se consumió el producto.
+- **Repuesto desde la OT**: el selector del catálogo muestra el código, la marca, la cantidad disponible y el estado de cada producto. La cantidad tiene botones para sumar o restar una unidad. Antes de guardar se informa cuánto queda en stock o cuánto falta. Si falta, el Dueño puede **Autorizar consumo sin stock** con un motivo. Los demás roles ven cómo resolverlo y la API conserva el control. «¿No está en el catálogo?» pasa a carga libre. Cada línea indica si es del catálogo (y cuánto descontó) o si quedó fuera de catálogo sin mover stock.
+
+| Método y ruta                       | Permiso          | Resultado                                                                                                                                                                                    |
+| ----------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/products` (campo nuevo)   | `inventory.read` | Cada producto suma `usage30Days: { quantity, workOrders }`: el consumo neto de devoluciones en los últimos 30 días y la cantidad de OT con consumo. Sin ese permiso, el campo no se incluye. |
+| `GET /api/products/:id/work-orders` | `inventory.read` | `{ items, truncated }` con hasta 20 OT, de la más reciente a la más antigua: `id`, `number`, `status`, `vehicle { plate, brand, model, year }`, `quantity` neta y `lastUsedAt`.              |
+
+Un producto de otro taller o inexistente devuelve 404, y Mecánico recibe 403. Las consultas no requieren migraciones.
 
 ## API del dashboard (TS-55)
 

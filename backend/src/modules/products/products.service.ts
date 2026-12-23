@@ -10,6 +10,9 @@ import type { Access } from '../auth/access';
 import { hasPermission } from '../auth/permissions';
 import type { CreateProductDto } from './dto';
 
+const USAGE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const WORK_ORDER_USAGE_LIMIT = 20;
+
 function productNotFound() {
   return new NotFoundException({
     statusCode: 404,
@@ -131,6 +134,88 @@ export class ProductsService {
     }
   }
 
+  /**
+   * TS-76 · Uso neto en órdenes de los últimos 30 días: consumos menos devoluciones,
+   * y cantidad de órdenes con consumo. Solo para quien consulta movimientos.
+   */
+  private async recentUsage(access: Access) {
+    if (!hasPermission(access.role, 'inventory.read')) return undefined;
+    const since = new Date(Date.now() - USAGE_WINDOW_MS);
+    const rows = await this.prisma.$queryRaw<
+      { productId: string; quantity: Prisma.Decimal; workOrders: bigint }[]
+    >`
+      SELECT producto_id AS "productId",
+        GREATEST(-SUM(cantidad), 0) AS quantity,
+        COUNT(DISTINCT orden_id) FILTER (WHERE tipo = 'CONSUMPTION') AS "workOrders"
+      FROM movimiento_stock
+      WHERE taller_id = ${access.workshopId}::uuid
+        AND tipo IN ('CONSUMPTION', 'RETURN')
+        AND created_at >= ${since}
+      GROUP BY producto_id`;
+    return new Map(
+      rows.map((row) => [
+        row.productId,
+        {
+          quantity: new Prisma.Decimal(row.quantity).toFixed(),
+          workOrders: Number(row.workOrders),
+        },
+      ]),
+    );
+  }
+
+  /** TS-76 · Órdenes del taller donde se consumió el producto, la más reciente primero. */
+  async workOrders(access: Access, id: string) {
+    await this.get(access, id);
+    const where = {
+      workshopId: access.workshopId,
+      productId: id,
+      type: { in: ['CONSUMPTION', 'RETURN'] },
+      workOrderId: { not: null },
+    } satisfies Prisma.StockMovementWhereInput;
+    const usage = await this.prisma.stockMovement.groupBy({
+      by: ['workOrderId'],
+      where,
+      _sum: { quantity: true },
+      _max: { createdAt: true },
+      orderBy: { _max: { createdAt: 'desc' } },
+      take: WORK_ORDER_USAGE_LIMIT + 1,
+    });
+    const shown = usage.slice(0, WORK_ORDER_USAGE_LIMIT);
+    const orders = await this.prisma.workOrder.findMany({
+      where: {
+        workshopId: access.workshopId,
+        id: { in: shown.map((row) => row.workOrderId as string) },
+      },
+      select: {
+        id: true,
+        number: true,
+        status: true,
+        vehicle: {
+          select: { plate: true, brand: true, model: true, year: true },
+        },
+      },
+    });
+    const byId = new Map(orders.map((order) => [order.id, order]));
+    return {
+      items: shown.flatMap((row) => {
+        const order = byId.get(row.workOrderId as string);
+        if (!order) return [];
+        const quantity = (row._sum.quantity ?? new Prisma.Decimal(0)).negated();
+        return [
+          {
+            ...order,
+            quantity: (quantity.isNegative()
+              ? new Prisma.Decimal(0)
+              : quantity
+            ).toFixed(),
+            lastUsedAt: row._max.createdAt,
+          },
+        ];
+      }),
+      truncated: usage.length > WORK_ORDER_USAGE_LIMIT,
+    };
+  }
+
   async list(access: Access, query?: string | null, lowStock = false) {
     const where: Prisma.ProductWhereInput = { workshopId: access.workshopId };
     if (lowStock) {
@@ -141,13 +226,32 @@ export class ProductsService {
         contains: query.replace(/[\\%_]/g, '\\$&'),
         mode: 'insensitive',
       } as const;
-      where.OR = [{ code: text }, { name: text }, { category: text }];
+      where.OR = [
+        { code: text },
+        { name: text },
+        { category: text },
+        { brand: text },
+        { supplier: text },
+      ];
     }
-    const products = await this.prisma.product.findMany({
-      where,
-      orderBy: [{ name: 'asc' }, { code: 'asc' }],
-    });
-    return products.map((product) => productView(product, access));
+    const [products, usage] = await Promise.all([
+      this.prisma.product.findMany({
+        where,
+        orderBy: [{ name: 'asc' }, { code: 'asc' }],
+      }),
+      this.recentUsage(access),
+    ]);
+    return products.map((product) => ({
+      ...productView(product, access),
+      ...(usage
+        ? {
+            usage30Days: usage.get(product.id) ?? {
+              quantity: '0',
+              workOrders: 0,
+            },
+          }
+        : {}),
+    }));
   }
 
   async get(access: Access, id: string) {

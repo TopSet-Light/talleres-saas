@@ -3,13 +3,16 @@ import { Link } from 'react-router';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
-import { RecordLookup } from '../../../shared/ui/RecordLookup';
-import { searchProducts, type Product } from '../../products/api/products';
+import type { Product } from '../../products/api/products';
 import type { StockMovement } from '../../products/api/movements';
+import { ProductPicker } from '../../products/components/ProductPicker';
 import { StockMovementDialog } from '../../products/components/StockMovementDialog';
 import {
+  quantity as formatQuantity,
   remainingQuantity,
+  stockAfter,
   stockOperation,
+  stockQuantity,
   units,
 } from '../../products/lib/stock';
 import {
@@ -21,8 +24,6 @@ import { useWorkOrderMutation } from '../hooks/useWorkOrderMutation';
 import { WorkOrderMutationError } from './WorkOrderMutationError';
 
 const labels = { SERVICE: 'Servicio', PART: 'Repuesto' };
-const productLabel = (product: Product) =>
-  `${product.code} · ${product.name} · ${units(product.currentStock)} en stock`;
 
 function readFormText(data: FormData, name: string) {
   const value = data.get(name);
@@ -61,6 +62,7 @@ export function WorkOrderItems({
   const [allowNegative, setAllowNegative] = useState(false);
   const [returning, setReturning] = useState<WorkOrderItem>();
   const [confirmed, setConfirmed] = useState<StockMovement>();
+  const [quantityText, setQuantityText] = useState('1');
   const fromCatalog = type === 'PART' && canUseCatalog && source === 'catalog';
 
   function openForm() {
@@ -69,6 +71,7 @@ export function WorkOrderItems({
     setSelected(undefined);
     setCatalogError('');
     setAllowNegative(false);
+    setQuantityText('1');
     clearError();
     setShowForm(true);
   }
@@ -109,6 +112,15 @@ export function WorkOrderItems({
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
+                {item.type === 'PART' && (
+                  <p
+                    className={`ot-item-origin${item.productId ? '' : ' ot-item-free'}`}
+                  >
+                    {item.productId
+                      ? `Del catálogo · −${formatQuantity(item.quantity)} stock`
+                      : 'Fuera de catálogo · no mueve stock'}
+                  </p>
+                )}
                 {item.voidedAt && <p>Anulado · {item.voidReason}</p>}
                 {item.productId && (
                   <p>
@@ -142,6 +154,12 @@ export function WorkOrderItems({
           );
         })}
       </ul>
+      {items.some((item) => item.productId) && (
+        <p className="muted ot-items-note">
+          Los repuestos del catálogo descuentan stock al guardarse. Si sobra
+          algo, registrá la devolución: el historial no se borra.
+        </p>
+      )}
       {canReturn && returning && (
         <StockMovementDialog
           kind="return"
@@ -269,20 +287,31 @@ export function WorkOrderItems({
                 />
               )}
               {fromCatalog ? (
-                <RecordLookup
-                  label="Repuesto del catálogo"
-                  placeholder="Buscá por código, nombre o categoría"
-                  selected={selected}
-                  onSelect={(product) => {
-                    setSelected(product);
-                    setCatalogError('');
-                    setAllowNegative(false);
-                    clearError();
-                  }}
-                  search={searchProducts}
-                  display={productLabel}
-                  error={catalogError}
-                />
+                <>
+                  <ProductPicker
+                    selected={selected}
+                    disabled={pending}
+                    onSelect={(product) => {
+                      setSelected(product);
+                      setCatalogError('');
+                      setAllowNegative(false);
+                      clearError();
+                    }}
+                    error={catalogError}
+                  />
+                  <button
+                    type="button"
+                    className="link-button ot-free-text"
+                    onClick={() => {
+                      setSource('manual');
+                      setAllowNegative(false);
+                      setCatalogError('');
+                      clearError();
+                    }}
+                  >
+                    ¿No está en el catálogo? Cargar como texto libre
+                  </button>
+                </>
               ) : (
                 <>
                   <Field
@@ -294,32 +323,41 @@ export function WorkOrderItems({
                   <Field name="code" label="Código (opcional)" maxLength={60} />
                 </>
               )}
-              <Field
-                name="quantity"
-                label="Cantidad"
-                inputMode="decimal"
-                required
-                defaultValue="1"
-                maxLength={13}
+              <QuantityStepper
+                value={quantityText}
+                onChange={(next) => {
+                  setQuantityText(next);
+                  setAllowNegative(false);
+                }}
               />
+              {fromCatalog && selected && (
+                <StockForecast
+                  product={selected}
+                  requested={stockQuantity(quantityText)}
+                  canAllowNegative={canAllowNegative}
+                />
+              )}
               <WorkOrderMutationError error={error} />
               {fromCatalog &&
+                selected &&
                 canAllowNegative &&
-                error?.code === 'INSUFFICIENT_STOCK' &&
-                !allowNegative && (
+                !allowNegative &&
+                (error?.code === 'INSUFFICIENT_STOCK' ||
+                  exceedsStock(selected, quantityText)) && (
                   <button
                     type="button"
                     className="secondary"
                     onClick={() => setAllowNegative(true)}
                   >
-                    Autorizar stock negativo
+                    Autorizar consumo sin stock
                   </button>
                 )}
               {fromCatalog && allowNegative && (
                 <>
                   <Field
                     name="negativeStockReason"
-                    label="Motivo del stock negativo"
+                    label="Motivo de la excepción"
+                    hint="Queda registrado en el historial del producto."
                     required
                     maxLength={500}
                   />
@@ -343,7 +381,11 @@ export function WorkOrderItems({
                 Cancelar
               </button>
               <button type="submit" disabled={pending}>
-                {pending ? 'Agregando…' : 'Confirmar carga'}
+                {pending
+                  ? 'Agregando…'
+                  : fromCatalog && allowNegative
+                    ? 'Autorizar y descontar'
+                    : 'Confirmar carga'}
               </button>
             </div>
           </form>
@@ -386,5 +428,87 @@ function ItemChoice({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function exceedsStock(product: Product, text: string) {
+  const requested = stockQuantity(text);
+  return (
+    requested !== undefined && stockAfter(product, requested).startsWith('-')
+  );
+}
+
+/** Disponibilidad antes de guardar. La API vuelve a comprobarla al descontar. */
+function StockForecast({
+  product,
+  requested,
+  canAllowNegative,
+}: Readonly<{
+  product: Product;
+  requested?: string;
+  canAllowNegative: boolean;
+}>) {
+  if (!requested) return null;
+  const after = stockAfter(product, requested);
+  if (!after.startsWith('-'))
+    return (
+      <p className="ot-stock-forecast">
+        Quedan {units(after)} en stock después de guardar.
+      </p>
+    );
+  return (
+    <div className="ot-stock-forecast ot-stock-short" role="status">
+      <strong>
+        Hay {units(product.currentStock)} y pediste {formatQuantity(requested)}.
+      </strong>
+      <p>
+        {canAllowNegative
+          ? 'Registrá una entrada de stock o autorizá el consumo sin stock: la excepción queda registrada.'
+          : 'Registrá una entrada de stock o pedile al Dueño que autorice el consumo sin stock.'}
+      </p>
+    </div>
+  );
+}
+
+/** Cantidad con botones de a una unidad; admite decimales escritos a mano. */
+function QuantityStepper({
+  value,
+  onChange,
+}: Readonly<{ value: string; onChange: (value: string) => void }>) {
+  const current = Number(value.replace(',', '.'));
+  const valid = value.trim() !== '' && Number.isFinite(current);
+  const step = (delta: number) =>
+    onChange(String(Math.max(1, Math.floor((valid ? current : 1) + delta))));
+  return (
+    <div className="ot-quantity">
+      <Field
+        name="quantity"
+        label="Cantidad"
+        inputMode="decimal"
+        required
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        maxLength={13}
+      />
+      <div className="ot-quantity-buttons">
+        <button
+          type="button"
+          className="secondary"
+          aria-label="Restar uno"
+          disabled={!valid || current <= 1}
+          onClick={() => step(-1)}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-label="Sumar uno"
+          onClick={() => step(1)}
+        >
+          +
+        </button>
+      </div>
+    </div>
   );
 }
