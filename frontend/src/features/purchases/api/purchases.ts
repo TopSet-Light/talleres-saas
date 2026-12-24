@@ -22,6 +22,13 @@ export type NewProduct = {
   minimumStock: string | null;
 };
 
+/** Producto que propone la API por el código del renglón. */
+export type Suggestion = {
+  source: 'SUPPLIER_CODE' | 'PRODUCT_CODE';
+  unitsPerPackage: string;
+  product: ProductRef;
+};
+
 export type PurchaseLine = {
   id: string;
   code: string | null;
@@ -31,12 +38,15 @@ export type PurchaseLine = {
   unitCost: string | null;
   discountPercent: string;
   subtotal: string;
+  /** El que figura en la factura leída. */
+  printedSubtotal: string | null;
   resolution: Resolution;
   unitsPerPackage: string;
   stockQuantity: string;
   stockUnitCost: string | null;
   product: ProductRef | null;
   newProduct: NewProduct | null;
+  suggestion: Suggestion | null;
 };
 
 type PurchaseHeader = {
@@ -63,6 +73,10 @@ export type Purchase = PurchaseHeader & {
   voidedAt: string | null;
   voidedBy: Person | null;
   voidReason: string | null;
+  /** Se cargó con foto; `hasPhoto` es falso cuando ya se borró. */
+  reading: { id: string; hasPhoto: boolean } | null;
+  /** Otro ingreso ya cargado con la misma factura. */
+  duplicateOf: string | null;
   lines: PurchaseLine[];
 };
 
@@ -72,6 +86,7 @@ export type PurchaseLineInput = {
   quantity: string;
   unitCost: string | null;
   discountPercent: string;
+  printedSubtotal: string | null;
   resolution: Resolution;
   unitsPerPackage: string;
   productId: string | null;

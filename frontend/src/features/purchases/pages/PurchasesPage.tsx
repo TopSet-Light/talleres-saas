@@ -13,6 +13,7 @@ import {
   PurchaseHeading,
   PurchaseStatusPill,
 } from '../components/PurchaseHeading';
+import { LoadProducts } from '../components/LoadProducts';
 import { PurchaseIcon } from '../components/PurchaseIcon';
 import { documentLabel } from '../lib/draft';
 import { formatNumber } from '../lib/numbers';
@@ -55,9 +56,9 @@ export function PurchasesPage() {
         title="Ingresos"
         accent={desktop ? 'de productos' : undefined}
       >
-        <Link className="purchase-strong" to="/productos/cargar">
+        <LoadProducts className="purchase-strong">
           <PurchaseIcon name="plus" /> {desktop ? 'Cargar productos' : 'Cargar'}
-        </Link>
+        </LoadProducts>
       </PurchaseHeading>
       <div
         className="purchase-segments purchase-filters"

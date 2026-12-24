@@ -852,3 +852,17 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - En el frontend falla una prueba de presupuestos ajena a este cambio, en Node 26: `estimates.test.tsx`, «comparte el PDF de la versión emitida…», compara el contenido de un `Blob`. No se verificó en la versión de Node del proyecto.
 - En el navegador, con la API real y datos ficticios, se cargaron un producto existente y uno nuevo sin factura: el stock pasó de 32 a 36 y el producto conservó su último costo. Se revisaron el guardado para después, el aviso, el listado y la ficha contra los tableros a 375, 390 y 1440 px; el catálogo, también a 2200 px.
 - La migración `202612230002_purchase_optional_document` se aplicó solo en bases descartables. La lectura de facturas con foto no está incluida.
+
+## Cargar productos con foto (TS-76) — 23 de diciembre de 2026
+
+- Pasaron la compilación de backend y frontend, ESLint, Prettier, `git diff --check`, las 67 pruebas del backend sin base, las 221 de integración con PostgreSQL 17 descartable y 337 de 338 del frontend. La que falla es la de presupuestos anotada en la sección anterior.
+- Las pruebas de integración sustituyen la respuesta de Cloudflare. Cubren cupos, reintentos, lecturas vencidas, accesos cruzados entre talleres y borrado de fotos.
+- En el navegador, con la API real, Cloudflare Workers AI y facturas ficticias, se leyeron dos fotos torcidas y un PDF de dos páginas. Una factura A con descuentos y percepción cerró al centavo, creó tres productos y sumó stock a dos. Al subirla otra vez avisó que ya estaba cargada y reconoció los cinco productos por su código. Se revisaron las pantallas a 375, 390 y 1440 px.
+- La migración `202612230003_purchase_readings` se aplicó solo en bases descartables. Quedan pendientes las facturas reales, un celular físico y configurar `CLOUDFLARE_AI_TOKEN` en producción.
+
+### Revisión más rápida y avisos
+
+- Pruebas automáticas: sugerencias que no confunden medida, lado ni vehículo; confirmación y recargo de varios renglones; precio igual al subtotal o sin ganancia; producto en varios renglones; y foto repetida, también con dos pedidos a la vez y desde otro taller (PostgreSQL descartable).
+- En el navegador, a 1440 y 390 px, con una factura ficticia ya leída de 32 renglones: de 31 por revisar quedaron 3 después de los dos atajos, y ninguno al responder las cajas. No se confirmó la carga.
+- Pasaron 68 pruebas del backend sin base, 222 de integración y 347 de 348 del frontend, más compilación, ESLint y Prettier. La que falla es la misma de presupuestos.
+- No se hicieron lecturas nuevas en Cloudflare: el aviso de foto repetida se probó con un lector sustituido.

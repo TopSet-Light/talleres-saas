@@ -21,6 +21,7 @@ import type {
   UpdatePurchaseDto,
   VoidPurchaseDto,
 } from './dto';
+import { closes, type ReadInvoice } from './invoice-reading';
 import {
   checkTotals,
   lineSubtotal,
@@ -45,6 +46,7 @@ const detailInclude = {
   createdBy: author,
   confirmedBy: author,
   voidedBy: author,
+  reading: { select: { id: true, objectKey: true } },
   lines: {
     orderBy: { position: 'asc' },
     include: { product: { select: { id: true, code: true, name: true } } },
@@ -107,6 +109,7 @@ function lineView(line: Line, suggestion: Suggestion | null) {
     unitCost: line.unitCost?.toFixed() ?? null,
     discountPercent: line.discountPercent.toFixed(),
     subtotal: line.subtotal.toFixed(2),
+    printedSubtotal: line.printedSubtotal?.toFixed(2) ?? null,
     resolution: line.resolution,
     unitsPerPackage: line.unitsPerPackage.toFixed(),
     stockQuantity: stockQuantity(line).toFixed(),
@@ -130,6 +133,7 @@ function lineView(line: Line, suggestion: Suggestion | null) {
 function detailView(
   purchase: Detail,
   suggestions: Map<string, Suggestion> = new Map(),
+  duplicateOf: string | null = null,
 ) {
   return {
     id: purchase.id,
@@ -154,6 +158,13 @@ function detailView(
     voidedAt: purchase.voidedAt,
     voidedBy: person(purchase.voidedBy),
     voidReason: purchase.voidReason,
+    /** Se cargó con foto. `hasPhoto` pasa a falso cuando vence. */
+    reading: purchase.reading && {
+      id: purchase.reading.id,
+      hasPhoto: purchase.reading.objectKey !== null,
+    },
+    /** Otro ingreso ya confirmado con el mismo comprobante. */
+    duplicateOf,
     lines: purchase.lines.map((line) =>
       lineView(line, suggestions.get(line.id) ?? null),
     ),
@@ -193,6 +204,7 @@ function lineData(line: PurchaseLineDto, position: number) {
     code: line.code ?? null,
     description: line.description,
     subtotal: lineSubtotal(amounts),
+    printedSubtotal: line.printedSubtotal ?? null,
     resolution: line.resolution,
     productId: line.resolution === 'EXISTING' ? line.productId! : null,
     newCode: product?.code ?? null,
@@ -202,6 +214,29 @@ function lineData(line: PurchaseLineDto, position: number) {
     newSalePrice: product?.salePrice ?? null,
     newMinimumStock: product?.minimumStock ?? null,
   };
+}
+
+/** Si el IVA no se leyó pero el total cierra con el 21 %, era ese. */
+function impliedVat(
+  header: Pick<ReadInvoice, 'documentType' | 'perceptions' | 'total'>,
+  lines: ReadInvoice['lines'],
+) {
+  const { documentType } = header;
+  if (documentType !== 'INVOICE_A' && documentType !== 'INVOICE_M') return null;
+  if (!header.total || lines.some(({ unitCost }) => !unitCost)) return null;
+  const subtotals = lines.map(lineSubtotal);
+  const net = Prisma.Decimal.sum(0, ...subtotals);
+  const vat = net.times('0.21').toDecimalPlaces(2);
+  const amounts = {
+    documentType: header.documentType,
+    net: null,
+    vat,
+    perceptions: header.perceptions
+      ? new Prisma.Decimal(header.perceptions)
+      : null,
+    total: new Prisma.Decimal(header.total),
+  };
+  return checkTotals(amounts, subtotals).matches ? vat : null;
 }
 
 @Injectable()
@@ -225,6 +260,70 @@ export class PurchasesService {
       });
       return this.read(tx, access, id);
     }, TRANSACTION);
+  }
+
+  /**
+   * Borrador con lo que se leyó de una factura. Solo se resuelven los códigos que la persona ya
+   * vinculó con este proveedor y cuyos importes cierran; el resto queda para revisar.
+   * `claim` asocia la lectura y devuelve `false` si ya se descartó: entonces no se crea nada.
+   */
+  async createFromInvoice(
+    access: Access,
+    { lines, issuedOn, ...header }: ReadInvoice,
+    claim: (tx: Tx, purchaseId: string) => Promise<boolean>,
+  ) {
+    const { workshopId } = access;
+    const id = randomUUID();
+    const discarded = new Error('Lectura descartada');
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.purchase.create({
+          data: {
+            id,
+            workshopId,
+            createdById: access.userId,
+            ...header,
+            vat: header.vat ?? impliedVat(header, lines),
+            issuedOn: issuedOn ? new Date(`${issuedOn}T00:00:00Z`) : null,
+          },
+        });
+        await tx.purchaseLine.createMany({
+          data: lines.map(({ ignored, ...line }, position) => ({
+            ...line,
+            workshopId,
+            purchaseId: id,
+            position,
+            subtotal: Prisma.Decimal.min(lineSubtotal(line), MAX_AMOUNT),
+            resolution: ignored ? 'IGNORED' : 'PENDING',
+          })),
+        });
+        const purchase = await tx.purchase.findUniqueOrThrow({
+          where: { workshopId_id: { workshopId, id } },
+          include: detailInclude,
+        });
+        const suggestions = await this.suggest(tx, access, purchase);
+        for (const line of purchase.lines) {
+          const match = suggestions.get(line.id);
+          if (
+            match?.source !== 'SUPPLIER_CODE' ||
+            line.quantity.isZero() ||
+            !closes(line)
+          )
+            continue;
+          await tx.purchaseLine.update({
+            where: { id: line.id },
+            data: {
+              resolution: 'EXISTING',
+              productId: match.product.id,
+              unitsPerPackage: match.unitsPerPackage,
+            },
+          });
+        }
+        if (!(await claim(tx, id))) throw discarded;
+      }, TRANSACTION);
+    } catch (error) {
+      if (error !== discarded) throw error;
+    }
   }
 
   /** Reemplaza el borrador completo, con sus renglones. */
@@ -253,6 +352,15 @@ export class PurchasesService {
     await this.prisma.$transaction(async (tx) => {
       const purchase = await this.lock(tx, access, id);
       if (purchase.status !== 'DRAFT') rejectNotDraft(purchase.status);
+      // La lectura queda para contar el cupo del día; su foto se borra en la próxima limpieza.
+      await tx.purchaseReading.updateMany({
+        where: { workshopId: access.workshopId, purchaseId: id },
+        data: {
+          status: 'DISCARDED',
+          purchaseId: null,
+          photoExpiresAt: new Date(),
+        },
+      });
       await tx.purchase.delete({
         where: { workshopId_id: { workshopId: access.workshopId, id } },
       });
@@ -481,11 +589,16 @@ export class PurchasesService {
       include: detailInclude,
     });
     if (!purchase) throw purchaseNotFound();
+    if (purchase.status !== 'DRAFT') return detailView(purchase);
+    const supplier = purchase.documentNumber
+      ? await this.findSupplier(tx, access, purchase)
+      : null;
+    const duplicate =
+      supplier && (await this.findDuplicate(tx, access, purchase, supplier.id));
     return detailView(
       purchase,
-      purchase.status === 'DRAFT'
-        ? await this.suggest(tx, access, purchase)
-        : undefined,
+      await this.suggest(tx, access, purchase),
+      duplicate?.id ?? null,
     );
   }
 
@@ -498,7 +611,10 @@ export class PurchasesService {
         else fields[`lines.${index}.productId`] = 'Elegí el producto.';
       }
       const row = lineData(line, index);
-      if (row.quantity.isZero() && line.resolution !== 'NEW')
+      if (
+        row.quantity.isZero() &&
+        (line.resolution === 'EXISTING' || line.resolution === 'IGNORED')
+      )
         fields[`lines.${index}.quantity`] =
           'Ingresá una cantidad mayor que cero.';
       if (row.subtotal.greaterThan(MAX_AMOUNT))
@@ -665,14 +781,13 @@ export class PurchasesService {
     return supplier.id;
   }
 
-  private async assertNotDuplicated(
+  private findDuplicate(
     tx: Tx,
     { workshopId }: Access,
     { documentNumber, documentType }: Detail,
-    supplierId: string | null,
+    supplierId: string,
   ) {
-    if (!documentNumber || !supplierId) return;
-    const existing = await tx.purchase.findFirst({
+    return tx.purchase.findFirst({
       where: {
         workshopId,
         supplierId,
@@ -682,6 +797,16 @@ export class PurchasesService {
       },
       select: { id: true },
     });
+  }
+
+  private async assertNotDuplicated(
+    tx: Tx,
+    access: Access,
+    purchase: Detail,
+    supplierId: string | null,
+  ) {
+    if (!purchase.documentNumber || !supplierId) return;
+    const existing = await this.findDuplicate(tx, access, purchase, supplierId);
     if (existing) {
       throw conflict(
         'PURCHASE_DUPLICATED',

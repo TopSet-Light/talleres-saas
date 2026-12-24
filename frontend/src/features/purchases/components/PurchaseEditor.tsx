@@ -13,9 +13,13 @@ import {
   createPurchase,
   deletePurchase,
   updatePurchase,
+  type ProductRef,
   type Purchase,
 } from '../api/purchases';
+import { photoUrl } from '../api/readings';
 import {
+  addsVat,
+  awaitsPrice,
   countOf,
   documentTypes,
   emptyDraft,
@@ -24,28 +28,42 @@ import {
   existingLine,
   lineName,
   newProductLine,
+  priceWithMarkup,
   productCount,
+  productFrom,
+  proposal,
   readApiErrors,
+  repeatsOf,
+  reviewOf,
+  sellsAtLoss,
   summarize,
   toDraft,
   toInput,
+  unitCostCents,
   type Draft,
   type DraftLine,
   type FieldErrors,
 } from '../lib/draft';
-import { formatMicros } from '../lib/numbers';
+import { formatMicros, formatNumber } from '../lib/numbers';
 import { useDraftGuard } from '../lib/useDraftGuard';
+import { useInvoicePhoto } from '../lib/useInvoicePhoto';
 import { DocumentDialog } from './DocumentDialog';
 import { NewProductDialog } from './NewProductDialog';
+import { BulkReview } from './BulkReview';
+import { PhotoButton } from './PhotoButton';
+import { PhotoError } from './PhotoError';
+import { ProductChoiceDialog } from './ProductChoiceDialog';
 import { ProductLines, quantityId } from './ProductLines';
 import { ProductSearch } from './ProductSearch';
 import { PurchaseHeading, SummaryRow } from './PurchaseHeading';
 import { PurchaseIcon } from './PurchaseIcon';
+import { ReadLines } from './ReadLines';
 
 type Panel =
   | { kind: 'confirm' | 'difference' | 'delete' | 'document' }
   | { kind: 'duplicated'; purchaseId: string }
-  | { kind: 'product'; line: DraftLine; isEdit: boolean };
+  | { kind: 'product'; line: DraftLine; isEdit: boolean }
+  | { kind: 'choose'; line: DraftLine };
 
 const MAX_LINES = 100;
 const documentFields = [
@@ -59,7 +77,13 @@ const documentFields = [
   'total',
 ];
 
-/** Carga de productos: primero qué entró y cuánto; la factura es un dato opcional. */
+const views = { all: 'Todos', review: 'Para revisar', ready: 'Listos' };
+type View = keyof typeof views;
+
+/**
+ * Carga de productos: primero qué entró y cuánto; la factura es un dato opcional. Si vino de una
+ * foto, muestra lo que se leyó y qué falta revisar antes de sumar el stock.
+ */
 export function PurchaseEditor({
   purchase,
   onSaved,
@@ -85,7 +109,14 @@ export function PurchaseEditor({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<ApiError>();
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<Panel | undefined>(() =>
+    purchase?.duplicateOf
+      ? { kind: 'duplicated', purchaseId: purchase.duplicateOf }
+      : undefined,
+  );
+  const reading = purchase?.reading;
+  const [view, setView] = useState<View>('all');
+  const [searching, setSearching] = useState(!reading);
   const [focused, setFocused] = useState<{ key: string }>();
 
   const summary = summarize(draft);
@@ -95,6 +126,49 @@ export function PurchaseEditor({
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const guard = useDraftGuard(dirty, busy);
   const close = () => setPanel(undefined);
+  const newPhoto = useInvoicePhoto({
+    replaces: saved?.id,
+    onStarted: guard.leave,
+  });
+  const toReview = reading ? draft.lines.filter(reviewOf) : [];
+  const ready = draft.lines.filter((line) => !toReview.includes(line));
+  const sure =
+    reading && catalog
+      ? toReview.flatMap((line) => {
+          if (reviewOf(line) !== 'product') return [];
+          const found = proposal(line, catalog);
+          return found?.isSure ? [{ line, ...found }] : [];
+        })
+      : [];
+  const toPrice =
+    reading && catalog
+      ? draft.lines.filter((line) => awaitsPrice(line, catalog))
+      : [];
+  const losses = catalog
+    ? draft.lines.filter((line) => sellsAtLoss(line, catalog))
+    : [];
+  const repeats = repeatsOf(draft.lines);
+  const notes = new Map<string, string[]>();
+  const addNote = (line: DraftLine, note: string) =>
+    notes.set(line.key, [...(notes.get(line.key) ?? []), note]);
+  for (const line of losses) {
+    const product = catalog?.find(({ id }) => id === line.product?.id);
+    if (product?.salePrice)
+      addNote(
+        line,
+        `Lo vendés a ${pesos(product.salePrice)} y ahora cuesta ${pesos(unitCostCents(line) ?? 0n)}. El precio se cambia desde la ficha del producto.`,
+      );
+    // La revisión de una foto ya lo pregunta en el renglón.
+    else if (!reading) addNote(line, 'Con ese precio no queda ganancia.');
+  }
+  for (const group of repeats)
+    for (const line of group)
+      addNote(
+        line,
+        line.resolution === 'NEW'
+          ? `Hay ${group.length} renglones nuevos con este nombre. Se crearía un producto por cada uno.`
+          : `${group.length} renglones van a este producto. Se suman las cantidades${draft.updateCosts ? ' y queda el costo del último' : ''}.`,
+      );
 
   // Después de elegir un producto lo que sigue es escribir la cantidad.
   useEffect(() => {
@@ -128,10 +202,90 @@ export function PurchaseEditor({
     if (!repeated) setLines((lines) => [...lines, line]);
     setFocused({ key: line.key });
   }
-  function saveProduct(line: DraftLine, isEdit: boolean) {
+  function removeLine(key: string) {
+    setLines((lines) => lines.filter((line) => line.key !== key));
+    clearErrors((name) => name.startsWith(`${key}.`));
+  }
+  /** Vincula un renglón leído y vuelve a preguntar cuántas trae la caja. */
+  function chooseProduct(line: DraftLine, product: ProductRef) {
+    changeLine(line.key, {
+      resolution: 'EXISTING',
+      product,
+      packageChecked: line.unitsPerPackage !== '1',
+    });
+    close();
+  }
+  const createFrom = (line: DraftLine) =>
+    setPanel({
+      kind: 'product',
+      line: {
+        ...line,
+        resolution: 'NEW',
+        newProduct: productFrom(line, codeTaken(line.key)),
+      },
+      isEdit: true,
+    });
+  function saveProduct(changed: DraftLine, isEdit: boolean) {
+    const before = draft.lines.find(({ key }) => key === changed.key);
+    const samePrice =
+      before?.newProduct.salePrice === changed.newProduct.salePrice;
+    const line = {
+      ...changed,
+      priceChecked: samePrice && changed.priceChecked,
+      hasMarkup: samePrice && changed.hasMarkup,
+    };
     if (isEdit) changeLine(line.key, line);
     else setLines((lines) => [...lines, line]);
     close();
+  }
+  function setPrice(line: DraftLine, salePrice: string) {
+    changeLine(line.key, {
+      resolution: 'NEW',
+      newProduct: { ...productFrom(line, codeTaken(line.key)), salePrice },
+      priceChecked: false,
+      hasMarkup: false,
+    });
+  }
+  /** Pone precio a todos los productos nuevos, salvo a los que la persona ya le puso uno. */
+  function applyMarkup(percent: string) {
+    const codes = new Set<string>();
+    const changed = new Map<string, Partial<DraftLine>>();
+    for (const line of toPrice) {
+      const isTaken = codeTaken(line.key);
+      const newProduct = productFrom(
+        line,
+        (code) => codes.has(code) || isTaken(code),
+      );
+      codes.add(newProduct.code.trim().toUpperCase());
+      const salePrice = priceWithMarkup(unitCostCents(line) ?? 0n, percent);
+      changed.set(line.key, {
+        resolution: 'NEW',
+        newProduct: { ...newProduct, salePrice },
+        priceChecked: false,
+        hasMarkup: true,
+      });
+    }
+    setLines((lines) =>
+      lines.map((line) => ({ ...line, ...changed.get(line.key) })),
+    );
+    setErrors({});
+  }
+  function acceptSure() {
+    const accepted = new Map(sure.map((item) => [item.line.key, item]));
+    setLines((lines) =>
+      lines.map((line) => {
+        const found = accepted.get(line.key);
+        return found
+          ? {
+              ...line,
+              resolution: 'EXISTING',
+              product: found.product,
+              unitsPerPackage: formatNumber(found.unitsPerPackage),
+              packageChecked: found.unitsPerPackage !== '1',
+            }
+          : line;
+      }),
+    );
   }
   function setDocument(next: Draft['document']) {
     setDraft((current) => ({ ...current, document: next }));
@@ -188,8 +342,8 @@ export function PurchaseEditor({
   }
 
   /** Devuelve los datos listos para enviar o marca lo que falta corregir. */
-  function check() {
-    const converted = toInput(draft);
+  function check(isFinal = true) {
+    const converted = toInput(draft, isFinal);
     if ('input' in converted) return converted.input;
     showErrors(
       converted.errors,
@@ -199,8 +353,8 @@ export function PurchaseEditor({
   }
 
   /** Guarda el borrador si hace falta; `undefined` si hay datos por corregir. */
-  async function store() {
-    const input = check();
+  async function store(isFinal = true) {
+    const input = check(isFinal);
     if (!input) return undefined;
     if (saved && !dirty) return saved;
     const result = saved
@@ -227,7 +381,7 @@ export function PurchaseEditor({
 
   const saveForLater = () =>
     run(async () => {
-      if (!(await store())) return;
+      if (!(await store(false))) return;
       notify('Guardado para después. El stock todavía no cambió.');
       guard.leave(onExit);
     });
@@ -273,10 +427,12 @@ export function PurchaseEditor({
         type="button"
         className="purchase-strong"
         aria-haspopup="dialog"
-        disabled={busy || !count}
+        disabled={busy || !count || toReview.length > 0}
         onClick={review}
       >
-        Cargar {count ? productCount(count) : 'productos'}
+        {toReview.length
+          ? `Revisá ${productCount(toReview.length)}`
+          : `Cargar ${count ? productCount(count) : 'productos'}`}
       </button>
     </>
   );
@@ -286,11 +442,15 @@ export function PurchaseEditor({
       <PurchaseHeading
         back={{ to: '/productos', label: 'Volver a productos' }}
         caption={
-          purchase
-            ? 'Quedó sin terminar. El stock se suma cuando confirmes.'
-            : desktop && 'Sumá lo que entró al taller.'
+          reading
+            ? desktop
+              ? 'Los leímos de la foto. Podés corregir cualquier dato.'
+              : 'Los leímos de la foto'
+            : purchase
+              ? 'Quedó sin terminar. El stock se suma cuando confirmes.'
+              : desktop && 'Sumá lo que entró al taller.'
         }
-        title="Cargar"
+        title={reading ? 'Revisar' : 'Cargar'}
         accent="productos"
       >
         {desktop && actions}
@@ -309,14 +469,68 @@ export function PurchaseEditor({
           )}
         </Alert>
       )}
-      <fieldset className="purchase-form purchase-columns" disabled={busy}>
+      {newPhoto.error && (
+        <Alert tone="error">
+          <PhotoError error={newPhoto.error} current={saved?.id} />
+        </Alert>
+      )}
+      <fieldset
+        className={`purchase-form ${reading ? 'purchase-review' : 'purchase-columns'}`}
+        disabled={busy || newPhoto.busy}
+      >
         <div className="purchase-main">
+          {(sure.length > 1 || toPrice.length > 1) && (
+            <BulkReview
+              sureCount={sure.length}
+              priceCount={toPrice.length}
+              withoutVat={Boolean(document && addsVat(document.documentType))}
+              onAccept={acceptSure}
+              onMarkup={applyMarkup}
+            />
+          )}
+          {reading && (
+            <div className="purchase-review-tools">
+              {desktop && (
+                <div
+                  className="purchase-segments"
+                  role="group"
+                  aria-label="Filtrar productos"
+                >
+                  {(Object.keys(views) as View[]).map((value) => (
+                    <button
+                      type="button"
+                      key={value}
+                      aria-pressed={view === value}
+                      onClick={() => setView(value)}
+                    >
+                      {views[value]} ·{' '}
+                      {
+                        {
+                          all: draft.lines.length,
+                          review: toReview.length,
+                          ready: ready.length,
+                        }[value]
+                      }
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                className="purchase-button"
+                aria-expanded={searching}
+                onClick={() => setSearching(!searching)}
+              >
+                <PurchaseIcon name="plus" /> Agregar producto
+              </button>
+            </div>
+          )}
           {products.status === 'error' ? (
             <ProductQueryError
               message={`No pudimos consultar tus productos. ${products.message}`}
               retry={retry}
             />
-          ) : (
+          ) : !searching ? null : (
             <ProductSearch
               catalog={catalog}
               full={draft.lines.length >= MAX_LINES}
@@ -330,21 +544,50 @@ export function PurchaseEditor({
               }
             />
           )}
-          {draft.lines.length > 0 && (
+          {/* Sin el catálogo, un producto que ya existe parecería nuevo. */}
+          {reading && !catalog && products.status === 'loading' && (
+            <output>Buscando los productos en tu stock…</output>
+          )}
+          {reading &&
+            catalog &&
+            (desktop
+              ? [
+                  {
+                    title: undefined,
+                    lines: { all: draft.lines, review: toReview, ready }[view],
+                  },
+                ]
+              : [
+                  { title: 'Para revisar', lines: toReview },
+                  { title: 'Listos', lines: ready },
+                ]
+            ).map(({ title, lines }) => (
+              <ReadLines
+                key={title ?? 'todos'}
+                title={title}
+                lines={lines}
+                catalog={catalog}
+                errors={errors}
+                notes={notes}
+                onChange={changeLine}
+                onChoose={(line) => setPanel({ kind: 'choose', line })}
+                onCreate={createFrom}
+                onPrice={setPrice}
+              />
+            ))}
+          {!reading && draft.lines.length > 0 && (
             <>
               <h2 className="purchase-mobile">Vas a cargar · {count}</h2>
               <ProductLines
                 lines={draft.lines}
                 catalog={catalog ?? []}
                 errors={errors}
+                notes={notes}
                 onChange={changeLine}
                 onEdit={(line) =>
                   setPanel({ kind: 'product', line, isEdit: true })
                 }
-                onRemove={(key) => {
-                  setLines((lines) => lines.filter((line) => line.key !== key));
-                  clearErrors((name) => name.startsWith(`${key}.`));
-                }}
+                onRemove={removeLine}
               />
             </>
           )}
@@ -362,14 +605,52 @@ export function PurchaseEditor({
               </SummaryRow>
             </dl>
             <p className="purchase-muted">
-              Si dejás un costo vacío, queda el último que tenía el producto.
+              {reading
+                ? 'El precio de venta de los productos que ya tenés no cambia.'
+                : 'Si dejás un costo vacío, queda el último que tenía el producto.'}
             </p>
+            {reading && (
+              <label className="purchase-check">
+                <input
+                  type="checkbox"
+                  checked={draft.updateCosts}
+                  onChange={(event) => {
+                    const updateCosts = event.target.checked;
+                    setDraft((current) => ({ ...current, updateCosts }));
+                  }}
+                />
+                Actualizar el último costo
+                {document && addsVat(document.documentType) && ', sin IVA'}
+              </label>
+            )}
           </section>
           <DocumentCard
             draft={draft}
             compact={!desktop}
             onEdit={() => setPanel({ kind: 'document' })}
           />
+          {reading?.hasPhoto && (
+            <section className="purchase-card purchase-photo">
+              <h2>Foto</h2>
+              <img src={photoUrl(reading.id)} alt="Foto de la factura" />
+              <div className="purchase-answers">
+                <a
+                  className="purchase-button"
+                  href={photoUrl(reading.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Ver grande
+                </a>
+                <PhotoButton
+                  label="Cambiar foto"
+                  className="purchase-button"
+                  busy={newPhoto.busy}
+                  onChoose={newPhoto.choose}
+                />
+              </div>
+            </section>
+          )}
           {saved && (
             <button
               type="button"
@@ -393,6 +674,23 @@ export function PurchaseEditor({
           codeTaken={codeTaken(panel.line.key)}
           onDismiss={close}
           onSave={(line) => saveProduct(line, panel.isEdit)}
+        />
+      )}
+      {panel?.kind === 'choose' && (
+        <ProductChoiceDialog
+          line={panel.line}
+          catalog={catalog ?? []}
+          onSelect={(product) => chooseProduct(panel.line, product)}
+          onCreate={() => createFrom(panel.line)}
+          onIgnore={() => {
+            changeLine(panel.line.key, { resolution: 'IGNORED' });
+            close();
+          }}
+          onRemove={() => {
+            removeLine(panel.line.key);
+            close();
+          }}
+          onDismiss={close}
         />
       )}
       {panel?.kind === 'document' && (
@@ -421,6 +719,18 @@ export function PurchaseEditor({
               </SummaryRow>
             ))}
           </dl>
+          {losses.length > 0 && (
+            <p className="purchase-note">
+              Sin ganancia, porque se venden a lo que cuestan o menos:{' '}
+              {[...new Set(losses.map(lineName))].join(', ')}.
+            </p>
+          )}
+          {repeats.length > 0 && (
+            <p className="purchase-note">
+              En más de un renglón:{' '}
+              {repeats.map(([line]) => lineName(line)).join(', ')}.
+            </p>
+          )}
           <p className="purchase-muted">
             Después no se edita. Si hay un error, el Dueño anula el ingreso y se
             carga de nuevo.
@@ -494,7 +804,7 @@ export function PurchaseEditor({
           onDismiss={close}
         >
           <p>
-            Ya hay un ingreso con esa factura de {document?.supplierName}. No
+            Ya hay un ingreso de {document?.supplierName} con esa factura. No
             sumamos nada de nuevo.
           </p>
           <div className="workspace-modal-actions">

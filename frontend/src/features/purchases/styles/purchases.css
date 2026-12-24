@@ -262,6 +262,11 @@
   margin-top: 12px;
 }
 
+.purchase-card dt {
+  flex: none;
+  max-width: 60%;
+}
+
 .purchase-match {
   display: flex;
   align-items: center;
@@ -562,6 +567,346 @@
   margin: 0;
 }
 
+/* ---------- Foto de la factura ---------- */
+
+.purchase-ways {
+  display: grid;
+  gap: 12px;
+}
+
+.purchase-ways > :is(a, label) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #cfd8e3;
+  border-radius: 12px;
+  color: #0b1225;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.purchase-ways > :is(a, label):hover {
+  border-color: #0b1225;
+}
+
+.purchase-ways > a[aria-disabled],
+.purchase-ways > label[data-busy] {
+  cursor: progress;
+}
+
+:is(.purchase-ways > label, .purchase-file):focus-within {
+  outline: 3px solid #4f9ef9;
+  outline-offset: 2px;
+}
+
+.purchase-ways > :is(a, label) > span:not(.purchase-spinner) {
+  flex: 1;
+  min-width: 0;
+}
+
+.purchase-ways strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+:is(.purchase-ways, .purchase-options) small {
+  display: block;
+  margin-top: 3px;
+  color: #4b5a73;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.purchase-file {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.purchase-spinner {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #cfd8e3;
+  border-top-color: #1d4ed8;
+  border-radius: 50%;
+  animation: purchase-spin 0.9s linear infinite;
+}
+
+@keyframes purchase-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .purchase-spinner {
+    animation-duration: 4s;
+  }
+}
+
+.workspace-layout .purchase-card.purchase-reading {
+  justify-items: center;
+  gap: 18px;
+  padding: 32px 20px 24px;
+  text-align: center;
+}
+
+.purchase-reading img {
+  max-width: 180px;
+  max-height: 240px;
+  border: 1px solid #d5dde8;
+  border-radius: 8px;
+}
+
+.purchase-reading strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.purchase-reading p {
+  max-width: 46ch;
+  margin-top: 8px;
+  color: #4b5a73;
+}
+
+.purchase-reading-actions {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.purchase-photo img {
+  justify-self: start;
+  max-width: 100%;
+  max-height: 180px;
+  border: 1px solid #d5dde8;
+  border-radius: 8px;
+}
+
+.purchase-photo-link {
+  justify-self: start;
+  padding: 10px 0;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.purchase-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  font-weight: 600;
+}
+
+.purchase-page .purchase-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+}
+
+/* ---------- Revisar lo leído ---------- */
+
+.purchase-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.purchase-answers .link-button + .link-button {
+  margin-left: 14px;
+}
+
+.purchase-options {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.purchase-options legend {
+  padding: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.purchase-options label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #cfd8e3;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.purchase-options label:has(:checked) {
+  border-color: #4f9ef9;
+  box-shadow: 0 0 0 3px #4f9ef933;
+}
+
+.purchase-options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+}
+
+.workspace-layout .purchase-bulk {
+  display: grid;
+  gap: 16px;
+}
+
+.purchase-bulk > div,
+.purchase-bulk > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.purchase-bulk > * + * {
+  padding-top: 16px;
+  border-top: 1px solid #e6ebf2;
+}
+
+.purchase-bulk p,
+.purchase-bulk form > div {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.purchase-bulk label {
+  margin: 0;
+  font-weight: 800;
+}
+
+.purchase-bulk small {
+  display: block;
+}
+
+.purchase-percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.purchase-page .purchase-percent input {
+  width: 84px;
+  margin: 0;
+  text-align: right;
+}
+
+.purchase-review-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.purchase-read > h2 {
+  margin-bottom: 10px;
+}
+
+.purchase-read .purchase-read-line {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  position: relative;
+}
+
+.purchase-read-source {
+  padding-right: 64px;
+  overflow-wrap: anywhere;
+}
+
+.purchase-read-source strong {
+  font-weight: 800;
+}
+
+.purchase-read-entry {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.purchase-read-amounts {
+  display: none;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.purchase-read-line[data-open] .purchase-read-amounts {
+  display: grid;
+}
+
+.purchase-read-subtotal {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
+.purchase-read-target {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid #e6ebf2;
+}
+
+.purchase-linked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.purchase-linked > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.purchase-linked small:empty {
+  display: none;
+}
+
+.purchase-price {
+  display: grid;
+  gap: 10px;
+}
+
+.workspace-layout .purchase-price label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+}
+
+.purchase-price label small {
+  margin: 0;
+  font-weight: 500;
+}
+
+.purchase-read-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
 /* ---------- Tablas ---------- */
 
 .purchase-nowrap {
@@ -755,6 +1100,15 @@ td.purchase-figure {
 }
 
 @media (max-width: 899px) {
+  .purchase-review-tools .purchase-button,
+  .purchase-read-target .purchase-answers > * {
+    flex: 1 1 auto;
+  }
+
+  .purchase-read-more .link-button {
+    min-height: 44px;
+  }
+
   /* En el celular el botón ya dice cuántos productos se cargan. */
   .workspace-layout .purchase-summary {
     order: 1;
@@ -1013,7 +1367,105 @@ td.purchase-figure {
 }
 
 @media (min-width: 900px) {
-  .purchase-mobile-inline {
+  .purchase-page .purchase-mobile-inline {
     display: none;
+  }
+
+  .purchase-review > .purchase-side {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+
+  .purchase-review-tools > .purchase-button {
+    margin-left: auto;
+  }
+
+  .purchase-read .purchase-lines-head,
+  .purchase-read .purchase-read-line {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.1fr) 76px 116px 104px minmax(300px, 2fr)
+      52px;
+    column-gap: 16px;
+    align-items: start;
+  }
+
+  .purchase-read .purchase-lines-head > :nth-child(5) {
+    text-align: left;
+  }
+
+  .purchase-read-line[data-review] {
+    background: #fffdf5;
+  }
+
+  .purchase-read-source,
+  .purchase-read-target {
+    padding: 0;
+    border: 0;
+  }
+
+  .purchase-read .purchase-read-amounts {
+    display: contents;
+  }
+
+  .purchase-read-subtotal {
+    grid-column: auto;
+    line-height: 44px;
+    text-align: right;
+  }
+
+  .purchase-read-subtotal small {
+    margin: -10px 0 0;
+    line-height: 1.4;
+  }
+
+  .purchase-read-entry {
+    position: static;
+    line-height: 44px;
+    text-align: right;
+  }
+
+  .purchase-page .purchase-read-more .link-button {
+    min-height: 0;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  /* El rótulo ocupa todo el ancho, arriba del campo y sus botones. */
+  .purchase-price {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    align-items: center;
+  }
+
+  .purchase-price .purchase-line-field {
+    display: contents;
+  }
+
+  .workspace-layout .purchase-price label {
+    grid-column: 1 / -1;
+  }
+
+  .purchase-price .purchase-answers {
+    flex-wrap: nowrap;
+  }
+
+  .purchase-read-target .purchase-line-field {
+    flex: 1;
+    max-width: 260px;
+  }
+
+  .purchase-read-target .purchase-line-field label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .purchase-page .purchase-read-target .purchase-line-field input {
+    text-align: left;
+  }
+
+  .purchase-reading-actions {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

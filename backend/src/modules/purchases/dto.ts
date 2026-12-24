@@ -119,7 +119,7 @@ export class PurchaseLineDto {
   @RequiredText(300, 'Ingresá la descripción.')
   description!: string;
 
-  /** Cero solo vale para crear un producto que todavía no entró. */
+  /** Cero vale para crear un producto que todavía no entró o si falta revisar el renglón. */
   @DecimalText(9, 3)
   quantity!: string;
 
@@ -131,6 +131,11 @@ export class PurchaseLineDto {
   @IsOptional()
   @DecimalText(2, 2)
   discountPercent?: string | null;
+
+  /** El que figura en la factura leída, para avisar si no cierra con la cantidad y el costo. */
+  @IsOptional()
+  @DecimalText(12, 2)
+  printedSubtotal?: string | null;
 
   @IsEnum(PurchaseLineResolution, {
     message: 'Elegí qué hacer con el producto.',

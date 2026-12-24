@@ -53,12 +53,14 @@ const line: PurchaseLine = {
   unitCost: '41000',
   discountPercent: '0',
   subtotal: '41000.00',
+  printedSubtotal: null,
   resolution: 'EXISTING',
   unitsPerPackage: '1',
   stockQuantity: '1',
   stockUnitCost: '41000.00',
   product: lampRef,
   newProduct: null,
+  suggestion: null,
 };
 const draft: Purchase = {
   id: 'compra',
@@ -84,6 +86,8 @@ const draft: Purchase = {
   voidedAt: null,
   voidedBy: null,
   voidReason: null,
+  reading: null,
+  duplicateOf: null,
   lines: [line],
 };
 const confirmed: Purchase = {
@@ -198,8 +202,9 @@ it('carga productos sin factura: busca uno, crea otro y confirma', async () => {
   });
   const router = renderAt('/productos');
   fireEvent.click(
-    await screen.findByRole('link', { name: 'Cargar productos' }),
+    await screen.findByRole('button', { name: 'Cargar productos' }),
   );
+  fireEvent.click(screen.getByRole('link', { name: /A mano/ }));
   expect(router.state.location.pathname).toBe('/productos/cargar');
   expect(
     await screen.findByRole('button', { name: 'Cargar productos' }),
@@ -225,7 +230,7 @@ it('carga productos sin factura: busca uno, crea otro y confirma', async () => {
   const fill = (label: string, value: string) =>
     fireEvent.change(dialog.getByLabelText(label), { target: { value } });
   fill('Código', 'lam-h7');
-  fill('Precio de venta', '19.900');
+  fill('Precio de venta por unidad', '19.900');
   fill('Cantidad que entra', '8');
   fill('Costo por unidad', '13.450');
   fireEvent.click(dialog.getByRole('button', { name: 'Agregar a la carga' }));

@@ -64,7 +64,12 @@ function readError(status: number, body: unknown) {
   return new ApiError(status, message, code, fields, data);
 }
 
-type RequestOptions = { method?: string; body?: unknown };
+type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  /** Espera máxima en milisegundos, para subir archivos con mala señal. */
+  timeout?: number;
+};
 
 async function readJson(response: Response): Promise<unknown> {
   try {
@@ -82,7 +87,10 @@ async function send<T>(
 ): Promise<T> {
   const startedIn = sessionVersion;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(),
+    options.timeout ?? TIMEOUT_MS,
+  );
   try {
     const payload = options.body;
     const isFormData = payload instanceof FormData;

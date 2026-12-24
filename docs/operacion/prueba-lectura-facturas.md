@@ -1,6 +1,6 @@
 # Prueba de lectura de facturas con IA
 
-Compara modelos que leen los renglones de una factura de compra a partir de una imagen. Sirve para elegir proveedor antes de integrar la lectura en Productos y stock (TS-76). No forma parte de la API ni modifica la base.
+Compara modelos que leen los renglones de una factura de compra a partir de una imagen. Sirve para elegir proveedor antes de integrar la lectura en Productos y stock (TS-76). No forma parte de la API ni modifica la base. La API usa el modelo elegido, `@cf/mistralai/mistral-small-3.1-24b-instruct`: [lectura con foto](../../README.md#lectura-con-foto). Las dos comparten el cupo gratuito diario de Cloudflare.
 
 ## Credenciales
 

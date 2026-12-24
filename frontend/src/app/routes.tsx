@@ -55,6 +55,7 @@ import {
   PurchasePage,
 } from '../features/purchases/pages/PurchasePage';
 import { PurchasesPage } from '../features/purchases/pages/PurchasesPage';
+import { ReadingPage } from '../features/purchases/pages/ReadingPage';
 import { SearchPage } from '../features/search/pages/SearchPage';
 
 import { EstimatesPage } from '../features/estimates/pages/EstimatesPage';
@@ -222,6 +223,14 @@ export const routes: RouteObject[] = [
             element: (
               <RequireSession permission="inventory.receive">
                 <NewPurchasePage />
+              </RequireSession>
+            ),
+          },
+          {
+            path: 'cargar/foto/:id',
+            element: (
+              <RequireSession permission="inventory.receive">
+                <ReadingPage />
               </RequireSession>
             ),
           },

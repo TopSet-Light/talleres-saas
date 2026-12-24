@@ -9,6 +9,7 @@ import { Modal } from '../../../shared/ui/Modal';
 import { useMe } from '../../auth/providers/session';
 import { dateOnly, pesos } from '../../estimates/lib/format';
 import { voidPurchase, type Purchase } from '../api/purchases';
+import { photoUrl } from '../api/readings';
 import { shortPesos } from '../../products/lib/stock';
 import { addsVat, documentTypes, productCount } from '../lib/draft';
 import { formatMicros, formatNumber, stockMicros } from '../lib/numbers';
@@ -301,6 +302,16 @@ function DocumentSummary({ purchase }: Readonly<{ purchase: Purchase }>) {
           <SummaryRow label="Total">{pesos(purchase.total)}</SummaryRow>
         )}
       </dl>
+      {purchase.reading?.hasPhoto && (
+        <a
+          className="purchase-photo-link"
+          href={photoUrl(purchase.reading.id)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Ver la foto
+        </a>
+      )}
       {!priced && !supplierName && (
         <p className="purchase-muted">Se cargó sin costos ni proveedor.</p>
       )}

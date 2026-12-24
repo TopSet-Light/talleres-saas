@@ -12,6 +12,7 @@ import {
   stockState,
   type StockState,
 } from '../lib/stock';
+import { LoadProducts } from '../../purchases/components/LoadProducts';
 import { PurchaseIcon } from '../../purchases/components/PurchaseIcon';
 import { PurchasesNotice } from '../../purchases/components/PurchasesNotice';
 
@@ -133,12 +134,9 @@ export function ProductsPage() {
         )}
       </header>
       {canReceive && (
-        <Link
-          className="purchase-strong products-receive"
-          to="/productos/cargar"
-        >
+        <LoadProducts className="purchase-strong products-receive">
           <PurchaseIcon name="plus" /> Cargar productos
-        </Link>
+        </LoadProducts>
       )}
       {result.status === 'success' && catalog.length > 0 && (
         <section className="products-kpis" aria-label="Resumen del stock">

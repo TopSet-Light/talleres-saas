@@ -72,7 +72,7 @@ export function NewProductDialog({
           <div className="purchase-pair">
             <Field label="Código" {...product('code', 60)} />
             <Field
-              label="Precio de venta"
+              label="Precio de venta por unidad"
               inputMode="decimal"
               {...product('salePrice', 20)}
             />

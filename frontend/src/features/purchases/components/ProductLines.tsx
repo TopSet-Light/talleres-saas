@@ -24,11 +24,14 @@ export function ProductLines({
   lines,
   catalog,
   errors,
+  notes,
   ...actions
 }: Readonly<{
   lines: DraftLine[];
   catalog: Product[];
   errors: FieldErrors;
+  /** Avisos que no impiden cargar, por clave de renglón. */
+  notes: Map<string, string[]>;
 }> &
   Actions) {
   return (
@@ -46,6 +49,7 @@ export function ProductLines({
             line={line}
             product={catalog.find(({ id }) => id === line.product?.id)}
             errors={errorsOf(errors, line.key)}
+            notes={notes.get(line.key)}
             {...actions}
           />
         ))}
@@ -80,10 +84,16 @@ function Line({
   line,
   product,
   errors,
+  notes,
   onChange,
   onEdit,
   onRemove,
-}: Readonly<{ line: DraftLine; product?: Product; errors: FieldErrors }> &
+}: Readonly<{
+  line: DraftLine;
+  product?: Product;
+  errors: FieldErrors;
+  notes?: string[];
+}> &
   Actions) {
   const id = useId();
   const name = lineName(line);
@@ -176,6 +186,11 @@ function Line({
       >
         <span aria-hidden="true">×</span>
       </button>
+      {notes?.map((note) => (
+        <p key={note} className="purchase-note purchase-line-error">
+          {note}
+        </p>
+      ))}
       {messages.length > 0 && (
         <p id={`${id}-error`} className="field-error purchase-line-error">
           {messages.join(' ')}

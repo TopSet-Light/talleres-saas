@@ -94,6 +94,13 @@ enum PurchaseDocumentType {
   OTHER
 }
 
+enum PurchaseReadingStatus {
+  PROCESSING
+  READY
+  FAILED
+  DISCARDED
+}
+
 enum PurchaseLineResolution {
   PENDING
   EXISTING
@@ -205,6 +212,7 @@ model Membership {
   createdPurchases     Purchase[]              @relation("PurchaseCreatedBy")
   confirmedPurchases   Purchase[]              @relation("PurchaseConfirmedBy")
   voidedPurchases      Purchase[]              @relation("PurchaseVoidedBy")
+  purchaseReadings     PurchaseReading[]
 
   // Permite relaciones compuestas que exigen que el autor pertenezca al mismo taller.
   @@unique([workshopId, userId])
@@ -512,6 +520,7 @@ model Purchase {
   confirmedBy    Membership?          @relation("PurchaseConfirmedBy", fields: [workshopId, confirmedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   voidedBy       Membership?          @relation("PurchaseVoidedBy", fields: [workshopId, voidedById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
   lines          PurchaseLine[]
+  reading        PurchaseReading?
 
   @@unique([workshopId, id])
   @@index([workshopId, status, createdAt, id])
@@ -529,6 +538,7 @@ model PurchaseLine {
   unitCost        Decimal?               @map("costo_unitario") @db.Decimal(16, 4)
   discountPercent Decimal                @default(0) @map("descuento_porcentaje") @db.Decimal(5, 2)
   subtotal        Decimal                @db.Decimal(14, 2)
+  printedSubtotal Decimal?               @map("subtotal_impreso") @db.Decimal(14, 2)
   resolution      PurchaseLineResolution @default(PENDING) @map("destino")
   productId       String?                @map("producto_id") @db.Uuid
   unitsPerPackage Decimal                @default(1) @map("unidades_por_envase") @db.Decimal(12, 3)
@@ -547,6 +557,34 @@ model PurchaseLine {
   @@unique([workshopId, purchaseId, id, productId])
   @@index([workshopId, productId])
   @@map("renglon_compra")
+}
+
+// TS-76. Lectura de una factura desde su foto. Se conserva para contar el cupo diario.
+model PurchaseReading {
+  id             String                @id @default(uuid()) @db.Uuid
+  workshopId     String                @map("taller_id") @db.Uuid
+  createdById    String                @map("creada_por_id") @db.Uuid
+  purchaseId     String?               @map("compra_id") @db.Uuid
+  status         PurchaseReadingStatus @default(PROCESSING) @map("estado")
+  failure        String?               @map("falla") @db.VarChar(40)
+  objectKey      String?               @unique @map("clave_objeto") @db.VarChar(200)
+  // SHA-256 de la foto recibida, para reconocer una repetida.
+  photoHash      String?               @map("huella") @db.Char(64)
+  photoExpiresAt DateTime              @map("foto_vence_at") @db.Timestamptz(3)
+  attempts       Int                   @default(1) @map("intentos")
+  // Consumo del servicio de lectura; mientras lee, el máximo posible.
+  neurons        Int                   @map("consumo")
+  startedAt      DateTime              @default(now()) @map("iniciada_at") @db.Timestamptz(3)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy      Membership            @relation(fields: [workshopId, createdById], references: [workshopId, userId], onDelete: Restrict, onUpdate: Restrict)
+  purchase       Purchase?             @relation(fields: [workshopId, purchaseId], references: [workshopId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([workshopId, purchaseId])
+  @@index([workshopId, startedAt])
+  @@index([workshopId, photoHash])
+  @@index([startedAt])
+  @@index([photoExpiresAt])
+  @@map("lectura_compra")
 }
 
 model Settlement {

@@ -1,5 +1,6 @@
-import { localDate } from '../../estimates/lib/format';
+import { localDate, scaledDecimal } from '../../estimates/lib/format';
 import type { Product } from '../../products/api/products';
+import { canBe, similarProducts } from '../../products/lib/search';
 import type {
   DocumentType,
   ProductRef,
@@ -7,6 +8,7 @@ import type {
   PurchaseInput,
   PurchaseLineInput,
   Resolution,
+  Suggestion,
 } from '../api/purchases';
 import {
   formatNumber,
@@ -57,11 +59,19 @@ export type DraftLine = {
   newProduct: NewProductDraft;
   quantity: string;
   unitCost: string;
-  // Vienen con la factura leída: acá solo se conservan.
+  // Vienen con la factura leída.
   code: string;
   description: string;
   discountPercent: string;
   unitsPerPackage: string;
+  printedSubtotal: string;
+  suggestion: Suggestion | null;
+  /** La persona ya respondió cuántas unidades trae el envase. */
+  packageChecked: boolean;
+  /** La persona confirmó un precio de venta que parecía equivocado. */
+  priceChecked: boolean;
+  /** El precio salió del recargo para todos y se puede volver a calcular. */
+  hasMarkup: boolean;
 };
 
 export type DocumentDraft = {
@@ -104,6 +114,11 @@ const line = (values: Partial<DraftLine>): DraftLine => ({
   description: '',
   discountPercent: '0',
   unitsPerPackage: '1',
+  printedSubtotal: '',
+  suggestion: null,
+  packageChecked: true,
+  priceChecked: false,
+  hasMarkup: false,
   ...values,
 });
 
@@ -170,6 +185,11 @@ export function toDraft(purchase: Purchase): Draft {
       description: saved.description,
       discountPercent: plain(saved.discountPercent),
       unitsPerPackage: plain(saved.unitsPerPackage),
+      printedSubtotal: amount(saved.printedSubtotal),
+      suggestion: saved.suggestion,
+      packageChecked: saved.resolution === 'EXISTING',
+      priceChecked: false,
+      hasMarkup: false,
     })),
   };
 }
@@ -178,7 +198,20 @@ export const lineName = (item: DraftLine) =>
   (item.resolution === 'NEW' ? item.newProduct.name : item.product?.name) ||
   item.description;
 
-/** Datos de un producto que impiden guardarlo, con el nombre de campo de la API. */
+const invalid = (value: string, decimals: number) =>
+  Boolean(value.trim()) && parseNumber(value, decimals) === undefined;
+
+/** Para seguir después alcanza con que lo escrito sea válido: lo que falta puede esperar. */
+function pendingErrors(item: DraftLine): FieldErrors {
+  const errors: FieldErrors = {};
+  if (invalid(item.quantity, 3)) errors.quantity = 'Ingresá la cantidad.';
+  if (invalid(item.unitCost, 4)) errors.unitCost = 'Ingresá el costo.';
+  if (invalid(item.newProduct.salePrice, 2))
+    errors['newProduct.salePrice'] = 'Ingresá el precio de venta.';
+  return errors;
+}
+
+/** Datos de un producto que impiden cargarlo, con el nombre de campo de la API. */
 export function lineErrors(item: DraftLine): FieldErrors {
   const errors: FieldErrors = {};
   const isNew = item.resolution === 'NEW';
@@ -201,9 +234,195 @@ export function lineErrors(item: DraftLine): FieldErrors {
   return errors;
 }
 
-export function documentErrors(document: DocumentDraft): FieldErrors {
+/** «LAMPARA H7 CAJA X 10» trae 10 por caja, y suman de a una al stock. */
+export function packageHint(description: string) {
+  const match =
+    /\b(?:caja|cja|pack|blister|bolsa)\s*(?:de|x|por)?\s*(\d{1,3})\b/i.exec(
+      description,
+    ) ?? /\bx\s*(\d{1,3})\s*(?:u|un|uni|unid|unidades)\b/i.exec(description);
+  const units = Number(match?.[1]);
+  return units > 1 ? units : undefined;
+}
+
+/** Subtotal en centavos, o `undefined` si falta un dato. */
+export function lineCents(item: DraftLine) {
+  const quantity = parseNumber(item.quantity, 3);
+  const unitCost = parseNumber(item.unitCost, 4);
+  if (quantity === undefined || unitCost === undefined) return undefined;
+  const discountPercent = parseNumber(item.discountPercent, 2) ?? '0';
+  return subtotalCents({ quantity, unitCost, discountPercent });
+}
+
+/** El subtotal impreso, si no coincide con la cantidad por el costo. */
+export function printedGap(item: DraftLine) {
+  const printed = cents(item.printedSubtotal);
+  const calculated = lineCents(item);
+  if (printed === undefined || calculated === undefined) return undefined;
+  const gap = printed - calculated;
+  return gap > 100n || gap < -100n ? printed : undefined;
+}
+
+/**
+ * Producto que puede ser el del renglón: por su código o por un nombre parecido. `isSure` permite
+ * confirmarlo junto con otros: el código ya se vinculó o la descripción dice lo mismo.
+ */
+export function proposal(item: DraftLine, catalog: Product[]) {
+  const { suggestion } = item;
+  const similar = similarProducts(catalog, item.description);
+  if (suggestion) {
+    const { source, product, unitsPerPackage } = suggestion;
+    // Dos proveedores pueden usar el mismo código para cosas distintas.
+    const isSure =
+      canBe(product, item.description) &&
+      (source === 'SUPPLIER_CODE' ||
+        similar.some((item) => item.likely && item.product.id === product.id));
+    return { product, unitsPerPackage, isSure };
+  }
+  const [first, second] = similar;
+  if (!first?.likely) return undefined;
+  const { id, code, name } = first.product;
+  return {
+    unitsPerPackage: '1',
+    product: { id, code, name },
+    isSure: first.exact && !second?.exact,
+  };
+}
+
+/** Falta saber cuántas unidades trae el envase que nombra la descripción. */
+export const asksPackage = (item: DraftLine) =>
+  !item.packageChecked &&
+  item.unitsPerPackage === '1' &&
+  packageHint(item.description) !== undefined;
+
+/** Costo en centavos de cada unidad que entra al stock, como lo guarda la API. */
+export function unitCostCents(item: DraftLine) {
+  const unitCost = parseNumber(item.unitCost, 4);
+  const units = stockMicros('1', parseNumber(item.unitsPerPackage, 3) ?? '1');
+  if (unitCost === undefined || units === 0n) return undefined;
+  const discountPercent = parseNumber(item.discountPercent, 2) ?? '0';
+  const thousand = subtotalCents({
+    quantity: '1000',
+    unitCost,
+    discountPercent,
+  });
+  return (thousand * 1000n + units / 2n) / units;
+}
+
+/** Precio de venta de un producto nuevo que parece un error, o `undefined`. */
+export function priceProblem(item: DraftLine): 'subtotal' | 'loss' | undefined {
+  if (item.resolution !== 'NEW') return undefined;
+  const price = cents(item.newProduct.salePrice);
+  const cost = unitCostCents(item);
+  if (price === undefined || cost === undefined) return undefined;
+  if (price === lineCents(item) && price !== cost) return 'subtotal';
+  return price <= cost ? 'loss' : undefined;
+}
+
+/** Productos del stock que quedan con el precio de venta igual o menor que lo que costaron. */
+export function sellsAtLoss(item: DraftLine, catalog: Product[]) {
+  if (item.resolution === 'NEW') return priceProblem(item) === 'loss';
+  if (item.resolution !== 'EXISTING') return false;
+  const product = catalog.find(({ id }) => id === item.product?.id);
+  const cost = unitCostCents(item);
+  // Quien no ve los precios tampoco recibe el aviso.
+  if (!product?.salePrice || cost === undefined) return false;
+  const price = cents(product.salePrice);
+  return price !== undefined && price <= cost;
+}
+
+/** Renglones que van al mismo producto, o que crearían dos veces el mismo. */
+export function repeatsOf(lines: DraftLine[]) {
+  const groups = new Map<string, DraftLine[]>();
+  for (const item of lines) {
+    const id =
+      item.resolution === 'EXISTING'
+        ? item.product?.id
+        : item.resolution === 'NEW'
+          ? `nuevo ${item.newProduct.name.trim().toLowerCase()}`
+          : undefined;
+    if (id) groups.set(id, [...(groups.get(id) ?? []), item]);
+  }
+  return [...groups.values()].filter((group) => group.length > 1);
+}
+
+/** Precio con el recargo sobre el costo, en pesos enteros hacia arriba. */
+export function priceWithMarkup(cost: bigint, percent: string) {
+  const price = cost * (10_000n + scaledDecimal(percent, 2));
+  return formatNumber(String((price + 999_999n) / 1_000_000n), 2);
+}
+
+/** Renglones que el recargo puede completar: productos nuevos con costo y sin precio propio. */
+export const awaitsPrice = (item: DraftLine, catalog: Product[]) =>
+  (unitCostCents(item) ?? 0n) > 0n &&
+  !asksPackage(item) &&
+  (item.resolution === 'NEW'
+    ? item.hasMarkup || !item.newProduct.salePrice.trim()
+    : reviewOf(item) === 'product' && !proposal(item, catalog));
+
+export type Review = 'amounts' | 'product' | 'package' | 'complete' | 'price';
+
+/** Lo próximo que la persona tiene que mirar de un renglón leído, o `undefined` si está listo. */
+export function reviewOf(item: DraftLine): Review | undefined {
+  if (item.resolution === 'IGNORED') return undefined;
+  const quantity = parseNumber(item.quantity, 3);
+  if (
+    quantity === undefined ||
+    (Number(quantity) === 0 && item.resolution !== 'NEW') ||
+    printedGap(item) !== undefined
+  )
+    return 'amounts';
+  if (item.resolution === 'PENDING') return 'product';
+  if (asksPackage(item)) return 'package';
+  if (Object.keys(lineErrors(item)).length) return 'complete';
+  return !item.priceChecked && priceProblem(item) ? 'price' : undefined;
+}
+
+/**
+ * Código para un producto cuya factura no trae uno: «Bujia iridio» → «BUJ-IRI», con un número si
+ * ya está en uso.
+ */
+function freeCode(name: string, isTaken: (code: string) => boolean) {
+  const base =
+    name
+      .normalize('NFD')
+      .replace(/[^a-zA-Z0-9 ]/g, '')
+      .toUpperCase()
+      .split(' ')
+      .filter((word) => word.length > 2)
+      .slice(0, 2)
+      .map((word) => word.slice(0, 3))
+      .join('-') || 'PROD';
+  let code = base;
+  for (let n = 2; isTaken(code); n += 1) code = `${base}-${n}`;
+  return code;
+}
+
+/** «BUJIA IRIDIO IKH20» → «Bujia iridio IKH20», con el código del proveedor o uno libre. */
+export function productFrom(
+  item: DraftLine,
+  isTaken: (code: string) => boolean,
+): NewProductDraft {
+  const words = item.description
+    .split(' ')
+    .map((word) => (/\d/.test(word) ? word : word.toLowerCase()))
+    .join(' ');
+  const name =
+    item.newProduct.name ||
+    (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, 160);
+  return {
+    ...emptyProduct,
+    ...item.newProduct,
+    code: item.newProduct.code || item.code || freeCode(name, isTaken),
+    name,
+  };
+}
+
+export function documentErrors(
+  document: DocumentDraft,
+  isFinal = true,
+): FieldErrors {
   const errors: FieldErrors = {};
-  if (!document.supplierName.trim())
+  if (isFinal && !document.supplierName.trim())
     errors.supplierName = 'Ingresá el proveedor.';
   for (const name of ['vat', 'perceptions', 'total'] as const)
     if (document[name].trim() && parseNumber(document[name], 2) === undefined)
@@ -280,15 +499,21 @@ const text = (value: string) => value.trim() || null;
 
 function lineInput(item: DraftLine): PurchaseLineInput {
   const { newProduct } = item;
+  // Sin responder cuántas trae la caja, el renglón sigue pendiente.
+  const resolution =
+    item.resolution === 'EXISTING' && reviewOf(item)
+      ? 'PENDING'
+      : item.resolution;
   return {
     code: text(item.code),
     description: item.description.trim() || lineName(item).trim(),
-    quantity: parseNumber(item.quantity, 3)!,
+    quantity: parseNumber(item.quantity, 3) ?? '0',
     unitCost: parseNumber(item.unitCost, 4) ?? null,
     discountPercent: parseNumber(item.discountPercent, 2) ?? '0',
     unitsPerPackage: parseNumber(item.unitsPerPackage, 3) ?? '1',
-    resolution: item.resolution,
-    productId: item.resolution === 'EXISTING' ? item.product!.id : null,
+    printedSubtotal: parseNumber(item.printedSubtotal, 2) ?? null,
+    resolution,
+    productId: resolution === 'EXISTING' ? item.product!.id : null,
     newProduct:
       item.resolution === 'NEW'
         ? {
@@ -303,14 +528,20 @@ function lineInput(item: DraftLine): PurchaseLineInput {
   };
 }
 
-/** Convierte la pantalla en el pedido de la API, o devuelve lo que falta corregir. */
+/**
+ * Convierte la pantalla en el pedido de la API, o devuelve lo que falta corregir. Con `isFinal` en
+ * falso se guarda para después, con datos todavía sin completar.
+ */
 export function toInput(
   draft: Draft,
+  isFinal = true,
 ): { input: PurchaseInput } | { errors: FieldErrors } {
   const { document, lines } = draft;
-  const errors: FieldErrors = document ? documentErrors(document) : {};
+  const errors: FieldErrors = document ? documentErrors(document, isFinal) : {};
   for (const item of lines)
-    for (const [field, message] of Object.entries(lineErrors(item)))
+    for (const [field, message] of Object.entries(
+      isFinal ? lineErrors(item) : pendingErrors(item),
+    ))
       errors[`${item.key}.${field}`] = message;
   if (Object.keys(errors).length) return { errors };
   const summary = summarize(draft);

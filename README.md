@@ -165,14 +165,15 @@ Agregar `tsgarage.com.ar` como zona en Cloudflare (plan Free). En NIC Argentina,
 
 Omitir la importación de `.env.example`. Cargar estos valores en **Environment Variables** de la aplicación de Coolify como variables de ejecución:
 
-| Variable                                    | Valor                                                                                                                                                       |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_USER` y `POSTGRES_DB`             | `talleres` en ambas para una base nueva                                                                                                                     |
-| `POSTGRES_PASSWORD`                         | Valor exclusivo de producción generado con `openssl rand -hex 32`, guardado en el gestor de contraseñas                                                     |
-| `APP_URL`                                   | `https://tsgarage.com.ar`                                                                                                                                   |
-| `RESEND_API_KEY`                            | Clave privada de envío del dominio verificado                                                                                                               |
-| `MAIL_FROM`                                 | Remitente de un dominio verificado en Resend. Si elegís `notificaciones.tsgarage.com.ar`, copiar en Cloudflare los DNS que indique [Resend](docs/resend.md) |
-| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Opcionales, completar ambos si se usa Google. El callback es `{APP_URL}/api/auth/google/callback`                                                           |
+| Variable                                        | Valor                                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER` y `POSTGRES_DB`                 | `talleres` en ambas para una base nueva                                                                                                                     |
+| `POSTGRES_PASSWORD`                             | Valor exclusivo de producción generado con `openssl rand -hex 32`, guardado en el gestor de contraseñas                                                     |
+| `APP_URL`                                       | `https://tsgarage.com.ar`                                                                                                                                   |
+| `RESEND_API_KEY`                                | Clave privada de envío del dominio verificado                                                                                                               |
+| `MAIL_FROM`                                     | Remitente de un dominio verificado en Resend. Si elegís `notificaciones.tsgarage.com.ar`, copiar en Cloudflare los DNS que indique [Resend](docs/resend.md) |
+| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`     | Opcionales, completar ambos si se usa Google. El callback es `{APP_URL}/api/auth/google/callback`                                                           |
+| `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` | Opcionales, para cargar productos con foto. Token con acceso a Workers AI. Sin `CLOUDFLARE_ACCOUNT_ID` se usa `R2_ACCOUNT_ID`                               |
 
 El Compose arma `DATABASE_URL` y fija `NODE_ENV=production`, `FILES_DIR` y `TRUST_PROXY_HOPS=2`. Los dos saltos corresponden a Traefik y Nginx. Traefik debe validar las cabeceras reenviadas y agregar la IP del cliente. Mantener el registro DNS en **DNS only** si se administra en Cloudflare. Antes de agregar otro proxy externo, revisar la cadena de IPs y volver a comprobar los límites de autenticación. La publicación directa del puerto de Nginx cambiaría esta cadena.
 
@@ -1135,7 +1136,7 @@ Para reponer unidades, elegí **Registrar devolución** en la línea de catálog
 
 ## API de compras recibidas (TS-76)
 
-Una compra es un ingreso de productos que ya llegaron al taller, con o sin factura. Se guarda como borrador, se revisa y recién suma stock al confirmarla. La carga desde una foto usará este mismo borrador; por ahora se carga a mano, sin lectura con IA. No contempla pedidos a proveedores ni gastos.
+Una compra es un ingreso de productos que ya llegaron al taller, con o sin factura. Se guarda como borrador, se revisa y recién suma stock al confirmarla. Se carga a mano o con la foto de la factura, que completa ese mismo borrador para revisar. No contempla pedidos a proveedores ni gastos.
 
 | Método y ruta                     | Permiso           | Cuerpo y resultado                                                                                          |
 | --------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -1160,13 +1161,36 @@ Una compra es un ingreso de productos que ya llegaron al taller, con o sin factu
 
 Los movimientos de stock de una compra incluyen `purchase { id, supplierName, documentNumber }`.
 
+### Lectura con foto
+
+La API lee la foto con Cloudflare Workers AI y crea un borrador. Nunca suma stock sola: siempre lo confirma una persona. Todas las rutas requieren el permiso de Dueño y Recepción.
+
+| Método y ruta                            | Resultado                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `POST /api/purchases/readings`           | Recibe `photo` (`multipart/form-data`, hasta 2,9 MB). Devuelve HTTP 202 y lee en segundo plano. |
+| `GET /api/purchases/readings`            | Lecturas en curso y fallidas de las últimas 24 horas.                                           |
+| `GET /api/purchases/readings/:id`        | `{ id, status, failure, purchaseId, createdAt }`. En `READY`, `purchaseId` es el borrador.      |
+| `GET /api/purchases/readings/:id/photo`  | La foto, privada del taller.                                                                    |
+| `POST /api/purchases/readings/:id/retry` | Vuelve a leer la misma foto. Devuelve HTTP 202.                                                 |
+| `DELETE /api/purchases/readings/:id`     | Descarta la lectura y borra la foto. Devuelve HTTP 204.                                         |
+
+- **Configuración.** `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (o `R2_ACCOUNT_ID`, si es la misma cuenta). Sin ellas la lectura devuelve `READING_UNAVAILABLE` y la carga a mano sigue funcionando.
+- **Límites.** 10 lecturas por taller por día (`READING_LIMIT`) y 9.000 neurons diarios entre todos los talleres, debajo de los 10.000 gratuitos de Cloudflare. El tope cuenta solo lo que gasta esta base: otro entorno o la prueba comparativa con la misma cuenta suman aparte.
+- **Datos.** La foto se envía a Cloudflare para leerla. La API la guarda sin metadatos en `FILES_DIR` y la borra a los 90 días, o a los 7 si la lectura falló.
+- **Fallas.** `UNREADABLE` (no se entiende), `CREDIT_NOTE` (es una nota de crédito) y `UNAVAILABLE` (el servicio no respondió). Una lectura de más de 4 minutos se da por fallida.
+- **Foto repetida.** La misma foto no se lee otra vez mientras su carga exista y no esté anulada: devuelve HTTP 409 `PHOTO_REPEATED` con `readingId` y `purchaseId`, sin gastar cupo. Reconoce el mismo archivo; otra toma del mismo papel cuenta como una foto distinta.
+- **Renglones que no suman.** El flete, el envío, la mano de obra y la colocación quedan como `IGNORED`. «No aplica», «S/C» y similares no se toman como código.
+- **Revisión.** Los renglones conservan `printedSubtotal` para detectar importes que no cierran. El detalle incluye `reading { id, hasPhoto }` y `duplicateOf` si la factura ya se cargó.
+
 ### Pantallas
 
 - **Cargar productos** (`/productos/cargar`): reemplaza al alta suelta de productos. Se busca lo que entró o se crea ahí mismo, y se anota la cantidad; el costo es opcional. La factura es un dato aparte y también opcional. «Seguir después» guarda el borrador sin tocar el stock. `/productos/nuevo` redirige acá.
+- **Con foto de la factura** (`/productos/cargar/foto/:id`): el botón **Cargar productos** pregunta si se carga a mano o con foto (JPG, PNG, WebP o PDF). El navegador achica la imagen antes de subirla; de un PDF se lee solo la primera página. Se puede seguir trabajando mientras lee.
+- **Revisar productos**: lo leído se vincula con el stock, sugiere el producto por código o nombre y pregunta de a una cosa por renglón. No sugiere productos con otra medida, otro lado u otro vehículo. **Confirmar los que coinciden** acepta juntos solo los que no dejan dudas y **Recargo sobre el costo** pone precio a todos los nuevos, en pesos enteros, sin pisar los escritos a mano. Pregunta si el precio de venta es el subtotal del renglón o no deja ganancia, y avisa si un producto del stock queda con un costo mayor que su precio o si varios renglones van al mismo. No deja cargar hasta resolver todo.
 - **Ingresos** (`/productos/ingresos`): listado con filtros `estado=revisar|cargados|anulados`. La ficha muestra lo que entró y permite al Dueño anular con motivo.
 - **Productos y stock**: avisa si hay cargas sin confirmar.
 
-Aplicá las migraciones `202612230001_purchases` y `202612230002_purchase_optional_document` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
+Aplicá las migraciones `202612230001_purchases`, `202612230002_purchase_optional_document`, `202612230003_purchase_readings` y `202612230004_purchase_photo_hash` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
 
 ### Rediseño de Productos y stock (TS-76)
 
