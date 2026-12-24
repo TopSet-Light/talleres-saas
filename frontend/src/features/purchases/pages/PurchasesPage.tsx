@@ -133,7 +133,7 @@ function PurchaseList({
                     {formatNumber(purchase.units)}
                   </td>
                   <td>{purchase.supplierName ?? '—'}</td>
-                  <td className="purchase-document">
+                  <td className="purchase-number-cell">
                     {documentLabel(purchase)}
                   </td>
                   <td>

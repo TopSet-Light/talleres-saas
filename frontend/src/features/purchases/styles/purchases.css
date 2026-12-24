@@ -910,7 +910,7 @@
 /* ---------- Tablas ---------- */
 
 /* Un número largo se parte para no quitarle lugar a «Qué entró». */
-.purchase-document {
+.purchase-number-cell {
   min-width: 190px;
   max-width: 210px;
   overflow-wrap: anywhere;
