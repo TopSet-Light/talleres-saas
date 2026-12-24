@@ -804,6 +804,13 @@ Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --
 
 Pasaron las 261 pruebas de frontend, typecheck, compilación Vite y `git diff --check`. En Chromium con datos ficticios, a 320, 390 y 1440 px se verificaron los desplegables de saldo, medio de pago, fecha, tipo de concepto, descuento y sentido de corrección, incluida la selección por toque o clic. En escritorio se comprobó también la paginación.
 
+### Rediseño de Presupuestos
+
+- Pasaron typecheck, ESLint de Presupuestos y Órdenes, Prettier, compilación Vite y las 301 pruebas de frontend en el contenedor con Node 22. En una ejecución en dos partes simultáneas, junto con la compilación y el lint, fallaron 4 pruebas por esperas vencidas. La suite completa pasó al repetirla sola. No se modificó el backend.
+- En Chromium, con una API simulada y datos ficticios, se revisaron el listado, la ficha, el editor, las versiones, el PDF y los popups. Se midieron desbordes horizontales a 320, 375, 900, 1024, 1199, 1200, 1280, 1359, 1360, 1440 y 2200 px, sin encontrar ninguno en la medición final.
+- Se compararon los estilos calculados de una muestra del marcado que Liquidaciones comparte con Presupuestos, antes y después del cambio, a 375, 1000 y 1440 px, sin diferencias.
+- Queda pendiente probarlo contra la API real y en un dispositivo móvil físico, incluida la apertura de WhatsApp.
+
 ### Rediseño de Liquidaciones y cobros — 22 de diciembre de 2026
 
 - Pasaron typecheck, compilación Vite, ESLint, Prettier, `git diff --check` y las 296 pruebas de frontend en Node 22. Vite mantiene la advertencia de tamaño de paquetes. En una corrida anterior, en paralelo con otras comprobaciones, falló por tiempo una prueba de Presupuestos ajena al cambio; pasó tres veces al repetir su archivo y en la corrida completa final.
@@ -866,3 +873,21 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - En el navegador, a 1440 y 390 px, con una factura ficticia ya leída de 32 renglones: de 31 por revisar quedaron 3 después de los dos atajos, y ninguno al responder las cajas. No se confirmó la carga.
 - Pasaron 68 pruebas del backend sin base, 222 de integración y 347 de 348 del frontend, más compilación, ESLint y Prettier. La que falla es la misma de presupuestos.
 - No se hicieron lecturas nuevas en Cloudflare: el aviso de foto repetida se probó con un lector sustituido.
+
+## Animaciones de las vistas restantes · PR #91 — 23 de diciembre de 2026
+
+- TypeScript, compilación Vite, lint de los archivos modificados y `git diff --check` aprobados.
+- Frontend: 342 de 343 pruebas aprobadas, incluidas las nuevas pruebas del desplazamiento del indicador, la exclusión de Productos y stock y el movimiento reducido.
+- Se reprodujo en una copia de `main` el único fallo de la suite, correspondiente al contenido Blob del PDF compartido por WhatsApp desde presupuestos. Se ejecutó Vitest con Node 24.22.3 y las dependencias locales instaladas.
+- Se verificó que el cambio excluye las rutas de Productos y stock y no modifica archivos de ese módulo. Queda pendiente la comprobación visual en navegadores y dispositivos móviles.
+
+- Segunda verificación tras corregir la prueba de WhatsApp: se usaron `Blob` y `File` de Node.js juntos en el test para conservar los bytes del PDF. La suite completa de frontend pasó (343/343) y la suite de backend pasó (44/44), previa generación de Prisma y compilación TypeScript. El test HTTP del backend se repitió con permiso de escucha en localhost y consulta de base sustituida. Typecheck, lint de la prueba y `git diff --check` aprobados.
+
+- Corrección de contraste en las pestañas del detalle de OT: compilación Vite y 85 pruebas de Órdenes aprobadas. Chrome confirmó el texto azul oscuro sobre el indicador celeste a 1440 y 500 px, tanto con el indicador medido como con el fondo de selección alternativo.
+
+- Indicador de Configuración: se recupera la posición de la sección anterior al reconstruir la navegación de Datos del taller, Órdenes, Horarios y cupos o Equipo y accesos. Nueva prueba de ida y vuelta aprobada. Chrome, con los estilos compilados, confirmó la transición de la posición anterior a la nueva en una barra recreada. Frontend completo: 344/344 pruebas, compilación, typecheck y lint de los archivos modificados aprobados.
+
+### Integración con main — 24 de diciembre de 2026
+
+- Se trajo `main` hasta el PR 93. En «Agregar servicio o repuesto» se combinaron el popup nuevo de `main` y el buscador de productos con aviso de stock de TS-76.
+- Pasaron las compilaciones, ESLint, Prettier, `git diff --check`, 382 pruebas del frontend, 68 del backend sin base y 222 de integración con PostgreSQL 17 descartable. No se revisó en el navegador después de integrar.

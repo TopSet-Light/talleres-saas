@@ -61,6 +61,7 @@ const endpoints = {
   'GET /api/customers?q=Sof%C3%ADa': () => json(200, [customer]),
   'GET /api/vehicles?q=AB123CD&byModel=true': () => json(200, [vehicle]),
   'GET /api/customers/client': () => json(200, customer),
+  'GET /api/customers/client/vehicles': () => json(200, [vehicle]),
   'GET /api/vehicles/car': () => json(200, vehicle),
   'GET /api/work-orders/order': () => json(200, available),
 };
@@ -757,7 +758,7 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
   });
   const router = renderAt('/ordenes');
   fireEvent.click(await screen.findByRole('button', { name: 'Lista' }));
-  fireEvent.click(screen.getByRole('button', { name: '+ Nuevo ingreso' }));
+  fireEvent.click(screen.getByRole('button', { name: '+ NUEVO INGRESO' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Nuevo ingreso' }));
   expect(router.state.location.pathname).toBe('/ordenes');
   fireEvent.change(dialog.getByRole('searchbox', { name: 'Cliente' }), {
@@ -766,11 +767,11 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
   fireEvent.click(
     await dialog.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
   );
-  fireEvent.change(dialog.getByRole('searchbox', { name: 'Vehículo' }), {
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Vehículo' }), {
     target: { value: 'AB123CD' },
   });
   fireEvent.click(
-    await dialog.findByRole('button', { name: /Fiat Cronos · AB 123 CD/ }),
+    await dialog.findByRole('option', { name: /Fiat Cronos · AB 123 CD/ }),
   );
   fillReception();
   const fuel = dialog.getByLabelText('Combustible');
@@ -894,7 +895,12 @@ it.each(['Tablero', 'Lista'])(
   },
 );
 
-function dragCard(handle: HTMLElement, column: HTMLElement | string) {
+function dragCard(
+  handle: HTMLElement,
+  column: HTMLElement | string,
+  pointerType = 'mouse',
+  onMove?: () => void,
+) {
   const hitTest = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
   Object.defineProperty(document, 'elementFromPoint', {
     configurable: true,
@@ -910,11 +916,12 @@ function dragCard(handle: HTMLElement, column: HTMLElement | string) {
       clientY: 180,
       button: 0,
     });
-    fireEvent(handle, Object.assign(event, { pointerId: 1 }));
+    fireEvent(handle, Object.assign(event, { pointerId: 1, pointerType }));
   }
   try {
     pointer('pointerdown', 30);
     pointer('pointermove', 250);
+    onMove?.();
     pointer('pointerup', 250);
     fireEvent.click(handle, { detail: 1 });
   } finally {
@@ -923,40 +930,62 @@ function dragCard(handle: HTMLElement, column: HTMLElement | string) {
   }
 }
 
-it('mueve una tarjeta solo después de que la API confirma el cambio soltado', async () => {
-  let complete!: (value: Response) => void;
-  const response = new Promise<Response>((resolve) => {
-    complete = resolve;
-  });
-  const fetchMock = mockApi({
-    ...endpoints,
-    [boardRoute]: () =>
-      json(200, {
-        items: [{ ...detail, vehicle, customer }],
-        truncated: false,
-      }),
-    'POST /api/work-orders/order/status': () => response,
-  });
-  renderAt('/ordenes');
-  const from = await screen.findByRole('region', { name: 'Ingresado' });
-  const to = screen.getByRole('region', { name: 'En diagnóstico' });
-  dragCard(within(from).getByRole('button', { name: 'Mover OT-0042' }), to);
-  expect(within(from).getByRole('link', { name: /OT-0042/ })).toBeVisible();
-  expect(within(to).queryByRole('link')).not.toBeInTheDocument();
-  expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
-    {
-      status: 'IN_DIAGNOSIS',
-      note: null,
-      expectedStatus: 'RECEIVED',
-      expectedStatusVersion: 0,
-    },
-  ]);
-  complete(json(200, { ...detail, status: 'IN_DIAGNOSIS', statusVersion: 1 }));
-  expect(
-    await within(to).findByRole('link', { name: /OT-0042/ }),
-  ).toBeVisible();
-  expect(within(from).queryByRole('link')).not.toBeInTheDocument();
-});
+it.each(['mouse', 'touch'])(
+  'mueve una tarjeta solo después de que la API confirma el cambio soltado (%s)',
+  async (pointerType) => {
+    let complete!: (value: Response) => void;
+    const response = new Promise<Response>((resolve) => {
+      complete = resolve;
+    });
+    const fetchMock = mockApi({
+      ...endpoints,
+      [boardRoute]: () =>
+        json(200, {
+          items: [{ ...detail, vehicle, customer }],
+          truncated: false,
+        }),
+      'POST /api/work-orders/order/status': () => response,
+    });
+    renderAt('/ordenes');
+    const from = await screen.findByRole('region', { name: 'Ingresado' });
+    const to = screen.getByRole('region', { name: 'En diagnóstico' });
+    const handle = within(from).getByRole('button', { name: 'Mover OT-0042' });
+    const card = within(from).getByRole('article');
+    const actions = within(card).getByRole('button', {
+      name: 'Más acciones de OT-0042',
+    });
+    const changeStatus = within(card).getByRole('button', {
+      name: 'Gestionar estado de OT-0042',
+    });
+    expect(actions.parentElement).toBe(changeStatus.parentElement);
+    dragCard(handle, to, pointerType, () => {
+      expect(card).toHaveAttribute('data-dragging', 'true');
+      expect(
+        document.querySelector('.work-order-drag-preview'),
+      ).toHaveTextContent('OT-0042');
+      expect(
+        calls(fetchMock, 'POST /api/work-orders/order/status'),
+      ).toHaveLength(0);
+    });
+    expect(within(from).getByRole('link', { name: /OT-0042/ })).toBeVisible();
+    expect(within(to).queryByRole('link')).not.toBeInTheDocument();
+    expect(calls(fetchMock, 'POST /api/work-orders/order/status')).toEqual([
+      {
+        status: 'IN_DIAGNOSIS',
+        note: null,
+        expectedStatus: 'RECEIVED',
+        expectedStatusVersion: 0,
+      },
+    ]);
+    complete(
+      json(200, { ...detail, status: 'IN_DIAGNOSIS', statusVersion: 1 }),
+    );
+    expect(
+      await within(to).findByRole('link', { name: /OT-0042/ }),
+    ).toBeVisible();
+    expect(within(from).queryByRole('link')).not.toBeInTheDocument();
+  },
+);
 
 it('ignora una columna prohibida y conserva la tarjeta si el servidor rechaza el arrastre', async () => {
   const fetchMock = mockApi({
@@ -1681,8 +1710,8 @@ it('muestra el diagnóstico y la asignación confirmados por la API', async () =
   });
   expect(form.getAllByRole('button').map((b) => b.textContent)).toEqual([
     '',
-    'Cancelar',
     'Guardar diagnóstico',
+    'Cancelar',
   ]);
   fireEvent.click(form.getByRole('button', { name: 'Guardar diagnóstico' }));
   await screen.findByText('Diagnóstico guardado.');
@@ -1823,8 +1852,11 @@ it('busca fichas existentes y ofrece solo vehículos activos para el ingreso', a
   });
   const fetchMock = mockApi({
     ...endpoints,
-    'GET /api/vehicles?q=Fiat+Cronos&byModel=true': () =>
-      json(200, [{ ...vehicle, id: 'archived', active: false }, vehicle]),
+    'GET /api/customers/client/vehicles': () =>
+      json(200, [
+        { ...vehicle, id: 'archived', plate: 'AA111AA', active: false },
+        vehicle,
+      ]),
     'POST /api/work-orders': () => pending,
   });
   const router = renderAt('/ordenes/nueva');
@@ -1834,17 +1866,29 @@ it('busca fichas existentes y ofrece solo vehículos activos para el ingreso', a
   fireEvent.click(
     await screen.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
   );
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Vehículo' }), {
-    target: { value: 'Fiat Cronos' },
+  const vehicleField = screen.getByRole('combobox', { name: 'Vehículo' });
+  fireEvent.focus(vehicleField);
+  const activeVehicle = await screen.findByRole('option', {
+    name: /Fiat Cronos · AB 123 CD/,
   });
-  fireEvent.click(
-    await screen.findByRole('button', { name: /Fiat Cronos · AB 123 CD/ }),
-  );
+  expect(screen.queryByRole('option', { name: /AA 111 AA/ })).toBeNull();
+  fireEvent.click(activeVehicle);
   expect(
     screen.getByLabelText('Kilometraje de la visita'),
   ).toHaveAccessibleDescription('Último kilometraje registrado: 68.420 km.');
   fillReception();
   const submit = screen.getByRole('button', { name: 'Confirmar ingreso' });
+  const mileage = screen.getByLabelText('Kilometraje de la visita');
+  expect(mileage).toHaveValue('69.000');
+  for (const invalid of ['12.34', '-10', '2.147.483.648']) {
+    fireEvent.change(mileage, { target: { value: invalid } });
+    fireEvent.click(submit);
+    expect(mileage).toHaveAccessibleDescription(
+      /Ingresá un kilometraje entero/,
+    );
+    expect(calls(fetchMock, 'POST /api/work-orders')).toHaveLength(0);
+  }
+  fireEvent.change(mileage, { target: { value: '69.000' } });
   fireEvent.click(submit);
   fireEvent.click(submit);
   expect(submit).toBeDisabled();
@@ -1933,7 +1977,9 @@ it('manda el alta conjunta en un solo pedido y conserva los datos cuando la API 
     'Patente en uso.',
   );
   expect(screen.getByLabelText('Nombre o razón social')).toHaveValue('Sofía');
-  expect(screen.getByLabelText('Kilometraje de la visita')).toHaveValue(69000);
+  expect(screen.getByLabelText('Kilometraje de la visita')).toHaveValue(
+    '69.000',
+  );
   expect(screen.getByLabelText('Motivo del ingreso')).toHaveValue(
     available.reportedIssue,
   );
@@ -1968,7 +2014,7 @@ it('permite consultar la ficha por enlace directo al mecánico y restringe el al
     await screen.findByRole('heading', { name: 'OT-0042 · Fiat Cronos' }),
   ).toBeVisible();
   expect(
-    screen.queryByRole('link', { name: '+ Nuevo ingreso' }),
+    screen.queryByRole('link', { name: '+ NUEVO INGRESO' }),
   ).not.toBeInTheDocument();
   await router.navigate('/ordenes/nueva');
   await waitFor(() =>
@@ -2729,9 +2775,13 @@ it.each(['board', 'list'])(
       view === 'board' ? 'article' : 'row',
     );
     const [first, second] = rows.slice(-2);
-    expect(first).toHaveTextContent(/Cliente\s*·\s*Sofía Ríos/);
-    expect(first).toHaveTextContent(/Mecánico\s*·\s*Sin asignar/);
-    expect(second).toHaveTextContent(/Mecánico\s*·\s*Nicolás Sosa/);
+    expect(first).toHaveTextContent(/Cliente\s*:\s*Sofía Ríos/);
+    expect(first).toHaveTextContent(/Mecánico\s*:\s*Sin asignar/);
+    expect(second).toHaveTextContent(/Mecánico\s*:\s*Nicolás Sosa/);
+    if (view === 'list') {
+      expect(within(first).getByText('AB 123 CD')).toHaveClass('vehicle-plate');
+      expect(within(first).getByText('Fiat Cronos')).toBeVisible();
+    }
   },
 );
 
@@ -2776,6 +2826,7 @@ it.each(['Tablero', 'Lista'])(
     expect(mileage).toHaveValue(69000);
     const dialog = within(screen.getByRole('dialog'));
     const save = dialog.getByRole('button', { name: 'Guardar cambios' });
+    expect(save.parentElement?.querySelector('button')).toBe(save);
     fireEvent.change(mileage, { target: { value: '70100' } });
     expect(save).toBeDisabled();
     fireEvent.change(dialog.getByLabelText('Motivo de la modificación'), {
@@ -2786,10 +2837,11 @@ it.each(['Tablero', 'Lista'])(
       'La orden cambió.',
     );
     expect(mileage).toHaveValue(70100);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
-    expect(confirm).toHaveBeenCalled();
-    confirm.mockRestore();
+    const confirm = within(
+      screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+    );
+    fireEvent.click(confirm.getByRole('button', { name: 'Seguir editando' }));
     fireEvent.click(save);
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -3219,7 +3271,7 @@ it('TS-78 · ofrece los estados posteriores desde Más acciones en el resumen', 
     finish.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Cambiar estado' })).toBeNull();
-  expect(screen.queryByRole('link', { name: '+ Nuevo ingreso' })).toBeNull();
+  expect(screen.queryByRole('link', { name: '+ NUEVO INGRESO' })).toBeNull();
   const more = screen.getByRole('button', { name: 'Más acciones' });
   expect(more).toHaveTextContent(/^•••$/);
   fireEvent.click(more);
@@ -3244,10 +3296,65 @@ it('TS-78 · ofrece los estados posteriores desde Más acciones en el resumen', 
   ]);
 });
 
-it('TS-78 · conserva PDF y Ver orden como acción de historial, sin WhatsApp', async () => {
+it.each([false, true])(
+  'TS-78 · muestra iconos directos en historial (escritorio %s) respetando el acceso a PDF',
+  async (desktop) => {
+    if (desktop) desktopViewport();
+    const order = {
+      ...detail,
+      vehicle,
+      customer,
+      status: 'DELIVERED',
+      allowedTransitions: [],
+    };
+    mockApi({
+      ...endpoints,
+      'GET /api/auth/me': () => json(200, billingSession),
+      'GET /api/work-orders/order': () => json(200, order),
+      'GET /api/work-orders/order/billing': () => json(200, emptyBilling),
+      [historyRoute]: () =>
+        json(200, {
+          items: [order],
+          total: 1,
+          page: 1,
+          counts: {},
+        }),
+    });
+    const router = renderAt('/ordenes?tab=history');
+    const view = await screen.findByRole('button', {
+      name: 'Ver orden OT-0042',
+    });
+    const pdf = screen.getByRole('button', {
+      name: 'Ver y descargar PDF OT-0042',
+    });
+    expect(view).toHaveClass('ot-history-action');
+    expect(pdf).toHaveClass('ot-history-action');
+    expect(
+      screen.queryByRole('button', { name: 'Más acciones de OT-0042' }),
+    ).toBeNull();
+    fireEvent.click(pdf);
+    const dialog = screen.getByRole('dialog', {
+      name: 'Documentos PDF · OT-0042',
+    });
+    expect(
+      await within(dialog).findByText(
+        'Todavía no hay documentos PDF vinculados a esta orden.',
+      ),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Contactar por WhatsApp')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    fireEvent.click(view);
+    await screen.findByRole('heading', { name: /OT-0042 · Fiat Cronos/ });
+    expect(router.state.location.pathname).toBe('/ordenes/order');
+    fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
+    await screen.findByRole('button', { name: 'Ver orden OT-0042' });
+    expect(router.state.location.search).toBe('?tab=history');
+  },
+);
+
+it('oculta el icono PDF del historial si el usuario no tiene permisos para los documentos', async () => {
   mockApi({
     ...endpoints,
-    'GET /api/auth/me': () => json(200, billingSession),
     [historyRoute]: () =>
       json(200, {
         items: [
@@ -3265,18 +3372,11 @@ it('TS-78 · conserva PDF y Ver orden como acción de historial, sin WhatsApp', 
       }),
   });
   renderAt('/ordenes?tab=history');
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Más acciones de OT-0042' }),
-  );
-  const dialog = screen.getByRole('dialog');
-  expect(dialog).toHaveClass('workspace-modal-docked');
-  expect(within(dialog).getByRole('button', { name: 'Ver orden' })).toHaveClass(
-    'secondary',
-  );
+  const view = await screen.findByRole('button', { name: 'Ver orden OT-0042' });
+  expect(view).toBeVisible();
   expect(
-    within(dialog).getByRole('button', { name: 'Ver y descargar PDF' }),
-  ).toBeVisible();
-  expect(within(dialog).queryByText('Contactar por WhatsApp')).toBeNull();
+    screen.queryByRole('button', { name: 'Ver y descargar PDF OT-0042' }),
+  ).toBeNull();
 });
 
 it('TS-78 · abre directamente el selector desde el menú de acciones del tablero', async () => {
@@ -3338,7 +3438,7 @@ it('TS-78 · abre Nuevo ingreso en Inicio desde ambos accesos y lleva a la OT al
   localStorage.setItem('onboarding.v1.w1.u1', 'done');
   const router = renderAt('/');
   await screen.findByRole('heading', { name: 'Hoy en el taller.' });
-  const triggers = screen.getAllByRole('button', { name: '+ Nuevo ingreso' });
+  const triggers = screen.getAllByRole('button', { name: '+ NUEVO INGRESO' });
   expect(triggers).toHaveLength(2);
   for (const trigger of triggers) {
     fireEvent.click(trigger);
@@ -3359,11 +3459,11 @@ it('TS-78 · abre Nuevo ingreso en Inicio desde ambos accesos y lleva a la OT al
   fireEvent.click(
     await dialog.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
   );
-  fireEvent.change(dialog.getByRole('searchbox', { name: 'Vehículo' }), {
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Vehículo' }), {
     target: { value: 'AB123CD' },
   });
   fireEvent.click(
-    await dialog.findByRole('button', { name: /Fiat Cronos · AB 123 CD/ }),
+    await dialog.findByRole('option', { name: /Fiat Cronos · AB 123 CD/ }),
   );
   fillReception();
   fireEvent.click(dialog.getByRole('button', { name: 'Confirmar ingreso' }));
@@ -3409,4 +3509,126 @@ it('TS-78 · Finalizar orden desde el resumen confirma directamente Entregado', 
       note: null,
     },
   ]);
+});
+
+it('protege el borrador de recepción al navegar entre secciones y guarda antes de salir', async () => {
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, { ...managedSession, role: 'OWNER' }),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'PUT /api/work-orders/order/reception': (body) =>
+      json(200, { ...detail, ...(body as object) }),
+  });
+  renderAt('/ordenes/order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Recepción' }));
+  fireEvent.change(screen.getByLabelText('Daños y accesorios'), {
+    target: { value: 'Rayón' },
+  });
+  press('Resumen');
+  let confirm = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(confirm.getByRole('button', { name: 'Seguir editando' }));
+  expect(screen.getByLabelText('Daños y accesorios')).toHaveValue('Rayón');
+  press('Resumen');
+  confirm = within(screen.getByRole('dialog', { name: 'Cambios sin guardar' }));
+  fireEvent.click(confirm.getByRole('button', { name: 'Guardar' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Estado operativo' }),
+  ).toBeVisible();
+  expect(
+    calls(fetchMock, 'PUT /api/work-orders/order/reception')[0],
+  ).toMatchObject({ damages: 'Rayón' });
+});
+
+it('mantiene el control general al seguir editando y permite descartar al volver a órdenes', async () => {
+  mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, { ...managedSession, role: 'OWNER' }),
+    'GET /api/work-orders/order': () => json(200, detail),
+  });
+  const router = renderAt('/ordenes/order');
+  const notes = await screen.findByLabelText('Observaciones generales');
+  fireEvent.change(notes, { target: { value: 'Revisar frenos' } });
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
+  let dialog = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+  expect(notes).toHaveValue('Revisar frenos');
+  expect(router.state.location.pathname).toBe('/ordenes/order');
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
+  dialog = within(screen.getByRole('dialog', { name: 'Cambios sin guardar' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Descartar cambios' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/ordenes'));
+});
+
+it('guarda el control general antes de volver a órdenes', async () => {
+  const fetchMock = mockApi({
+    ...endpoints,
+    'GET /api/auth/me': () => json(200, { ...managedSession, role: 'OWNER' }),
+    'GET /api/work-orders/order': () => json(200, detail),
+    'PUT /api/work-orders/order/inspection': (body) =>
+      json(200, {
+        ...detail,
+        inspection: {
+          ...(body as object),
+          version: 1,
+          author: owner.user,
+          createdAt: detail.createdAt,
+        },
+      }),
+  });
+  const router = renderAt('/ordenes/order');
+  fireEvent.change(await screen.findByLabelText('Observaciones generales'), {
+    target: { value: 'Revisión realizada' },
+  });
+  fireEvent.click(screen.getByRole('link', { name: 'Volver a órdenes' }));
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/ordenes'));
+  expect(
+    calls(fetchMock, 'PUT /api/work-orders/order/inspection')[0],
+  ).toMatchObject({
+    notes: 'Revisión realizada',
+  });
+});
+
+it('muestra los vehículos del cliente sin buscar y limpia la selección al cambiar de cliente', async () => {
+  const other = { ...customer, id: 'other', name: 'Juan Pérez' };
+  const otherVehicle = {
+    ...vehicle,
+    id: 'other-car',
+    customerId: other.id,
+    plate: 'AC456EF',
+  };
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/customers?q=Juan': () => json(200, [other]),
+    'GET /api/customers/other/vehicles': () => json(200, [otherVehicle]),
+  });
+  renderAt('/ordenes/nueva');
+  fireEvent.change(await screen.findByRole('searchbox', { name: 'Cliente' }), {
+    target: { value: 'Sofía' },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Sofía Ríos/ }));
+  await waitFor(() =>
+    expect(calls(mock, 'GET /api/customers/client/vehicles')).toHaveLength(1),
+  );
+  fireEvent.focus(screen.getByRole('combobox', { name: 'Vehículo' }));
+  fireEvent.click(await screen.findByRole('option', { name: /AB 123 CD/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar cliente' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Cliente' }), {
+    target: { value: 'Juan' },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Juan Pérez/ }));
+  const field = screen.getByRole('combobox', { name: 'Vehículo' });
+  expect(field).toHaveValue('');
+  fireEvent.focus(field);
+  expect(
+    await screen.findByRole('option', { name: /AC 456 EF/ }),
+  ).toBeVisible();
+  expect(screen.queryByRole('option', { name: /AB 123 CD/ })).toBeNull();
 });

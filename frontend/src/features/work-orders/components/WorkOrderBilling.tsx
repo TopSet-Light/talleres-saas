@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import '../../estimates/styles/estimates.css';
 import '../../billing/styles/billing.css';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -67,7 +68,7 @@ export function WorkOrderBillingPanel(props: Props) {
         />
       )}
       {result.status === 'loading' && (
-        <output>Cargando liquidación y cobros…</output>
+        <RecordSkeleton label="Cargando liquidación y cobros…" variant="form" />
       )}
       {result.status === 'error' && (
         <BillingLoadError

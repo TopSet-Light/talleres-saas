@@ -143,13 +143,13 @@ test('desde la ficha identifica la cotización aceptada y abre la copia anterior
     ['GET ' + versionsApi + '/1']: () => json(200, snapshot(1)),
   });
   const router = renderAt(details);
-  expect(await screen.findByText('Versión aceptada 2')).toBeVisible();
   expect(
-    screen.getByText('Versión vigente', { exact: false }),
+    (await screen.findByText('Versión aceptada')).nextElementSibling,
   ).toHaveTextContent('2');
-  expect(
-    screen.getByText('Fecha de aceptación').nextElementSibling,
-  ).toHaveTextContent('12/12/2026');
+  expect(screen.getByText('Versión 2')).toBeVisible();
+  expect(screen.getByText('Fecha').nextElementSibling).toHaveTextContent(
+    '12/12/2026',
+  );
   expect(screen.getByText('20/12/2099')).toBeVisible();
   expect(
     screen.queryByRole('link', { name: 'Emitir nueva versión' }),
@@ -157,7 +157,7 @@ test('desde la ficha identifica la cotización aceptada y abre la copia anterior
 
   fireEvent.click(screen.getByRole('link', { name: 'Ver versiones' }));
   expect(
-    await screen.findByRole('heading', { name: 'Detalle de la versión 2' }),
+    await screen.findByRole('heading', { name: 'Versión 2' }),
   ).toBeVisible();
   const entries = within(
     screen.getByRole('list', { name: 'Versiones emitidas' }),
@@ -167,14 +167,14 @@ test('desde la ficha identifica la cotización aceptada y abre la copia anterior
   );
   fireEvent.click(entries.getByRole('link', { name: /Versión 1/ }));
   const historical = await screen.findByRole('region', {
-    name: 'Detalle de la versión 1',
+    name: 'Versión 1',
   });
   expect(historical).toHaveTextContent('Destinataria original');
   expect(historical).toHaveTextContent('Filtro original');
   expect(historical).toHaveTextContent('Condiciones originales.');
   expect(historical).toHaveTextContent('10/11/2026');
   expect(historical).toHaveTextContent('$ 180,00');
-  expect(historical).not.toHaveTextContent('Fecha de aceptación');
+  expect(historical).not.toHaveTextContent('Aceptada el');
   expect(within(historical).queryByRole('textbox')).toBeNull();
   expect(calls(mock, 'GET ' + versionsApi + '/1')).toHaveLength(1);
   expect(router.state.location.pathname).toBe(versions + '/1');
@@ -217,7 +217,7 @@ test('reintenta la lectura y descarga el PDF del historial con su propio folio y
   ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   const historical = await screen.findByRole('region', {
-    name: 'Detalle de la versión 1',
+    name: 'Versión 1',
   });
   fireEvent.click(
     within(historical).getByRole('button', { name: 'Descargar PDF' }),
@@ -253,7 +253,7 @@ test('emite una revisión de un presupuesto vencido con la cabecera y todos los 
   );
   expect(
     await screen.findByRole('heading', {
-      name: 'Nueva versión del presupuesto',
+      name: 'Nueva versión',
     }),
   ).toBeVisible();
   fireEvent.change(screen.getByLabelText('Vigencia'), {
@@ -307,7 +307,7 @@ test('un conflicto de versión mantiene los datos de la revisión e indica volve
       }),
   });
   renderAt(details + '/revisar');
-  await screen.findByRole('heading', { name: 'Nueva versión del presupuesto' });
+  await screen.findByRole('heading', { name: 'Nueva versión' });
   fireEvent.change(screen.getByLabelText('Vigencia'), {
     target: { value: '2099-12-26' },
   });

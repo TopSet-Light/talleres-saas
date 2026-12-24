@@ -35,7 +35,11 @@ function valueOf<T>(
 ) {
   switch (result.status) {
     case 'loading':
-      return <span className="dashboard-metric-state">Cargando…</span>;
+      return (
+        <span className="dashboard-metric-state dashboard-metric-loading">
+          Cargando…
+        </span>
+      );
     case 'error':
       return <span className="dashboard-metric-state">Error al cargar</span>;
     case 'success':

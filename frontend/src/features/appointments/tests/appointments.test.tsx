@@ -111,6 +111,17 @@ it('refresca horarios y conserva la reserva si otra persona toma el cupo', async
   });
   renderAt('/agenda/nuevo?fecha=2026-12-15');
   await screen.findByText('11:00');
+  const bookingDialog = within(
+    screen.getByRole('dialog', { name: 'Nuevo turno' }),
+  );
+  const reserve = bookingDialog.getByRole('button', { name: 'Reservar turno' });
+  expect(reserve.parentElement).toHaveClass(
+    'workspace-modal-actions-primary-first',
+  );
+  expect(Array.from(reserve.parentElement!.children)).toEqual([
+    reserve,
+    bookingDialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
   fireEvent.change(screen.getByLabelText('Duración (horas)'), {
     target: { value: '0,5' },
   });
@@ -148,7 +159,16 @@ it('refresca horarios y conserva la reserva si otra persona toma el cupo', async
   await waitFor(() => expect(screen.queryByText('08:00')).toBeNull());
   expect(screen.getByLabelText('Motivo de la visita')).toHaveValue('Service');
   fireEvent.click(screen.getByText('09:00'));
-  fireEvent.click(screen.getByText('Reservar turno'));
+  fireEvent.click(bookingDialog.getByRole('button', { name: 'Cancelar' }));
+  const unsaved = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  expect(unsaved.getAllByRole('button')).toEqual([
+    unsaved.getByRole('button', { name: 'Seguir editando' }),
+    unsaved.getByRole('button', { name: 'Guardar' }),
+    unsaved.getByRole('button', { name: 'Descartar cambios' }),
+  ]);
+  fireEvent.click(unsaved.getByRole('button', { name: 'Guardar' }));
   expect((await screen.findAllByText('Agendado')).length).toBeGreaterThan(0);
   const booking = {
     customerId: 'cliente',
@@ -296,12 +316,28 @@ it('exige un motivo al cancelar y muestra el historial actualizado', async () =>
   );
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('Cliente prueba · Lun 5 ene, 09:00')).toBeVisible();
+  const cancelTurn = dialog.getByRole('button', { name: 'Cancelar turno' });
+  expect(cancelTurn).toHaveClass('danger-solid');
+  expect(cancelTurn.parentElement).toHaveClass(
+    'workspace-modal-actions-primary-first',
+  );
+  expect(dialog.getAllByRole('button')).toEqual([
+    cancelTurn,
+    dialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
   const reason = dialog.getByLabelText('Motivo de cancelación');
   fireEvent.change(reason, { target: { value: '  ' } });
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar turno' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Ingresá un motivo');
   expect(calls(http, 'PATCH /api/appointments/turno/cancel')).toHaveLength(0);
   fireEvent.change(reason, { target: { value: 'Cambio de planes' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+  const unsaved = within(
+    screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+  );
+  expect(unsaved.getByRole('button', { name: 'Cancelar turno' })).toBeEnabled();
+  fireEvent.click(unsaved.getByRole('button', { name: 'Seguir editando' }));
+  expect(reason).toHaveValue('Cambio de planes');
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar turno' }));
   expect(await screen.findByText('Cancelado')).toBeVisible();
   expect(screen.getByText('Cambio de planes')).toBeVisible();
@@ -361,7 +397,15 @@ it('precarga el ingreso, permite cerrarlo y muestra la OT solo al confirmar', as
     'Ford Ka · ABC 123',
   );
   expect(screen.getByLabelText('Motivo del ingreso')).toHaveValue('Service');
-  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  const intake = within(screen.getByRole('dialog', { name: 'Nuevo ingreso' }));
+  const confirmIntake = intake.getByRole('button', {
+    name: 'Confirmar ingreso',
+  });
+  expect(Array.from(confirmIntake.parentElement!.children)).toEqual([
+    confirmIntake,
+    intake.getByRole('button', { name: 'Cancelar' }),
+  ]);
+  fireEvent.click(intake.getByRole('button', { name: 'Cancelar' }));
   expect(calls(http, 'POST /api/work-orders')).toHaveLength(0);
   expect(screen.getByText('Agendado')).toBeVisible();
   fireEvent.click(screen.getByText('Nuevo ingreso'));

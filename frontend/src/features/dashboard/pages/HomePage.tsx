@@ -65,7 +65,7 @@ export function HomePage() {
                 aria-haspopup="dialog"
                 onClick={() => setCreating(true)}
               >
-                + Nuevo ingreso
+                + NUEVO INGRESO
               </button>
               <button
                 type="button"
@@ -74,7 +74,7 @@ export function HomePage() {
                 aria-haspopup="dialog"
                 onClick={() => setCreating(true)}
               >
-                + Nuevo ingreso
+                + NUEVO INGRESO
               </button>
             </>
           )}

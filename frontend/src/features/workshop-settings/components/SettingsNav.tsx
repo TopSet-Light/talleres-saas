@@ -1,5 +1,6 @@
-import { NavLink } from 'react-router';
+import { NavLink, useOutletContext } from 'react-router';
 import { useMe } from '../../auth/providers/session';
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
 import '../styles/settings-nav.css';
 
 /**
@@ -35,9 +36,18 @@ export function SettingsNav() {
       show: can('employees.read'),
     },
   ].filter((section) => section.show);
+  const previousPathname = useOutletContext<string>();
+  const previousSection = sections.find(({ to }) => to === previousPathname);
+  const selection = useAnimatedSelection<HTMLElement>(
+    previousSection ? `a[href="${previousSection.to}"]` : undefined,
+  );
   if (sections.length < 2) return null;
   return (
-    <nav className="settings-nav" aria-label="Secciones de configuración">
+    <nav
+      ref={selection}
+      className="settings-nav animated-selection"
+      aria-label="Secciones de configuración"
+    >
       {sections.map((section) => (
         <NavLink
           key={section.to}

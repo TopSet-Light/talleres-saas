@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../../shared/ui/RecordSkeleton';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
@@ -154,7 +155,7 @@ function InvitationForm({
       badge="Acceso al taller"
     >
       {state.kind === 'loading' && (
-        <p aria-busy="true">Revisando la invitación…</p>
+        <RecordSkeleton label="Revisando la invitación…" variant="compact" />
       )}
       {state.kind === 'ready' && (
         <>

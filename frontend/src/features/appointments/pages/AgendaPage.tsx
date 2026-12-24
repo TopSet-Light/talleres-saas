@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -612,7 +613,7 @@ export function AgendaPage() {
           ),
       )}
       {result.status === 'loading' && !stale && (
-        <output>Cargando agenda…</output>
+        <RecordSkeleton label="Cargando agenda…" variant="cards" />
       )}
       {schedule.result.status === 'success' && !windows.length && (
         <Alert tone="info">

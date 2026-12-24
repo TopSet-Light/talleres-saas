@@ -22,6 +22,49 @@ html:has(.workspace-modal[open]) {
   background: rgb(11 18 37 / 55%);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-modal-docked[open] {
+    animation: workspace-form-appear 240ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .workspace-modal-docked[open]::backdrop {
+    animation: workspace-form-backdrop 200ms ease-out both;
+  }
+  @keyframes workspace-form-appear {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes workspace-form-backdrop {
+    from {
+      background: transparent;
+    }
+    to {
+      background: rgb(11 18 37 / 55%);
+    }
+  }
+}
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  .workspace-modal-docked[open] {
+    transform-origin: bottom center;
+    animation-name: workspace-form-sheet-appear;
+  }
+  @keyframes workspace-form-sheet-appear {
+    from {
+      opacity: 0;
+      transform: translateY(36px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
 .workspace-modal-wide {
   width: min(1080px, calc(100% - 24px));
 }
@@ -90,8 +133,11 @@ html:has(.workspace-modal[open]) {
   color: var(--taller-ink, #0b1225);
 }
 
-.workspace-modal-header .workspace-modal-close:enabled:hover {
-  border-color: var(--taller-ink, #0b1225);
+.workspace-modal-header
+  .workspace-modal-close:enabled:is(:hover, :focus-visible) {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #b91c1c;
 }
 
 /* Confirmaciones: ícono y color según el riesgo, y el registro afectado aparte. */
@@ -207,6 +253,15 @@ html:has(.workspace-modal[open]) {
   padding: 12px 16px max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid #e6ebf2;
   background: #f7f9fc;
+}
+
+.workspace-modal-actions-save-discard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.workspace-modal-actions-save-discard > .danger-solid {
+  grid-column: 1 / -1;
 }
 
 .workspace-modal
@@ -443,18 +498,37 @@ html:has(.workspace-modal[open]) {
 }
 
 /* Confirmaciones que presentan primero la acción principal. */
-.workspace-modal-body > .workspace-modal-actions-primary-first:last-child {
+.workspace-modal-body > .workspace-modal-actions-primary-first:last-child,
+.workspace-modal-body
+  > form
+  > .workspace-modal-actions-primary-first:last-child {
   justify-content: flex-start;
 }
 @media (max-width: 899px) {
   .workspace-modal-body
+    > .workspace-modal-actions-primary-first:last-child
+    > :first-child,
+  .workspace-modal-body
+    > form
     > .workspace-modal-actions-primary-first:last-child
     > :first-child {
     flex: 1.6 1 auto;
   }
   .workspace-modal-body
     > .workspace-modal-actions-primary-first.workspace-modal-actions:last-child
+    > :last-child,
+  .workspace-modal-body
+    > form
+    > .workspace-modal-actions-primary-first.workspace-modal-actions:last-child
     > :last-child {
     flex: 1 1 auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .workspace-modal-actions-save-discard.workspace-modal-actions-primary-first {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }

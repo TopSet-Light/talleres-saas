@@ -1,179 +1,106 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Alert } from '../../../shared/ui/Alert';
 import { orderPath } from '../../work-orders/api/work-orders';
 import { statusLabels } from '../../work-orders/lib/status';
 import type { Estimate } from '../api/estimates';
 import { dateOnly, localDate, pesos } from '../lib/format';
-import {
-  EstimateLink,
-  EstimateStatusBadge,
-  estimateUrl,
-} from './EstimateLayout';
+import { EstimateStatusBadge } from './EstimateLayout';
+import { EstimateRows } from './EstimateRows';
 
-export function EstimateOutcome({
-  estimate,
-  vehicle,
-  canOpenOrder,
-  canConvert,
-  canReadOrders,
-  onConvert,
-}: Readonly<{
-  estimate: Estimate;
-  vehicle: string | null;
-  canOpenOrder: boolean;
-  canConvert: boolean;
-  canReadOrders: boolean;
-  onConvert: () => void;
-}>) {
-  const { workOrder, sourceWorkOrder } = estimate;
-  const versionsLink = estimate.version !== null && (
-    <EstimateLink
-      className="button-link"
-      to={estimateUrl(estimate.id) + '/versiones'}
-    >
-      Ver versiones
-    </EstimateLink>
-  );
-  const displayDate = (date: string) => dateOnly(localDate(new Date(date)));
+const displayDate = (date: string) => (
+  <time dateTime={date}>{dateOnly(localDate(new Date(date)))}</time>
+);
+
+export function EstimateFacts({
+  facts,
+}: Readonly<{ facts: readonly (readonly [string, ReactNode])[] }>) {
   return (
-    <section className="estimate-panel estimate-outcome">
-      <h2 className="estimate-desktop">
-        {workOrder
-          ? 'Orden de trabajo vinculada'
-          : estimate.status === 'ACCEPTED'
-            ? 'Confirmación de aceptación'
-            : 'Respuesta del cliente'}
-      </h2>
-      {workOrder ? (
-        <>
-          <div className="estimate-outcome-summary">
-            <EstimateStatusBadge status={estimate.status} />
-            <h3>{[workOrder.number, vehicle].filter(Boolean).join(' · ')}</h3>
-            <p className="estimate-muted">
-              {statusLabels[workOrder.status]}
-              {estimate.convertedAt &&
-                ' · Generada el ' + displayDate(estimate.convertedAt)}
-            </p>
-          </div>
-          {estimate.acceptedAt && (
-            <dl className="estimate-amounts">
-              <div>
-                <dt>Fecha de aceptación</dt>
-                <dd>
-                  <time dateTime={estimate.acceptedAt}>
-                    {displayDate(estimate.acceptedAt)}
-                  </time>
-                </dd>
-              </div>
-            </dl>
-          )}
-          {canReadOrders && (
-            <Link className="button-link primary" to={orderPath(workOrder.id)}>
-              Ver {workOrder.number}
-            </Link>
-          )}
-        </>
-      ) : estimate.status === 'ACCEPTED' ? (
-        <>
-          <div className="estimate-outcome-summary">
-            <EstimateStatusBadge status={estimate.status} />
-            <dl className="estimate-amounts">
-              {estimate.acceptedAt && (
-                <div>
-                  <dt>Fecha de aceptación</dt>
-                  <dd>
-                    <time dateTime={estimate.acceptedAt}>
-                      {displayDate(estimate.acceptedAt)}
-                    </time>
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>Total acordado</dt>
-                <dd>{pesos(estimate.total)}</dd>
-              </div>
-            </dl>
-          </div>
-          <Alert tone="info">
-            <strong>La cotización queda guardada</strong>
-            <p>
-              {sourceWorkOrder
-                ? 'El presupuesto corresponde a la orden de origen.'
-                : 'Al generar la orden, quedará vinculada a la versión aceptada.'}
-            </p>
-          </Alert>
-          {sourceWorkOrder && canReadOrders && (
-            <Link
-              className="button-link primary"
-              to={orderPath(sourceWorkOrder.id)}
-            >
-              Volver a la OT {sourceWorkOrder.number}
-            </Link>
-          )}
-        </>
-      ) : (
-        <>
-          <EstimateStatusBadge status={estimate.status} />
-          <Alert tone="info">
-            <strong>La cotización queda disponible en el historial.</strong>
-            {estimate.rejectedAt && (
-              <p>Rechazado el {displayDate(estimate.rejectedAt)}.</p>
-            )}
-          </Alert>
-          {estimate.rejectionReason && (
-            <div>
-              <h3>Motivo del rechazo</h3>
-              <p className="estimate-multiline">{estimate.rejectionReason}</p>
-            </div>
-          )}
-        </>
-      )}
-      {canOpenOrder && canConvert ? (
-        <div className="estimate-actions estimate-conversion-actions">
-          <button type="button" onClick={onConvert}>
-            Convertir en OT
-          </button>
-          {versionsLink}
+    <dl className="quote-facts">
+      {facts.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
-      ) : (
-        versionsLink
+      ))}
+    </dl>
+  );
+}
+
+export function AcceptedCard({ estimate }: Readonly<{ estimate: Estimate }>) {
+  return (
+    <section className="quote-card quote-accepted">
+      <div className="quote-card-head">
+        <h2>Aceptado por el cliente</h2>
+        <EstimateStatusBadge status="ACCEPTED" />
+      </div>
+      <EstimateFacts
+        facts={[
+          ...(estimate.acceptedAt
+            ? ([['Fecha', displayDate(estimate.acceptedAt)]] as const)
+            : []),
+          ...(estimate.acceptedVersion === null
+            ? []
+            : ([['Versión aceptada', estimate.acceptedVersion]] as const)),
+          ['Vigencia', dateOnly(estimate.validUntil)],
+          ['Total acordado', pesos(estimate.total)],
+        ]}
+      />
+      {!estimate.workOrder && (
+        <p className="quote-muted">
+          {estimate.sourceWorkOrder
+            ? 'El presupuesto corresponde a la orden de origen.'
+            : 'Al convertirlo, la orden queda vinculada a la versión aceptada.'}
+        </p>
       )}
     </section>
   );
 }
 
-export function EstimateOriginSummary({
-  estimate,
-  source,
+export function RejectedCard({ estimate }: Readonly<{ estimate: Estimate }>) {
+  return (
+    <section className="quote-card quote-rejected">
+      <div className="quote-card-head">
+        <h2>Rechazado por el cliente</h2>
+        <EstimateStatusBadge status="REJECTED" />
+      </div>
+      {estimate.rejectedAt && (
+        <EstimateRows rows={[['Fecha', displayDate(estimate.rejectedAt)]]} />
+      )}
+      {estimate.rejectionReason && (
+        <div className="quote-reason">
+          <h3>Motivo</h3>
+          <p>{estimate.rejectionReason}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LinkedOrderCard({
+  order,
+  convertedAt,
+  canReadOrders,
 }: Readonly<{
-  estimate: Estimate;
-  source: NonNullable<Estimate['sourceWorkOrder']>;
+  order: NonNullable<Estimate['workOrder']>;
+  convertedAt: string | null;
+  canReadOrders: boolean;
 }>) {
   return (
-    <div className="estimate-grid">
-      <section className="estimate-panel estimate-outcome">
-        <h2 className="estimate-desktop">Detalle</h2>
-        <Alert tone="success">
-          <strong>Presupuesto guardado</strong>
-          <p>La cotización quedó vinculada a la orden de origen.</p>
-        </Alert>
-        <dl className="estimate-amounts">
-          <div>
-            <dt>Estado</dt>
-            <dd>
-              <EstimateStatusBadge status={estimate.status} />
-            </dd>
-          </div>
-          <div>
-            <dt>Orden de origen</dt>
-            <dd>{source.number}</dd>
-          </div>
-          <div>
-            <dt>Total</dt>
-            <dd>{pesos(estimate.total)}</dd>
-          </div>
-        </dl>
-      </section>
-    </div>
+    <section className="quote-card quote-order">
+      <h2>Orden vinculada</h2>
+      <EstimateRows
+        rows={[
+          ['Orden', order.number + ' · ' + statusLabels[order.status]],
+          ...(convertedAt
+            ? ([['Generada el', displayDate(convertedAt)]] as const)
+            : []),
+        ]}
+      />
+      {canReadOrders && (
+        <Link className="quote-strong" to={orderPath(order.id)}>
+          Ver {order.number}
+        </Link>
+      )}
+    </section>
   );
 }

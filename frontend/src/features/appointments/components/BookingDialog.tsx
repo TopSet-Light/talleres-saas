@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
+import { useId, useState, type FormEvent } from 'react';
 import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import { toApiError } from '../../../shared/api/http';
 import { book, type Appointment } from '../api/appointments';
 import { RecordFields, useRecords } from './RecordFields';
@@ -21,7 +22,9 @@ export function BookingDialog({
   onClose: () => void;
   onBooked: (saved: Appointment) => void;
 }>) {
+  const selection = useAnimatedSelection<HTMLDivElement>();
   const notify = useSuccessNotice();
+  const formId = useId();
   const slot = useSlot(initialDate);
   const { date, start, duration, valid } = slot;
   const [reason, setReason] = useState('');
@@ -54,6 +57,7 @@ export function BookingDialog({
     contactPlate ||
     registeredPlate ||
     start ||
+    duration !== 60 ||
     date !== initialDate,
   );
 
@@ -102,7 +106,8 @@ export function BookingDialog({
   }
 
   return (
-    <Modal
+    <DraftFormModal
+      formId={formId}
       title="Nuevo turno"
       eyebrow="Agenda"
       description="Podés vincular las fichas ahora o después de reservar."
@@ -112,12 +117,18 @@ export function BookingDialog({
       onDismiss={onClose}
     >
       {(requestDismiss) => (
-        <form onSubmit={submit} noValidate className="agenda-dialog-form">
+        <form
+          id={formId}
+          onSubmit={submit}
+          noValidate
+          className="agenda-dialog-form"
+        >
           <fieldset disabled={busy} className="agenda-form">
             <div
               role="group"
               aria-label="Tipo de contacto"
-              className="agenda-contact-mode"
+              ref={selection}
+              className="agenda-contact-mode animated-selection"
             >
               {['Contacto sin ficha', 'Cliente registrado'].map(
                 (label, index) => (
@@ -218,7 +229,10 @@ export function BookingDialog({
             )}
             {error && <Alert tone="error">{error}</Alert>}
           </fieldset>
-          <div className="workspace-modal-actions">
+          <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+            <button type="submit" disabled={busy} className="agenda-strong">
+              {busy ? 'Guardando…' : 'Reservar turno'}
+            </button>
             <button
               type="button"
               className="secondary"
@@ -227,12 +241,9 @@ export function BookingDialog({
             >
               Cancelar
             </button>
-            <button type="submit" disabled={busy} className="agenda-strong">
-              {busy ? 'Guardando…' : 'Reservar turno'}
-            </button>
           </div>
         </form>
       )}
-    </Modal>
+    </DraftFormModal>
   );
 }

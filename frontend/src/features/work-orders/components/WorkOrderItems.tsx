@@ -41,6 +41,7 @@ export function WorkOrderItems({
   onAdded,
   onReturned,
   onPending,
+  onDraftChange,
 }: Readonly<{
   id: string;
   items: WorkOrderItem[];
@@ -52,9 +53,11 @@ export function WorkOrderItems({
   onAdded: (item: WorkOrderItem) => Promise<void>;
   onReturned: () => Promise<void>;
   onPending: (pending: boolean) => void;
+  onDraftChange: (formId: string | undefined) => void;
 }>) {
   const { run, pending, error, clearError } = useWorkOrderMutation(onPending);
   const [showForm, setShowForm] = useState(false);
+  const [draft, setDraft] = useState(false);
   const [type, setType] = useState<'SERVICE' | 'PART'>('SERVICE');
   const [source, setSource] = useState('catalog');
   const [selected, setSelected] = useState<Product>();
@@ -64,6 +67,17 @@ export function WorkOrderItems({
   const [confirmed, setConfirmed] = useState<StockMovement>();
   const [quantityText, setQuantityText] = useState('1');
   const fromCatalog = type === 'PART' && canUseCatalog && source === 'catalog';
+
+  function closeForm() {
+    setDraft(false);
+    onDraftChange(undefined);
+    setShowForm(false);
+  }
+
+  function markDirty() {
+    setDraft(true);
+    onDraftChange('order-item');
+  }
 
   function openForm() {
     setType('SERVICE');
@@ -206,189 +220,204 @@ export function WorkOrderItems({
           eyebrow="Orden de trabajo"
           dockedForm
           busy={pending}
-          onDismiss={() => setShowForm(false)}
+          hasDraft={draft}
+          onDismiss={closeForm}
         >
-          <form
-            className="work-order-item-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const data = new FormData(event.currentTarget);
-              const quantity = readFormText(data, 'quantity').replace(',', '.');
-              if (fromCatalog && !selected) {
-                setCatalogError('Elegí un repuesto del catálogo.');
-                return;
-              }
-              const negativeStockReason = readFormText(
-                data,
-                'negativeStockReason',
-              );
-              if (fromCatalog && allowNegative && !negativeStockReason) {
-                setCatalogError('Ingresá el motivo del stock negativo.');
-                return;
-              }
-              const payload =
-                fromCatalog && selected
-                  ? {
-                      type: 'PART' as const,
-                      productId: selected.id,
-                      quantity,
-                      negativeStockReason: negativeStockReason || undefined,
-                    }
-                  : {
-                      type,
-                      description: readFormText(data, 'description'),
-                      code: readFormText(data, 'code') || null,
-                      quantity,
-                    };
-              setCatalogError('');
-              void run(async () => {
-                const item = await stockOperation(
-                  operations.current,
-                  `${id}:item`,
-                  payload,
-                  (body) => addWorkOrderItem(id, body),
+          {(requestDismiss) => (
+            <form
+              id="order-item"
+              className="work-order-item-form"
+              onChange={markDirty}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const quantity = readFormText(data, 'quantity').replace(
+                  ',',
+                  '.',
                 );
-                setShowForm(false);
-                await onAdded(item);
-              });
-            }}
-          >
-            <fieldset className="work-order-main" disabled={pending}>
-              <ItemChoice
-                legend="Tipo"
-                name="type"
-                value={type}
-                options={[
-                  ['SERVICE', 'Servicio'],
-                  ['PART', 'Repuesto'],
-                ]}
-                onChange={(next) => {
-                  setType(next === 'PART' ? 'PART' : 'SERVICE');
-                  setAllowNegative(false);
-                  setCatalogError('');
-                  clearError();
-                }}
-              />
-              {type === 'PART' && canUseCatalog && (
+                if (fromCatalog && !selected) {
+                  setCatalogError('Elegí un repuesto del catálogo.');
+                  return;
+                }
+                const negativeStockReason = readFormText(
+                  data,
+                  'negativeStockReason',
+                );
+                if (fromCatalog && allowNegative && !negativeStockReason) {
+                  setCatalogError('Ingresá el motivo del stock negativo.');
+                  return;
+                }
+                const payload =
+                  fromCatalog && selected
+                    ? {
+                        type: 'PART' as const,
+                        productId: selected.id,
+                        quantity,
+                        negativeStockReason: negativeStockReason || undefined,
+                      }
+                    : {
+                        type,
+                        description: readFormText(data, 'description'),
+                        code: readFormText(data, 'code') || null,
+                        quantity,
+                      };
+                setCatalogError('');
+                void run(async () => {
+                  const item = await stockOperation(
+                    operations.current,
+                    `${id}:item`,
+                    payload,
+                    (body) => addWorkOrderItem(id, body),
+                  );
+                  closeForm();
+                  await onAdded(item);
+                });
+              }}
+            >
+              <fieldset className="work-order-main" disabled={pending}>
                 <ItemChoice
-                  legend="Origen del repuesto"
-                  name="source"
-                  value={source}
+                  legend="Tipo"
+                  name="type"
+                  value={type}
                   options={[
-                    ['catalog', 'Del catálogo'],
-                    ['manual', 'Carga libre'],
+                    ['SERVICE', 'Servicio'],
+                    ['PART', 'Repuesto'],
                   ]}
                   onChange={(next) => {
-                    setSource(next);
+                    setType(next === 'PART' ? 'PART' : 'SERVICE');
                     setAllowNegative(false);
                     setCatalogError('');
                     clearError();
                   }}
                 />
-              )}
-              {fromCatalog ? (
-                <>
-                  <ProductPicker
-                    selected={selected}
-                    disabled={pending}
-                    onSelect={(product) => {
-                      setSelected(product);
-                      setCatalogError('');
-                      setAllowNegative(false);
-                      clearError();
-                    }}
-                    error={catalogError}
-                  />
-                  <button
-                    type="button"
-                    className="link-button ot-free-text"
-                    onClick={() => {
-                      setSource('manual');
+                {type === 'PART' && canUseCatalog && (
+                  <ItemChoice
+                    legend="Origen del repuesto"
+                    name="source"
+                    value={source}
+                    options={[
+                      ['catalog', 'Del catálogo'],
+                      ['manual', 'Carga libre'],
+                    ]}
+                    onChange={(next) => {
+                      setSource(next);
                       setAllowNegative(false);
                       setCatalogError('');
                       clearError();
                     }}
-                  >
-                    ¿No está en el catálogo? Cargar como texto libre
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Field
-                    name="description"
-                    label="Descripción"
-                    required
-                    maxLength={300}
                   />
-                  <Field name="code" label="Código (opcional)" maxLength={60} />
-                </>
-              )}
-              <QuantityStepper
-                value={quantityText}
-                onChange={(next) => {
-                  setQuantityText(next);
-                  setAllowNegative(false);
-                }}
-              />
-              {fromCatalog && selected && (
-                <StockForecast
-                  product={selected}
-                  requested={stockQuantity(quantityText)}
-                  canAllowNegative={canAllowNegative}
-                />
-              )}
-              <WorkOrderMutationError error={error} />
-              {fromCatalog &&
-                selected &&
-                canAllowNegative &&
-                !allowNegative &&
-                (error?.code === 'INSUFFICIENT_STOCK' ||
-                  exceedsStock(selected, quantityText)) && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setAllowNegative(true)}
-                  >
-                    Autorizar consumo sin stock
-                  </button>
                 )}
-              {fromCatalog && allowNegative && (
-                <>
-                  <Field
-                    name="negativeStockReason"
-                    label="Motivo de la excepción"
-                    hint="Queda registrado en el historial del producto."
-                    required
-                    maxLength={500}
+                {fromCatalog ? (
+                  <>
+                    <ProductPicker
+                      selected={selected}
+                      disabled={pending}
+                      onSelect={(product) => {
+                        markDirty();
+                        setSelected(product);
+                        setCatalogError('');
+                        setAllowNegative(false);
+                        clearError();
+                      }}
+                      error={catalogError}
+                    />
+                    <button
+                      type="button"
+                      className="link-button ot-free-text"
+                      onClick={() => {
+                        markDirty();
+                        setSource('manual');
+                        setAllowNegative(false);
+                        setCatalogError('');
+                        clearError();
+                      }}
+                    >
+                      ¿No está en el catálogo? Cargar como texto libre
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Field
+                      name="description"
+                      label="Descripción"
+                      required
+                      maxLength={300}
+                    />
+                    <Field
+                      name="code"
+                      label="Código (opcional)"
+                      maxLength={60}
+                    />
+                  </>
+                )}
+                <QuantityStepper
+                  value={quantityText}
+                  onChange={(next) => {
+                    markDirty();
+                    setQuantityText(next);
+                    setAllowNegative(false);
+                  }}
+                />
+                {fromCatalog && selected && (
+                  <StockForecast
+                    product={selected}
+                    requested={stockQuantity(quantityText)}
+                    canAllowNegative={canAllowNegative}
                   />
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setAllowNegative(false)}
-                  >
-                    Quitar autorización
-                  </button>
-                </>
-              )}
-            </fieldset>
-            <div className="workspace-modal-actions">
-              <button
-                type="button"
-                className="secondary"
-                disabled={pending}
-                onClick={() => setShowForm(false)}
-              >
-                Cancelar
-              </button>
-              <button type="submit" disabled={pending}>
-                {pending
-                  ? 'Agregando…'
-                  : fromCatalog && allowNegative
-                    ? 'Autorizar y descontar'
-                    : 'Confirmar carga'}
-              </button>
-            </div>
-          </form>
+                )}
+                <WorkOrderMutationError error={error} />
+                {fromCatalog &&
+                  selected &&
+                  canAllowNegative &&
+                  !allowNegative &&
+                  (error?.code === 'INSUFFICIENT_STOCK' ||
+                    exceedsStock(selected, quantityText)) && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setAllowNegative(true)}
+                    >
+                      Autorizar consumo sin stock
+                    </button>
+                  )}
+                {fromCatalog && allowNegative && (
+                  <>
+                    <Field
+                      name="negativeStockReason"
+                      label="Motivo de la excepción"
+                      hint="Queda registrado en el historial del producto."
+                      required
+                      maxLength={500}
+                    />
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setAllowNegative(false)}
+                    >
+                      Quitar autorización
+                    </button>
+                  </>
+                )}
+              </fieldset>
+              <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+                <button type="submit" disabled={pending}>
+                  {pending
+                    ? 'Agregando…'
+                    : fromCatalog && allowNegative
+                      ? 'Autorizar y descontar'
+                      : 'Confirmar carga'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={pending}
+                  onClick={requestDismiss}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          )}
         </Modal>
       )}
     </section>

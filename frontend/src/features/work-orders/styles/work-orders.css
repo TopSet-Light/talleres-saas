@@ -196,9 +196,6 @@ fieldset.work-order-main {
 .work-order-detail .workspace-modal .work-order-main {
   display: grid;
 }
-.work-order-detail .work-order-related {
-  order: 1;
-}
 .work-order-detail .work-order-activity {
   order: 2;
 }
@@ -699,6 +696,10 @@ fieldset.work-order-main {
     flex-direction: column;
     align-items: start;
   }
+  .work-order-intake-modal .intake-preview .intake-actions {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
   .work-order-main:has(+ .intake-preview) > :last-child {
     border-bottom: 1px solid var(--taller-line);
     border-radius: 12px;
@@ -748,4 +749,27 @@ fieldset.work-order-main {
 .work-order-reception-form fieldset {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
+}
+
+.work-order-detail-tools .animated-selection {
+  --selection-color: #dbeafe;
+  --selection-shadow: none;
+  --selection-radius: 9px;
+}
+@media (max-width: 899px) {
+  .work-order-detail-tools .animated-selection {
+    --selection-radius: 999px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-order-detail-section {
+    animation: record-content-fade 180ms ease-out;
+  }
+}
+
+.work-order-detail-tools
+  .animated-selection[data-selection-ready='true']
+  > button {
+  background: transparent;
 }

@@ -71,6 +71,10 @@ main.agenda .agenda-strong {
   font-weight: 800;
   white-space: nowrap;
 }
+main.agenda .agenda-new {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
 .agenda-desktop-only {
   display: none;
 }
@@ -153,7 +157,6 @@ main.agenda .agenda-day,
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .agenda-day strong {
   color: var(--taller-ink, #0b1225);
@@ -508,8 +511,10 @@ main.agenda .appointment-order {
 }
 main.agenda .agenda-intake {
   min-height: 48px;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+}
+main.agenda .work-order-intake-modal .intake-actions {
+  flex-direction: row;
+  justify-content: flex-start;
 }
 main.agenda button.appointment-danger {
   border-color: #f3c4c4;
@@ -685,11 +690,6 @@ main.agenda .appointment-history li p {
   color: #4b5a73;
   font-size: 12px;
 }
-.agenda-dialog-form .workspace-modal-actions .agenda-strong {
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
 @media (max-width: 899px) {
   .agenda-form .field input {
     font-size: 16px;
@@ -770,8 +770,6 @@ main.agenda .appointment-history li p {
     min-height: 48px;
     padding: 0 22px;
     border-radius: 10px;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
   }
   main.agenda .agenda-nav {
     gap: 8px;
@@ -1155,4 +1153,14 @@ main.agenda .appointment-actions .appointment-reminder:hover {
 .appointment-reminder-warning {
   align-self: center;
   color: var(--taller-muted);
+}
+
+.agenda-contact-mode.animated-selection {
+  --selection-color: #dbeafe;
+  --selection-shadow: none;
+  --selection-radius: 8px;
+}
+
+.agenda-contact-mode.animated-selection[data-selection-ready='true'] > button {
+  background: transparent;
 }

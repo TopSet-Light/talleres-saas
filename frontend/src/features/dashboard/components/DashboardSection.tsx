@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { QueryResult } from '../../../shared/api/useQuery';
@@ -40,7 +41,7 @@ export function DashboardSection<T>({
         )}
       </header>
       {result.status === 'loading' && (
-        <output className="dashboard-message">Cargando…</output>
+        <RecordSkeleton label="Cargando…" variant="rows" />
       )}
       {result.status === 'error' && (
         <Alert tone="error">

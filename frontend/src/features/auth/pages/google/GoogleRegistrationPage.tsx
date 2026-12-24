@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../../shared/ui/RecordSkeleton';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
@@ -90,7 +91,9 @@ export function GoogleRegistrationPage() {
           </button>
         </form>
       )}
-      {!ready && !error && <p aria-busy="true">Validando el registro…</p>}
+      {!ready && !error && (
+        <RecordSkeleton label="Validando el registro…" variant="compact" />
+      )}
       {!ready && error && !expired && !registered && (
         <button
           type="button"

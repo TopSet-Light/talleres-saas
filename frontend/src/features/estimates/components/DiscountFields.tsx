@@ -5,15 +5,17 @@ export function DiscountFields({
   form,
   setForm,
   error,
+  typeLabel = 'Tipo de descuento',
 }: Readonly<{
   form: DiscountDraft;
   setForm: (next: DiscountDraft) => void;
   error?: string;
+  typeLabel?: string;
 }>) {
   return (
     <div className="estimate-fields-pair estimate-discount">
       <label className="field">
-        <span>Tipo de descuento</span>
+        <span>{typeLabel}</span>
         <select
           value={form.discountType}
           onChange={(event) =>

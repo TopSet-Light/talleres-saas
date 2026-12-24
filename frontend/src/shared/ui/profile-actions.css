@@ -28,13 +28,13 @@
 .profile-more-panel {
   position: absolute;
   inset-block-start: calc(100% + 6px);
-  inset-inline-start: 0;
+  inset-inline: 0;
   z-index: 2;
   box-sizing: border-box;
-  inline-size: max(100%, 13rem);
-  padding: 4px;
+  inline-size: 100%;
+  padding: 6px;
   border: 1px solid var(--taller-line);
-  border-radius: 8px;
+  border-radius: 14px;
   background: white;
   box-shadow: 0 4px 12px #0f172a1f;
 }
@@ -46,17 +46,21 @@
   width: 100%;
   padding: 6px 8px;
   border-color: transparent;
+  border-radius: 9px;
   text-align: start;
 }
 
+.profile-more-panel button.secondary:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
 .profile-more-panel button.danger:hover {
   background: #fef2f2;
 }
 
 @media (min-width: 900px) {
-  .profile-more-panel {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
+  .record-page .record-heading-actions .profile-more {
+    min-inline-size: 13rem;
   }
   .profile-heading {
     flex-direction: row;
@@ -66,5 +70,22 @@
 
   .profile-actions {
     justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile-more-panel:not([hidden]) {
+    animation: profile-more-appear 160ms ease-out both;
+    transform-origin: top center;
+  }
+  @keyframes profile-more-appear {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
 }

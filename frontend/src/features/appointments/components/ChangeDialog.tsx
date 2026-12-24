@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import ArrowForward from '@mui/icons-material/ArrowForward';
 import { Alert } from '../../../shared/ui/Alert';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import { toApiError } from '../../../shared/api/http';
 import {
   type AppointmentDetail,
@@ -40,20 +40,24 @@ export function ChangeDialog({
   onStale,
 }: Props) {
   const reasonId = useId();
+  const formId = useId();
   const [reason, setReason] = useState(action === 'reason' ? item.reason : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [closed, setClosed] = useState(false);
+  const initialDuration = minutes(item.end) - minutes(item.start);
   const slot = useSlot(
     action === 'reschedule' ? item.date : '',
-    minutes(item.end) - minutes(item.start),
+    initialDuration,
     item.id,
   );
   const name = appointmentName(item);
   const when = shortDay(item.date) + ', ' + item.start;
   const hasDraft =
     action === 'reschedule'
-      ? Boolean(slot.start) || slot.date !== item.date
+      ? Boolean(slot.start) ||
+        slot.date !== item.date ||
+        slot.duration !== initialDuration
       : reason !== (action === 'reason' ? item.reason : '');
 
   async function submit(e: FormEvent) {
@@ -114,11 +118,14 @@ export function ChangeDialog({
     cancel: 'Cancelar turno',
     'no-show': 'Confirmar ausencia',
   }[action];
-  const dismissLabel =
-    action === 'cancel' || action === 'no-show' ? 'Volver' : 'Cancelar';
 
   const body = (requestDismiss: () => void) => (
-    <form onSubmit={submit} noValidate className="agenda-dialog-form">
+    <form
+      id={formId}
+      onSubmit={submit}
+      noValidate
+      className="agenda-dialog-form"
+    >
       {action === 'cancel' && (
         <p className="workspace-modal-message" data-tone="danger">
           El horario quedará disponible para otra reserva. El turno sigue en el
@@ -174,15 +181,7 @@ export function ChangeDialog({
         {action === 'cancel' && reasonField('Motivo de cancelación')}
         {error && <Alert tone="error">{error}</Alert>}
       </fieldset>
-      <div className="workspace-modal-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={closed ? onStale : requestDismiss}
-        >
-          {dismissLabel}
-        </button>
+      <div className="workspace-modal-actions workspace-modal-actions-primary-first">
         <button
           type="submit"
           disabled={busy || closed}
@@ -190,31 +189,43 @@ export function ChangeDialog({
         >
           {busy ? 'Guardando…' : confirm}
         </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={closed ? onStale : requestDismiss}
+        >
+          Cancelar
+        </button>
       </div>
     </form>
   );
 
   if (action === 'cancel' || action === 'no-show')
     return (
-      <Modal
+      <DraftFormModal
+        formId={formId}
         title={
           action === 'cancel'
             ? '¿Cancelar este turno?'
             : '¿Registrar la ausencia?'
         }
+        hideCloseButton
+        saveLabel={action === 'cancel' ? 'Cancelar turno' : undefined}
         confirm={{
           tone: action === 'cancel' ? 'danger' : 'warning',
           subject: name + ' · ' + when,
         }}
         busy={busy}
-        hasDraft={hasDraft}
+        hasDraft={!closed && hasDraft}
         onDismiss={closed ? onStale : onClose}
       >
         {body}
-      </Modal>
+      </DraftFormModal>
     );
   return (
-    <Modal
+    <DraftFormModal
+      formId={formId}
       title={action === 'reschedule' ? 'Reprogramar turno' : 'Editar motivo'}
       eyebrow="Turnos"
       description={
@@ -224,10 +235,10 @@ export function ChangeDialog({
       }
       size="form"
       busy={busy}
-      hasDraft={hasDraft}
+      hasDraft={!closed && hasDraft}
       onDismiss={closed ? onStale : onClose}
     >
       {body}
-    </Modal>
+    </DraftFormModal>
   );
 }

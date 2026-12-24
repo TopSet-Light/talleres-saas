@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { type SubmitEvent, useCallback, useEffect, useState } from 'react';
 import { ApiError, toApiError } from '../../../shared/api/http';
 import {
@@ -127,7 +128,7 @@ export function EmployeesPage() {
         description="Invitaciones, roles y accesos de las personas del taller."
         className="employees-settings"
       >
-        <p aria-busy="true">Cargando empleados…</p>
+        <RecordSkeleton label="Cargando empleados…" variant="rows" />
       </SettingsLayout>
     );
 

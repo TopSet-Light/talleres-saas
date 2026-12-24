@@ -1,8 +1,9 @@
-import { type SubmitEvent, useState } from 'react';
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
+import { type SubmitEvent, useId, useState } from 'react';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSuccessNotice } from '../../../shared/ui/Alert';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import { getVehicleNotes, updateVehicleNotes } from '../api/vehicles';
 import { RecordLoadError } from '../../../shared/ui/RecordLoadError';
 
@@ -29,7 +30,7 @@ export function VehicleNotes({
       >
         <h2 id="vehicle-notes-title">Observaciones</h2>
         {!current && result.status === 'loading' && (
-          <output>Cargando observaciones…</output>
+          <RecordSkeleton label="Cargando observaciones…" variant="compact" />
         )}
         {!current && result.status === 'error' && (
           <RecordLoadError
@@ -93,6 +94,7 @@ function NotesDialog({
   onDismiss: () => void;
   onSaved: (value: { notes: string | null }) => void;
 }>) {
+  const formId = useId();
   const [notes, setNotes] = useState(initialNotes);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -118,7 +120,8 @@ function NotesDialog({
   }
 
   return (
-    <Modal
+    <DraftFormModal
+      formId={formId}
       title={initialNotes ? 'Editar observaciones' : 'Agregar observaciones'}
       eyebrow="Vehículos"
       description={vehicleLabel}
@@ -127,7 +130,12 @@ function NotesDialog({
       onDismiss={onDismiss}
     >
       {(requestDismiss) => (
-        <form className="vehicle-dialog-form" onSubmit={save} noValidate>
+        <form
+          id={formId}
+          className="vehicle-dialog-form"
+          onSubmit={save}
+          noValidate
+        >
           <div className="field">
             <label htmlFor="vehicle-notes">Observaciones del vehículo</label>
             <textarea
@@ -168,6 +176,6 @@ function NotesDialog({
           </div>
         </form>
       )}
-    </Modal>
+    </DraftFormModal>
   );
 }

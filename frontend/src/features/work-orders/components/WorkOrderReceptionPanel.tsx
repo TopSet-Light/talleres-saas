@@ -25,6 +25,7 @@ export function WorkOrderReceptionPanel({
   busy,
   onPending,
   onSaved,
+  onDirty,
   onPhotoAdded,
 }: Readonly<{
   order: WorkOrderDetail;
@@ -33,6 +34,7 @@ export function WorkOrderReceptionPanel({
   busy: boolean;
   onPending: (pending: boolean) => void;
   onSaved: (order: WorkOrderDetail) => void;
+  onDirty: (dirty: boolean) => void;
   onPhotoAdded: (photo: WorkOrderPhoto) => void;
 }>) {
   const photos = order.photos ?? [];
@@ -46,6 +48,7 @@ export function WorkOrderReceptionPanel({
             busy={busy}
             onPending={onPending}
             onSaved={onSaved}
+            onDirty={onDirty}
           />
         ) : (
           <dl className="work-order-checklist">
@@ -121,11 +124,13 @@ function ReceptionForm({
   busy,
   onPending,
   onSaved,
+  onDirty,
 }: Readonly<{
   order: WorkOrderDetail;
   busy: boolean;
   onPending: (pending: boolean) => void;
   onSaved: (order: WorkOrderDetail) => void;
+  onDirty: (dirty: boolean) => void;
 }>) {
   const { run, pending, error } = useWorkOrderMutation(onPending);
   const savedEstimate = order.estimatedDeliveryAt;
@@ -150,7 +155,21 @@ function ReceptionForm({
   }
 
   return (
-    <form className="work-order-reception-form" onSubmit={submit}>
+    <form
+      id="order-reception"
+      className="work-order-reception-form"
+      onSubmit={submit}
+      onChange={(event) => {
+        const data = new FormData(event.currentTarget);
+        onDirty(
+          data.get('estimatedDeliveryAt') !==
+            (savedEstimate ? toLocalInput(savedEstimate) : '') ||
+            readFuelLevel(data) !== (order.fuelLevel ?? null) ||
+            data.get('damages') !== (order.damages ?? '') ||
+            data.get('belongings') !== (order.belongings ?? ''),
+        );
+      }}
+    >
       <fieldset
         className="work-order-main"
         disabled={busy}

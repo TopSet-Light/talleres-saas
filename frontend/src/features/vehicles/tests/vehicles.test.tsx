@@ -153,8 +153,16 @@ describe('TS-33 vehicle evidence and ownership', () => {
     });
     fireEvent.change(editor, { target: { value: 'Observaciones nuevas' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
-    fireEvent.click(save);
+    const unsaved = within(
+      screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+    );
+    fireEvent.click(unsaved.getByRole('button', { name: 'Seguir editando' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+      ).getByRole('button', { name: 'Guardar' }),
+    );
     expect(await dialog.findByRole('alert')).toHaveTextContent('Sin conexión.');
     expect(editor).toHaveValue('Observaciones nuevas');
     fireEvent.click(save);
@@ -406,10 +414,15 @@ describe('TS-31 · Vehículos', () => {
       target: { value: 'Borrador' },
     });
     fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
-    expect(
-      dialog.getByRole('button', { name: 'Seguir editando' }),
-    ).toHaveFocus();
-    fireEvent.click(dialog.getByRole('button', { name: 'Seguir editando' }));
+    const unsaved = within(
+      screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+    );
+    expect(unsaved.getAllByRole('button')).toEqual([
+      unsaved.getByRole('button', { name: 'Seguir editando' }),
+      unsaved.getByRole('button', { name: 'Guardar' }),
+      unsaved.getByRole('button', { name: 'Descartar cambios' }),
+    ]);
+    fireEvent.click(unsaved.getByRole('button', { name: 'Seguir editando' }));
     expect(dialog.getByLabelText('Modelo')).toHaveValue('Borrador');
     fireEvent.focus(dialog.getByRole('combobox', { name: 'Titular' }));
     const ownerOption = await dialog.findByRole('option', {
@@ -420,7 +433,12 @@ describe('TS-31 · Vehículos', () => {
     expect(saveButton.nextElementSibling).toBe(
       dialog.getByRole('button', { name: 'Cancelar' }),
     );
-    fireEvent.click(saveButton);
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+      ).getByRole('button', { name: 'Guardar' }),
+    );
     expect(
       await screen.findByText('Vehículo guardado correctamente.'),
     ).toBeVisible();
@@ -441,9 +459,17 @@ describe('TS-31 · Vehículos', () => {
       }),
     );
     expect(calls(fetchMock, `PATCH ${vehiclePath}/archive`)).toHaveLength(0);
-    fireEvent.click(
-      confirmation.getByRole('button', { name: 'Archivar vehículo' }),
+    const archiveButton = confirmation.getByRole('button', {
+      name: 'Archivar vehículo',
+    });
+    expect(archiveButton.parentElement).toHaveClass(
+      'workspace-modal-actions-primary-first',
     );
+    expect(confirmation.getAllByRole('button')).toEqual([
+      archiveButton,
+      confirmation.getByRole('button', { name: 'Cancelar' }),
+    ]);
+    fireEvent.click(archiveButton);
     expect(await screen.findByText('Vehículo archivado.')).toBeVisible();
     expect(
       screen.queryByRole('link', { name: 'Fiat Cronos · AB 123 CD' }),
@@ -715,7 +741,27 @@ describe('TS-31 · Vehículos', () => {
     fireEvent.change(dialog.getByLabelText('Kilometraje'), {
       target: { value: '72000' },
     });
-    fireEvent.click(dialog.getByRole('button', { name: 'Guardar cambios' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+      ).getByRole('button', { name: 'Descartar cambios' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar vehículo' }));
+    const reopened = within(
+      screen.getByRole('dialog', { name: 'Editar vehículo' }),
+    );
+    expect(reopened.getByLabelText('Kilometraje')).not.toHaveValue('72.000');
+    fireEvent.change(reopened.getByLabelText('Kilometraje'), {
+      target: { value: '72000' },
+    });
+    fireEvent.click(reopened.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Cambios sin guardar' }),
+      ).getByRole('button', { name: 'Guardar' }),
+    );
     expect(await screen.findByText(/72.000 km/)).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.pathname).toBe('/vehiculos/' + vehicle.id);
@@ -791,15 +837,15 @@ describe('TS-31 · Vehículos', () => {
     await act(async () => {
       await router.navigate(`/vehiculos/${vehicle.id}/ingreso`);
     });
-    const intake = await screen.findByRole('spinbutton', {
+    const intake = await screen.findByRole('textbox', {
       name: 'Kilometraje de la visita',
     });
     expect(intake).toHaveAccessibleDescription(
       'Último kilometraje registrado: 69.000 km.',
     );
-    expect(intake).toHaveValue(null);
+    expect(intake).toHaveValue('');
     fireEvent.change(intake, { target: { value: '69500' } });
-    expect(intake).toHaveValue(69500);
+    expect(intake).toHaveValue('69.500');
     expect(
       screen.getByRole('button', { name: 'Confirmar ingreso' }),
     ).toBeEnabled();
@@ -1115,6 +1161,17 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
   expect(dialog.getByRole('status')).toHaveTextContent(
     'Esta acción es definitiva',
   );
+  const deleteButton = dialog.getByRole('button', {
+    name: 'Eliminar definitivamente',
+  });
+  expect(deleteButton).toHaveClass('danger-solid');
+  expect(deleteButton.parentElement).toHaveClass(
+    'workspace-modal-actions-primary-first',
+  );
+  expect(dialog.getAllByRole('button')).toEqual([
+    deleteButton,
+    dialog.getByRole('button', { name: 'Cancelar' }),
+  ]);
   fireEvent.click(dialog.getByRole('button', { name: 'Cancelar' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   fireEvent.click(remove);
@@ -1131,4 +1188,17 @@ it('pages vehicles and deletes only after explicit confirmation', async () => {
     ).toHaveLength(2);
     expect(screen.getByText('Mostrando 1–10 de 10 vehículos')).toBeVisible();
   });
+});
+it('keeps the archived empty state free of redundant actions', async () => {
+  mockApi({
+    ...session,
+    'GET /api/vehicles?page=1&status=archived': () =>
+      json(200, { items: [], hasNext: false }),
+  });
+  renderAt('/vehiculos?estado=archivados');
+  expect(await screen.findByText('No hay vehículos archivados.')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Ver activos' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Activos' })).toBeEnabled();
 });

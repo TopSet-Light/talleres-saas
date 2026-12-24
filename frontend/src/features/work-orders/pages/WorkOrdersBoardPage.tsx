@@ -1,3 +1,5 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import {
@@ -60,6 +62,7 @@ export function WorkOrdersBoardPage() {
     !history && (requested === 'Activas' || requested === 'En taller')
       ? requested
       : '';
+  const selection = useAnimatedSelection<HTMLDivElement>();
   const mode = history || read('view') === 'list' ? 'list' : 'board';
   const search = read('q');
   const { desktop, limit: size } = usePageSize(read('size'));
@@ -361,7 +364,7 @@ export function WorkOrdersBoardPage() {
             disabled={busy}
             onClick={() => setCreating(true)}
           >
-            + Nuevo ingreso
+            + NUEVO INGRESO
           </button>
         )}
       </WorkOrderHeader>
@@ -387,7 +390,8 @@ export function WorkOrdersBoardPage() {
         {!history && (
           <div className="ot-view-row">
             <div
-              className="work-order-switch"
+              ref={selection}
+              className="work-order-switch animated-selection"
               role="group"
               aria-label="Vista de órdenes"
             >
@@ -567,7 +571,10 @@ export function WorkOrdersBoardPage() {
           </div>
         )}
         {!invalid && result.status === 'loading' && (
-          <output>Cargando órdenes…</output>
+          <RecordSkeleton
+            label="Cargando órdenes…"
+            variant={mode === 'list' && desktop ? 'table' : 'cards'}
+          />
         )}
         {result.status === 'error' && (
           <VehicleQueryError
@@ -679,7 +686,17 @@ export function WorkOrdersBoardPage() {
                   </Link>
                 )}
               </div>
-              <div className="workspace-modal-actions">
+              <div className="workspace-modal-actions workspace-modal-actions-primary-first">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || invalid}
+                  onClick={requestDismiss}
+                >
+                  {data
+                    ? `Ver ${data.total ?? data.items.length} órdenes`
+                    : 'Ver órdenes'}
+                </button>
                 <button
                   type="button"
                   className="secondary"
@@ -690,16 +707,6 @@ export function WorkOrdersBoardPage() {
                   }}
                 >
                   Limpiar
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy || invalid}
-                  onClick={requestDismiss}
-                >
-                  {data
-                    ? `Ver ${data.total ?? data.items.length} órdenes`
-                    : 'Ver órdenes'}
                 </button>
               </div>
             </>

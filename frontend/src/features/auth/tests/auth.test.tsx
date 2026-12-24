@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   anonymous,
@@ -689,4 +696,95 @@ it('TS-68 · mantiene la barra contraída al navegar y deja la salida en Menú',
   fireEvent.click(within(menu).getByRole('link', { name: /Cerrar sesión/ }));
   await screen.findByRole('heading', { name: 'Cerrar sesión' });
   expect(router.state.location.pathname).toBe('/cerrar-sesion');
+});
+
+it('moves the sidebar selection indicator when navigating and hides it outside the menu', async () => {
+  const height = vi
+    .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    .mockReturnValue(44);
+  const top = vi
+    .spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('aria-label') === 'Configuración' ? 200 : 24;
+    });
+  try {
+    mockApi({
+      'GET /api/auth/me': () =>
+        json(200, {
+          ...owner,
+          permissions: [
+            ...owner.permissions,
+            'customers.read',
+            'workOrders.read',
+            'workOrders.open',
+          ],
+        }),
+    });
+    const router = renderAt('/');
+    const nav = await screen.findByRole('navigation', { name: 'Operación' });
+    expect(nav).toHaveAttribute('data-indicator-ready', 'true');
+    expect(nav.style.getPropertyValue('--sidebar-indicator-y')).toBe('24px');
+    fireEvent.click(within(nav).getByRole('link', { name: 'Configuración' }));
+    await waitFor(() => {
+      expect(nav.style.getPropertyValue('--sidebar-indicator-y')).toBe('200px');
+      expect(nav.style.getPropertyValue('--sidebar-indicator-height')).toBe(
+        '44px',
+      );
+    });
+    await act(async () => router.navigate('/vehiculos/car/ingreso'));
+    expect(
+      within(nav).getByRole('link', { name: 'Órdenes de trabajo' }),
+    ).toHaveClass('active');
+    expect(
+      within(nav).getByRole('link', { name: 'Vehículos' }),
+    ).not.toHaveClass('active');
+    fireEvent.click(screen.getByRole('link', { name: 'Menú' }));
+    await waitFor(() =>
+      expect(nav).toHaveAttribute('data-indicator-ready', 'false'),
+    );
+  } finally {
+    height.mockRestore();
+    top.mockRestore();
+  }
+});
+
+it('animates navigation except in Products and respects reduced motion', async () => {
+  let allowMotion = true;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: allowMotion && query === '(prefers-reduced-motion: no-preference)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const animate = vi.fn(() => ({ cancel: vi.fn() }));
+  const original = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    'animate',
+  );
+  Object.defineProperty(HTMLElement.prototype, 'animate', {
+    configurable: true,
+    value: animate,
+  });
+  try {
+    mockApi({ 'GET /api/auth/me': () => json(200, owner) });
+    const router = renderAt('/mas');
+    await screen.findByRole('heading', { name: 'Menú' });
+    animate.mockClear();
+
+    await act(async () => router.navigate('/configuracion'));
+    expect(animate).toHaveBeenCalledTimes(1);
+    animate.mockClear();
+
+    await act(async () => router.navigate('/productos'));
+    expect(animate).not.toHaveBeenCalled();
+    await act(async () => router.navigate('/productos/nuevo'));
+    expect(animate).not.toHaveBeenCalled();
+
+    allowMotion = false;
+    await act(async () => router.navigate('/mas'));
+    expect(animate).not.toHaveBeenCalled();
+  } finally {
+    if (original)
+      Object.defineProperty(HTMLElement.prototype, 'animate', original);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  }
 });

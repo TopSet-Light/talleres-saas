@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useQuery } from '../../../shared/api/useQuery';
 import { pesos } from '../../estimates/lib/format';
 import { VehicleQueryError } from '../../vehicles/components/VehicleQueryError';
@@ -93,7 +94,7 @@ export function WorkOrderSummaryCards({
             </button>
           </div>
           {billing.result.status === 'loading' && (
-            <output>Cargando cobro…</output>
+            <RecordSkeleton label="Cargando cobro…" variant="compact" />
           )}
           {billing.result.status === 'error' && (
             <VehicleQueryError

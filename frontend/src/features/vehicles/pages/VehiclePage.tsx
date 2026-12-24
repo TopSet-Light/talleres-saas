@@ -1,8 +1,9 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { deleteVehicle } from '../api/vehicles';
 import { ProfileFormModal } from '../../../shared/ui/ProfileFormModal';
 import { VehicleForm } from './VehicleFormPage';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { Alert } from '../../../shared/ui/Alert';
@@ -58,7 +59,9 @@ export function VehiclePage() {
           <BackButton {...back} />
         </div>
       )}
-      {result.status === 'loading' && <output>Cargando ficha…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando ficha…" variant="profile" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           card
@@ -85,6 +88,7 @@ function VehicleDetail({
   const [updated, setUpdated] = useState<Vehicle>();
   const vehicle = updated ?? initialVehicle;
   const [editing, setEditing] = useState(false);
+  const formId = useId();
   const navigate = useNavigate();
   const [removing, setRemoving] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -128,7 +132,7 @@ function VehicleDetail({
       )}
       {canOpen && (
         <Link
-          className="record-strong"
+          className="record-strong vehicle-intake"
           to={`/vehiculos/${vehicle.id}/ingreso${search}`}
         >
           Nuevo ingreso
@@ -154,6 +158,7 @@ function VehicleDetail({
       )}
       {editing && canWrite && (
         <ProfileFormModal
+          draftFormId={formId}
           title="Editar vehículo"
           eyebrow="Vehículos"
           description={label}
@@ -165,6 +170,7 @@ function VehicleDetail({
               initialCustomerId={vehicle.customerId}
               modal={{
                 ...controls,
+                formId,
                 onSaved: (saved) => {
                   setUpdated(saved);
                   setEditing(false);
@@ -279,7 +285,9 @@ function VehicleHistory({ id }: Readonly<{ id: string }>) {
           </span>
         )}
       </div>
-      {result.status === 'loading' && <output>Cargando historial…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton label="Cargando historial…" variant="rows" />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           title="No pudimos cargar el historial."

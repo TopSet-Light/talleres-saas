@@ -1,5 +1,6 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import {
   DirectoryCount,
@@ -12,7 +13,7 @@ import { useDirectory } from '../../../shared/ui/DirectoryPager';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { Alert } from '../../../shared/ui/Alert';
 import { ArchiveDialog } from '../../../shared/ui/ArchiveDialog';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import {
   RecordActions,
   type RecordAction,
@@ -53,6 +54,7 @@ export function VehiclesPage() {
   const [dialog, setDialog] = useState<
     { kind: 'create' } | { kind: RecordAction | 'more'; vehicle: ListedVehicle }
   >();
+  const formId = useId();
   const [saving, setSaving] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [notice, setNotice] = useState<{ message: string; detail?: string }>();
@@ -75,6 +77,7 @@ export function VehiclesPage() {
   }
 
   const formModal = {
+    formId,
     onPending: setSaving,
     onDraftChange: setHasDraft,
     onSaved: (saved: Vehicle) => {
@@ -101,7 +104,7 @@ export function VehiclesPage() {
         {canWrite && (
           <button
             type="button"
-            className="record-strong"
+            className="record-strong vehicle-new"
             aria-haspopup="dialog"
             aria-label="Nuevo vehículo"
             onClick={() => setDialog({ kind: 'create' })}
@@ -128,7 +131,12 @@ export function VehiclesPage() {
           {notice.detail && <Link to={notice.detail}>Ver ficha</Link>}
         </Alert>
       )}
-      {result.status === 'loading' && <output>Buscando vehículos…</output>}
+      {result.status === 'loading' && (
+        <RecordSkeleton
+          label="Buscando vehículos…"
+          variant={wide ? 'table' : 'cards'}
+        />
+      )}
       {result.status === 'error' && (
         <RecordLoadError
           card
@@ -154,15 +162,8 @@ export function VehiclesPage() {
             >
               Limpiar búsqueda
             </button>
-          ) : filter === 'archivados' ? (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setFilter('estado', 'activos')}
-            >
-              Ver activos
-            </button>
           ) : (
+            filter !== 'archivados' &&
             canWrite && (
               <button
                 type="button"
@@ -228,7 +229,8 @@ export function VehiclesPage() {
         />
       )}
       {(dialog?.kind === 'create' || dialog?.kind === 'edit') && canWrite && (
-        <Modal
+        <DraftFormModal
+          formId={formId}
           title={dialog.kind === 'edit' ? 'Editar vehículo' : 'Nuevo vehículo'}
           eyebrow="Vehículos"
           description={
@@ -255,7 +257,7 @@ export function VehiclesPage() {
               <VehicleForm modal={{ ...formModal, onCancel }} />
             )
           }
-        </Modal>
+        </DraftFormModal>
       )}
       {(dialog?.kind === 'archive' || dialog?.kind === 'delete') &&
         canWrite && (
@@ -325,6 +327,7 @@ function VehicleTable({
             <tr key={vehicle.id}>
               <th scope="row">
                 <Link
+                  viewTransition
                   to={`/vehiculos/${vehicle.id}${search}`}
                   aria-label={label}
                 >
@@ -383,6 +386,7 @@ function VehicleCards({
       {vehicles.map((vehicle) => (
         <li key={vehicle.id}>
           <Link
+            viewTransition
             to={`/vehiculos/${vehicle.id}${search}`}
             aria-label={vehicleLabel(vehicle)}
           >

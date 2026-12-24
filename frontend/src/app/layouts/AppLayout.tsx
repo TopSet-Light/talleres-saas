@@ -1,5 +1,5 @@
 import { ProductLogo } from '../../shared/ui/ProductLogo';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import {
   SessionProvider,
@@ -33,6 +33,36 @@ function Header({
 }: Readonly<{ collapsed: boolean; onToggle: () => void }>) {
   const { state } = useSession();
   const { pathname } = useLocation();
+  const sidebarNav = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const nav = sidebarNav.current;
+    if (!nav) return;
+
+    function updateIndicator() {
+      if (!nav) return;
+      const active = nav.querySelector<HTMLAnchorElement>('a.active');
+      if (!active || !active.offsetHeight) {
+        nav.dataset.indicatorReady = 'false';
+        return;
+      }
+      nav.style.setProperty('--sidebar-indicator-y', `${active.offsetTop}px`);
+      nav.style.setProperty(
+        '--sidebar-indicator-height',
+        `${active.offsetHeight}px`,
+      );
+      nav.dataset.indicatorReady = 'true';
+    }
+
+    updateIndicator();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateIndicator);
+    observer.observe(nav);
+    const active = nav.querySelector('a.active');
+    if (active) observer.observe(active);
+    return () => observer.disconnect();
+  }, [pathname, state, collapsed]);
+
   if (state.status !== 'authenticated') return null;
   const { me } = state;
   const orders = /^\/ordenes(?:\/|$)|^\/vehiculos\/[^/]+\/ingreso\/?$/.test(
@@ -72,6 +102,7 @@ function Header({
           <div>Sucursal única</div>
         </div>
         <nav
+          ref={sidebarNav}
           id="sidebar-nav"
           aria-label="Operación"
           className="home-desktop-nav"
@@ -90,13 +121,14 @@ function Header({
                 data-tour={`nav${path.replaceAll('/', '-')}`}
                 aria-label={label}
                 title={label}
-                className={
+                className={({ isActive }) =>
                   (path === '/ordenes' && orders) ||
                   // Equipo y accesos es una sección de Configuración.
                   (path === '/configuracion' &&
-                    /^\/empleados(?:\/|$)/.test(pathname))
+                    /^\/empleados(?:\/|$)/.test(pathname)) ||
+                  (isActive && !(path === '/vehiculos' && orders))
                     ? 'active'
-                    : undefined
+                    : ''
                 }
               >
                 <Icon />
@@ -186,6 +218,32 @@ export function AppLayout() {
 function LayoutContent() {
   const { state } = useSession();
   const { pathname, search } = useLocation();
+  const [navigation, setNavigation] = useState({
+    pathname,
+    previousPathname: '',
+  });
+  if (navigation.pathname !== pathname) {
+    setNavigation({ pathname, previousPathname: navigation.pathname });
+  }
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // Customers and vehicles already use the original view transitions.
+    // The products module is being developed independently.
+    const existingDirectory = /^\/(clientes|vehiculos)(?:\/|$)/i.test(pathname);
+    const intake = /^\/vehiculos\/[^/]+\/ingreso\/?$/i.test(pathname);
+    if (
+      /^\/productos(?:\/|$)/i.test(pathname) ||
+      (existingDirectory && !intake)
+    )
+      return;
+    if (!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches)
+      return;
+    const animation = content.current?.animate?.(
+      [{ opacity: 0.75 }, { opacity: 1 }],
+      { duration: 180, easing: 'ease-out' },
+    );
+    return () => animation?.cancel();
+  }, [pathname]);
   const authenticated = state.status === 'authenticated';
   const [collapsed, setCollapsed] = useState(false);
   const customers =
@@ -207,7 +265,7 @@ function LayoutContent() {
             onToggle={() => setCollapsed((value) => !value)}
           />
         )}
-        <div className="workspace-content">
+        <div className="workspace-content" ref={content}>
           {authenticated &&
             pathname === '/' &&
             new URLSearchParams(search).has('google') && (
@@ -215,7 +273,7 @@ function LayoutContent() {
                 <GoogleFeedback search={search} />
               </div>
             )}
-          <Outlet />
+          <Outlet context={navigation.previousPathname} />
         </div>
       </div>
     </OnboardingProvider>

@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../../shared/ui/RecordSkeleton';
 import { type SubmitEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, toApiError } from '../../../../shared/api/http';
@@ -90,7 +91,9 @@ export function CompleteRegistrationPage() {
       }
       badge="Acceso al taller"
     >
-      {state.kind === 'loading' && <p aria-busy="true">Revisando el enlace…</p>}
+      {state.kind === 'loading' && (
+        <RecordSkeleton label="Revisando el enlace…" variant="compact" />
+      )}
       {state.kind === 'invalid' && (
         <>
           <Alert tone="error">{state.message}</Alert>

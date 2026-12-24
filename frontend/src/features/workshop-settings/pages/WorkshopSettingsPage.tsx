@@ -1,3 +1,4 @@
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
@@ -158,7 +159,7 @@ export function WorkshopSettingsPage() {
       Reintentar
     </button>
   ) : (
-    <output>Cargando configuración…</output>
+    <RecordSkeleton label="Cargando configuración…" variant="form" />
   );
 
   return (

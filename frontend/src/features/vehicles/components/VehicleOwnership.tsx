@@ -1,10 +1,11 @@
-import { type SubmitEvent, useState } from 'react';
+import { RecordSkeleton } from '../../../shared/ui/RecordSkeleton';
+import { type SubmitEvent, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { toApiError } from '../../../shared/api/http';
 import { useQuery } from '../../../shared/api/useQuery';
 import { initials } from '../../../shared/lib/format';
 import { useSuccessNotice } from '../../../shared/ui/Alert';
-import { Modal } from '../../../shared/ui/Modal';
+import { DraftFormModal } from '../../../shared/ui/DraftFormModal';
 import {
   getCustomer,
   listCustomers,
@@ -97,7 +98,7 @@ export function VehicleOwnership({
             retry={retryOwner}
           />
         ) : (
-          <output>Cargando titular…</output>
+          <RecordSkeleton label="Cargando titular…" variant="compact" />
         )}
         {canWrite && owner && (
           <button
@@ -111,7 +112,10 @@ export function VehicleOwnership({
         )}
 
         {periods.status === 'loading' && (
-          <output>Cargando períodos de titularidad…</output>
+          <RecordSkeleton
+            label="Cargando períodos de titularidad…"
+            variant="compact"
+          />
         )}
         {periods.status === 'error' && (
           <RecordLoadError
@@ -161,6 +165,7 @@ function ChangeOwnerDialog({
   onDismiss: () => void;
   onChanged: (customer: CustomerSummary) => void;
 }>) {
+  const formId = useId();
   const [selected, setSelected] = useState<CustomerSummary>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -193,7 +198,8 @@ function ChangeOwnerDialog({
   );
 
   return (
-    <Modal
+    <DraftFormModal
+      formId={formId}
       title="Cambiar titular"
       eyebrow="Vehículos"
       description={vehicleLabel}
@@ -202,7 +208,12 @@ function ChangeOwnerDialog({
       onDismiss={onDismiss}
     >
       {(requestDismiss) => (
-        <form className="vehicle-dialog-form" onSubmit={confirm} noValidate>
+        <form
+          id={formId}
+          className="vehicle-dialog-form"
+          onSubmit={confirm}
+          noValidate
+        >
           {!selected && currentOwner}
           <fieldset disabled={saving}>
             <VehicleOwnerSelect
@@ -269,7 +280,7 @@ function ChangeOwnerDialog({
           </div>
         </form>
       )}
-    </Modal>
+    </DraftFormModal>
   );
 }
 

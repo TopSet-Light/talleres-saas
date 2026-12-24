@@ -1,9 +1,27 @@
+import { useAnimatedSelection } from '../../../shared/ui/useAnimatedSelection';
+import { useId } from 'react';
+import { useQuery } from '../../../shared/api/useQuery';
+import { Alert } from '../../../shared/ui/Alert';
 import { Field } from '../../../shared/ui/Field';
-import { listCustomers } from '../../customers/api/customers';
-import { listVehicles } from '../../vehicles/api/vehicles';
 import { RecordLookup } from '../../../shared/ui/RecordLookup';
+import { TextAreaField } from '../../../shared/ui/TextAreaField';
+import {
+  listCustomers,
+  listCustomerVehicles,
+} from '../../customers/api/customers';
+import { listVehicles } from '../../vehicles/api/vehicles';
 import type { DraftHeader } from '../lib/editor';
-import { localDate, vehicleLabel } from '../lib/format';
+import { vehicleName, vehiclePlate } from '../../vehicles/lib/format';
+import type { EstimateVehicle } from '../api/estimates';
+import { localDate } from '../lib/format';
+import { EstimateIcon } from './EstimateIcons';
+import { useDesktop } from './EstimateLayout';
+
+type Props = Readonly<{
+  form: DraftHeader;
+  change: (patch: Partial<DraftHeader>) => void;
+  fields: Record<string, string>;
+}>;
 
 async function activeCustomers(query: string) {
   return (await listCustomers(query)).filter((customer) => customer.active);
@@ -13,140 +31,216 @@ async function activeVehicles(query: string) {
   return (await listVehicles(query)).filter((vehicle) => vehicle.active);
 }
 
+function vehicleLabel({ year, ...vehicle }: EstimateVehicle) {
+  return (
+    [vehicleName(vehicle), year].filter(Boolean).join(' ') +
+    (vehicle.plate ? ' · ' + vehiclePlate(vehicle.plate) : '')
+  );
+}
+
+function CustomerVehicleSelect({
+  customerId,
+  selected,
+  onSelect,
+  error,
+}: Readonly<{
+  customerId: string;
+  selected?: EstimateVehicle;
+  onSelect: (vehicle?: EstimateVehicle) => void;
+  error?: string;
+}>) {
+  const id = useId();
+  const { result, retry } = useQuery(listCustomerVehicles, customerId);
+  const vehicles: EstimateVehicle[] =
+    result.status === 'success'
+      ? result.data.filter((vehicle) => vehicle.active)
+      : [];
+  // Conservar el vínculo histórico si el vehículo cambió de titular o se archivó.
+  if (selected && !vehicles.some((vehicle) => vehicle.id === selected.id)) {
+    vehicles.unshift(selected);
+  }
+  return (
+    <div className="field">
+      <label htmlFor={id}>Vehículo (opcional)</label>
+      <select
+        id={id}
+        value={selected?.id ?? ''}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? id + '-error' : undefined}
+        onChange={(event) =>
+          onSelect(
+            vehicles.find((vehicle) => vehicle.id === event.target.value),
+          )
+        }
+      >
+        <option value="">
+          {result.status === 'loading'
+            ? 'Cargando vehículos…'
+            : result.status === 'success' && !vehicles.length
+              ? 'Sin vehículos activos'
+              : 'Seleccionar vehículo'}
+        </option>
+        {vehicles.map((vehicle) => (
+          <option key={vehicle.id} value={vehicle.id}>
+            {vehicleLabel(vehicle)}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <p className="field-error" id={id + '-error'}>
+          {error}
+        </p>
+      )}
+      {result.status === 'error' && (
+        <Alert tone="error">
+          {result.message}{' '}
+          <button type="button" className="secondary" onClick={retry}>
+            Reintentar
+          </button>
+        </Alert>
+      )}
+    </div>
+  );
+}
+
 export function EstimateContactFields({
   form,
   change,
   fields,
   hasSource,
-  editing,
-}: Readonly<{
-  form: DraftHeader;
-  change: (patch: Partial<DraftHeader>) => void;
-  fields: Record<string, string>;
-  hasSource: boolean;
-  editing: boolean;
-}>) {
-  const selected = form.vehicleMode === 'registered' ? form.vehicle : undefined;
+}: Props & Readonly<{ hasSource: boolean }>) {
+  const selection = useAnimatedSelection<HTMLDivElement>();
+  const desktop = useDesktop();
+  const manual = form.vehicleMode === 'text';
+
+  function setRecipient(recipient: DraftHeader['recipient']) {
+    // El vehículo acompaña al destinatario mientras no haya nada cargado.
+    const untouched = manual
+      ? !(
+          form.vehicleDescription ||
+          form.vehicleBrand ||
+          form.vehicleModel ||
+          form.vehicleYear ||
+          form.vehiclePlate
+        )
+      : !form.vehicle;
+    change({
+      recipient,
+      ...(recipient === 'customer' &&
+        form.recipient !== recipient && { vehicle: undefined }),
+      ...(untouched && {
+        vehicleMode: recipient === 'customer' ? 'registered' : 'text',
+      }),
+    });
+  }
+
   return (
-    <section className="estimate-panel" aria-labelledby="estimate-contact">
-      <h2 id="estimate-contact" className="estimate-form-section-title">
-        Contacto y condiciones
-      </h2>
-      <fieldset className="estimate-fields" disabled={hasSource}>
-        <div
-          className="estimate-choice"
-          role="group"
-          aria-label="Tipo de destinatario"
-        >
-          <button
-            type="button"
-            aria-pressed={form.recipient === 'contact'}
-            onClick={() => change({ recipient: 'contact' })}
+    <section className="quote-card">
+      <fieldset className="quote-contact-fields" disabled={hasSource}>
+        <div className="quote-card-head">
+          <h2>Contacto y vehículo</h2>
+          <div
+            ref={selection}
+            className="quote-segments animated-selection"
+            role="group"
+            aria-label="Tipo de destinatario"
           >
-            Contacto sin ficha
-          </button>
-          <button
-            type="button"
-            aria-pressed={form.recipient === 'customer'}
-            onClick={() => change({ recipient: 'customer' })}
-          >
-            Cliente registrado
-          </button>
-        </div>
-        {form.recipient === 'contact' ? (
-          <div className="estimate-fields-pair">
-            <Field
-              label="Nombre"
-              name="contactName"
-              autoComplete="name"
-              required
-              maxLength={160}
-              value={form.contact.name}
-              error={fields['contact.name'] ?? fields.customerId}
-              onChange={(event) =>
-                change({
-                  contact: { ...form.contact, name: event.target.value },
-                })
-              }
-            />
-            <Field
-              label="Teléfono"
-              name="contactPhone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="Ej. 351 555 0123"
-              maxLength={40}
-              value={form.contact.phone ?? ''}
-              error={fields['contact.phone']}
-              onChange={(event) =>
-                change({
-                  contact: { ...form.contact, phone: event.target.value },
-                })
-              }
-            />
+            <button
+              type="button"
+              aria-pressed={form.recipient === 'contact'}
+              onClick={() => setRecipient('contact')}
+            >
+              {desktop ? 'Contacto sin ficha' : 'Sin ficha'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={form.recipient === 'customer'}
+              onClick={() => setRecipient('customer')}
+            >
+              Cliente registrado
+            </button>
           </div>
-        ) : (
-          <RecordLookup
-            label="Cliente"
-            placeholder="Buscar por nombre o teléfono"
-            selected={form.customer}
-            onSelect={(customer) => change({ customer })}
-            search={activeCustomers}
-            display={(customer) => customer.name ?? customer.phone}
-            error={fields.customerId}
-          />
-        )}
-        <div className="estimate-fields">
-          {form.vehicleMode === 'registered' && (
+        </div>
+        <div className="quote-fields">
+          {form.recipient === 'contact' ? (
+            <>
+              <Field
+                label="Nombre"
+                name="contactName"
+                autoComplete="name"
+                required
+                maxLength={160}
+                value={form.contact.name}
+                error={fields['contact.name'] ?? fields.customerId}
+                onChange={(event) =>
+                  change({
+                    contact: { ...form.contact, name: event.target.value },
+                  })
+                }
+              />
+              <Field
+                label="Teléfono"
+                name="contactPhone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="Ej. 351 555 0123"
+                maxLength={40}
+                value={form.contact.phone ?? ''}
+                error={fields['contact.phone']}
+                onChange={(event) =>
+                  change({
+                    contact: { ...form.contact, phone: event.target.value },
+                  })
+                }
+              />
+            </>
+          ) : (
             <RecordLookup
-              label="Vehículo (opcional)"
-              placeholder="Buscar por patente o VIN"
-              selected={form.vehicle}
-              onSelect={(vehicle) => change({ vehicle })}
-              search={activeVehicles}
-              display={vehicleLabel}
-              error={fields.vehicleId}
+              label="Cliente"
+              placeholder="Buscar por nombre o teléfono"
+              selected={form.customer}
+              onSelect={(customer) => change({ customer, vehicle: undefined })}
+              search={activeCustomers}
+              display={(customer) => customer.name ?? customer.phone}
+              error={fields.customerId}
             />
           )}
-          {form.vehicleMode === 'text' && form.vehicleDescription && (
-            <p className="estimate-muted">
-              Descripción anterior: {form.vehicleDescription}
-            </p>
-          )}
-          {(form.vehicleMode === 'text' || selected) && (
-            <div className="estimate-fields-pair estimate-vehicle-fields">
+          {manual ? (
+            <>
+              {form.vehicleDescription && (
+                <p className="quote-muted">
+                  Descripción anterior: {form.vehicleDescription}
+                </p>
+              )}
               <Field
-                label="Marca (opcional)"
+                label="Marca"
                 name="vehicleBrand"
                 maxLength={80}
-                placeholder={selected ? 'Sin informar' : 'Ej. Fiat'}
-                readOnly={Boolean(selected)}
-                value={selected ? (selected.brand ?? '') : form.vehicleBrand}
+                placeholder="Ej. Fiat"
+                value={form.vehicleBrand}
                 error={fields.vehicleBrand ?? fields.vehicleId}
                 onChange={(event) =>
                   change({ vehicleBrand: event.target.value })
                 }
               />
               <Field
-                label="Modelo (opcional)"
+                label="Modelo"
                 name="vehicleModel"
                 maxLength={100}
-                placeholder={selected ? 'Sin informar' : 'Ej. Cronos'}
-                readOnly={Boolean(selected)}
-                value={selected ? (selected.model ?? '') : form.vehicleModel}
+                placeholder="Ej. Cronos"
+                value={form.vehicleModel}
                 error={fields.vehicleModel}
                 onChange={(event) =>
                   change({ vehicleModel: event.target.value })
                 }
               />
               <Field
-                label="Patente (opcional)"
+                label="Patente"
                 name="vehiclePlate"
                 autoCapitalize="characters"
                 maxLength={20}
-                placeholder={selected ? 'Sin informar' : 'Ej. AB123CD'}
-                readOnly={Boolean(selected)}
-                value={selected ? (selected.plate ?? '') : form.vehiclePlate}
+                placeholder="Ej. AB123CD"
+                value={form.vehiclePlate}
                 error={fields.vehiclePlate}
                 onChange={(event) =>
                   change({ vehiclePlate: event.target.value.toUpperCase() })
@@ -157,60 +251,99 @@ export function EstimateContactFields({
                 name="vehicleYear"
                 inputMode="numeric"
                 maxLength={4}
-                placeholder={selected ? 'Sin informar' : 'Ej. 2023'}
-                readOnly={Boolean(selected)}
-                value={selected ? (selected.year ?? '') : form.vehicleYear}
+                placeholder="Ej. 2023"
+                value={form.vehicleYear}
                 error={fields.vehicleYear}
                 onChange={(event) =>
                   change({ vehicleYear: event.target.value })
                 }
               />
-            </div>
-          )}
-          {!hasSource && (
-            <button
-              type="button"
-              className="estimate-text-button"
-              onClick={() =>
-                change({
-                  vehicleMode:
-                    form.vehicleMode === 'text' ? 'registered' : 'text',
-                })
-              }
-            >
-              {form.vehicleMode === 'text'
-                ? 'Buscar vehículo registrado'
-                : 'Cargar vehículo manualmente'}
-            </button>
+            </>
+          ) : form.recipient === 'customer' && form.customer && !hasSource ? (
+            <CustomerVehicleSelect
+              customerId={form.customer.id}
+              selected={form.vehicle}
+              onSelect={(vehicle) => change({ vehicle })}
+              error={fields.vehicleId}
+            />
+          ) : (
+            <RecordLookup
+              label="Vehículo (opcional)"
+              placeholder="Buscar por patente o VIN"
+              selected={form.vehicle}
+              onSelect={(vehicle) => change({ vehicle })}
+              search={activeVehicles}
+              display={vehicleLabel}
+              error={fields.vehicleId}
+            />
           )}
         </div>
+        {!hasSource && (
+          <button
+            type="button"
+            className="quote-link"
+            onClick={() =>
+              change({ vehicleMode: manual ? 'registered' : 'text' })
+            }
+          >
+            {manual
+              ? 'Buscar vehículo registrado'
+              : 'Cargar vehículo manualmente'}
+          </button>
+        )}
       </fieldset>
-      <Field
-        label="Vigencia"
-        name="validUntil"
-        type="date"
-        min={localDate()}
-        required={editing}
-        value={form.validUntil}
-        error={fields.validUntil}
-        hint={
-          editing
-            ? undefined
-            : 'Si la dejás vacía, se usa la vigencia del taller.'
-        }
-        onChange={(event) => change({ validUntil: event.target.value })}
-      />
+    </section>
+  );
+}
+
+export function EstimateTermsFields({
+  form,
+  change,
+  fields,
+  editing,
+}: Props & Readonly<{ editing: boolean }>) {
+  const contact = form.recipient === 'contact';
+  return (
+    <section className="quote-card">
+      <h2>Vigencia y condiciones</h2>
+      <div className="quote-validity-field">
+        <Field
+          label="Vigencia"
+          name="validUntil"
+          type="date"
+          min={localDate()}
+          required={editing}
+          value={form.validUntil}
+          error={fields.validUntil}
+          hint={
+            editing
+              ? undefined
+              : 'Si la dejás vacía, se usa la vigencia del taller.'
+          }
+          onChange={(event) => change({ validUntil: event.target.value })}
+        />
+      </div>
       <details
-        className="estimate-extra"
+        className="quote-extra"
         open={
           fields['contact.email'] || fields.terms || fields.notes
             ? true
             : undefined
         }
       >
-        <summary>Más datos y condiciones</summary>
-        <div className="estimate-fields">
-          {form.recipient === 'contact' && (
+        <summary>
+          <span>
+            <strong>Más datos y condiciones</strong>
+            <small>
+              {contact
+                ? 'Email, condiciones y observaciones'
+                : 'Condiciones y observaciones'}
+            </small>
+          </span>
+          <EstimateIcon name="expand" />
+        </summary>
+        <div>
+          {contact && (
             <Field
               label="Email (opcional)"
               name="contactEmail"
@@ -226,30 +359,24 @@ export function EstimateContactFields({
               }
             />
           )}
-          <label className="field">
-            <span>Condiciones</span>
-            <textarea
-              name="terms"
-              maxLength={2000}
-              value={form.terms ?? ''}
-              onChange={(event) => change({ terms: event.target.value })}
-            />
-            {fields.terms && (
-              <span className="field-error">{fields.terms}</span>
-            )}
-          </label>
-          <label className="field">
-            <span>Observaciones</span>
-            <textarea
-              name="notes"
-              maxLength={2000}
-              value={form.notes}
-              onChange={(event) => change({ notes: event.target.value })}
-            />
-            {fields.notes && (
-              <span className="field-error">{fields.notes}</span>
-            )}
-          </label>
+          <TextAreaField
+            label="Condiciones"
+            name="terms"
+            rows={3}
+            maxLength={2000}
+            value={form.terms ?? ''}
+            error={fields.terms}
+            onChange={(event) => change({ terms: event.target.value })}
+          />
+          <TextAreaField
+            label="Observaciones"
+            name="notes"
+            rows={3}
+            maxLength={2000}
+            value={form.notes}
+            error={fields.notes}
+            onChange={(event) => change({ notes: event.target.value })}
+          />
         </div>
       </details>
     </section>
