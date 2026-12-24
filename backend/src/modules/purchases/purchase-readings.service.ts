@@ -40,7 +40,8 @@ type Failure = 'UNREADABLE' | 'CREDIT_NOTE' | 'UNAVAILABLE';
 type Tx = Prisma.TransactionClient;
 
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS);
-/** El cupo de Cloudflare se renueva a las 00:00 UTC. */
+/** El día se cuenta en UTC, igual que el cupo de Cloudflare: 00:00 UTC son las 21:00 en Argentina. */
+const RENEWAL = 'El cupo se renueva todos los días a las 21:00.';
 const startOfDay = () => new Date(new Date().toISOString().slice(0, 10));
 const isStale = ({ status, startedAt }: PurchaseReading) =>
   status === 'PROCESSING' && startedAt.getTime() < Date.now() - STALE_MS;
@@ -305,14 +306,16 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
     });
     if ((own._sum.attempts ?? 0) >= WORKSHOP_DAILY_READINGS)
       throw limitReached(
-        `Tu taller ya usó las ${WORKSHOP_DAILY_READINGS} lecturas de hoy. Mañana podés volver a usar la foto.`,
+        `Tu taller ya usó las ${WORKSHOP_DAILY_READINGS} lecturas del día. ${RENEWAL}`,
       );
     const all = await tx.purchaseReading.aggregate({
       where: today,
       _sum: { neurons: true },
     });
     if ((all._sum.neurons ?? 0) + MAX_READING_NEURONS > DAILY_NEURONS)
-      throw limitReached('Se alcanzó el límite de lecturas de hoy.');
+      throw limitReached(
+        `Se alcanzó el límite de lecturas del día. ${RENEWAL}`,
+      );
   }
 
   private async process(

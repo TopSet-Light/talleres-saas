@@ -1179,7 +1179,7 @@ La API lee la foto con Cloudflare Workers AI y crea un borrador. Nunca suma stoc
 | `DELETE /api/purchases/readings/:id`     | Descarta la lectura y borra la foto. Devuelve HTTP 204.                                         |
 
 - **Configuración.** `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (o `R2_ACCOUNT_ID`, si es la misma cuenta). Sin ellas la lectura devuelve `READING_UNAVAILABLE` y la carga a mano sigue funcionando.
-- **Límites.** 10 lecturas por taller por día (`READING_LIMIT`) y 9.000 neurons diarios entre todos los talleres, debajo de los 10.000 gratuitos de Cloudflare. El tope cuenta solo lo que gasta esta base: otro entorno o la prueba comparativa con la misma cuenta suman aparte.
+- **Límites.** 10 lecturas por taller por día (`READING_LIMIT`) y 9.000 neurons diarios entre todos los talleres, debajo de los 10.000 gratuitos de Cloudflare. Los dos se renuevan a las 00:00 UTC (21:00 en Argentina). El tope cuenta solo lo que gasta esta base: otro entorno o la prueba comparativa con la misma cuenta suman aparte.
 - **Datos.** La foto se envía a Cloudflare para leerla. La API la guarda sin metadatos en `FILES_DIR` y la borra a los 90 días, o a los 7 si la lectura falló.
 - **Fallas.** `UNREADABLE` (no se entiende), `CREDIT_NOTE` (es una nota de crédito) y `UNAVAILABLE` (el servicio no respondió). Una lectura de más de 4 minutos se da por fallida.
 - **Foto repetida.** La misma foto no se lee otra vez mientras su carga exista y no esté anulada: devuelve HTTP 409 `PHOTO_REPEATED` con `readingId` y `purchaseId`, sin gastar cupo. Reconoce el mismo archivo; otra toma del mismo papel cuenta como una foto distinta.

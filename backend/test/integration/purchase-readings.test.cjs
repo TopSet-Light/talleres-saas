@@ -400,6 +400,10 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
       assert.equal(results.filter(({ status }) => status === 202).length, 10);
       const rejected = results.find(({ status }) => status === 429);
       assert.equal(rejected.body.code, 'READING_LIMIT');
+      assert.equal(
+        rejected.body.message,
+        'Tu taller ya usó las 10 lecturas del día. El cupo se renueva todos los días a las 21:00.',
+      );
       await expect(upload(other), 202);
 
       await resetQuota();
@@ -408,7 +412,9 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
         where: { id },
         data: { startedAt: new Date(), neurons: 8_600 },
       });
-      await expect(upload(other), 429);
+      const full = await upload(other);
+      assert.equal(full.status, 429);
+      assert.match(full.body.message, /se renueva todos los días a las 21:00/);
     },
   );
 

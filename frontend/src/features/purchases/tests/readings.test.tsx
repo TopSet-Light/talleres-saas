@@ -199,7 +199,8 @@ describe('elegir y subir la foto', () => {
       'POST /api/purchases/readings': () =>
         json(429, {
           code: 'READING_LIMIT',
-          message: 'Tu taller ya usó las 10 lecturas de hoy.',
+          message:
+            'Tu taller ya usó las 10 lecturas del día. El cupo se renueva todos los días a las 21:00.',
         }),
     });
     renderAt('/productos');
@@ -208,7 +209,7 @@ describe('elegir y subir la foto', () => {
     );
     pick('Con foto de la factura');
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Tu taller ya usó las 10 lecturas de hoy. La carga a mano funciona igual.',
+      'Tu taller ya usó las 10 lecturas del día. El cupo se renueva todos los días a las 21:00. La carga a mano funciona igual.',
     );
     expect(screen.getByRole('link', { name: /A mano/ })).toBeVisible();
   });

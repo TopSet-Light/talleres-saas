@@ -133,7 +133,9 @@ function PurchaseList({
                     {formatNumber(purchase.units)}
                   </td>
                   <td>{purchase.supplierName ?? '—'}</td>
-                  <td className="purchase-nowrap">{documentLabel(purchase)}</td>
+                  <td className="purchase-document">
+                    {documentLabel(purchase)}
+                  </td>
                   <td>
                     <PurchaseStatusPill status={purchase.status} />
                   </td>
