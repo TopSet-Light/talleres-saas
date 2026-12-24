@@ -147,7 +147,7 @@ export function IntakeModal({
       busy={busy}
       onDismiss={onDismiss}
     >
-      <IntakeForm modal={{ onPending, onCreated, onCancel: onDismiss }} />
+      <IntakeForm modal={{ onPending, onCreated }} />
     </Modal>
   );
 }
@@ -196,7 +196,8 @@ export function IntakeForm({
 }>) {
   const navigate = useNavigate();
   const issueId = useId();
-  const [customer, setCustomer] = useState(initialCustomer);
+  const [selectedCustomer, setCustomer] = useState(initialCustomer);
+  const [customerSearch, setCustomerSearch] = useState('');
   const [vehicle, setVehicle] = useState(initialVehicle);
   const [vehicleSearch, setVehicleSearch] = useState('');
   const [newCustomer, setNewCustomer] = useState(
@@ -248,6 +249,19 @@ export function IntakeForm({
   const lockedCustomer =
     conversion || appointment ? initialCustomer : undefined;
   const lockedVehicle = conversion || appointment ? initialVehicle : undefined;
+  const ownerId =
+    !selectedCustomer && !newCustomer ? vehicle?.customerId : undefined;
+  const owner = useQuery(getCustomer, ownerId ?? null);
+  const ownerLoading = Boolean(ownerId) && owner.result.status === 'loading';
+  const customer =
+    selectedCustomer ??
+    (owner.result.status === 'success' ? owner.result.data : undefined);
+  const customerQuery = customerSearch.trim();
+  const customerMatches = useQuery(
+    listCustomers,
+    !lockedCustomer && !newCustomer && customerQuery ? customerQuery : null,
+    250,
+  );
   const customerVehicles = useQuery(
     listCustomerVehicles,
     !newCustomer && !newVehicle && !lockedVehicle
@@ -281,11 +295,29 @@ export function IntakeForm({
         setVehicle(undefined);
     }
     setCustomer(next);
+    if (next) clearReferenceErrors('customerId');
+  }
+
+  function clearReferenceErrors(...keys: string[]) {
+    setFields((previous) => {
+      const next = { ...previous };
+      for (const key of keys) delete next[key];
+      return next;
+    });
+  }
+
+  function chooseVehicle(next?: IntakeVehicle) {
+    setVehicle(next);
+    if (next) {
+      setNewCustomer(false);
+      setCustomerSearch('');
+      clearReferenceErrors('vehicleId', 'customerId');
+    }
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || ownerLoading) return;
     const form = new FormData(event.currentTarget);
     const fuelLevel = readFuelLevel(form);
     const mileageValue = form.get('mileage');
@@ -401,7 +433,7 @@ export function IntakeForm({
   const cancelButton = modal?.onCancel && (
     <button
       type="button"
-      className="secondary"
+      className="secondary intake-cancel"
       disabled={saving}
       onClick={modal.onCancel}
     >
@@ -510,15 +542,52 @@ export function IntakeForm({
                   </>
                 ) : (
                   <>
-                    <RecordLookup
+                    <RecordCombo
                       label="Cliente"
                       placeholder="Buscá por nombre, teléfono o DNI"
+                      maxLength={160}
+                      required
+                      options={
+                        customerMatches.result.status === 'success'
+                          ? customerMatches.result.data
+                          : []
+                      }
                       selected={customer}
                       onSelect={chooseCustomer}
-                      search={listCustomers}
-                      display={customerLabel}
+                      search={customerSearch}
+                      onSearch={setCustomerSearch}
+                      display={customerName}
+                      renderOption={customerLabel}
                       error={fields.customerId}
+                      loading={
+                        customerQuery &&
+                        customerMatches.result.status === 'loading'
+                          ? 'Buscando clientes…'
+                          : undefined
+                      }
+                      empty={
+                        customerMatches.result.status === 'success'
+                          ? 'No encontramos clientes para esta búsqueda.'
+                          : undefined
+                      }
                     />
+                    {ownerLoading && (
+                      <output>Cargando titular del vehículo…</output>
+                    )}
+                    {ownerId && owner.result.status === 'error' && (
+                      <VehicleQueryError
+                        title="No pudimos cargar el titular del vehículo."
+                        message={owner.result.message}
+                        retry={owner.retry}
+                      />
+                    )}
+                    {customerMatches.result.status === 'error' && (
+                      <VehicleQueryError
+                        title="No pudimos buscar clientes."
+                        message={customerMatches.result.message}
+                        retry={customerMatches.retry}
+                      />
+                    )}
                     {customerLoadError && !customer && (
                       <Alert tone="error">{customerLoadError}</Alert>
                     )}
@@ -641,7 +710,7 @@ export function IntakeForm({
                           maxLength={100}
                           options={vehicleOptions}
                           selected={vehicle}
-                          onSelect={setVehicle}
+                          onSelect={chooseVehicle}
                           search={vehicleSearch}
                           onSearch={setVehicleSearch}
                           display={vehicleLabel}
@@ -670,7 +739,7 @@ export function IntakeForm({
                         label="Vehículo"
                         placeholder="Buscá por patente, VIN, marca o modelo"
                         selected={vehicle}
-                        onSelect={setVehicle}
+                        onSelect={chooseVehicle}
                         search={listActiveVehicles}
                         display={vehicleLabel}
                         error={fields.vehicleId}
@@ -790,7 +859,11 @@ export function IntakeForm({
             El número se asigna al confirmar el ingreso.
           </p>
           <div className="intake-actions">
-            <button type="submit" disabled={saving}>
+            <button
+              type="submit"
+              className="intake-confirm"
+              disabled={saving || ownerLoading}
+            >
               {saving
                 ? 'Confirmando…'
                 : conversion

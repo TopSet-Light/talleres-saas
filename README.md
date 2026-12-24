@@ -593,7 +593,7 @@ En **Resumen**, Dueño y el mecánico asignado pueden guardar avances del **Cont
 
 El historial del vehículo muestra el progreso por OT y la ficha muestra la última revisión con autor y fecha. El PDF de la orden y el comprobante distinguen ambas revisiones. Al crear un presupuesto desde la OT, podés agregar los puntos observados o críticos a las notas del borrador. Esto no registra conceptos, consumos ni cobros.
 
-**Nuevo ingreso** abre el formulario sobre la vista de órdenes. En **Recepción** podés indicar el combustible o dejarlo sin informar. Al confirmar, se actualiza la vista y aparece un aviso temporal con el enlace **Ver orden**. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
+**Nuevo ingreso** abre el formulario sobre la vista de órdenes. Al elegir un vehículo existente, se completa su titular. Si buscás primero un cliente, el desplegable de vehículos muestra sus fichas activas. Podés cerrar el modal con la cruz o con Escape. En **Recepción** podés indicar el combustible o dejarlo sin informar. Al confirmar, se actualiza la vista y aparece un aviso temporal con el enlace **Ver orden**. **Cambiar estado** también abre un modal desde Tablero o Lista y mantiene la vista que estabas usando.
 
 Para mover una tarjeta, arrastrá su control de agarre en la parte superior derecha hasta una columna resaltada, con el mouse o desde la pantalla táctil. En móvil, los tres puntos se ubican junto a Cambiar estado. El tablero mueve la tarjeta cuando la API confirma el cambio. Finalizar, entregar y cancelar siguen pidiendo confirmación. **Gestionar estado** permite hacer los mismos cambios con teclado o sin arrastrar.
 
