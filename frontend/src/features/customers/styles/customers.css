@@ -306,6 +306,9 @@
 }
 
 /* Nuevo cliente y Editar cliente. */
+.customer-form .customer-type-segments {
+  --segment-count: 2;
+}
 .workspace-layout .customer-form,
 .workspace-modal .customer-form {
   display: grid;

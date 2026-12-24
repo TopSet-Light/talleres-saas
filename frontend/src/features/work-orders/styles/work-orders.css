@@ -136,6 +136,21 @@ fieldset.work-order-main {
   flex-wrap: wrap;
   align-items: center;
 }
+.intake-actions .intake-cancel:enabled:is(:hover, :focus-visible) {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #b91c1c;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .intake-actions .intake-confirm {
+    transition:
+      transform 160ms ease,
+      filter 150ms ease;
+  }
+  .intake-actions .intake-confirm:enabled:hover {
+    transform: scale(1.04);
+  }
+}
 .intake-preview {
   margin-top: -15px;
   padding-top: 10px;
