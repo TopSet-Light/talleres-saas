@@ -55,15 +55,14 @@ export function OnboardingProvider({
   const home = pathname === '/';
 
   useEffect(() => {
-    // El recorrido señala elementos de Inicio: al salir de allí se cierra.
-    if (!home || !key) {
-      setPhase({ kind: 'idle' });
-      return;
-    }
+    if (!home || !key) return;
     if (readOnboarding(key) === null)
       setPhase((previous) =>
         previous.kind === 'idle' ? { kind: 'welcome' } : previous,
       );
+    // El recorrido señala elementos de Inicio: al salir de allí se cierra. Va en la limpieza
+    // para no cerrar uno recién abierto desde otra pantalla.
+    return () => setPhase({ kind: 'idle' });
   }, [home, key]);
 
   const start = useCallback(() => {
