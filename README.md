@@ -1260,7 +1260,7 @@ Aplicá la migración `202612100005_audit_events` con el procedimiento de [migra
 
 ## CI y pull requests en GitHub
 
-El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
+El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs y pushes a `develop` y `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
 
 La protección de `main` se administra con las reglas de GitHub. El job `Quality` reúne todos los controles del workflow.
 
