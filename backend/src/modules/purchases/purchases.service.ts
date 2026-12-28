@@ -392,34 +392,50 @@ export class PurchasesService {
       ];
     }
     const limit = query.limit ?? 50;
-    const rows = await this.prisma.purchase.findMany({
-      where,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      select: {
-        id: true,
-        status: true,
-        supplierName: true,
-        documentType: true,
-        documentNumber: true,
-        issuedOn: true,
-        total: true,
-        createdAt: true,
-        confirmedAt: true,
-        lines: {
-          where: { resolution: { not: 'IGNORED' } },
-          orderBy: { position: 'asc' },
+    const { total, page, rows } = await this.prisma.$transaction(
+      async (tx) => {
+        const total = await tx.purchase.count({
+          where: { workshopId, status: query.status },
+        });
+        const page = Math.min(
+          query.page ?? 1,
+          Math.max(1, Math.ceil(total / limit)),
+        );
+        const rows = await tx.purchase.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: query.before ? 0 : (page - 1) * limit,
+          take: limit + 1,
           select: {
-            description: true,
-            newName: true,
-            quantity: true,
-            unitsPerPackage: true,
-            product: { select: { name: true } },
+            id: true,
+            status: true,
+            supplierName: true,
+            documentType: true,
+            documentNumber: true,
+            issuedOn: true,
+            total: true,
+            createdAt: true,
+            confirmedAt: true,
+            lines: {
+              where: { resolution: { not: 'IGNORED' } },
+              orderBy: { position: 'asc' },
+              select: {
+                description: true,
+                newName: true,
+                quantity: true,
+                unitsPerPackage: true,
+                product: { select: { name: true } },
+              },
+            },
           },
-        },
+        });
+        return { total, page, rows };
       },
-    });
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
     return {
+      total,
+      page,
       items: rows.slice(0, limit).map(({ lines, ...purchase }) => ({
         ...purchase,
         issuedOn: purchase.issuedOn?.toISOString().slice(0, 10) ?? null,

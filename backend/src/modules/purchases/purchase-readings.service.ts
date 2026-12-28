@@ -33,15 +33,13 @@ const DAILY_NEURONS = 9_000;
 /** Pasado este plazo la lectura se cortó, por ejemplo por un reinicio de la API. */
 const STALE_MS = 4 * 60_000;
 const DAY_MS = 86_400_000;
-const PHOTO_DAYS = 90;
-const FAILED_PHOTO_DAYS = 7;
+const PHOTO_RETENTION_MS = 30 * DAY_MS;
 const CLEANUP_INTERVAL_MS = 60 * 60_000;
 const CLEANUP_BATCH = 50;
 
 type Failure = 'UNREADABLE' | 'CREDIT_NOTE' | 'UNAVAILABLE';
 type Tx = Prisma.TransactionClient;
 
-const inDays = (days: number) => new Date(Date.now() + days * DAY_MS);
 /** El día se cuenta en UTC, igual que el cupo de Cloudflare: 00:00 UTC son las 21:00 en Argentina. */
 const RENEWAL = 'El cupo se renueva todos los días a las 21:00.';
 const startOfDay = () => new Date(new Date().toISOString().slice(0, 10));
@@ -133,6 +131,7 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
       await this.lock(tx);
       await this.assertNotRepeated(tx, workshopId, photoHash);
       await this.reserve(tx, workshopId);
+      const createdAt = new Date();
       return tx.purchaseReading.create({
         data: {
           id,
@@ -140,7 +139,8 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
           createdById: userId,
           objectKey: `workshops/${workshopId}/purchases/${id}.jpg`,
           photoHash,
-          photoExpiresAt: inDays(FAILED_PHOTO_DAYS),
+          createdAt,
+          photoExpiresAt: new Date(createdAt.getTime() + PHOTO_RETENTION_MS),
           neurons: MAX_READING_NEURONS,
         },
       });
@@ -364,7 +364,6 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
               status: 'READY',
               purchaseId: id,
               neurons: previous + spent,
-              photoExpiresAt: inDays(PHOTO_DAYS),
             },
           });
           return count === 1;

@@ -3,6 +3,10 @@ import { useMe } from '../../auth/providers/session';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useSearchDraft } from '../../../shared/lib/useSearchDraft';
 import { BackButton } from '../../../shared/ui/BackButton';
+import {
+  RecordPagination,
+  usePageSize,
+} from '../../../shared/ui/RecordPagination';
 import { listProducts, type Product } from '../api/products';
 import { ProductQueryError, StockBadge } from '../components/StockBadge';
 import { matchesProduct } from '../lib/search';
@@ -51,6 +55,8 @@ export function ProductsPage() {
   const canReceive = me?.permissions.includes('inventory.receive');
   const { search } = useLocation();
   const [params, setParams] = useSearchParams();
+  const { desktop, limit } = usePageSize(params.get('size'));
+  const requestedPage = Number(params.get('page'));
   const raw = params.get('stock');
   const filter: StateFilter | '' = raw === 'bajo' || raw === 'sin' ? raw : '';
   const category = params.get('categoria') ?? '';
@@ -60,11 +66,14 @@ export function ProductsPage() {
   const { result, retry } = useQuery(listProducts, '/products');
 
   function update(
-    changes: Partial<Record<'stock' | 'q' | 'categoria', string>>,
+    changes: Partial<
+      Record<'stock' | 'q' | 'categoria' | 'page' | 'size', string>
+    >,
   ) {
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
+        next.delete('page');
         for (const [key, value] of Object.entries(changes)) {
           if (value) next.set(key, value);
           else next.delete(key);
@@ -88,6 +97,12 @@ export function ProductsPage() {
       (!filter || stockState(product) === stateFilters[filter]) &&
       (!category || product.category === category),
   );
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 1
+      ? Math.min(requestedPage, Math.max(1, Math.ceil(products.length / limit)))
+      : 1;
+  const start = (page - 1) * limit;
+  const visible = products.slice(start, start + limit);
   const productPath = (product: Product) =>
     `/productos/${encodeURIComponent(product.id)}${search}`;
   const stateOptions = [
@@ -267,7 +282,7 @@ export function ProductsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {products.map((product) => (
+                    {visible.map((product) => (
                       <tr key={product.id}>
                         <td>
                           <Link
@@ -322,7 +337,7 @@ export function ProductsPage() {
                 </table>
               </div>
               <ul className="products-cards products-mobile">
-                {products.map((product) => (
+                {visible.map((product) => (
                   <li key={product.id}>
                     <Link
                       to={productPath(product)}
@@ -353,6 +368,19 @@ export function ProductsPage() {
                   </li>
                 ))}
               </ul>
+              <RecordPagination
+                page={page}
+                limit={limit}
+                total={products.length}
+                desktop={desktop}
+                count={visible.length}
+                singular="producto"
+                plural="productos"
+                goToPage={(number) =>
+                  update({ page: number === 1 ? '' : String(number) })
+                }
+                onSize={(size) => update({ size })}
+              />
             </>
           ) : (
             <output className="products-empty">

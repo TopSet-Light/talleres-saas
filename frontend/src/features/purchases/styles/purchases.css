@@ -346,9 +346,14 @@
 }
 
 /* El control de fecha del celular pide más ancho que su columna. */
-.purchase-dialog-form .purchase-pair input {
+.purchase-dialog-form .purchase-pair :is(input, select) {
   min-width: 0;
   max-width: 100%;
+}
+
+.purchase-dialog-form .purchase-pair select {
+  min-height: 44px;
+  border-radius: 10px;
 }
 
 .purchase-columns {
@@ -985,19 +990,18 @@ td.purchase-figure {
   width: 40px;
   min-height: 40px;
   padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--taller-primary);
+  border: 1px solid #dbe3ec;
+  border-radius: 10px;
+  background: white;
+  color: var(--taller-ink, #0b1225);
 }
 
 .purchase-page .purchase-row-action.purchase-danger {
-  color: #b42318;
+  color: #b91c1c;
 }
 
 .purchase-page .purchase-row-action:hover {
-  background: transparent;
-  color: var(--taller-ink);
+  border-color: currentColor;
 }
 
 .purchase-page .purchase-row-action:focus-visible {
@@ -1052,11 +1056,6 @@ td.purchase-figure {
 
 .purchase-cards b {
   white-space: nowrap;
-}
-
-.purchase-pager {
-  display: flex;
-  gap: 8px;
 }
 
 :is(.purchase-page, .purchase-notice) .purchase-desktop {

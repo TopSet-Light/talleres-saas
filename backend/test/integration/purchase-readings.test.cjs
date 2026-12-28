@@ -178,6 +178,8 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
     assert.equal(rejected.code, 'READING_UNAVAILABLE');
     const [failed] = await expect(owner.get(base));
     assert.equal(failed.failure, 'UNAVAILABLE');
+    const original = await stored(failed.id);
+    assert.equal(original.photoExpiresAt - original.createdAt, 30 * 86_400_000);
     assert.equal((await stored(failed.id)).neurons, 0);
     await expect(owner.get(`${base}/${failed.id}/photo`), 404);
     await expect(owner.delete(`${base}/${failed.id}`), 204);
@@ -333,6 +335,8 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
     };
     const failed = await finished(owner, await expect(upload(owner), 202));
     assert.equal(failed.failure, 'UNAVAILABLE');
+    const original = await stored(failed.id);
+    assert.equal(original.photoExpiresAt - original.createdAt, 30 * 86_400_000);
     assert.deepEqual(
       (await expect(owner.get(base))).map(({ id }) => id),
       [failed.id],
@@ -351,6 +355,7 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
     assert.equal((await finished(owner, failed)).status, 'READY');
     assert.equal(reads, 1);
     const saved = await stored(failed.id);
+    assert.deepEqual(saved.photoExpiresAt, original.photoExpiresAt);
     assert.equal(saved.attempts, 2);
     assert.equal(saved.neurons, 450 + 150);
     assert.deepEqual(await expect(owner.get(base)), []);
@@ -389,6 +394,27 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
       assert.equal(saved.objectKey, null);
       assert.equal(objects.has(objectKey), false);
       assert.equal(await prisma.purchase.count(), before);
+    },
+  );
+
+  await t.test(
+    'la limpieza solo borra fotos vencidas y conserva la compra',
+    async () => {
+      const purchase = await readInvoice(owner, invoice([line('VENC-1')]));
+      const { id } = purchase.reading;
+      const { objectKey, createdAt, photoExpiresAt } = await stored(id);
+      assert.equal(photoExpiresAt - createdAt, 30 * 86_400_000);
+      await service.removeExpiredPhotos();
+      assert.equal(objects.has(objectKey), true);
+      await prisma.purchaseReading.update({
+        where: { id },
+        data: { photoExpiresAt: new Date(Date.now() - 1) },
+      });
+      await service.removeExpiredPhotos();
+      assert.equal(objects.has(objectKey), false);
+      assert.equal((await stored(id)).objectKey, null);
+      const saved = await expect(owner.get('/purchases/' + purchase.id));
+      assert.equal(saved.reading.hasPhoto, false);
     },
   );
 

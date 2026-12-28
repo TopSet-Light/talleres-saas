@@ -249,6 +249,13 @@ export class ListPurchasesDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(2147483647)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @Max(100)
   limit?: number;
 }

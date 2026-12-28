@@ -3,7 +3,10 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import Tooltip from '@mui/material/Tooltip';
 import { useState } from 'react';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import {
+  RecordPagination,
+  usePageSize,
+} from '../../../shared/ui/RecordPagination';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
 import { useMe } from '../../auth/providers/session';
@@ -49,7 +52,8 @@ function contents({ productNames, productCount }: PurchaseSummary) {
 }
 
 export function PurchasesPage() {
-  const desktop = useMediaQuery('(min-width: 900px)');
+  const [size, setSize] = useState('');
+  const { desktop, limit } = usePageSize(size);
   const [params, setParams] = useSearchParams();
   const requested = params.get('estado') ?? '';
   const [filter, , status] =
@@ -84,7 +88,14 @@ export function PurchasesPage() {
           </button>
         ))}
       </div>
-      <PurchaseList key={filter} filter={filter} status={status} />
+      <PurchaseList
+        key={filter}
+        filter={filter}
+        status={status}
+        desktop={desktop}
+        limit={limit}
+        onSize={setSize}
+      />
     </main>
   );
 }
@@ -112,23 +123,31 @@ function VoidButton({
 }
 
 function PurchaseList({
+  desktop,
+  limit,
+  onSize,
   filter,
   status,
-}: Readonly<{ filter: string; status?: PurchaseStatus }>) {
+}: Readonly<{
+  desktop: boolean;
+  limit: number;
+  onSize: (size: string) => void;
+  filter: string;
+  status?: PurchaseStatus;
+}>) {
   const canVoid = useMe()?.permissions.includes('inventory.adjust');
   const [voiding, setVoiding] = useState<PurchaseSummary>();
-  const [cursors, setCursors] = useState(['']);
-  const cursor = cursors[cursors.length - 1];
+  const [requestedPage, setPage] = useState(1);
   const query = new URLSearchParams({
     ...(status ? { status } : {}),
-    ...(cursor ? { before: cursor } : {}),
-    limit: '20',
+    limit: String(limit),
+    page: String(requestedPage),
   });
   const { result, retry } = useQuery(listPurchases, `?${query}`);
   if (result.status === 'loading') return <output>Cargando ingresos…</output>;
   if (result.status === 'error')
     return <ProductQueryError message={result.message} retry={retry} />;
-  const { items, nextCursor } = result.data;
+  const { items, total, page } = result.data;
   if (!items.length)
     return <output className="purchase-card">{empty[filter]}</output>;
   return (
@@ -224,28 +243,20 @@ function PurchaseList({
           }}
         />
       )}
-      {(cursors.length > 1 || nextCursor) && (
-        <div className="purchase-pager">
-          <button
-            type="button"
-            className="purchase-button"
-            disabled={cursors.length === 1}
-            onClick={() => setCursors((current) => current.slice(0, -1))}
-          >
-            Anteriores
-          </button>
-          <button
-            type="button"
-            className="purchase-button"
-            disabled={!nextCursor}
-            onClick={() => {
-              if (nextCursor) setCursors((current) => [...current, nextCursor]);
-            }}
-          >
-            Siguientes
-          </button>
-        </div>
-      )}
+      <RecordPagination
+        page={page}
+        limit={limit}
+        total={total}
+        desktop={desktop}
+        count={items.length}
+        singular="ingreso"
+        plural="ingresos"
+        goToPage={setPage}
+        onSize={(size) => {
+          setPage(1);
+          onSize(size);
+        }}
+      />
     </>
   );
 }

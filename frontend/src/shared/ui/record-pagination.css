@@ -12,9 +12,33 @@
   color: #475569;
   font-size: 13px;
 }
+.record-pagination label {
+  position: relative;
+}
 .record-pagination label select {
+  appearance: none;
   width: auto;
   min-height: 44px;
+  padding-right: 34px;
+  border-color: #cfd8e3;
+  border-radius: 10px;
+  background-color: white;
+  color: var(--taller-ink, #0b1225);
+  font-weight: 800;
+}
+.record-pagination label select::picker-icon {
+  display: none;
+}
+.record-pagination label::after {
+  content: '';
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 5px solid transparent;
+  border-top: 7px solid #0b1225;
+  border-bottom: 0;
+  pointer-events: none;
 }
 .record-pagination nav button {
   min-width: 44px;

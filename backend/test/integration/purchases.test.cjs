@@ -458,11 +458,18 @@ test('TS-76 · Compras recibidas con PostgreSQL real', async (t) => {
     );
     const page = await expect(owner.get('/purchases?limit=2&status=CONFIRMED'));
     assert.equal(page.items.length, 2);
+    assert.equal(page.page, 1);
+    const second = await expect(
+      owner.get('/purchases?limit=2&status=CONFIRMED&page=2'),
+    );
+    assert.equal(second.page, 2);
+    assert.equal(second.total, page.total);
     const next = await expect(
       owner.get(
         `/purchases?limit=2&status=CONFIRMED&before=${page.nextCursor}`,
       ),
     );
+    assert.deepEqual(second.items, next.items);
     assert.ok(
       next.items.every(({ id }) => !page.items.some((p) => p.id === id)),
     );

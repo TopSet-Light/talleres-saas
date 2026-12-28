@@ -56,6 +56,39 @@ const spark: Product = {
 };
 const catalog = [spark, filter, product];
 
+it('pagina el catálogo filtrado y reinicia la página al cambiar el filtro o el tamaño', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const items = Array.from({ length: 11 }, (_, index) => ({
+    ...product,
+    id: String(index),
+    code: 'FR-' + index,
+  }));
+  mockApi({
+    'GET /api/auth/me': () => json(200, session),
+    'GET /api/products': () => json(200, [...items, spark]),
+  });
+  renderAt('/productos');
+  await screen.findByText('Mostrando 1–10 de 12 productos');
+  const table = within(
+    screen.getByRole('table', { name: 'Catálogo de productos' }),
+  );
+  expect(table.getAllByRole('link')).toHaveLength(10);
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  expect(screen.getByText('Mostrando 11–12 de 12 productos')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Bajo mínimo · 11' }));
+  expect(screen.getByText('Mostrando 1–10 de 11 productos')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Por página' }), {
+    target: { value: '25' },
+  });
+  expect(screen.getByText('Mostrando 1–11 de 11 productos')).toBeVisible();
+  expect(table.getAllByRole('link')).toHaveLength(11);
+});
+
 it('resume el catálogo, busca sin tildes por marca o proveedor y filtra por estado y categoría', async () => {
   const http = mockApi({
     'GET /api/auth/me': () =>

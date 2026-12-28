@@ -110,6 +110,8 @@ export type PurchaseSummary = {
 };
 
 export type PurchasePage = {
+  total: number;
+  page: number;
   items: PurchaseSummary[];
   nextCursor: string | null;
 };

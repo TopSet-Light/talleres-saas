@@ -425,11 +425,13 @@ it('anula desde el listado solo lo cargado y con permiso', async () => {
         listed('compra', status, 'Pastillas'),
         listed('borrador', 'DRAFT', 'Bujías'),
       ],
+      page: 1,
+      total: 2,
       nextCursor: null,
     });
   const http = mockApi({
     ...base,
-    'GET /api/purchases?limit=20': list,
+    'GET /api/purchases?limit=10&page=1': list,
     'POST /api/purchases/compra/void': () => {
       status = 'VOIDED';
       return json(200, { ...confirmed, status });
@@ -472,7 +474,7 @@ it('anula desde el listado solo lo cargado y con permiso', async () => {
           (permission) => permission !== 'inventory.adjust',
         ),
       }),
-    'GET /api/purchases?limit=20': list,
+    'GET /api/purchases?limit=10&page=1': list,
   });
   renderAt('/productos/ingresos');
   expect(
@@ -496,11 +498,13 @@ it('lista los ingresos, filtra por estado y avisa los pendientes en Productos', 
     productNames: ['Pastillas de freno', 'Lámpara H7'],
     units: '34',
   };
-  const page = () => json(200, { items: [summary], nextCursor: null });
+  const page = () =>
+    json(200, { items: [summary], page: 1, total: 1, nextCursor: null });
   const http = mockApi({
     ...base,
     'GET /api/purchases?status=DRAFT&limit=20': page,
-    'GET /api/purchases?limit=20': page,
+    'GET /api/purchases?status=DRAFT&limit=10&page=1': page,
+    'GET /api/purchases?limit=10&page=1': page,
   });
   const router = renderAt('/productos');
   expect(
@@ -515,7 +519,45 @@ it('lista los ingresos, filtra por estado y avisa los pendientes en Productos', 
   ).toBeInTheDocument();
   expect(table.getByText('Sin factura')).toBeInTheDocument();
   expect(table.getByText('34')).toBeInTheDocument();
+  expect(screen.getByText('Mostrando 1–1 de 1 ingreso')).toBeVisible();
   click('Para revisar');
   expect(router.state.location.search).toBe('?estado=revisar');
-  expect(calls(http, 'GET /api/purchases?limit=20')).not.toHaveLength(0);
+  expect(calls(http, 'GET /api/purchases?limit=10&page=1')).not.toHaveLength(0);
+});
+
+it('muestra el total de ingresos y vuelve a la primera página al cambiar el tamaño', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const items = Array.from({ length: 11 }, (_, index) => ({
+    id: String(index),
+    status: 'DRAFT',
+    supplierName: null,
+    documentType: null,
+    documentNumber: null,
+    createdAt: '2026-12-18T12:00:00Z',
+    confirmedAt: null,
+    productCount: 1,
+    productNames: ['Bujías'],
+    units: '1',
+  }));
+  mockApi({
+    ...base,
+    'GET /api/purchases?limit=10&page=1': () =>
+      json(200, { items: items.slice(0, 10), page: 1, total: 11 }),
+    'GET /api/purchases?limit=10&page=2': () =>
+      json(200, { items: items.slice(10), page: 2, total: 11 }),
+    'GET /api/purchases?limit=25&page=1': () =>
+      json(200, { items, page: 1, total: 11 }),
+  });
+  renderAt('/productos/ingresos');
+  await screen.findByText('Mostrando 1–10 de 11 ingresos');
+  click('Página siguiente');
+  await screen.findByText('Mostrando 11–11 de 11 ingresos');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Por página' }), {
+    target: { value: '25' },
+  });
+  await screen.findByText('Mostrando 1–11 de 11 ingresos');
 });
