@@ -1,0 +1,185 @@
+/* TS-76 · Selector de repuestos del catálogo dentro de la OT (F y J del artifact). */
+
+.product-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.product-picker > label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.product-picker > input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--taller-line, #dbe3ec);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font: inherit;
+}
+
+.product-picker-note {
+  margin: 0;
+  color: #4b5a73;
+  font-size: 13px;
+}
+
+.product-picker-options {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-picker-options button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--taller-line, #dbe3ec);
+  border-radius: 10px;
+  background: white;
+  color: #0b1225;
+  font: inherit;
+  text-align: left;
+}
+
+.product-picker-options button[aria-pressed='true'] {
+  border-color: #4f9ef9;
+  background: #eff6ff;
+}
+
+.product-picker-options button:disabled {
+  opacity: 0.6;
+}
+
+.product-picker .product-code {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #eef2f7;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.product-picker-name {
+  display: grid;
+  min-width: 0;
+}
+
+.product-picker-name strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.product-picker-name span {
+  color: #4b5a73;
+  font-size: 12px;
+}
+
+.product-picker .product-badge {
+  display: inline-flex;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.product-picker .product-badge-available {
+  background: #dcf5e3;
+  color: #18794e;
+}
+
+.product-picker .product-badge-low {
+  background: #fff0d1;
+  color: #a15c00;
+}
+
+.product-picker .product-badge-out {
+  background: #fde4e1;
+  color: #b42318;
+}
+
+/* Cantidad, previsión de stock y origen de cada línea de la OT. */
+
+.ot-quantity {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.ot-quantity .field {
+  flex: 1;
+  margin: 0;
+}
+
+.ot-quantity-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.ot-quantity-buttons button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.ot-stock-forecast {
+  margin: 0;
+  color: #4b5a73;
+  font-size: 13px;
+}
+
+.ot-stock-short {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff0d1;
+  color: #7a4500;
+}
+
+.ot-stock-short p {
+  margin: 0;
+}
+
+.ot-free-text {
+  justify-self: start;
+  font-size: 13px;
+}
+
+.ot-item-origin {
+  color: #18794e;
+  font-weight: 700;
+}
+
+.ot-item-origin.ot-item-free {
+  color: #4b5a73;
+}
+
+.ot-items-note {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.product-picker .link-button,
+.ot-free-text {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2f7fe0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

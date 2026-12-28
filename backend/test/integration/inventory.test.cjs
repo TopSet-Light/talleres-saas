@@ -450,4 +450,79 @@ test('TS-53 · Movimientos, consumos y devoluciones con PostgreSQL real', async 
       );
     },
   );
+
+  await t.test(
+    'TS-76 · uso en 30 días y órdenes donde se usó el producto',
+    async () => {
+      const { id: productId } = await expect(
+        owner.post('/products', {
+          ...productFields,
+          code: 'PF-76',
+          name: 'Pastillas de prueba',
+          brand: 'Marca Ficticia',
+          supplier: 'Distribuidora Ficticia',
+        }),
+        201,
+      );
+      await expect(
+        owner.post(entry(productId), {
+          operationId: randomUUID(),
+          quantity: '5',
+        }),
+        201,
+      );
+      const order = await open();
+      const item = await expect(
+        mechanic.post(items(order), stockItem(productId, '3')),
+        201,
+      );
+      await expect(
+        mechanic.post(`${items(order)}/${item.id}/returns`, {
+          operationId: randomUUID(),
+          quantity: '1',
+          reason: 'Sobró un juego',
+        }),
+        201,
+      );
+
+      const listed = (await expect(owner.get('/products?q=ficticia'))).find(
+        ({ id }) => id === productId,
+      );
+      assert.deepEqual(listed.usage30Days, { quantity: '2', workOrders: 1 });
+      assert.ok(
+        (await expect(owner.get('/products'))).every(
+          ({ usage30Days }) =>
+            typeof usage30Days?.quantity === 'string' &&
+            Number.isInteger(usage30Days.workOrders),
+        ),
+      );
+      const forMechanic = (await expect(mechanic.get('/products'))).find(
+        ({ id }) => id === productId,
+      );
+      assert.equal(forMechanic.usage30Days, undefined);
+
+      const usagePath = `${productPath(productId)}/work-orders`;
+      await expect(anonymous.get(usagePath), 401);
+      await expect(mechanic.get(usagePath), 403);
+      await expect(other.get(usagePath), 404);
+      await expect(owner.get(`${productPath(foreign.id)}/work-orders`), 404);
+      const usage = await expect(reception.get(usagePath));
+      assert.equal(usage.truncated, false);
+      assert.equal(usage.items.length, 1);
+      assert.equal(usage.items[0].id, order.id);
+      assert.equal(usage.items[0].number, order.number);
+      assert.equal(usage.items[0].quantity, '2');
+      assert.ok(usage.items[0].lastUsedAt);
+      assert.deepEqual(Object.keys(usage.items[0].vehicle).sort(), [
+        'brand',
+        'model',
+        'plate',
+        'year',
+      ]);
+      assert.deepEqual(
+        (await expect(other.get('/products?q=ficticia'))).map(({ id }) => id),
+        [],
+      );
+    },
+  );
 });

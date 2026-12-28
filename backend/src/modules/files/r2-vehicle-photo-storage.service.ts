@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -14,6 +15,7 @@ import { APP_CONFIG, AppConfig } from '../../config/app-config';
 
 const storageOptions = () => ({ abortSignal: AbortSignal.timeout(10_000) });
 
+/** Bucket privado de fotos: vehículos, órdenes y facturas de compra (`workshops/<taller>/purchases/`). */
 @Injectable()
 export class R2VehiclePhotoStorage {
   private readonly client?: S3Client;
@@ -68,18 +70,32 @@ export class R2VehiclePhotoStorage {
     );
   }
 
-  async read(key: string, size: number) {
+  read(key: string, size: number) {
+    return this.download(key, (length) => length === size);
+  }
+
+  /** Para archivos cuyo tamaño exacto no se guardó. `null` si el objeto no existe. */
+  async readUpTo(key: string, maxBytes: number) {
+    try {
+      return await this.download(key, (length) => length <= maxBytes);
+    } catch (error) {
+      if (error instanceof NoSuchKey) return null;
+      throw error;
+    }
+  }
+
+  private async download(key: string, accepts: (length: number) => boolean) {
     const { client, bucket } = this.connection();
-    const { Body, ContentLength } = await client.send(
+    const { Body, ContentLength: size } = await client.send(
       new GetObjectCommand({ Bucket: bucket, Key: key }),
       storageOptions(),
     );
-    if (!(Body instanceof Readable) || ContentLength !== size) {
+    if (!(Body instanceof Readable) || size === undefined || !accepts(size)) {
       if (Body instanceof Readable) Body.destroy();
       throw new Error('Respuesta de almacenamiento inválida');
     }
 
-    // El tamaño proviene de la carga ya validada. Acotá también la lectura del cuerpo.
+    // El tamaño ya se validó. Acotá también la lectura del cuerpo.
     const abortSignal = AbortSignal.timeout(10_000);
     const cancel = () => Body.destroy(new Error('Tiempo de lectura agotado'));
     abortSignal.addEventListener('abort', cancel, { once: true });

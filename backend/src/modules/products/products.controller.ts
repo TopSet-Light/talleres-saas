@@ -51,6 +51,13 @@ export class ProductsController {
     return this.products.get(access, id);
   }
 
+  /** TS-76 · Órdenes donde se usó el producto, para su ficha. */
+  @Get(':id/work-orders')
+  @RequirePermission('inventory.read')
+  workOrders(@CurrentAccess() access: Access, @Param('id', uuid) id: string) {
+    return this.products.workOrders(access, id);
+  }
+
   @Put(':id')
   @RequirePermission('pricing.manage')
   update(

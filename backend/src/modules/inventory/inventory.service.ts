@@ -34,6 +34,8 @@ type MovementInput = {
   workOrderId?: string;
   workOrderItemId?: string;
   originalMovementId?: string;
+  purchaseId?: string;
+  purchaseLineId?: string;
 };
 
 const MAX_STOCK = new Prisma.Decimal('999999999.999');
@@ -53,6 +55,13 @@ const movementSelect = {
   workOrderItem: {
     select: { workOrder: { select: { id: true, number: true } } },
   },
+  purchaseLine: {
+    select: {
+      purchase: {
+        select: { id: true, supplierName: true, documentNumber: true },
+      },
+    },
+  },
 } satisfies Prisma.StockMovementSelect;
 type Movement = Prisma.StockMovementGetPayload<{
   select: typeof movementSelect;
@@ -63,6 +72,7 @@ function view({
   balanceAfter,
   user,
   workOrderItem,
+  purchaseLine,
   ...movement
 }: Movement) {
   return {
@@ -72,6 +82,7 @@ function view({
     negativeOverride: quantity.isNegative() && balanceAfter.isNegative(),
     user: { id: user.userId, name: user.user.name },
     workOrder: workOrderItem?.workOrder ?? null,
+    purchase: purchaseLine?.purchase ?? null,
   };
 }
 
@@ -186,6 +197,17 @@ export class InventoryService {
       type: 'CONSUMPTION',
       quantity: item.quantity.negated(),
     });
+  }
+
+  /** Entrada de un renglón de compra o su compensación. La compra ya está bloqueada. */
+  async recordPurchase(
+    tx: Tx,
+    access: Access,
+    productId: string,
+    input: MovementInput & { purchaseId: string; purchaseLineId: string },
+  ) {
+    const product = await this.lockProduct(tx, access, productId);
+    await this.record(tx, access, product, input);
   }
 
   /** La OT ya está bloqueada. Así dos devoluciones de la misma línea nunca validan el mismo saldo. */

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
-import type { Product } from '../api/products';
+import type { Product, ProductWorkOrder } from '../api/products';
 import type { StockMovement } from '../api/movements';
 
 afterEach(() => {
@@ -19,99 +19,177 @@ const product: Product = {
   name: 'Pastillas delanteras',
   category: 'Frenos',
   description: null,
-  brand: null,
+  brand: 'Ferodo',
   location: null,
-  supplier: null,
+  supplier: 'Distribuidora Ficticia',
   cost: '86000.00',
   salePrice: '140000.00',
   minimumStock: '2',
   currentStock: '1',
+  usage30Days: { quantity: '3', workOrders: 2 },
 };
+const filter: Product = {
+  ...product,
+  id: 'filtro',
+  code: 'AC-5W30',
+  name: 'Filtro de aceite',
+  category: 'Filtros',
+  brand: 'Mann',
+  supplier: 'Lubricentro de prueba',
+  cost: '9800.00',
+  minimumStock: '1',
+  currentStock: '6',
+  usage30Days: { quantity: '0', workOrders: 0 },
+};
+const spark: Product = {
+  ...product,
+  id: 'bujia',
+  code: 'BJ-IR22',
+  name: 'Bujía de iridio',
+  category: 'Encendido',
+  brand: 'NGK',
+  supplier: null,
+  cost: '13450.00',
+  minimumStock: '8',
+  currentStock: '0',
+  usage30Days: { quantity: '8', workOrders: 2 },
+};
+const catalog = [spark, filter, product];
 
-it('busca en el servidor, diferencia ausencia de error y ofrece reintentar', async () => {
-  let attempts = 0;
-  const http = mockApi({
+it('pagina el catálogo filtrado y reinicia la página al cambiar el filtro o el tamaño', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const items = Array.from({ length: 11 }, (_, index) => ({
+    ...product,
+    id: String(index),
+    code: 'FR-' + index,
+  }));
+  mockApi({
     'GET /api/auth/me': () => json(200, session),
-    'GET /api/products': () => json(200, []),
-    'GET /api/products?q=FR-021': () => json(200, [product]),
-    'GET /api/products?q=Pastillas': () => json(200, [product]),
-    'GET /api/products?q=Frenos': () => json(200, [product]),
-    'GET /api/products?q=ausente': () => json(200, []),
-    'GET /api/products?q=fallo': () =>
+    'GET /api/products': () => json(200, [...items, spark]),
+  });
+  renderAt('/productos');
+  await screen.findByText('Mostrando 1–10 de 12 productos');
+  const table = within(
+    screen.getByRole('table', { name: 'Catálogo de productos' }),
+  );
+  expect(table.getAllByRole('link')).toHaveLength(10);
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  expect(screen.getByText('Mostrando 11–12 de 12 productos')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Bajo mínimo · 11' }));
+  expect(screen.getByText('Mostrando 1–10 de 11 productos')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Por página' }), {
+    target: { value: '25' },
+  });
+  expect(screen.getByText('Mostrando 1–11 de 11 productos')).toBeVisible();
+  expect(table.getAllByRole('link')).toHaveLength(11);
+});
+
+it('resume el catálogo, busca sin tildes por marca o proveedor y filtra por estado y categoría', async () => {
+  const http = mockApi({
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        permissions: [...session.permissions, 'inventory.read'],
+      }),
+    'GET /api/products': () => json(200, catalog),
+  });
+  const router = renderAt('/productos');
+  await screen.findByRole('link', { name: 'Ver Bujía de iridio, BJ-IR22' });
+  const summary = within(
+    screen.getByRole('region', { name: 'Resumen del stock' }),
+  );
+  expect(summary.getByText('Bajo mínimo').parentElement).toHaveTextContent(
+    'Bajo mínimo1Pastillas delanteras',
+  );
+  expect(summary.getByText('Sin stock').parentElement).toHaveTextContent(
+    'Consumir requiere autorización',
+  );
+  // 1 × 86.000 + 6 × 9.800; la bujía sin existencia no suma.
+  expect(summary.getByText('$ 144.800')).toBeVisible();
+
+  const table = within(
+    screen.getByRole('table', { name: 'Catálogo de productos' }),
+  );
+  expect(table.getByText('$ 9.800')).toBeVisible();
+  expect(table.getAllByText('$ 140.000')).toHaveLength(3);
+
+  const search = screen.getByRole('searchbox', {
+    name: 'Buscar por código, nombre, marca o proveedor',
+  });
+  fireEvent.change(search, { target: { value: 'bujia' } });
+  expect(
+    await screen.findByRole('link', { name: 'Ver Bujía de iridio, BJ-IR22' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('link', { name: 'Ver Filtro de aceite, AC-5W30' }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(search, { target: { value: 'lubricentro' } });
+  expect(
+    await screen.findByRole('link', { name: 'Ver Filtro de aceite, AC-5W30' }),
+  ).toBeVisible();
+  fireEvent.change(search, { target: { value: 'ausente' } });
+  expect(await screen.findByText(/no encontramos productos/i)).toBeVisible();
+  fireEvent.change(search, { target: { value: '' } });
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Sin stock · 1' }));
+  expect(router.state.location.search).toBe('?stock=sin');
+  expect(
+    screen.getByRole('link', { name: 'Ver Bujía de iridio, BJ-IR22' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('link', { name: 'Ver Pastillas delanteras, FR-021' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Bajo mínimo · 1' }));
+  expect(
+    screen.getByRole('link', { name: 'Ver Pastillas delanteras, FR-021' }),
+  ).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Categoría'), {
+    target: { value: 'Filtros' },
+  });
+  expect(
+    await screen.findByText('No hay productos bajo el mínimo.'),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+  fireEvent.change(screen.getByLabelText('Categoría'), {
+    target: { value: '' },
+  });
+  expect(router.state.location.search).toBe('');
+  expect(screen.getAllByRole('link', { name: /^Ver / })).toHaveLength(3);
+  // El catálogo se pide una sola vez: los filtros no vuelven a consultar.
+  expect(calls(http, 'GET /api/products')).toHaveLength(1);
+});
+
+it('informa el error del catálogo y permite reintentar', async () => {
+  let attempts = 0;
+  mockApi({
+    'GET /api/auth/me': () => json(200, session),
+    'GET /api/products': () =>
       attempts++ ? json(200, []) : json(503, { message: 'No disponible.' }),
   });
   renderAt('/productos');
-  const search = await screen.findByRole('searchbox', {
-    name: 'Buscar por código, nombre o categoría',
-  });
-  for (const q of ['FR-021', 'Pastillas', 'Frenos']) {
-    fireEvent.change(search, { target: { value: q } });
-    expect(
-      await screen.findByRole('link', {
-        name: 'Ver Pastillas delanteras, FR-021',
-      }),
-    ).toBeVisible();
-    expect(calls(http, `GET /api/products?q=${q}`)).toHaveLength(1);
-  }
-  fireEvent.change(search, { target: { value: 'ausente' } });
-  expect(await screen.findByText(/no encontramos productos/i)).toBeVisible();
-  fireEvent.change(search, { target: { value: 'fallo' } });
   expect(await screen.findByRole('alert')).toHaveTextContent('No disponible.');
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-  expect(await screen.findByText(/no encontramos productos/i)).toBeVisible();
+  expect(
+    await screen.findByText('Todavía no hay productos registrados.'),
+  ).toBeVisible();
 });
 
-it('abre el alta en un modal, conserva lo ingresado al fallar y muestra la ficha confirmada', async () => {
-  let attempts = 0;
-  const http = mockApi({
+it('muestra en la ficha el recargo y lo que falta para el mínimo', async () => {
+  mockApi({
     'GET /api/auth/me': () => json(200, session),
-    'GET /api/products/low-stock': () => json(200, []),
-    'POST /api/products': () =>
-      attempts++
-        ? json(201, product)
-        : json(400, {
-            message: 'Revisá los datos ingresados.',
-            fields: { cost: 'Verificá el costo.' },
-          }),
     'GET /api/products/pastillas': () => json(200, product),
   });
-  const router = renderAt('/productos?stock=bajo');
-  const open = await screen.findByRole('button', { name: '+ Nuevo producto' });
-  fireEvent.click(open);
-  const firstDialog = screen.getByRole('dialog', { name: 'Nuevo producto' });
-  expect(router.state.location.pathname).toBe('/productos');
-  expect(router.state.location.search).toBe('?stock=bajo');
-  fireEvent.click(within(firstDialog).getByRole('button', { name: 'Cerrar' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(open);
-  const dialog = within(screen.getByRole('dialog', { name: 'Nuevo producto' }));
-  for (const [name, value] of Object.entries({
-    Código: 'fr-021',
-    Nombre: product.name,
-    Categoría: 'Frenos',
-    Costo: '86000,00',
-    'Precio de venta': '140000',
-    'Stock mínimo': '2',
-  })) {
-    fireEvent.change(dialog.getByLabelText(name), { target: { value } });
-  }
-  fireEvent.click(dialog.getByRole('button', { name: 'Guardar producto' }));
-  expect(await screen.findByText('Verificá el costo.')).toBeVisible();
-  expect(screen.getByLabelText('Costo')).toHaveValue('86000,00');
-  expect(screen.getByLabelText('Nombre')).toHaveValue(product.name);
-  fireEvent.change(screen.getByLabelText('Costo'), {
-    target: { value: '86000,01' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar producto' }));
-  expect(await screen.findByText('$ 86.000,00')).toBeVisible();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(screen.getByText('$ 140.000,00')).toBeVisible();
-  expect(screen.getByText('2 unidades')).toBeVisible();
-  expect(
-    calls(http, 'POST /api/products').map(
-      (body) => (body as { cost: string }).cost,
-    ),
-  ).toEqual(['86000.00', '86000.01']);
+  renderAt('/productos/pastillas');
+  expect(await screen.findByText('$ 86.000')).toBeVisible();
+  expect(screen.getByText('$ 140.000')).toBeVisible();
+  // Recargo sobre el costo: (140.000 − 86.000) / 86.000 ≈ 63 %.
+  expect(screen.getByText('63 % sobre el costo')).toBeVisible();
+  expect(screen.getByText('Comprá al menos 1')).toBeVisible();
 });
 
 it('abre la edición con los datos actuales y actualiza la ficha al guardar', async () => {
@@ -157,28 +235,34 @@ it('abre la edición con los datos actuales y actualiza la ficha al guardar', as
   expect(dialog.getByLabelText('Nombre')).toHaveValue(updated.name);
   fireEvent.click(dialog.getByRole('button', { name: 'Guardar producto' }));
   expect(await screen.findByText('$ 172.500,50')).toBeVisible();
+  expect(
+    screen.getByRole('heading', { name: 'Pastillas delanteras premium' }),
+  ).toBeVisible();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/productos/pastillas');
   expect(calls(http, 'PUT /api/products/pastillas')[1]).toMatchObject({
     name: updated.name,
-    salePrice: updated.salePrice,
+    salePrice: '172500.5',
   });
 });
 
-it('abre el filtro de stock bajo y protege el alta y los precios para Mecánico', async () => {
-  const visibleProduct = { ...product };
-  delete visibleProduct.cost;
-  delete visibleProduct.salePrice;
+it('filtra bajo mínimo y protege el alta, los precios y los movimientos para Mecánico', async () => {
+  const visible = catalog.map((item) => {
+    const copy = { ...item };
+    delete copy.cost;
+    delete copy.salePrice;
+    delete copy.usage30Days;
+    return copy;
+  });
   const mechanic = {
     ...session,
     role: 'MECHANIC',
     permissions: ['products.read'],
   };
-  const http = mockApi({
+  mockApi({
     'GET /api/auth/me': () => json(200, mechanic),
-    'GET /api/products/low-stock': () => json(200, [visibleProduct]),
-    'GET /api/products': () => json(200, []),
-    'GET /api/products/pastillas': () => json(200, visibleProduct),
+    'GET /api/products': () => json(200, visible),
+    'GET /api/products/pastillas': () => json(200, visible[2]),
   });
   renderAt('/mas');
   fireEvent.click(
@@ -186,25 +270,32 @@ it('abre el filtro de stock bajo y protege el alta y los precios para Mecánico'
       name: 'Productos y stock Catálogo y movimientos',
     }),
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Stock bajo' }));
+  expect(
+    await screen.findByRole('link', {
+      name: 'Ver Pastillas delanteras, FR-021',
+    }),
+  ).toBeVisible();
+  expect(screen.queryByText('Valor del stock')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('link', { name: 'Cargar productos' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText('Último costo')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Bajo mínimo · 1' }));
   fireEvent.click(
     await screen.findByRole('link', {
       name: 'Ver Pastillas delanteras, FR-021',
     }),
   );
   expect(await screen.findByText('1 unidad')).toBeVisible();
-  expect(screen.getByText('2 unidades')).toBeVisible();
+  expect(screen.getByText('Comprá al menos 1')).toBeVisible();
   expect(screen.queryByText('Precio de venta')).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: '+ Nuevo producto' }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: 'Editar producto' }),
-  ).not.toBeInTheDocument();
-  expect(calls(http, 'GET /api/products/low-stock')).toHaveLength(1);
+  expect(screen.queryByText('Movimientos')).not.toBeInTheDocument();
+  expect(screen.queryByText('Usado en órdenes')).not.toBeInTheDocument();
+  for (const name of ['Editar producto', 'Ajustar stock', 'Registrar entrada'])
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
 });
 
-it('registra entradas y ajustes desde la ficha, conserva el error y muestra el historial', async () => {
+it('registra entradas y ajustes desde la ficha y muestra movimientos con su origen y las OT donde se usó', async () => {
   const movement: StockMovement = {
     id: 'consumo',
     productId: product.id,
@@ -230,6 +321,14 @@ it('registra entradas y ajustes desde la ficha, conserva el error y muestra el h
     },
     movement,
   ];
+  const usedIn: ProductWorkOrder = {
+    id: 'orden',
+    number: 'OT-0001',
+    status: 'READY_FOR_DELIVERY',
+    vehicle: { plate: 'AB123CD', brand: 'Ford', model: 'Ranger', year: 2016 },
+    quantity: '1',
+    lastUsedAt: '2026-12-12T12:00:00Z',
+  };
   const entry = 'POST /api/products/pastillas/stock-entries';
   const adjustment = 'POST /api/products/pastillas/stock-adjustments';
   const http = mockApi({
@@ -244,6 +343,8 @@ it('registra entradas y ajustes desde la ficha, conserva el error y muestra el h
         ],
       }),
     'GET /api/products/pastillas': () => json(200, product),
+    'GET /api/products/pastillas/work-orders': () =>
+      json(200, { items: [usedIn], truncated: false }),
     'GET /api/products/pastillas/movements': () =>
       json(200, { items: history, nextCursor: null }),
     [entry]: () => {
@@ -264,6 +365,7 @@ it('registra entradas y ajustes desde la ficha, conserva el error y muestra el h
         id: 'ajuste',
         workOrder: null,
         type: 'ADJUSTMENT',
+        quantity: '-1',
         reason: 'Conteo físico',
         balanceAfter: '2.5',
       };
@@ -272,14 +374,30 @@ it('registra entradas y ajustes desde la ficha, conserva el error y muestra el h
     },
   });
   renderAt('/productos/pastillas');
-  expect(await screen.findByText('-1 unidad · Consumo')).toBeVisible();
-  expect(screen.getByText('+1 unidad · Devolución')).toBeVisible();
-  expect(screen.getAllByRole('link', { name: 'OT-0001' })[0]).toHaveAttribute(
+  const movements = within(
+    await screen.findByRole('list', { name: 'Movimientos de stock' }),
+  );
+  expect(movements.getByText('Consumo')).toBeVisible();
+  expect(movements.getByText('Devolución')).toBeVisible();
+  expect(movements.getByText('−1')).toBeVisible();
+  expect(movements.getByText('+1')).toBeVisible();
+  expect(movements.getByText('Repuesto sin usar')).toBeVisible();
+  expect(
+    movements.getAllByRole('link', { name: 'OT-0001' })[0],
+  ).toHaveAttribute('href', '/ordenes/orden');
+  expect(movements.getAllByText(/Mecánico de prueba/)).toHaveLength(2);
+
+  const orders = within(
+    screen.getByRole('heading', { name: 'Usado en órdenes' })
+      .parentElement as HTMLElement,
+  );
+  expect(await orders.findByRole('link', { name: /OT-0001/ })).toHaveAttribute(
     'href',
     '/ordenes/orden',
   );
-  expect(screen.getByText('Repuesto sin usar')).toBeVisible();
-  expect(screen.getAllByText(/Mecánico de prueba/)).toHaveLength(2);
+  expect(orders.getByText('AB123CD')).toBeVisible();
+  expect(orders.getByText('Ford Ranger 2016 · 1 usado')).toBeVisible();
+  expect(orders.getByText('Listo para entregar')).toBeVisible();
 
   fireEvent.click(screen.getByRole('button', { name: 'Registrar entrada' }));
   let dialog = within(
@@ -292,7 +410,9 @@ it('registra entradas y ajustes desde la ficha, conserva el error y muestra el h
   expect(
     await screen.findByText(/Existencia confirmada: 3,5 unidades/),
   ).toBeVisible();
-  expect(await screen.findByText('+2,5 unidades · Entrada')).toBeVisible();
+  expect(await screen.findByText('Entrada')).toBeVisible();
+  expect(screen.getByText('+2,5')).toBeVisible();
+  expect(screen.getByText('Stock suficiente')).toBeVisible();
   expect(calls(http, entry)[0]).toMatchObject({
     quantity: '2.5',
     operationId: expect.any(String),

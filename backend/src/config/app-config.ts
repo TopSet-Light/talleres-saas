@@ -10,6 +10,8 @@ type R2Config = {
   secretAccessKey: string;
 };
 
+type InvoiceReaderConfig = { accountId: string; token: string };
+
 export interface AppConfig {
   /** URL pública desde la que el navegador usa la aplicación, sin barra final. */
   appUrl: string;
@@ -33,6 +35,8 @@ export interface AppConfig {
   /** Carpeta privada de archivos subidos (logos). Nunca se sirve de forma estática. */
   filesDir: string;
   vehiclePhotosR2?: R2Config;
+  /** Cloudflare Workers AI. Sin configurar, los productos se cargan a mano. */
+  invoiceReader?: InvoiceReaderConfig;
 }
 
 function loadVehiclePhotosR2(env: NodeJS.ProcessEnv): R2Config | undefined {
@@ -51,6 +55,21 @@ function loadVehiclePhotosR2(env: NodeJS.ProcessEnv): R2Config | undefined {
     );
   }
   return { accountId, bucket, accessKeyId, secretAccessKey };
+}
+
+function loadInvoiceReader(
+  env: NodeJS.ProcessEnv,
+): InvoiceReaderConfig | undefined {
+  const token = env.CLOUDFLARE_AI_TOKEN?.trim();
+  if (!token) return undefined;
+  const accountId =
+    env.CLOUDFLARE_ACCOUNT_ID?.trim() || env.R2_ACCOUNT_ID?.trim();
+  if (!accountId || !/^[a-f0-9]{32}$/.test(accountId)) {
+    throw new Error(
+      'CLOUDFLARE_AI_TOKEN necesita CLOUDFLARE_ACCOUNT_ID o R2_ACCOUNT_ID',
+    );
+  }
+  return { accountId, token };
 }
 
 function integer(
@@ -125,5 +144,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     trustProxyHops: integer(env.TRUST_PROXY_HOPS, 1, 'TRUST_PROXY_HOPS', 0),
     filesDir: resolve(env.FILES_DIR || 'data/files'),
     vehiclePhotosR2: loadVehiclePhotosR2(env),
+    invoiceReader: loadInvoiceReader(env),
   };
 }

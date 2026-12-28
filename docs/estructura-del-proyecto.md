@@ -175,7 +175,11 @@ La migración `202612160003_payment_receipts` vincula cada cobro con su versión
 
 TS-53 incorpora `backend/src/modules/inventory/` y el historial inmutable `movimiento_stock`. El módulo de OT delega la escritura del consumo y de las devoluciones a Inventario dentro de la transacción de la orden. Los cambios de saldo se serializan con un bloqueo de la fila del producto. [Contrato de la API de movimientos](../README.md#api-de-movimientos-de-stock-ts-53)
 
+TS-76 incorpora `backend/src/modules/purchases/` para la mercadería recibida, con las tablas `proveedor`, `codigo_proveedor`, `compra` y `renglon_compra`. Delega el stock a Inventario y las altas y costos a Productos dentro de una sola transacción. La factura y el costo son opcionales desde `202612230002_purchase_optional_document`. `202612230003_purchase_readings` agrega `lectura_compra` para leer facturas con foto: `invoice-image.ts` prepara la imagen, `invoice-reader.service.ts` llama a Cloudflare Workers AI, `invoice-reading.ts` interpreta la respuesta y `purchase-readings.service.ts` aplica cupos, guarda la foto en el bucket privado de R2 y crea el borrador. `202612230004_purchase_photo_hash` guarda la huella de cada foto para no leerla dos veces. `202612280001_purchase_photo_retention` ajusta la retención de fotos a 30 días desde la carga original. `frontend/src/features/purchases/` contiene la carga a mano y con foto, la revisión, el listado de ingresos y su ficha, en rutas bajo `/productos`. Los proveedores viven en este módulo hasta que tengan pantallas propias. [Contrato de la API de compras](../README.md#api-de-compras-recibidas-ts-76)
+
 TS-54 usa `products/api/movements.ts` para las entradas, ajustes y el historial de la ficha. `work-orders/components/WorkOrderItems.tsx` integra el selector del catálogo y reutiliza el formulario de movimientos para las devoluciones.
+
+TS-76 rediseña `frontend/src/features/products/`: `components/StockBadge.tsx` reúne el estado de stock y el error de consulta, `components/ProductPicker.tsx` es el selector del catálogo que usa la OT y `components/ProductWorkOrders.tsx` lista las órdenes donde se usó el producto. `lib/stock.ts` suma los estados Sin stock, Bajo mínimo y Disponible y los cálculos exactos de faltante y saldo. En el backend, `ProductsService` agrega el uso de 30 días al listado y la consulta `GET /api/products/:id/work-orders`, ambos con `inventory.read`.
 
 TS-55 incorpora `backend/src/modules/dashboard/` para los indicadores de Inicio y las consultas de pendientes de Recepción. El módulo consulta OT y presupuestos del taller y reutiliza las consultas de Liquidaciones y cobros y Productos y stock. [Contrato de la API del dashboard](../README.md#api-del-dashboard-ts-55)
 
@@ -230,7 +234,7 @@ frontend/
     │   ├── audit/                    Consulta autorizada de eventos sensibles
     │   ├── appointments/             TS-62: horarios, disponibilidad y turnos
     │   ├── suppliers/                Futuro: proveedores
-    │   ├── purchases/                Futuro: órdenes y recepción de compras
+    │   ├── purchases/                Mercadería recibida; órdenes de compra a futuro
     │   ├── fiscal-invoicing/         Futuro: facturación ARCA
     │   ├── subscriptions/            Lanzamiento comercial: suscripciones
     │   └── saas-admin/               Lanzamiento comercial: panel interno
@@ -289,7 +293,7 @@ backend/
 │       ├── documents/                Renderizado PDF y plantillas compartidas
 │       ├── appointments/             Agenda, reservas y horarios del taller
 │       ├── suppliers/                Futuro
-│       ├── purchases/                Futuro
+│       ├── purchases/                Carga e ingresos de productos
 │       ├── fiscal-invoicing/         Futuro, integración ARCA encapsulada
 │       ├── subscriptions/            Lanzamiento comercial
 │       └── saas-admin/               Administración de plataforma autorizada
@@ -347,7 +351,7 @@ Las siguientes agrupaciones son un mapa conceptual del PDF, **no un esquema SQL/
 | Liquidaciones y cobros                | Liquidación y sus detalles, Pago/anticipo y correcciones; asociación con la OT y saldo calculado. Comprobante interno separado de la factura fiscal futura.                                                               |
 | Productos y stock                     | Producto, MovimientoStock y vínculo del consumo con detalle de OT; cantidades, motivo, usuario e identificador de operación para idempotencia. Servicio frecuente es una idea posterior, no catálogo obligatorio del MVP. |
 | Configuración, documentos y auditoría | Datos comerciales y numeración por taller, metadatos de archivos privados y eventos de auditoría. El mecanismo de correlativos se definirá con sus garantías de concurrencia.                                             |
-| Turnos y compras                      | TS-62 incorpora agenda, turno y turno_evento. Proveedor, OrdenCompra y recepción vinculada a movimientos de entrada quedan para EP-12.                                                                                    |
+| Turnos y compras                      | TS-62 incorpora agenda, turno y turno_evento. TS-76 incorpora proveedor y compra recibida, vinculada a movimientos de entrada. OrdenCompra queda para EP-12.                                                              |
 | ARCA (P2)                             | Factura vinculada a liquidación, CAE y notas de crédito. Modelo e integración fiscal por definir.                                                                                                                         |
 | SaaS comercial                        | Plan, Suscripción, límites y estado de activación/suspensión del taller. Separar permisos de administración de plataforma de los del dueño del taller.                                                                    |
 

@@ -138,6 +138,29 @@ describe('recorrido guiado en pantalla', () => {
     expect(screen.getByText(/^Paso 1 de \d+$/)).toBeInTheDocument();
     expect(localStorage.getItem(key)).toBe('done');
   });
+
+  it('no se cierra si se abre apenas aparece la pantalla', async () => {
+    localStorage.setItem(key, 'done');
+    session();
+    // Hace clic en cuanto el botón entra al DOM, antes de que corran los efectos pendientes.
+    const clicked = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const [button] = screen.queryAllByRole('button', {
+          name: 'Ver recorrido guiado',
+        });
+        if (!button) return;
+        observer.disconnect();
+        button.click();
+        resolve();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+    const router = renderAt('/mas');
+
+    await clicked;
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText(/^Paso 1 de \d+$/)).toBeInTheDocument();
+  });
 });
 
 describe('pasos según permisos y pantalla', () => {

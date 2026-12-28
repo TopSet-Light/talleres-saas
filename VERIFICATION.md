@@ -847,6 +847,33 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 
 - Ajuste del guardado móvil: se quitó la posición flotante de las acciones de Datos del taller, Órdenes y Horarios y cupos. Compilación de frontend y `git diff --check` aprobados. En Chrome con API simulada, a 320, 390 y 1440 px se verificó que las acciones quedan en el flujo del formulario y son visibles al llegar al final.
 
+## Compras recibidas, API (TS-76) — 23 de diciembre de 2026
+
+- Pasaron la compilación del backend, ESLint, Prettier, `git diff --check`, las 58 pruebas sin base y las 208 de integración con PostgreSQL 17 descartable.
+- Con PostgreSQL real se verificaron permisos, accesos cruzados entre dos talleres, confirmaciones simultáneas, comprobantes repetidos, reversión completa ante una falla intermedia y anulación compensatoria. Una compra de 100 renglones se confirmó en 1 a 2,3 segundos.
+- La migración `202612230001_purchases` se aplicó solo en bases descartables. Queda pendiente aplicarla en la base local. No hubo cambios de pantallas ni se ejecutaron las pruebas de frontend.
+
+## Cargar productos, pantallas (TS-76) — 23 de diciembre de 2026
+
+- Pasaron typecheck, compilación de frontend y backend, ESLint, Prettier, `git diff --check` y las 210 pruebas de integración con PostgreSQL 17 descartable, que incluyen un ingreso sin factura, sin costo y con cantidad cero.
+- En el frontend falla una prueba de presupuestos ajena a este cambio, en Node 26: `estimates.test.tsx`, «comparte el PDF de la versión emitida…», compara el contenido de un `Blob`. No se verificó en la versión de Node del proyecto.
+- En el navegador, con la API real y datos ficticios, se cargaron un producto existente y uno nuevo sin factura: el stock pasó de 32 a 36 y el producto conservó su último costo. Se revisaron el guardado para después, el aviso, el listado y la ficha contra los tableros a 375, 390 y 1440 px; el catálogo, también a 2200 px.
+- La migración `202612230002_purchase_optional_document` se aplicó solo en bases descartables. La lectura de facturas con foto no está incluida.
+
+## Cargar productos con foto (TS-76) — 23 de diciembre de 2026
+
+- Pasaron la compilación de backend y frontend, ESLint, Prettier, `git diff --check`, las 67 pruebas del backend sin base, las 221 de integración con PostgreSQL 17 descartable y 337 de 338 del frontend. La que falla es la de presupuestos anotada en la sección anterior.
+- Las pruebas de integración sustituyen la respuesta de Cloudflare. Cubren cupos, reintentos, lecturas vencidas, accesos cruzados entre talleres y borrado de fotos.
+- En el navegador, con la API real, Cloudflare Workers AI y facturas ficticias, se leyeron dos fotos torcidas y un PDF de dos páginas. Una factura A con descuentos y percepción cerró al centavo, creó tres productos y sumó stock a dos. Al subirla otra vez avisó que ya estaba cargada y reconoció los cinco productos por su código. Se revisaron las pantallas a 375, 390 y 1440 px.
+- La migración `202612230003_purchase_readings` se aplicó solo en bases descartables. Quedan pendientes las facturas reales, un celular físico y configurar `CLOUDFLARE_AI_TOKEN` en producción.
+
+### Revisión más rápida y avisos
+
+- Pruebas automáticas: sugerencias que no confunden medida, lado ni vehículo; confirmación y recargo de varios renglones; precio igual al subtotal o sin ganancia; producto en varios renglones; y foto repetida, también con dos pedidos a la vez y desde otro taller (PostgreSQL descartable).
+- En el navegador, a 1440 y 390 px, con una factura ficticia ya leída de 32 renglones: de 31 por revisar quedaron 3 después de los dos atajos, y ninguno al responder las cajas. No se confirmó la carga.
+- Pasaron 68 pruebas del backend sin base, 222 de integración y 347 de 348 del frontend, más compilación, ESLint y Prettier. La que falla es la misma de presupuestos.
+- No se hicieron lecturas nuevas en Cloudflare: el aviso de foto repetida se probó con un lector sustituido.
+
 ## Animaciones de las vistas restantes · PR #91 — 23 de diciembre de 2026
 
 - TypeScript, compilación Vite, lint de los archivos modificados y `git diff --check` aprobados.
@@ -859,3 +886,23 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Corrección de contraste en las pestañas del detalle de OT: compilación Vite y 85 pruebas de Órdenes aprobadas. Chrome confirmó el texto azul oscuro sobre el indicador celeste a 1440 y 500 px, tanto con el indicador medido como con el fondo de selección alternativo.
 
 - Indicador de Configuración: se recupera la posición de la sección anterior al reconstruir la navegación de Datos del taller, Órdenes, Horarios y cupos o Equipo y accesos. Nueva prueba de ida y vuelta aprobada. Chrome, con los estilos compilados, confirmó la transición de la posición anterior a la nueva en una barra recreada. Frontend completo: 344/344 pruebas, compilación, typecheck y lint de los archivos modificados aprobados.
+
+### Integración con main — 24 de diciembre de 2026
+
+- Se trajo `main` hasta el PR 93. En «Agregar servicio o repuesto» se combinaron el popup nuevo de `main` y el buscador de productos con aviso de stock de TS-76.
+- Pasaron las compilaciones, ESLint, Prettier, `git diff --check`, 382 pruebas del frontend, 68 del backend sin base y 222 de integración con PostgreSQL 17 descartable. Las mismas pruebas se repitieron después de corregir el aviso del cupo.
+- En el navegador, con la API real y datos ficticios, a 390 y 1440 px: se agregó un repuesto a una orden y se vieron el aviso de falta de stock y el de borrador sin guardar. También se comprobó que el aviso del cupo dice que se renueva a las 21:00, con el tope simulado en la base de prueba. No se hicieron lecturas nuevas en Cloudflare. Siguen pendientes las facturas reales y un celular físico.
+
+### Fotos de facturas en el bucket — 28 de diciembre de 2026
+
+- Las fotos de facturas pasaron de `FILES_DIR` al bucket privado de R2 que usan las fotos de vehículos. También se trajo `main` hasta el PR 94.
+- Pasaron la compilación, ESLint (sin `.claude/`), Prettier, `git diff --check`, 383 pruebas del frontend, 70 del backend sin base y 223 de integración con PostgreSQL 17 descartable. El bucket se sustituyó en memoria: cubren aislamiento, borrado, bucket sin configurar y fallas al guardar o leer.
+- Pendiente: subir, ver y borrar una foto contra un bucket R2 real.
+
+### Revisión visual de Productos y stock — 28 de diciembre de 2026
+
+- Se corrigió el renglón de la revisión que se desarmaba en escritorio cuando el importe no coincidía. Los importes y cantidades se escriben con puntos de miles, Ingresos muestra **Ver** y **Anular** con íconos y la lectura toma `400.000` como cuatrocientos mil.
+- Se recorrieron en el navegador el catálogo, la carga a mano, la revisión, Ingresos, sus fichas y los popups, con la API real, PostgreSQL descartable y datos ficticios. Los anchos fueron 375, 1024, 1280 y 1440 px, no todos en cada popup. La lectura y el bucket se sustituyeron.
+- Además se corrigieron las tablas y renglones que se cortaban a 1024 px, el aviso de precio antes de saber cuánto trae la caja y el espaciado de los popups.
+- Pasaron la compilación, ESLint (sin `.claude/`), Prettier, 390 pruebas del frontend, 72 del backend sin base y 223 de integración. El frontend pasó completo con `--maxWorkers=4`; en dos corridas con dos tandas en paralelo fallaron entre 8 y 9 pruebas distintas por tiempos de espera.
+- Pendiente: facturas reales leídas por Cloudflare y un celular físico.

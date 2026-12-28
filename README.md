@@ -95,6 +95,7 @@ backend/
     modules/work-orders/  # Ingreso de vehículos y consulta de órdenes de trabajo
     modules/products/     # Catálogo, búsqueda y consulta de stock bajo
     modules/inventory/    # Existencia e historial de movimientos de stock
+    modules/purchases/    # Facturas y remitos de mercadería recibida, y proveedores
     modules/dashboard/    # Indicadores de Inicio y pendientes de Recepción
     modules/appointments/ # Horarios, disponibilidad, turnos e historial
     modules/search/       # Búsqueda global de vehículos, clientes y OT
@@ -105,6 +106,7 @@ backend/
   prisma/migrations/      # Migraciones SQL versionadas y restricciones de integridad
   prisma/seed-demo.cjs     # Carga explícita de datos ficticios de dos talleres
   scripts/test-data.cjs    # PostgreSQL descartable para pruebas de integración
+  scripts/invoice-benchmark/ # Comparación de modelos que leen facturas (docs/operacion/prueba-lectura-facturas.md)
   Dockerfile
 .dockerignore             # Ambos Dockerfiles compilan desde la raíz del monorepo
 docker-compose.yml
@@ -165,14 +167,15 @@ Agregar `tsgarage.com.ar` como zona en Cloudflare (plan Free). En NIC Argentina,
 
 Omitir la importación de `.env.example`. Cargar estos valores en **Environment Variables** de la aplicación de Coolify como variables de ejecución:
 
-| Variable                                    | Valor                                                                                                                                                       |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POSTGRES_USER` y `POSTGRES_DB`             | `talleres` en ambas para una base nueva                                                                                                                     |
-| `POSTGRES_PASSWORD`                         | Valor exclusivo de producción generado con `openssl rand -hex 32`, guardado en el gestor de contraseñas                                                     |
-| `APP_URL`                                   | `https://tsgarage.com.ar`                                                                                                                                   |
-| `RESEND_API_KEY`                            | Clave privada de envío del dominio verificado                                                                                                               |
-| `MAIL_FROM`                                 | Remitente de un dominio verificado en Resend. Si elegís `notificaciones.tsgarage.com.ar`, copiar en Cloudflare los DNS que indique [Resend](docs/resend.md) |
-| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | Opcionales, completar ambos si se usa Google. El callback es `{APP_URL}/api/auth/google/callback`                                                           |
+| Variable                                        | Valor                                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_USER` y `POSTGRES_DB`                 | `talleres` en ambas para una base nueva                                                                                                                     |
+| `POSTGRES_PASSWORD`                             | Valor exclusivo de producción generado con `openssl rand -hex 32`, guardado en el gestor de contraseñas                                                     |
+| `APP_URL`                                       | `https://tsgarage.com.ar`                                                                                                                                   |
+| `RESEND_API_KEY`                                | Clave privada de envío del dominio verificado                                                                                                               |
+| `MAIL_FROM`                                     | Remitente de un dominio verificado en Resend. Si elegís `notificaciones.tsgarage.com.ar`, copiar en Cloudflare los DNS que indique [Resend](docs/resend.md) |
+| `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`     | Opcionales, completar ambos si se usa Google. El callback es `{APP_URL}/api/auth/google/callback`                                                           |
+| `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` | Opcionales, para cargar productos con foto. Token con acceso a Workers AI. Sin `CLOUDFLARE_ACCOUNT_ID` se usa `R2_ACCOUNT_ID`. Requiere el bucket de fotos  |
 
 El Compose arma `DATABASE_URL` y fija `NODE_ENV=production`, `FILES_DIR` y `TRUST_PROXY_HOPS=2`. Los dos saltos corresponden a Traefik y Nginx. Traefik debe validar las cabeceras reenviadas y agregar la IP del cliente. Mantener el registro DNS en **DNS only** si se administra en Cloudflare. Antes de agregar otro proxy externo, revisar la cadena de IPs y volver a comprobar los límites de autenticación. La publicación directa del puerto de Nginx cambiaría esta cadena.
 
@@ -1086,14 +1089,14 @@ El comprobante usa el modelo A4 de la sección **Documentos PDF** de Figma. Incl
 
 ## API de productos y stock bajo (TS-51)
 
-| Método y ruta                           | Operación                                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/products`                    | Da de alta un producto y devuelve la ficha con HTTP 201.                                                                                          |
-| `GET /api/products?q=texto`             | Devuelve una lista ordenada por nombre y código. Con `q`, busca coincidencias parciales por código, nombre o categoría sin distinguir mayúsculas. |
-| `GET /api/products/:id`                 | Devuelve la ficha. Un producto inexistente o de otro taller devuelve HTTP 404.                                                                    |
-| `PUT /api/products/:id`                 | Guarda los datos de catálogo, costo, precio y mínimo, y devuelve la ficha actualizada.                                                            |
-| `GET /api/products/low-stock?q=texto`   | Devuelve la lista filtrada por `currentStock <= minimumStock`. La búsqueda por texto es opcional.                                                 |
-| `PATCH /api/products/:id/minimum-stock` | Actualiza el mínimo con `{ "minimumStock": "2.500" }` y devuelve la ficha.                                                                        |
+| Método y ruta                           | Operación                                                                                                                                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/products`                    | Da de alta un producto y devuelve la ficha con HTTP 201.                                                                                                                                            |
+| `GET /api/products?q=texto`             | Devuelve una lista ordenada por nombre y código. Con `q`, busca coincidencias parciales por código, nombre, categoría, marca o proveedor sin distinguir mayúsculas (marca y proveedor desde TS-76). |
+| `GET /api/products/:id`                 | Devuelve la ficha. Un producto inexistente o de otro taller devuelve HTTP 404.                                                                                                                      |
+| `PUT /api/products/:id`                 | Guarda los datos de catálogo, costo, precio y mínimo, y devuelve la ficha actualizada.                                                                                                              |
+| `GET /api/products/low-stock?q=texto`   | Devuelve la lista filtrada por `currentStock <= minimumStock`. La búsqueda por texto es opcional.                                                                                                   |
+| `PATCH /api/products/:id/minimum-stock` | Actualiza el mínimo con `{ "minimumStock": "2.500" }` y devuelve la ficha.                                                                                                                          |
 
 El alta y la edición requieren `code` (código o SKU), `name`, `cost`, `salePrice` y `minimumStock`. `description`, `category`, `brand`, `location` y `supplier` son textos opcionales. En la edición, un campo opcional vacío se guarda como `null`. El código se guarda en mayúsculas, sin espacios en los extremos. Un duplicado dentro del taller devuelve HTTP 409. Cada taller puede usar su propio código.
 
@@ -1105,7 +1108,7 @@ Aplicá la migración `202612110001_products` con el procedimiento de [migracion
 
 ### Catálogo de productos en el frontend (TS-52)
 
-Abrí **Productos y stock** desde la barra lateral en escritorio o desde **Menú** en móvil. El catálogo busca por código, nombre o categoría. **Stock bajo** consulta las existencias iguales o inferiores al mínimo del producto. La ficha muestra ambos valores. Dueño y Recepción pueden abrir **Nuevo producto** desde el listado y **Editar producto** desde la ficha. Ambas acciones usan un modal. Si falla el guardado, el formulario conserva los valores para corregirlos o reintentar.
+Abrí **Productos y stock** desde la barra lateral en escritorio o desde **Menú** en móvil. El catálogo busca por código, nombre o categoría. **Stock bajo** consulta las existencias iguales o inferiores al mínimo del producto. La ficha muestra ambos valores. Dueño y Recepción pueden abrir **Cargar productos** desde el listado, para sumar stock o crear productos, y **Editar producto** desde la ficha, en un modal. Si falla el guardado, el formulario conserva los valores para corregirlos o reintentar.
 
 ## API de movimientos de stock (TS-53)
 
@@ -1134,6 +1137,82 @@ En la ficha del producto, Dueño y Recepción pueden registrar entradas y consul
 En **Repuestos y servicios** de una OT, elegí **Repuesto** y **Catálogo** para buscar por código, nombre o categoría y cargar la cantidad utilizada. Si el saldo es insuficiente, podés corregir la cantidad con el mismo repuesto seleccionado. El reintento de un consumo con los mismos datos conserva el identificador de la operación.
 
 Para reponer unidades, elegí **Registrar devolución** en la línea de catálogo. El formulario muestra la cantidad original y la pendiente de devolución. La confirmación muestra lo repuesto y la existencia resultante. La devolución está disponible para quienes pueden operar la OT, también para consumos de líneas anuladas o de órdenes cerradas.
+
+## API de compras recibidas (TS-76)
+
+Una compra es un ingreso de productos que ya llegaron al taller, con o sin factura. Se guarda como borrador, se revisa y recién suma stock al confirmarla. Se carga a mano o con la foto de la factura, que completa ese mismo borrador para revisar. No contempla pedidos a proveedores ni gastos.
+
+| Método y ruta                     | Permiso           | Cuerpo y resultado                                                                                          |
+| --------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| `POST /api/purchases`             | Dueño y Recepción | Crea el borrador con cabecera y `lines` (hasta 100).                                                        |
+| `GET /api/purchases`              | Dueño y Recepción | `{ items, nextCursor }`, con `productNames`, `productCount` y `units`. Admite `status`, `limit` y `before`. |
+| `GET /api/purchases/suppliers`    | Dueño y Recepción | Hasta 20 proveedores. Admite `q` por nombre o CUIT.                                                         |
+| `GET /api/purchases/:id`          | Dueño y Recepción | Detalle con `totals` y, en borradores, una `suggestion` por renglón pendiente.                              |
+| `PUT /api/purchases/:id`          | Dueño y Recepción | Reemplaza el borrador completo. Requiere `version`.                                                         |
+| `DELETE /api/purchases/:id`       | Dueño y Recepción | Borra un borrador. Devuelve HTTP 204.                                                                       |
+| `POST /api/purchases/:id/confirm` | Dueño y Recepción | `version` y `acceptDifference` opcional. Crea productos, suma stock y actualiza costos en una transacción.  |
+| `POST /api/purchases/:id/void`    | Dueño             | `reason` y `negativeStockReason` opcional. Descuenta lo recibido con movimientos compensatorios.            |
+
+- **Cabecera.** `documentType` es `INVOICE_A`, `INVOICE_B`, `INVOICE_C`, `INVOICE_M`, `DELIVERY_NOTE` u `OTHER`. `supplierName`, `supplierTaxId`, `documentNumber`, `issuedOn` (`AAAA-MM-DD`), `net`, `vat`, `perceptions` y `total`. Todos son opcionales: `documentType: null` es un ingreso sin factura. Un número exige tipo y proveedor.
+- **Renglones.** `description`, `quantity`, `unitCost` (hasta 4 decimales, o `null` para conservar el último costo del producto), `resolution` y, opcionales, `code`, `discountPercent` y `unitsPerPackage`. Con 2 cajas de 12, `quantity` es 2 y `unitsPerPackage` es 12: suma 24 unidades y divide el costo.
+- **Destino.** `PENDING` falta revisar e impide confirmar; `EXISTING` usa `productId`; `NEW` crea el producto con `newProduct`, exige costo y admite `quantity` 0 para dejarlo en el catálogo sin stock; `IGNORED` no toca el stock, por ejemplo un flete.
+- **Proveedores.** Se crean al confirmar. Se reconocen por CUIT y, si no hay coincidencia, por nombre. También se guarda qué producto corresponde a cada código del proveedor, para sugerirlo la próxima vez.
+- **Costos.** Se guarda el precio del renglón con su descuento: sin IVA en facturas A y M, y con IVA en el resto. `updateCosts: false` conserva el costo de los productos existentes. El precio de venta de los existentes no cambia. Los cambios quedan en la auditoría de precios.
+- **Importes.** Si los renglones difieren en más de $1 de lo impreso, confirmar devuelve `PURCHASE_TOTALS_MISMATCH` hasta enviar `acceptDifference: true`. Si falta algún costo, no compara.
+- **Repetidos.** El mismo proveedor, tipo y número devuelve `PURCHASE_DUPLICATED` con `purchaseId`. Sin número no se puede detectar, y cargar un remito y después su factura suma dos veces. Anular la compra libera el número.
+- **Reintentos.** Confirmar o anular otra vez devuelve la misma compra sin repetir movimientos. Una `version` vieja devuelve `PURCHASE_CHANGED`.
+- **Anulación.** Si parte de la mercadería ya se usó, devuelve `INSUFFICIENT_STOCK`; Dueño puede autorizar el saldo negativo. No restaura los costos anteriores ni borra los productos creados.
+
+Los movimientos de stock de una compra incluyen `purchase { id, supplierName, documentNumber }`.
+
+### Lectura con foto
+
+La API lee la foto con Cloudflare Workers AI y crea un borrador. Nunca suma stock sola: siempre lo confirma una persona. Todas las rutas requieren el permiso de Dueño y Recepción.
+
+| Método y ruta                            | Resultado                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `POST /api/purchases/readings`           | Recibe `photo` (`multipart/form-data`, hasta 2,9 MB). Devuelve HTTP 202 y lee en segundo plano. |
+| `GET /api/purchases/readings`            | Lecturas en curso y fallidas de las últimas 24 horas.                                           |
+| `GET /api/purchases/readings/:id`        | `{ id, status, failure, purchaseId, createdAt }`. En `READY`, `purchaseId` es el borrador.      |
+| `GET /api/purchases/readings/:id/photo`  | La foto, privada del taller.                                                                    |
+| `POST /api/purchases/readings/:id/retry` | Vuelve a leer la misma foto. Devuelve HTTP 202.                                                 |
+| `DELETE /api/purchases/readings/:id`     | Descarta la lectura y borra la foto. Devuelve HTTP 204.                                         |
+
+- **Configuración.** `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (o `R2_ACCOUNT_ID`, si es la misma cuenta), más las cuatro variables del bucket privado de [fotos de vehículos](#fotos-de-vehículos-ts-32), que también guarda las facturas. Sin ellas la lectura devuelve `READING_UNAVAILABLE` y la carga a mano sigue funcionando.
+- **Límites.** 10 lecturas por taller por día (`READING_LIMIT`) y 9.000 neurons diarios entre todos los talleres, debajo de los 10.000 gratuitos de Cloudflare. Los dos se renuevan a las 00:00 UTC (21:00 en Argentina). El tope cuenta solo lo que gasta esta base: otro entorno o la prueba comparativa con la misma cuenta suman aparte.
+- **Datos.** La foto se envía a Cloudflare para leerla. La API la guarda sin metadatos en el bucket privado de R2, bajo `workshops/<taller>/purchases/`, y en PostgreSQL deja solo la clave. La foto vence 30 días después de la carga original, aunque falle la lectura o se reintente. Cada hora la API elimina las fotos vencidas de R2 y limpia sus referencias. Al descartar la lectura o borrar el borrador, la foto vence de inmediato. La migración `202612280001_purchase_photo_retention` recalcula los vencimientos de las fotos existentes.
+- **Fallas.** `UNREADABLE` (no se entiende), `CREDIT_NOTE` (es una nota de crédito) y `UNAVAILABLE` (el servicio no respondió). Una lectura de más de 4 minutos se da por fallida.
+- **Foto repetida.** La misma foto no se lee otra vez mientras su carga exista y no esté anulada: devuelve HTTP 409 `PHOTO_REPEATED` con `readingId` y `purchaseId`, sin gastar cupo. Reconoce el mismo archivo; otra toma del mismo papel cuenta como una foto distinta.
+- **Puntos de miles.** Si la lectura devuelve un importe como `400.000`, se toma como cuatrocientos mil. En las cantidades el punto sigue siendo decimal.
+- **Renglones que no suman.** El flete, el envío, la mano de obra y la colocación quedan como `IGNORED`. «No aplica», «S/C» y similares no se toman como código.
+- **Revisión.** Los renglones conservan `printedSubtotal` para detectar importes que no cierran. El detalle incluye `reading { id, hasPhoto }` y `duplicateOf` si la factura ya se cargó.
+
+### Pantallas
+
+- **Cargar productos** (`/productos/cargar`): reemplaza al alta suelta de productos. Se busca lo que entró o se crea ahí mismo, y se anota la cantidad; el costo es opcional. La factura es un dato aparte y también opcional. «Seguir después» guarda el borrador sin tocar el stock. `/productos/nuevo` redirige acá.
+- **Con foto de la factura** (`/productos/cargar/foto/:id`): el botón **Cargar productos** pregunta si se carga a mano o con foto (JPG, PNG, WebP o PDF). El navegador achica la imagen antes de subirla; de un PDF se lee solo la primera página. Se puede seguir trabajando mientras lee.
+- **Revisar productos**: lo leído se vincula con el stock, sugiere el producto por código o nombre y pregunta de a una cosa por renglón. No sugiere productos con otra medida, otro lado u otro vehículo. **Confirmar los que coinciden** acepta juntos solo los que no dejan dudas y **Recargo sobre el costo** pone precio a todos los nuevos, en pesos enteros, sin pisar los escritos a mano. Pregunta si el precio de venta es el subtotal del renglón o no deja ganancia, y avisa si un producto del stock queda con un costo mayor que su precio o si varios renglones van al mismo. No deja cargar hasta resolver todo.
+- **Ingresos** (`/productos/ingresos`): listado con filtros `estado=revisar|cargados|anulados`, rango y total de ingresos filtrados. Muestra 10 por página y en escritorio permite elegir 25 o 50. El Dueño puede anular con motivo desde el listado o desde la ficha, que muestra lo que entró.
+- **Importes y cantidades**: mientras se escribe se agregan los puntos de miles (`6000,5` queda `6.000,50`). El punto del teclado vale como coma.
+- **Productos y stock**: avisa si hay cargas sin confirmar.
+
+Aplicá las migraciones `202612230001_purchases`, `202612230002_purchase_optional_document`, `202612230003_purchase_readings` y `202612230004_purchase_photo_hash` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).
+
+### Rediseño de Productos y stock (TS-76)
+
+TS-76 lleva el catálogo, la ficha y el repuesto desde la OT al estilo «Tu taller, a fondo» de la propuesta de rediseño. Esta etapa es solo visual y usa la API existente con dos datos de lectura nuevos. La importación de catálogo, la lectura de facturas con foto, la lectura del QR de ARCA y los códigos por proveedor quedan fuera de esta entrega.
+
+- **Catálogo** (`/productos`): muestra los indicadores Productos, Bajo mínimo, Sin stock y Valor del stock. El valor sale de la existencia positiva por el último costo y se ve solo con permiso de precios. Tiene filtros rápidos Todos, Bajo mínimo, Sin stock y las categorías más usadas. La búsqueda incluye código, nombre, categoría, marca y proveedor, sin distinguir tildes. La tabla suma proveedor habitual, mínimo, último costo y uso en 30 días. En móvil se muestran tarjetas con el estado. El catálogo se pide una vez y se filtra en el navegador. El paginador muestra el rango y el total filtrado, con 10 productos por página y opciones de 25 o 50 en escritorio. La URL conserva `q`, `stock=bajo|sin`, `categoria`, `page` y `size`.
+- **Estados**: **Sin stock** cuando la existencia es cero o negativa, **Bajo mínimo** cuando es igual o menor que el mínimo y **Disponible** en el resto de los casos.
+- **Ficha** (`/productos/:id`): muestra los indicadores de stock disponible, mínimo (con «Comprá al menos N» cuando falta), último costo con el proveedor habitual y precio de venta con el recargo sobre el costo. Los movimientos se listan en una tabla con cantidad con signo, saldo, origen (OT o motivo) y usuario. **Usado en órdenes** muestra las OT donde se consumió el producto.
+- **Repuesto desde la OT**: el selector del catálogo muestra el código, la marca, la cantidad disponible y el estado de cada producto. La cantidad tiene botones para sumar o restar una unidad. Antes de guardar se informa cuánto queda en stock o cuánto falta. Si falta, el Dueño puede **Autorizar consumo sin stock** con un motivo. Los demás roles ven cómo resolverlo y la API conserva el control. «¿No está en el catálogo?» pasa a carga libre. Cada línea indica si es del catálogo (y cuánto descontó) o si quedó fuera de catálogo sin mover stock.
+
+| Método y ruta                       | Permiso          | Resultado                                                                                                                                                                                    |
+| ----------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/products` (campo nuevo)   | `inventory.read` | Cada producto suma `usage30Days: { quantity, workOrders }`: el consumo neto de devoluciones en los últimos 30 días y la cantidad de OT con consumo. Sin ese permiso, el campo no se incluye. |
+| `GET /api/products/:id/work-orders` | `inventory.read` | `{ items, truncated }` con hasta 20 OT, de la más reciente a la más antigua: `id`, `number`, `status`, `vehicle { plate, brand, model, year }`, `quantity` neta y `lastUsedAt`.              |
+
+Un producto de otro taller o inexistente devuelve 404, y Mecánico recibe 403. Las consultas no requieren migraciones.
 
 ## API del dashboard (TS-55)
 

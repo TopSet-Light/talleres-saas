@@ -6,7 +6,10 @@
       .work-order-intake-modal,
       .estimate-page,
       .billing-page,
-      .employees-settings
+      .employees-settings,
+      .products-page,
+      .purchase-page,
+      .purchase-dialog-form
     )
     select,
   :is(
@@ -15,7 +18,10 @@
       .work-order-intake-modal,
       .estimate-page,
       .billing-page,
-      .employees-settings
+      .employees-settings,
+      .products-page,
+      .purchase-page,
+      .purchase-dialog-form
     )
     select::picker(select) {
     appearance: base-select;
@@ -27,7 +33,10 @@
       .work-order-intake-modal,
       .estimate-page,
       .billing-page,
-      .employees-settings
+      .employees-settings,
+      .products-page,
+      .purchase-page,
+      .purchase-dialog-form
     )
     select {
     align-items: center;
@@ -39,7 +48,10 @@
       .work-order-intake-modal,
       .estimate-page,
       .billing-page,
-      .employees-settings
+      .employees-settings,
+      .products-page,
+      .purchase-page,
+      .purchase-dialog-form
     )
     select::picker(select) {
     margin-block: 4px;
@@ -56,7 +68,10 @@
       .work-order-intake-modal,
       .estimate-page,
       .billing-page,
-      .employees-settings
+      .employees-settings,
+      .products-page,
+      .purchase-page,
+      .purchase-dialog-form
     )
     option {
     padding: 10px 12px;
@@ -70,7 +85,10 @@
       .work-order-intake-modal,
       .estimate-page,
       .billing-page,
-      .employees-settings
+      .employees-settings,
+      .products-page,
+      .purchase-page,
+      .purchase-dialog-form
     )
     option:is(:checked, :hover, :focus-visible) {
     color: #1744bf;
