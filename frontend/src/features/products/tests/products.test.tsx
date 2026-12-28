@@ -209,7 +209,7 @@ it('abre la edición con los datos actuales y actualiza la ficha al guardar', as
   expect(router.state.location.pathname).toBe('/productos/pastillas');
   expect(calls(http, 'PUT /api/products/pastillas')[1]).toMatchObject({
     name: updated.name,
-    salePrice: updated.salePrice,
+    salePrice: '172500.5',
   });
 });
 

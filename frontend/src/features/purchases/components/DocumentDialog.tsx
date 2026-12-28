@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useQuery } from '../../../shared/api/useQuery';
+import { AmountField } from '../../../shared/ui/AmountField';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import { listSuppliers, type DocumentType } from '../api/purchases';
@@ -48,6 +49,11 @@ export function DocumentDialog({
     error: errors[name],
     onChange: (event: { target: { value: string } }) =>
       change({ [name]: event.target.value }),
+  });
+  const amount = (name: 'total' | 'vat' | 'perceptions') => ({
+    ...field(name, 20),
+    minimumDecimals: 2,
+    onChange: (value: string) => change({ [name]: value }),
   });
   const extra = ['supplierTaxId', 'vat', 'perceptions'] as const;
 
@@ -113,11 +119,7 @@ export function DocumentDialog({
               {...field('documentNumber', 30)}
             />
             <Field label="Fecha" type="date" {...field('issuedOn', 10)} />
-            <Field
-              label="Total (opcional)"
-              inputMode="decimal"
-              {...field('total', 20)}
-            />
+            <AmountField label="Total (opcional)" {...amount('total')} />
           </div>
           <details
             open={
@@ -133,17 +135,15 @@ export function DocumentDialog({
                 {...field('supplierTaxId', 13)}
               />
               {addsVat(values.documentType) && (
-                <Field
+                <AmountField
                   label="IVA (opcional)"
-                  inputMode="decimal"
                   hint="Vacío, calculamos el 21 %."
-                  {...field('vat', 20)}
+                  {...amount('vat')}
                 />
               )}
-              <Field
+              <AmountField
                 label="Percepciones (opcional)"
-                inputMode="decimal"
-                {...field('perceptions', 20)}
+                {...amount('perceptions')}
               />
             </div>
           </details>

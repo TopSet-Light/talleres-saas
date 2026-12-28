@@ -73,7 +73,22 @@ function decimal(value: unknown, integers: number, decimals: number) {
   return number.lessThan(new Decimal(10).pow(integers)) ? number : null;
 }
 
-const amount = (value: unknown) => decimal(value, 12, 2)?.toFixed(2) ?? null;
+/**
+ * Importe en pesos. A veces el modelo copia el separador de miles: «400.000» son cuatrocientos mil,
+ * porque un importe no se imprime con tres decimales.
+ */
+function money(value: unknown, decimals: number) {
+  const raw = text(value, 40)?.replace(/[$\s]/g, '');
+  return decimal(
+    raw && /^[1-9]\d{0,2}(?:\.\d{3})+$/.test(raw)
+      ? raw.replaceAll('.', '')
+      : value,
+    12,
+    decimals,
+  );
+}
+
+const amount = (value: unknown) => money(value, 2)?.toFixed(2) ?? null;
 
 function date(value: unknown, today: Date) {
   const raw = text(value, 10);
@@ -99,9 +114,9 @@ function readLine(value: unknown): ReadLine | null {
   if (!description) return null;
   const quantity = decimal(line.quantity, 9, 3);
   const discount = decimal(line.discountPercent, 2, 2) ?? new Decimal(0);
-  const printedSubtotal = decimal(line.subtotal, 12, 2);
+  const printedSubtotal = money(line.subtotal, 2);
   const ignored = NOT_STOCK.test(description);
-  let unitCost = decimal(line.unitCost, 12, 4);
+  let unitCost = money(line.unitCost, 4);
   // Sin precio unitario legible, el subtotal impreso alcanza para saberlo.
   if (!unitCost && printedSubtotal && quantity?.greaterThan(0))
     unitCost = printedSubtotal

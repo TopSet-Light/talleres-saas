@@ -1,7 +1,12 @@
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import Tooltip from '@mui/material/Tooltip';
 import { useState } from 'react';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '../../../shared/api/useQuery';
+import { useMe } from '../../auth/providers/session';
 import { dateOnly, localDate } from '../../estimates/lib/format';
 import { ProductQueryError } from '../../products/components/StockBadge';
 import {
@@ -15,6 +20,7 @@ import {
 } from '../components/PurchaseHeading';
 import { LoadProducts } from '../components/LoadProducts';
 import { PurchaseIcon } from '../components/PurchaseIcon';
+import { VoidPurchaseDialog } from '../components/VoidPurchaseDialog';
 import { documentLabel } from '../lib/draft';
 import { formatNumber } from '../lib/numbers';
 
@@ -83,10 +89,34 @@ export function PurchasesPage() {
   );
 }
 
+function VoidButton({
+  purchase,
+  onVoid,
+}: Readonly<{
+  purchase: PurchaseSummary;
+  onVoid: (purchase: PurchaseSummary) => void;
+}>) {
+  return (
+    <Tooltip title="Anular" describeChild arrow>
+      <button
+        type="button"
+        className="purchase-row-action purchase-danger"
+        aria-haspopup="dialog"
+        aria-label={`Anular ${contents(purchase)}`}
+        onClick={() => onVoid(purchase)}
+      >
+        <BlockOutlined aria-hidden="true" fontSize="small" />
+      </button>
+    </Tooltip>
+  );
+}
+
 function PurchaseList({
   filter,
   status,
 }: Readonly<{ filter: string; status?: PurchaseStatus }>) {
+  const canVoid = useMe()?.permissions.includes('inventory.adjust');
+  const [voiding, setVoiding] = useState<PurchaseSummary>();
   const [cursors, setCursors] = useState(['']);
   const cursor = cursors[cursors.length - 1];
   const query = new URLSearchParams({
@@ -103,7 +133,7 @@ function PurchaseList({
     return <output className="purchase-card">{empty[filter]}</output>;
   return (
     <>
-      <div className="purchase-table-panel purchase-desktop">
+      <div className="purchase-table-panel">
         <table className="purchase-table" aria-label="Ingresos de productos">
           <thead>
             <tr>
@@ -115,14 +145,14 @@ function PurchaseList({
               <th scope="col">Proveedor</th>
               <th scope="col">Factura</th>
               <th scope="col">Estado</th>
-              <th scope="col">
-                <span className="visually-hidden">Acción</span>
-              </th>
+              <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {items.map((purchase) => {
-              const action = purchase.status === 'DRAFT' ? 'Revisar' : 'Ver';
+              const isDraft = purchase.status === 'DRAFT';
+              const action = isDraft ? 'Revisar' : 'Ver';
+              const Icon = isDraft ? EditOutlined : VisibilityOutlined;
               return (
                 <tr key={purchase.id}>
                   <td>{purchaseDate(purchase)}</td>
@@ -140,13 +170,20 @@ function PurchaseList({
                     <PurchaseStatusPill status={purchase.status} />
                   </td>
                   <td>
-                    <Link
-                      className="purchase-button"
-                      to={purchasePath(purchase)}
-                      aria-label={`${action} ${contents(purchase)}`}
-                    >
-                      {action}
-                    </Link>
+                    <div className="purchase-row-actions">
+                      <Tooltip title={action} describeChild arrow>
+                        <Link
+                          className="purchase-row-action"
+                          to={purchasePath(purchase)}
+                          aria-label={`${action} ${contents(purchase)}`}
+                        >
+                          <Icon aria-hidden="true" fontSize="small" />
+                        </Link>
+                      </Tooltip>
+                      {canVoid && purchase.status === 'CONFIRMED' && (
+                        <VoidButton purchase={purchase} onVoid={setVoiding} />
+                      )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -154,7 +191,7 @@ function PurchaseList({
           </tbody>
         </table>
       </div>
-      <ul className="purchase-cards purchase-mobile">
+      <ul className="purchase-cards">
         {items.map((purchase) => (
           <li key={purchase.id}>
             <Link to={purchasePath(purchase)}>
@@ -170,9 +207,23 @@ function PurchaseList({
                 <b>{formatNumber(purchase.units)} un.</b>
               </span>
             </Link>
+            {canVoid && purchase.status === 'CONFIRMED' && (
+              <VoidButton purchase={purchase} onVoid={setVoiding} />
+            )}
           </li>
         ))}
       </ul>
+      {voiding && (
+        <VoidPurchaseDialog
+          purchase={voiding}
+          units={formatNumber(voiding.units)}
+          onDismiss={() => setVoiding(undefined)}
+          onVoided={() => {
+            setVoiding(undefined);
+            retry();
+          }}
+        />
+      )}
       {(cursors.length > 1 || nextCursor) && (
         <div className="purchase-pager">
           <button

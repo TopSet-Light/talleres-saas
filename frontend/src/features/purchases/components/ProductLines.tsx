@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { completeAmount, typeAmount } from '../../../shared/lib/amount';
 import type { Product } from '../../products/api/products';
 import { quantity, shortPesos, stockWith } from '../../products/lib/stock';
 import {
@@ -8,7 +9,7 @@ import {
   type DraftLine,
   type FieldErrors,
 } from '../lib/draft';
-import { formatMicros, formatNumber, parseNumber } from '../lib/numbers';
+import { formatMicros, parseNumber } from '../lib/numbers';
 import { Pill } from './PurchaseHeading';
 
 export const quantityId = (key: string) => `cantidad-${key}`;
@@ -147,7 +148,9 @@ function Line({
           aria-invalid={errors.quantity ? true : undefined}
           aria-describedby={describedBy}
           onChange={(event) =>
-            onChange(line.key, { quantity: event.target.value })
+            onChange(line.key, {
+              quantity: typeAmount(event, line.quantity, 3),
+            })
           }
         />
       </div>
@@ -166,12 +169,13 @@ function Line({
           aria-invalid={errors.unitCost ? true : undefined}
           aria-describedby={describedBy}
           onChange={(event) =>
-            onChange(line.key, { unitCost: event.target.value })
+            onChange(line.key, {
+              unitCost: typeAmount(event, line.unitCost, 4),
+            })
           }
           onBlur={() => {
-            const cost = parseNumber(line.unitCost, 4);
-            if (cost !== undefined)
-              onChange(line.key, { unitCost: formatNumber(cost, 2) });
+            const unitCost = completeAmount(line.unitCost, 4, 2);
+            if (unitCost !== line.unitCost) onChange(line.key, { unitCost });
           }}
         />
       </div>

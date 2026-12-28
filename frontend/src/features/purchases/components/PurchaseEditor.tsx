@@ -152,6 +152,8 @@ export function PurchaseEditor({
   const addNote = (line: DraftLine, note: string) =>
     notes.set(line.key, [...(notes.get(line.key) ?? []), note]);
   for (const line of losses) {
+    // Hasta saber cuánto trae la caja no se conoce el costo de una unidad.
+    if (reading && reviewOf(line) === 'package') continue;
     const product = catalog?.find(({ id }) => id === line.product?.id);
     if (product?.salePrice)
       addNote(

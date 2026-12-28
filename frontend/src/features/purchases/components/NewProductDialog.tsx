@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { AmountField } from '../../../shared/ui/AmountField';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
 import {
@@ -26,6 +27,11 @@ export function NewProductDialog({
 }>) {
   const [line, setLine] = useState(initial);
   const [errors, setErrors] = useState(initialErrors);
+  const changeProduct = (name: keyof NewProductDraft, value: string) =>
+    setLine((current) => ({
+      ...current,
+      newProduct: { ...current.newProduct, [name]: value },
+    }));
   const product = (name: keyof NewProductDraft, maxLength: number) => ({
     name: `newProduct.${name}`,
     maxLength,
@@ -33,20 +39,22 @@ export function NewProductDialog({
     value: line.newProduct[name],
     error: errors[`newProduct.${name}`],
     onChange: (event: { target: { value: string } }) =>
-      setLine((current) => ({
-        ...current,
-        newProduct: { ...current.newProduct, [name]: event.target.value },
-      })),
+      changeProduct(name, event.target.value),
+  });
+  const productAmount = (
+    name: 'salePrice' | 'minimumStock',
+    maxLength: number,
+  ) => ({
+    ...product(name, maxLength),
+    onChange: (value: string) => changeProduct(name, value),
   });
   const own = (name: 'quantity' | 'unitCost', maxLength: number) => ({
     name,
     maxLength,
-    inputMode: 'decimal' as const,
-    autoComplete: 'off',
     value: line[name],
     error: errors[name],
-    onChange: (event: { target: { value: string } }) =>
-      setLine((current) => ({ ...current, [name]: event.target.value })),
+    onChange: (value: string) =>
+      setLine((current) => ({ ...current, [name]: value })),
   });
 
   function save(event: FormEvent) {
@@ -71,18 +79,27 @@ export function NewProductDialog({
           <Field label="Nombre" {...product('name', 160)} />
           <div className="purchase-pair">
             <Field label="Código" {...product('code', 60)} />
-            <Field
+            <AmountField
               label="Precio de venta por unidad"
-              inputMode="decimal"
-              {...product('salePrice', 20)}
+              minimumDecimals={2}
+              {...productAmount('salePrice', 20)}
             />
-            <Field label="Cantidad que entra" {...own('quantity', 14)} />
-            <Field label="Costo por unidad" {...own('unitCost', 20)} />
+            <AmountField
+              label="Cantidad que entra"
+              decimals={3}
+              {...own('quantity', 14)}
+            />
+            <AmountField
+              label="Costo por unidad"
+              decimals={4}
+              minimumDecimals={2}
+              {...own('unitCost', 20)}
+            />
             <Field label="Categoría (opcional)" {...product('category', 120)} />
-            <Field
+            <AmountField
               label="Stock mínimo (opcional)"
-              inputMode="decimal"
-              {...product('minimumStock', 13)}
+              decimals={3}
+              {...productAmount('minimumStock', 13)}
             />
           </div>
           <p className="purchase-muted">

@@ -1,28 +1,7 @@
+import { formatNumber } from '../../../shared/lib/amount';
 import { scaledDecimal } from '../../estimates/lib/format';
 
-/**
- * Lee un número escrito como en Argentina y devuelve el decimal que espera la API.
- * «61.200» son sesenta y un mil doscientos; «12.5» y «12,5» son doce y medio.
- */
-export function parseNumber(value: string, decimals: number) {
-  const text = value.replace(/[$\s]/g, '');
-  const grouped = /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(text);
-  const plain = (grouped ? text.replaceAll('.', '') : text).replace(',', '.');
-  if (!/^\d{1,12}(?:\.\d+)?$/.test(plain)) return undefined;
-  const [whole, fraction = ''] = plain.split('.');
-  const trimmed = fraction.replace(/0+$/, '');
-  if (trimmed.length > decimals) return undefined;
-  const integer = whole.replace(/^0+(?=\d)/, '');
-  return trimmed ? `${integer}.${trimmed}` : integer;
-}
-
-/** Decimal de la API con separadores argentinos, sin perder dígitos: «61.200,00». */
-export function formatNumber(value: string, minimumDecimals = 0) {
-  const [whole, fraction = ''] = value.split('.');
-  const decimals = fraction.replace(/0+$/, '').padEnd(minimumDecimals, '0');
-  const integer = whole.replace(/\B(?=(\d{3})+$)/g, '.');
-  return decimals ? `${integer},${decimals}` : integer;
-}
+export { formatNumber, parseNumber } from '../../../shared/lib/amount';
 
 const round = (value: bigint, divisor: bigint) =>
   (value + divisor / 2n) / divisor;

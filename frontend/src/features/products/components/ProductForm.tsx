@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError, toApiError } from '../../../shared/api/http';
 import { Alert, useSuccessNotice } from '../../../shared/ui/Alert';
+import { formatNumber, parseNumber } from '../../../shared/lib/amount';
+import { AmountField } from '../../../shared/ui/AmountField';
 import { Field } from '../../../shared/ui/Field';
 import { Modal } from '../../../shared/ui/Modal';
-import { decimalInput } from '../../estimates/lib/format';
 import {
   updateProduct,
   type Product,
@@ -11,18 +12,18 @@ import {
 } from '../api/products';
 
 const decimalFields = [
-  { name: 'cost', label: 'Costo', maxLength: 15, inputMode: 'decimal' },
+  { name: 'cost', label: 'Costo', decimals: 2, minimumDecimals: 2 },
   {
     name: 'salePrice',
     label: 'Precio de venta',
-    maxLength: 15,
-    inputMode: 'decimal',
+    decimals: 2,
+    minimumDecimals: 2,
   },
   {
     name: 'minimumStock',
     label: 'Stock mínimo',
-    maxLength: 13,
-    inputMode: 'decimal',
+    decimals: 3,
+    minimumDecimals: 0,
   },
 ] as const;
 const optionalFields = [
@@ -74,12 +75,23 @@ function ProductForm({
 }: ProductFormProps) {
   const notify = useSuccessNotice();
   const [error, setError] = useState<ApiError>();
+  const [amounts, setAmounts] = useState(() =>
+    Object.fromEntries(
+      decimalFields.map(({ name, minimumDecimals }) => [
+        name,
+        formatNumber(initial[name] ?? '0', minimumDecimals),
+      ]),
+    ),
+  );
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? '').trim();
+    // Lo que no es un número lo rechaza la API con el mensaje del campo.
+    const decimal = (name: string, decimals: number) =>
+      parseNumber(amounts[name], decimals) ?? amounts[name];
     setError(undefined);
     onPending(true);
     try {
@@ -91,9 +103,9 @@ function ProductForm({
         brand: value('brand') || null,
         location: value('location') || null,
         supplier: value('supplier') || null,
-        cost: decimalInput(value('cost')),
-        salePrice: decimalInput(value('salePrice')),
-        minimumStock: decimalInput(value('minimumStock')),
+        cost: decimal('cost', 2),
+        salePrice: decimal('salePrice', 2),
+        minimumStock: decimal('minimumStock', 3),
       };
       const product = await updateProduct(initial.id, input);
       notify('Producto actualizado.');
@@ -138,10 +150,14 @@ function ProductForm({
           />
         </div>
         {decimalFields.map((field) => (
-          <Field
+          <AmountField
             key={field.name}
             {...field}
-            defaultValue={initial[field.name]}
+            maxLength={20}
+            value={amounts[field.name]}
+            onChange={(next) =>
+              setAmounts((current) => ({ ...current, [field.name]: next }))
+            }
             required
             error={error?.fields[field.name]}
           />

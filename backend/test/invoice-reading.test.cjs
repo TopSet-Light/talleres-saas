@@ -104,6 +104,28 @@ test('lectura: la mano de obra no suma stock y «no aplica» no es un código', 
   );
 });
 
+test('lectura: el punto de miles de un importe no es un decimal', () => {
+  const invoice = parse(
+    answer({
+      total: '1.250.000',
+      lines: [
+        { ...line, quantity: '10', unitCost: '40.000', subtotal: '400.000' },
+        { ...line, quantity: '1.500', unitCost: '12.5', subtotal: null },
+        { ...line, quantity: '1', unitCost: '0.125', subtotal: null },
+      ],
+    }),
+  );
+  const [grouped, fraction, small] = invoice.lines;
+  assert.equal(invoice.total, '1250000.00');
+  assert.equal(grouped.unitCost.toFixed(), '40000');
+  assert.equal(grouped.printedSubtotal.toFixed(), '400000');
+  assert.equal(closes(grouped), true);
+  // La cantidad sí admite tres decimales: litros o metros.
+  assert.equal(fraction.quantity.toFixed(), '1.5');
+  assert.equal(fraction.unitCost.toFixed(), '12.5');
+  assert.equal(small.unitCost.toFixed(), '0.125');
+});
+
 test('lectura: marca el renglón cuyos importes no cierran', () => {
   const [wrong] = parse(answer({ lines: [{ ...line, quantity: '6' }] })).lines;
   assert.equal(closes(wrong), false);

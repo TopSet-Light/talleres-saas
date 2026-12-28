@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { calls, json, mockApi, owner, renderAt } from '../../../test-utils';
 import type { Purchase, PurchaseInput, PurchaseLine } from '../api/purchases';
 import {
@@ -396,6 +402,84 @@ it('anula un ingreso con motivo y no lo permite sin el permiso de ajuste', async
   expect(await screen.findByText('Lo que entró')).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Anular ingreso' }),
+  ).not.toBeInTheDocument();
+});
+
+it('anula desde el listado solo lo cargado y con permiso', async () => {
+  const listed = (id: string, status: string, name: string) => ({
+    id,
+    status,
+    supplierName: 'Distribuidora Ficticia',
+    documentType: null,
+    documentNumber: null,
+    createdAt: '2026-12-18T12:00:00Z',
+    confirmedAt: status === 'DRAFT' ? null : '2026-12-18T12:00:00Z',
+    productCount: 1,
+    productNames: [name],
+    units: '1500',
+  });
+  let status = 'CONFIRMED';
+  const list = () =>
+    json(200, {
+      items: [
+        listed('compra', status, 'Pastillas'),
+        listed('borrador', 'DRAFT', 'Bujías'),
+      ],
+      nextCursor: null,
+    });
+  const http = mockApi({
+    ...base,
+    'GET /api/purchases?limit=20': list,
+    'POST /api/purchases/compra/void': () => {
+      status = 'VOIDED';
+      return json(200, { ...confirmed, status });
+    },
+  });
+  renderAt('/productos/ingresos');
+  const table = within(
+    await screen.findByRole('table', { name: 'Ingresos de productos' }),
+  );
+  expect(table.getByRole('columnheader', { name: 'Acciones' })).toBeVisible();
+  expect(table.getByRole('link', { name: 'Ver Pastillas' })).toBeVisible();
+  expect(table.getByRole('link', { name: 'Revisar Bujías' })).toBeVisible();
+  expect(
+    table.queryByRole('button', { name: 'Anular Bujías' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(table.getByRole('button', { name: 'Anular Pastillas' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Anular ingreso' }));
+  expect(dialog.getByText(/1\.500/)).toBeVisible();
+  fireEvent.change(dialog.getByLabelText('Motivo'), {
+    target: { value: 'Repetida' },
+  });
+  fireEvent.click(dialog.getByRole('button', { name: 'Anular ingreso' }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'Anular Pastillas' }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(calls(http, 'POST /api/purchases/compra/void')).toEqual([
+    { reason: 'Repetida' },
+  ]);
+  cleanup();
+
+  status = 'CONFIRMED';
+  mockApi({
+    ...base,
+    'GET /api/auth/me': () =>
+      json(200, {
+        ...session,
+        permissions: session.permissions.filter(
+          (permission) => permission !== 'inventory.adjust',
+        ),
+      }),
+    'GET /api/purchases?limit=20': list,
+  });
+  renderAt('/productos/ingresos');
+  expect(
+    (await screen.findAllByRole('link', { name: 'Ver Pastillas' }))[0],
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Anular Pastillas' }),
   ).not.toBeInTheDocument();
 });
 

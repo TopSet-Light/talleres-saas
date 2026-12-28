@@ -898,3 +898,11 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Las fotos de facturas pasaron de `FILES_DIR` al bucket privado de R2 que usan las fotos de vehículos. También se trajo `main` hasta el PR 94.
 - Pasaron la compilación, ESLint (sin `.claude/`), Prettier, `git diff --check`, 383 pruebas del frontend, 70 del backend sin base y 223 de integración con PostgreSQL 17 descartable. El bucket se sustituyó en memoria: cubren aislamiento, borrado, bucket sin configurar y fallas al guardar o leer.
 - Pendiente: subir, ver y borrar una foto contra un bucket R2 real.
+
+### Revisión visual de Productos y stock — 28 de diciembre de 2026
+
+- Se corrigió el renglón de la revisión que se desarmaba en escritorio cuando el importe no coincidía. Los importes y cantidades se escriben con puntos de miles, Ingresos muestra **Ver** y **Anular** con íconos y la lectura toma `400.000` como cuatrocientos mil.
+- Se recorrieron en el navegador el catálogo, la carga a mano, la revisión, Ingresos, sus fichas y los popups, con la API real, PostgreSQL descartable y datos ficticios. Los anchos fueron 375, 1024, 1280 y 1440 px, no todos en cada popup. La lectura y el bucket se sustituyeron.
+- Además se corrigieron las tablas y renglones que se cortaban a 1024 px, el aviso de precio antes de saber cuánto trae la caja y el espaciado de los popups.
+- Pasaron la compilación, ESLint (sin `.claude/`), Prettier, 390 pruebas del frontend, 72 del backend sin base y 223 de integración. El frontend pasó completo con `--maxWorkers=4`; en dos corridas con dos tandas en paralelo fallaron entre 8 y 9 pruebas distintas por tiempos de espera.
+- Pendiente: facturas reales leídas por Cloudflare y un celular físico.

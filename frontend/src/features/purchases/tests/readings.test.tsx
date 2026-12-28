@@ -368,6 +368,10 @@ describe('revisar lo leído', () => {
       ]),
     );
     expect(screen.getByText(/no coincide/)).toHaveTextContent('$ 58.800,00');
+    expect(screen.getByText('Filtro de aceite')).toBeVisible();
+    type(/^Costo unitario/, '6000');
+    expect(screen.getByLabelText(/^Costo unitario/)).toHaveValue('6.000,00');
+    type(/^Costo unitario/, '9800');
     type(/^Cantidad de/, '6');
     expect(
       await screen.findByRole('button', { name: 'Cargar 1 producto' }),
@@ -521,6 +525,19 @@ describe('avisos de precios y repetidos', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(
       /Sin ganancia.*Lámpara H7 55 W/,
     );
+  });
+
+  it('no compara precios hasta saber cuánto trae la caja', async () => {
+    await open(
+      [line('LAMPARA H7 55W CAJA X 10', { unitCost: '41000' })],
+      [{ ...lamp, cost: '3900', salePrice: '9000' }],
+    );
+    click(/^Sí, es ese/);
+    expect(screen.getByText(/¿Cada caja trae 10\?/)).toBeVisible();
+    expect(screen.queryByText(/Lo vendés a/)).not.toBeInTheDocument();
+    click(/^Otra cantidad/);
+    type('¿Cuántas unidades trae cada una?', '2');
+    expect(screen.getByText(/ahora cuesta \$ 20\.500,00/)).toBeVisible();
   });
 
   it('avisa si varios renglones van al mismo producto', async () => {

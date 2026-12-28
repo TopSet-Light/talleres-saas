@@ -1183,6 +1183,7 @@ La API lee la foto con Cloudflare Workers AI y crea un borrador. Nunca suma stoc
 - **Datos.** La foto se envía a Cloudflare para leerla. La API la guarda sin metadatos en el bucket privado de R2, bajo `workshops/<taller>/purchases/`, y en PostgreSQL deja solo la clave. La borra a los 90 días, o a los 7 si la lectura falló.
 - **Fallas.** `UNREADABLE` (no se entiende), `CREDIT_NOTE` (es una nota de crédito) y `UNAVAILABLE` (el servicio no respondió). Una lectura de más de 4 minutos se da por fallida.
 - **Foto repetida.** La misma foto no se lee otra vez mientras su carga exista y no esté anulada: devuelve HTTP 409 `PHOTO_REPEATED` con `readingId` y `purchaseId`, sin gastar cupo. Reconoce el mismo archivo; otra toma del mismo papel cuenta como una foto distinta.
+- **Puntos de miles.** Si la lectura devuelve un importe como `400.000`, se toma como cuatrocientos mil. En las cantidades el punto sigue siendo decimal.
 - **Renglones que no suman.** El flete, el envío, la mano de obra y la colocación quedan como `IGNORED`. «No aplica», «S/C» y similares no se toman como código.
 - **Revisión.** Los renglones conservan `printedSubtotal` para detectar importes que no cierran. El detalle incluye `reading { id, hasPhoto }` y `duplicateOf` si la factura ya se cargó.
 
@@ -1191,7 +1192,8 @@ La API lee la foto con Cloudflare Workers AI y crea un borrador. Nunca suma stoc
 - **Cargar productos** (`/productos/cargar`): reemplaza al alta suelta de productos. Se busca lo que entró o se crea ahí mismo, y se anota la cantidad; el costo es opcional. La factura es un dato aparte y también opcional. «Seguir después» guarda el borrador sin tocar el stock. `/productos/nuevo` redirige acá.
 - **Con foto de la factura** (`/productos/cargar/foto/:id`): el botón **Cargar productos** pregunta si se carga a mano o con foto (JPG, PNG, WebP o PDF). El navegador achica la imagen antes de subirla; de un PDF se lee solo la primera página. Se puede seguir trabajando mientras lee.
 - **Revisar productos**: lo leído se vincula con el stock, sugiere el producto por código o nombre y pregunta de a una cosa por renglón. No sugiere productos con otra medida, otro lado u otro vehículo. **Confirmar los que coinciden** acepta juntos solo los que no dejan dudas y **Recargo sobre el costo** pone precio a todos los nuevos, en pesos enteros, sin pisar los escritos a mano. Pregunta si el precio de venta es el subtotal del renglón o no deja ganancia, y avisa si un producto del stock queda con un costo mayor que su precio o si varios renglones van al mismo. No deja cargar hasta resolver todo.
-- **Ingresos** (`/productos/ingresos`): listado con filtros `estado=revisar|cargados|anulados`. La ficha muestra lo que entró y permite al Dueño anular con motivo.
+- **Ingresos** (`/productos/ingresos`): listado con filtros `estado=revisar|cargados|anulados`. El Dueño puede anular con motivo desde el listado o desde la ficha, que muestra lo que entró.
+- **Importes y cantidades**: mientras se escribe se agregan los puntos de miles (`6000,5` queda `6.000,50`). El punto del teclado vale como coma.
 - **Productos y stock**: avisa si hay cargas sin confirmar.
 
 Aplicá las migraciones `202612230001_purchases`, `202612230002_purchase_optional_document`, `202612230003_purchase_readings` y `202612230004_purchase_photo_hash` con el procedimiento de [migraciones y datos de prueba](#migraciones-y-datos-de-prueba).

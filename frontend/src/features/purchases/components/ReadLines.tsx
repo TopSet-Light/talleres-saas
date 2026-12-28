@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import { completeAmount, typeAmount } from '../../../shared/lib/amount';
 import { pesos } from '../../estimates/lib/format';
 import type { Product } from '../../products/api/products';
 import { quantity as stock, stockWith } from '../../products/lib/stock';
@@ -114,11 +115,7 @@ function CommitInput({
   const [draft, setDraft] = useState({ from: value, text: value });
   const text = draft.from === value ? draft.text : value;
   function commit() {
-    const parsed = parseNumber(text, decimals);
-    const next =
-      parsed === undefined
-        ? text.trim()
-        : formatNumber(parsed, minimumDecimals);
+    const next = completeAmount(text, decimals, minimumDecimals);
     setDraft({ from: value, text: next });
     if (next !== value) onCommit(next);
   }
@@ -134,7 +131,7 @@ function CommitInput({
         value={text}
         aria-invalid={isInvalid || undefined}
         onChange={(event) =>
-          setDraft({ from: value, text: event.target.value })
+          setDraft({ from: value, text: typeAmount(event, text, decimals) })
         }
         onBlur={commit}
         onKeyDown={(event) => {
@@ -244,9 +241,11 @@ function ReadLine({
           <span>
             <strong>
               {line.resolution === 'PENDING' &&
-                (isMissing
-                  ? 'No está en tu stock'
-                  : 'Falta elegir el producto')}
+                (review === 'amounts'
+                  ? 'Revisá la cantidad y el costo'
+                  : isMissing
+                    ? 'No está en tu stock'
+                    : 'Falta elegir el producto')}
               {line.resolution === 'IGNORED' && 'No suma stock'}
               {line.resolution === 'EXISTING' && line.product?.name}
               {line.resolution === 'NEW' && `Se crea «${name}»`}
@@ -362,7 +361,7 @@ function Question({
         <p className="purchase-note">
           {printed === undefined
             ? 'No se lee la cantidad. Completala mirando la factura.'
-            : `En la factura el subtotal es ${pesos(printed)} y no coincide. Revisá la cantidad y el costo.`}
+            : `En la factura el subtotal es ${pesos(printed)} y no coincide.`}
         </p>
         {printed !== undefined && (
           <div className="purchase-answers">

@@ -634,6 +634,9 @@ a.product-code:hover {
 }
 
 .product-form fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -872,6 +875,21 @@ a.product-code:hover {
 
   .product-detail .back-button span {
     display: none;
+  }
+}
+
+/* Con menos ancho la tabla no entra junto al menú y se cortaría el estado. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .products-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .products-page .products-table-panel.products-desktop {
+    display: none;
+  }
+
+  .products-page .products-cards.products-mobile {
+    display: grid;
   }
 }
 
