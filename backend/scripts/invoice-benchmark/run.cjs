@@ -28,27 +28,16 @@ function isInside(parent, child) {
   );
 }
 
-function selectModels(names, env, real) {
+function selectModels(names, env) {
   const selected = names ?? Object.keys(MODELS);
   const unknown = selected.filter((name) => !Object.hasOwn(MODELS, name));
   if (unknown.length)
     throw new Error(
       `Modelo desconocido: ${unknown.join(', ')}. Opciones: ${Object.keys(MODELS).join(', ')}.`,
     );
-  const blocked = selected.filter(
-    (name) => real && MODELS[name].fictitiousOnly,
-  );
-  if (names && blocked.length)
-    throw new Error(
-      `${blocked.join(', ')} solo se puede usar con facturas ficticias: el proveedor puede usar lo enviado.`,
-    );
-  const allowed = selected.filter((name) => !blocked.includes(name));
-  return {
-    ready: allowed.filter((name) => credentials(MODELS[name].provider, env)),
-    withoutKey: allowed.filter(
-      (name) => !credentials(MODELS[name].provider, env),
-    ),
-  };
+  return credentials(env)
+    ? { ready: selected, withoutKey: [] }
+    : { ready: [], withoutKey: selected };
 }
 
 async function loadFolder(folder) {
@@ -265,7 +254,6 @@ async function main() {
   const { ready, withoutKey } = selectModels(
     values.models?.split(',').map((name) => name.trim()),
     process.env,
-    real,
   );
   let samples;
   let output;
@@ -302,14 +290,13 @@ async function main() {
   }
   if (!ready.length)
     throw new Error(
-      'Falta configurar CLOUDFLARE_AI_TOKEN u OPENROUTER_API_KEY en .env.',
+      'Falta configurar CLOUDFLARE_AI_TOKEN en .env, y CLOUDFLARE_ACCOUNT_ID o R2_ACCOUNT_ID.',
     );
 
   const results = await benchmark({
     samples,
     models: ready,
     env: process.env,
-    real,
     log: console.log,
   });
   const summary = summarize(results);

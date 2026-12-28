@@ -175,7 +175,7 @@ Omitir la importación de `.env.example`. Cargar estos valores en **Environment 
 | `RESEND_API_KEY`                                | Clave privada de envío del dominio verificado                                                                                                               |
 | `MAIL_FROM`                                     | Remitente de un dominio verificado en Resend. Si elegís `notificaciones.tsgarage.com.ar`, copiar en Cloudflare los DNS que indique [Resend](docs/resend.md) |
 | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`     | Opcionales, completar ambos si se usa Google. El callback es `{APP_URL}/api/auth/google/callback`                                                           |
-| `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` | Opcionales, para cargar productos con foto. Token con acceso a Workers AI. Sin `CLOUDFLARE_ACCOUNT_ID` se usa `R2_ACCOUNT_ID`                               |
+| `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` | Opcionales, para cargar productos con foto. Token con acceso a Workers AI. Sin `CLOUDFLARE_ACCOUNT_ID` se usa `R2_ACCOUNT_ID`. Requiere el bucket de fotos  |
 
 El Compose arma `DATABASE_URL` y fija `NODE_ENV=production`, `FILES_DIR` y `TRUST_PROXY_HOPS=2`. Los dos saltos corresponden a Traefik y Nginx. Traefik debe validar las cabeceras reenviadas y agregar la IP del cliente. Mantener el registro DNS en **DNS only** si se administra en Cloudflare. Antes de agregar otro proxy externo, revisar la cadena de IPs y volver a comprobar los límites de autenticación. La publicación directa del puerto de Nginx cambiaría esta cadena.
 
@@ -1178,9 +1178,9 @@ La API lee la foto con Cloudflare Workers AI y crea un borrador. Nunca suma stoc
 | `POST /api/purchases/readings/:id/retry` | Vuelve a leer la misma foto. Devuelve HTTP 202.                                                 |
 | `DELETE /api/purchases/readings/:id`     | Descarta la lectura y borra la foto. Devuelve HTTP 204.                                         |
 
-- **Configuración.** `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (o `R2_ACCOUNT_ID`, si es la misma cuenta). Sin ellas la lectura devuelve `READING_UNAVAILABLE` y la carga a mano sigue funcionando.
+- **Configuración.** `CLOUDFLARE_AI_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` (o `R2_ACCOUNT_ID`, si es la misma cuenta), más las cuatro variables del bucket privado de [fotos de vehículos](#fotos-de-vehículos-ts-32), que también guarda las facturas. Sin ellas la lectura devuelve `READING_UNAVAILABLE` y la carga a mano sigue funcionando.
 - **Límites.** 10 lecturas por taller por día (`READING_LIMIT`) y 9.000 neurons diarios entre todos los talleres, debajo de los 10.000 gratuitos de Cloudflare. Los dos se renuevan a las 00:00 UTC (21:00 en Argentina). El tope cuenta solo lo que gasta esta base: otro entorno o la prueba comparativa con la misma cuenta suman aparte.
-- **Datos.** La foto se envía a Cloudflare para leerla. La API la guarda sin metadatos en `FILES_DIR` y la borra a los 90 días, o a los 7 si la lectura falló.
+- **Datos.** La foto se envía a Cloudflare para leerla. La API la guarda sin metadatos en el bucket privado de R2, bajo `workshops/<taller>/purchases/`, y en PostgreSQL deja solo la clave. La borra a los 90 días, o a los 7 si la lectura falló.
 - **Fallas.** `UNREADABLE` (no se entiende), `CREDIT_NOTE` (es una nota de crédito) y `UNAVAILABLE` (el servicio no respondió). Una lectura de más de 4 minutos se da por fallida.
 - **Foto repetida.** La misma foto no se lee otra vez mientras su carga exista y no esté anulada: devuelve HTTP 409 `PHOTO_REPEATED` con `readingId` y `purchaseId`, sin gastar cupo. Reconoce el mismo archivo; otra toma del mismo papel cuenta como una foto distinta.
 - **Renglones que no suman.** El flete, el envío, la mano de obra y la colocación quedan como `IGNORED`. «No aplica», «S/C» y similares no se toman como código.

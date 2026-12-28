@@ -4,10 +4,7 @@ Compara modelos que leen los renglones de una factura de compra a partir de una 
 
 ## Credenciales
 
-Cargar en el `.env` privado al menos una:
-
-- **Cloudflare Workers AI:** `CLOUDFLARE_AI_TOKEN`, un token con acceso a Workers AI, y `CLOUDFLARE_ACCOUNT_ID`. Si la cuenta es la misma de R2, se usa `R2_ACCOUNT_ID`.
-- **OpenRouter:** `OPENROUTER_API_KEY`. Los modelos pagos necesitan crédito.
+Cargar en el `.env` privado las de Cloudflare Workers AI: `CLOUDFLARE_AI_TOKEN`, un token con acceso a Workers AI, y `CLOUDFLARE_ACCOUNT_ID`. Si la cuenta es la misma de R2, se usa `R2_ACCOUNT_ID`.
 
 ## Uso
 
@@ -17,20 +14,17 @@ Desde la raíz, con las dependencias instaladas:
 # Genera las muestras y muestra qué se enviaría, sin llamar a ningún servicio
 node backend/scripts/invoice-benchmark/run.cjs --dry-run
 
-# Primera prueba corta: una factura por modelo
+# Primera prueba corta: una factura
 node backend/scripts/invoice-benchmark/run.cjs --limit 1
 
-# Las 8 imágenes ficticias con los modelos que tengan credenciales
+# Las 8 imágenes ficticias
 node backend/scripts/invoice-benchmark/run.cjs
 
 # Solo las imágenes cuyo nombre contiene «foto»
 node backend/scripts/invoice-benchmark/run.cjs --only foto
-
-# Solo algunos modelos
-node backend/scripts/invoice-benchmark/run.cjs --models cf-mistral,or-mistral
 ```
 
-Modelos: `cf-mistral`, `or-mistral`, `or-gemma` y `or-gemma-gratis`. Avanzan en paralelo, con cuatro lecturas a la vez por modelo. Antes de enviar cada imagen se corrige su inclinación, hasta 12° para cada lado. Las muestras y los resultados quedan en `tmp/lectura-facturas/`, que Git ignora.
+El único modelo cargado es `cf-mistral`, el que usa la API. Para comparar otro de Cloudflare, agregarlo en `MODELS`, en `providers.cjs`, y elegirlo con `--models`. Se hacen cuatro lecturas a la vez por modelo. Antes de enviar cada imagen se corrige su inclinación, hasta 12° para cada lado. Las muestras y los resultados quedan en `tmp/lectura-facturas/`, que Git ignora.
 
 ## Facturas reales
 
@@ -39,7 +33,7 @@ node backend/scripts/invoice-benchmark/run.cjs --dir "/c/ruta/fuera-del-repo/fac
 ```
 
 - La carpeta debe estar fuera del repositorio. Acepta JPG, PNG y WebP. Los PDF y HEIC se omiten: hay que pasarlos a imagen.
-- **Las imágenes se envían al servicio elegido.** `or-gemma-gratis` queda bloqueado y en OpenRouter se piden solo proveedores que declaran no recolectar datos.
+- **Las imágenes se envían a Cloudflare.**
 - Los resultados se guardan en `resultados/`, dentro de esa misma carpeta. Contienen datos de las facturas.
 - Para medir aciertos, agregar junto a `factura1.jpg` un `factura1.json` revisado a mano. Se puede partir del campo `reading` de `resultados.json` y corregirlo contra la factura:
 

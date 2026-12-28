@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
-const { mkdtempSync, rmSync, existsSync } = require('node:fs');
-const { tmpdir } = require('node:os');
-const path = require('node:path');
 const { test } = require('node:test');
 const sharp = require('sharp');
 const { PrismaService } = require('../../dist/database/prisma.service');
+const {
+  R2VehiclePhotoStorage,
+} = require('../../dist/modules/files/r2-vehicle-photo-storage.service');
 const {
   InvoiceReaderService,
   ReaderUnavailableError,
@@ -19,9 +19,7 @@ const {
   inviteAndAccept,
 } = require('./http-helpers.cjs');
 
-const files = mkdtempSync(path.join(tmpdir(), 'lecturas-'));
 const { startApi } = setup('purchase_readings_http', {
-  FILES_DIR: files,
   CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
   CLOUDFLARE_AI_TOKEN: 'token-ficticio',
 });
@@ -69,10 +67,20 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
       };
     },
   });
-  t.after(async () => {
-    await api.app.close();
-    rmSync(files, { recursive: true, force: true });
+  t.after(() => api.app.close());
+  // R2 en memoria: la prueba no contacta al proveedor.
+  const storage = api.app.get(R2VehiclePhotoStorage);
+  const objects = new Map();
+  Object.defineProperty(storage, 'isConfigured', {
+    value: true,
+    configurable: true,
   });
+  t.mock.method(storage, 'save', async (key, content, contentType) => {
+    assert.equal(contentType, 'image/jpeg');
+    objects.set(key, content);
+  });
+  t.mock.method(storage, 'readUpTo', async (key) => objects.get(key) ?? null);
+  t.mock.method(storage, 'remove', async (key) => objects.delete(key));
   const prisma = api.app.get(PrismaService);
   const service = api.app.get(PurchaseReadingsService);
   const { browser: owner } = await registerOwner(api, {
@@ -155,6 +163,32 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
       (await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).width,
       60,
     );
+    // En la base queda solo la clave; el contenido está en el bucket, en la carpeta del taller.
+    const { objectKey, workshopId } = await stored(id);
+    assert.equal(objectKey, `workshops/${workshopId}/purchases/${id}.jpg`);
+    assert.ok(objects.has(objectKey));
+  });
+
+  await t.test('si el bucket falla, avisa y se puede seguir', async () => {
+    answer = async () => invoice([line('BUC-1')]);
+    storage.save.mock.mockImplementationOnce(async () => {
+      throw new Error('R2 no responde');
+    });
+    const rejected = await expect(upload(owner), 503);
+    assert.equal(rejected.code, 'READING_UNAVAILABLE');
+    const [failed] = await expect(owner.get(base));
+    assert.equal(failed.failure, 'UNAVAILABLE');
+    assert.equal((await stored(failed.id)).neurons, 0);
+    await expect(owner.get(`${base}/${failed.id}/photo`), 404);
+    await expect(owner.delete(`${base}/${failed.id}`), 204);
+
+    const purchase = await readInvoice(owner, invoice([line('BUC-2')]));
+    const photo = `${base}/${purchase.reading.id}/photo`;
+    storage.readUpTo.mock.mockImplementationOnce(async () => {
+      throw new Error('R2 no responde');
+    });
+    await expect(owner.get(photo), 503);
+    await expect(owner.get(photo));
   });
 
   await t.test('rechaza archivos que no son fotos', async () => {
@@ -338,7 +372,7 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
         });
       const reading = await expect(upload(owner), 202);
       const { objectKey } = await stored(reading.id);
-      assert.ok(existsSync(path.join(files, objectKey)));
+      assert.ok(objects.has(objectKey));
       for (let i = 0; !release && i < 100; i += 1)
         await new Promise((resolve) => setTimeout(resolve, 10));
       const before = await prisma.purchase.count();
@@ -353,7 +387,7 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
       assert.equal(saved.status, 'DISCARDED');
       assert.equal(saved.neurons, 150, 'cuenta lo que gastó');
       assert.equal(saved.objectKey, null);
-      assert.equal(existsSync(path.join(files, objectKey)), false);
+      assert.equal(objects.has(objectKey), false);
       assert.equal(await prisma.purchase.count(), before);
     },
   );
@@ -367,7 +401,7 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
     assert.equal(saved.status, 'DISCARDED');
     assert.equal(saved.purchaseId, null);
     assert.equal(saved.attempts, 1);
-    assert.equal(existsSync(path.join(files, objectKey)), false);
+    assert.equal(objects.has(objectKey), false);
   });
 
   await t.test('una lectura cortada se informa como fallida', async () => {
@@ -419,6 +453,12 @@ test('TS-76 · Productos desde la foto de la factura con PostgreSQL real', async
   );
 
   await t.test('sin configurar, avisa que no está disponible', async () => {
+    const before = await prisma.purchaseReading.count();
+    Object.defineProperty(storage, 'isConfigured', { value: false });
+    const withoutBucket = await expect(upload(owner), 503);
+    assert.equal(withoutBucket.code, 'READING_UNAVAILABLE');
+    assert.equal(await prisma.purchaseReading.count(), before);
+    Object.defineProperty(storage, 'isConfigured', { value: true });
     Object.defineProperty(api.app.get(InvoiceReaderService), 'isConfigured', {
       value: false,
     });

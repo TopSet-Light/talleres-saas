@@ -13,7 +13,7 @@ import type { Prisma, PurchaseReading } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import type { Access } from '../auth/access';
-import { FileStorageService } from '../files/file-storage.service';
+import { R2VehiclePhotoStorage } from '../files/r2-vehicle-photo-storage.service';
 import { normalizePhoto, straighten } from './invoice-image';
 import {
   InvoiceReaderService,
@@ -24,6 +24,8 @@ import { InvalidReadingError, parseInvoice } from './invoice-reading';
 import { PurchasesService } from './purchases.service';
 
 export const MAX_PHOTO_BYTES = 2_900_000;
+/** La foto se vuelve a codificar antes de guardarla y puede pesar más que la recibida. */
+const MAX_STORED_BYTES = 10_000_000;
 /** Lecturas por taller y por día. */
 const WORKSHOP_DAILY_READINGS = 10;
 /** Cloudflare regala 10.000 neurons por día a toda la cuenta; se deja margen. */
@@ -86,7 +88,7 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: FileStorageService,
+    private readonly storage: R2VehiclePhotoStorage,
     private readonly reader: InvoiceReaderService,
     private readonly purchases: PurchasesService,
   ) {}
@@ -104,8 +106,14 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
     await Promise.all(this.running);
   }
 
+  /** Sin el bucket no hay dónde guardar la foto: no se gasta una lectura. */
+  private assertConfigured() {
+    if (!this.reader.isConfigured || !this.storage.isConfigured)
+      throw unavailable();
+  }
+
   async start(access: Access, content?: Buffer) {
-    if (!this.reader.isConfigured) throw unavailable();
+    this.assertConfigured();
     const photo =
       content && content.length <= MAX_PHOTO_BYTES
         ? await normalizePhoto(content)
@@ -138,7 +146,7 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
       });
     });
     try {
-      await this.storage.save(reading.objectKey!, photo);
+      await this.storage.save(reading.objectKey!, photo, 'image/jpeg');
     } catch {
       await this.fail(reading, 'UNAVAILABLE', 0);
       throw unavailable();
@@ -149,7 +157,7 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
 
   /** Vuelve a leer la misma foto. Cuenta como otra lectura. */
   async retry(access: Access, id: string) {
-    if (!this.reader.isConfigured) throw unavailable();
+    this.assertConfigured();
     const photo = await this.photo(access, id);
     const reading = await this.prisma.$transaction(async (tx) => {
       await this.lock(tx);
@@ -204,11 +212,17 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
       select: { objectKey: true },
     });
     if (!reading?.objectKey) throw notFound();
+    let content: Buffer | null;
     try {
-      return await this.storage.read(reading.objectKey);
+      content = await this.storage.readUpTo(
+        reading.objectKey,
+        MAX_STORED_BYTES,
+      );
     } catch {
-      throw notFound();
+      throw unavailable();
     }
+    if (!content) throw notFound();
+    return content;
   }
 
   /** La persona sigue a mano o saca otra foto. Una lectura en curso se ignora al terminar. */
@@ -221,7 +235,7 @@ export class PurchaseReadingsService implements OnModuleInit, OnModuleDestroy {
     this.track(this.removeExpiredPhotos());
   }
 
-  /** Borra las fotos vencidas o descartadas. Si falla el disco, queda para la próxima vuelta. */
+  /** Borra las fotos vencidas o descartadas. Si falla el bucket, quedan para la próxima vuelta. */
   async removeExpiredPhotos() {
     try {
       const expired = await this.prisma.purchaseReading.findMany({

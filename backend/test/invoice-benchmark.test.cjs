@@ -26,7 +26,6 @@ const {
 const env = {
   CLOUDFLARE_ACCOUNT_ID: 'cuenta',
   CLOUDFLARE_AI_TOKEN: 'token-cf',
-  OPENROUTER_API_KEY: 'token-or',
 };
 const invoice = () => ({
   cuit: '30-11111111-1',
@@ -141,17 +140,19 @@ test('las muestras ficticias son coherentes', async () => {
   }
 });
 
-test('las facturas reales no van a modelos gratis ni pueden estar en el repositorio', async () => {
-  assert.throws(
-    () => selectModels(['or-gemma-gratis'], env, true),
-    /ficticias/,
-  );
-  assert.ok(
-    !selectModels(undefined, env, true).ready.includes('or-gemma-gratis'),
-  );
-  assert.ok(
-    selectModels(undefined, env, false).ready.includes('or-gemma-gratis'),
-  );
+test('omite los modelos sin credenciales y rechaza los desconocidos', () => {
+  assert.deepEqual(selectModels(undefined, env), {
+    ready: ['cf-mistral'],
+    withoutKey: [],
+  });
+  assert.deepEqual(selectModels(undefined, {}), {
+    ready: [],
+    withoutKey: ['cf-mistral'],
+  });
+  assert.throws(() => selectModels(['otro'], env), /desconocido/);
+});
+
+test('las facturas reales no pueden estar en el repositorio', async () => {
   await assert.rejects(loadFolder(__dirname), /fuera del repositorio/);
 });
 
@@ -176,38 +177,35 @@ test('lee la carpeta con sus respuestas y avisa los formatos omitidos', async ()
   }
 });
 
-test('reintenta, exige privacidad con datos reales y cuenta las fallas', async () => {
+test('reintenta y cuenta las fallas', async () => {
   const [sample] = await createSamples();
   const calls = [];
   const request = async (url, options) => {
     const body = JSON.parse(options.body);
     calls.push({ url, body });
     if (calls.length === 1) return new Response('ocupado', { status: 429 });
-    return body.model.startsWith('@cf/')
-      ? reply(JSON.stringify(sample.expected))
-      : reply('no pude');
+    return reply(JSON.stringify(sample.expected));
   };
-  const results = await benchmark({
-    samples: [sample],
-    models: ['cf-mistral', 'or-gemma'],
-    env,
-    real: true,
-    request,
-    retryDelay: 0,
-    log() {},
-  });
-  assert.equal(calls.length, 3);
-  assert.ok(
-    calls.some(({ url }) =>
-      /accounts\/cuenta\/ai\/v1\/chat\/completions$/.test(url),
-    ),
-  );
-  const routed = calls.find(({ url }) => url.includes('openrouter.ai'));
-  assert.deepEqual(routed.body.provider, { data_collection: 'deny' });
-  const [good, bad] = summarize(results);
+  const run = (send) =>
+    benchmark({
+      samples: [sample],
+      models: ['cf-mistral'],
+      env,
+      request: send,
+      retryDelay: 0,
+      log() {},
+    });
+  const [good] = summarize(await run(request));
+  assert.equal(calls.length, 2);
+  for (const { url, body } of calls) {
+    assert.match(url, /accounts\/cuenta\/ai\/v1\/chat\/completions$/);
+    assert.match(body.model, /^@cf\//);
+  }
+  const failed = await run(async () => reply('no pude'));
+  const [bad] = summarize(failed);
   assert.equal(good['Renglones correctos'], '100.0%');
   assert.equal(good['USD c/1000'], '0.91');
   assert.equal(bad['Renglones correctos'], '0.0%');
   assert.equal(bad.Fallas, 1);
-  assert.ok(!toMarkdown([good, bad], results, true).includes('token-'));
+  assert.ok(!toMarkdown([good, bad], failed, true).includes('token-'));
 });

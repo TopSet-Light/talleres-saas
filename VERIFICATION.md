@@ -892,3 +892,9 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Se trajo `main` hasta el PR 93. En «Agregar servicio o repuesto» se combinaron el popup nuevo de `main` y el buscador de productos con aviso de stock de TS-76.
 - Pasaron las compilaciones, ESLint, Prettier, `git diff --check`, 382 pruebas del frontend, 68 del backend sin base y 222 de integración con PostgreSQL 17 descartable. Las mismas pruebas se repitieron después de corregir el aviso del cupo.
 - En el navegador, con la API real y datos ficticios, a 390 y 1440 px: se agregó un repuesto a una orden y se vieron el aviso de falta de stock y el de borrador sin guardar. También se comprobó que el aviso del cupo dice que se renueva a las 21:00, con el tope simulado en la base de prueba. No se hicieron lecturas nuevas en Cloudflare. Siguen pendientes las facturas reales y un celular físico.
+
+### Fotos de facturas en el bucket — 28 de diciembre de 2026
+
+- Las fotos de facturas pasaron de `FILES_DIR` al bucket privado de R2 que usan las fotos de vehículos. También se trajo `main` hasta el PR 94.
+- Pasaron la compilación, ESLint (sin `.claude/`), Prettier, `git diff --check`, 383 pruebas del frontend, 70 del backend sin base y 223 de integración con PostgreSQL 17 descartable. El bucket se sustituyó en memoria: cubren aislamiento, borrado, bucket sin configurar y fallas al guardar o leer.
+- Pendiente: subir, ver y borrar una foto contra un bucket R2 real.
