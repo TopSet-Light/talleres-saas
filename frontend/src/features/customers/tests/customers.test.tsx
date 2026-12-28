@@ -298,6 +298,10 @@ describe('Clientes · TS-27', () => {
     ).toBeVisible();
     expect(router.state.location.pathname).toBe('/clientes/cliente-a');
     const name = await screen.findByLabelText('Nombre o razón social');
+    const phone = screen.getByLabelText('Teléfono / WhatsApp');
+    expect(
+      name.compareDocumentPosition(phone) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const email = screen.getByLabelText('Email (opcional)');
     const type = within(
       screen.getByRole('radiogroup', { name: 'Tipo de cliente' }),
@@ -305,6 +309,11 @@ describe('Clientes · TS-27', () => {
     const address = screen.getByLabelText('Dirección (opcional)');
     expect(type).not.toBeChecked();
     fireEvent.click(type);
+    expect(type).toBeChecked();
+    expect(type.closest('.record-rubber')).toHaveAttribute(
+      'data-direction',
+      'forward',
+    );
     fireEvent.change(name, { target: { value: 'Flota de prueba SRL' } });
     fireEvent.change(email, { target: { value: 'inválido' } });
     fireEvent.change(address, { target: { value: 'Dirección de prueba' } });

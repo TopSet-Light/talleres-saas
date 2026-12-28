@@ -761,11 +761,13 @@ it('crea la orden en un modal, conserva el borrador ante un error y refresca la 
   fireEvent.click(screen.getByRole('button', { name: '+ NUEVO INGRESO' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Nuevo ingreso' }));
   expect(router.state.location.pathname).toBe('/ordenes');
-  fireEvent.change(dialog.getByRole('searchbox', { name: 'Cliente' }), {
+  expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeEnabled();
+  expect(dialog.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Cliente' }), {
     target: { value: 'Sofía' },
   });
   fireEvent.click(
-    await dialog.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
+    await dialog.findByRole('option', { name: 'Sofía Ríos · 351 555 1234' }),
   );
   fireEvent.change(dialog.getByRole('combobox', { name: 'Vehículo' }), {
     target: { value: 'AB123CD' },
@@ -1860,12 +1862,20 @@ it('busca fichas existentes y ofrece solo vehículos activos para el ingreso', a
     'POST /api/work-orders': () => pending,
   });
   const router = renderAt('/ordenes/nueva');
-  fireEvent.change(await screen.findByRole('searchbox', { name: 'Cliente' }), {
+  const customerField = await screen.findByRole('combobox', {
+    name: 'Cliente',
+  });
+  fireEvent.focus(customerField);
+  expect(
+    screen.queryByText('Escribí un nombre, teléfono o DNI.'),
+  ).not.toBeInTheDocument();
+  fireEvent.change(customerField, {
     target: { value: 'Sofía' },
   });
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
+    await screen.findByRole('option', { name: 'Sofía Ríos · 351 555 1234' }),
   );
+  expect(customerField).toHaveValue('Sofía Ríos');
   const vehicleField = screen.getByRole('combobox', { name: 'Vehículo' });
   fireEvent.focus(vehicleField);
   const activeVehicle = await screen.findByRole('option', {
@@ -3339,11 +3349,11 @@ it('TS-78 · abre Nuevo ingreso en Inicio desde ambos accesos y lleva a la OT al
   }
   fireEvent.click(triggers[1]);
   const dialog = within(screen.getByRole('dialog', { name: 'Nuevo ingreso' }));
-  fireEvent.change(dialog.getByRole('searchbox', { name: 'Cliente' }), {
+  fireEvent.change(dialog.getByRole('combobox', { name: 'Cliente' }), {
     target: { value: 'Sofía' },
   });
   fireEvent.click(
-    await dialog.findByRole('button', { name: 'Sofía Ríos · 351 555 1234' }),
+    await dialog.findByRole('option', { name: 'Sofía Ríos · 351 555 1234' }),
   );
   fireEvent.change(dialog.getByRole('combobox', { name: 'Vehículo' }), {
     target: { value: 'AB123CD' },
@@ -3496,20 +3506,19 @@ it('muestra los vehículos del cliente sin buscar y limpia la selección al camb
     'GET /api/customers/other/vehicles': () => json(200, [otherVehicle]),
   });
   renderAt('/ordenes/nueva');
-  fireEvent.change(await screen.findByRole('searchbox', { name: 'Cliente' }), {
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Cliente' }), {
     target: { value: 'Sofía' },
   });
-  fireEvent.click(await screen.findByRole('button', { name: /Sofía Ríos/ }));
+  fireEvent.click(await screen.findByRole('option', { name: /Sofía Ríos/ }));
   await waitFor(() =>
     expect(calls(mock, 'GET /api/customers/client/vehicles')).toHaveLength(1),
   );
   fireEvent.focus(screen.getByRole('combobox', { name: 'Vehículo' }));
   fireEvent.click(await screen.findByRole('option', { name: /AB 123 CD/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Cambiar cliente' }));
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Cliente' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Cliente' }), {
     target: { value: 'Juan' },
   });
-  fireEvent.click(await screen.findByRole('button', { name: /Juan Pérez/ }));
+  fireEvent.click(await screen.findByRole('option', { name: /Juan Pérez/ }));
   const field = screen.getByRole('combobox', { name: 'Vehículo' });
   expect(field).toHaveValue('');
   fireEvent.focus(field);
@@ -3517,4 +3526,40 @@ it('muestra los vehículos del cliente sin buscar y limpia la selección al camb
     await screen.findByRole('option', { name: /AC 456 EF/ }),
   ).toBeVisible();
   expect(screen.queryByRole('option', { name: /AB 123 CD/ })).toBeNull();
+});
+
+it('prefills the vehicle owner and uses both records when confirming the intake', async () => {
+  let finishOwner!: (response: Response) => void;
+  const pendingOwner = new Promise<Response>((resolve) => {
+    finishOwner = resolve;
+  });
+  const mock = mockApi({
+    ...endpoints,
+    'GET /api/customers/client': () => pendingOwner,
+    'POST /api/work-orders': () => json(201, available),
+  });
+  renderAt('/ordenes/nueva');
+  const search = await screen.findByRole('searchbox', { name: 'Vehículo' });
+  fireEvent.change(search, { target: { value: 'AB123CD' } });
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Fiat Cronos · AB 123 CD/ }),
+  );
+  const confirm = screen.getByRole('button', { name: 'Confirmar ingreso' });
+  expect(confirm).toBeDisabled();
+  expect(screen.getByText('Cargando titular del vehículo…')).toBeVisible();
+  finishOwner(json(200, customer));
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Cliente' })).toHaveValue(
+      'Sofía Ríos',
+    ),
+  );
+  expect(screen.getByLabelText('Teléfono de contacto')).toHaveValue(
+    customer.phone,
+  );
+  fillReception();
+  fireEvent.click(confirm);
+  expect(calls(mock, 'POST /api/work-orders')[0]).toMatchObject({
+    customerId: customer.id,
+    vehicleId: vehicle.id,
+  });
 });
