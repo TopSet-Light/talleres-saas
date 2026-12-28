@@ -24,6 +24,7 @@ import {
 import { BackButton } from '../../../shared/ui/BackButton';
 import { CustomerDuplicateReview } from '../components/CustomerDuplicateReview';
 import { useQuery } from '../../../shared/api/useQuery';
+import { useSegmentDirection } from '../../../shared/ui/useSegmentDirection';
 import { CUSTOMER_TYPE_LABEL, customerName } from '../lib/format';
 import '../../../shared/ui/record-form.css';
 import { useFormViewport } from '../../../shared/ui/useFormViewport';
@@ -181,6 +182,7 @@ export function CustomerForm({
     void navigate(savedTo, { replace: true });
   }
 
+  const typeDirection = useSegmentDirection(customerTypes.indexOf(values.type));
   const typeField = (
     <div
       key="type"
@@ -192,7 +194,10 @@ export function CustomerForm({
       <span className="customer-form-label" id={`${controlId}-type`}>
         Tipo de cliente
       </span>
-      <div className="record-segments">
+      <div
+        className="record-segments record-rubber customer-type-segments"
+        data-direction={typeDirection}
+      >
         {customerTypes.map((type) => (
           <label key={type}>
             <input
@@ -214,13 +219,14 @@ export function CustomerForm({
     </div>
   );
   const phoneField = (
-    <CustomerPhoneField
-      key="phone"
-      name="phone"
-      value={values.phone}
-      error={errors.phone}
-      onChange={(event) => setField('phone', event.target.value)}
-    />
+    <div className="customer-form-wide">
+      <CustomerPhoneField
+        name="phone"
+        value={values.phone}
+        error={errors.phone}
+        onChange={(event) => setField('phone', event.target.value)}
+      />
+    </div>
   );
   const nameField = (
     <div key="name" className="customer-form-wide">
@@ -301,10 +307,9 @@ export function CustomerForm({
             </div>
           )}
           <fieldset disabled={saving}>
-            {/* El foco sigue el orden de cada tablero. */}
-            {desktop
-              ? [typeField, phoneField, nameField]
-              : [typeField, nameField, phoneField]}
+            {typeField}
+            {nameField}
+            {phoneField}
             {!desktop && (
               <button
                 className="customer-form-more"
