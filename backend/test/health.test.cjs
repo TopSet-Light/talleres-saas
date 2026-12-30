@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const testEnv = require('./test-env.cjs');
 const { NestFactory } = require('@nestjs/core');
+const { TrackingFilter } = require('../dist/common/error-tracking');
 const { AppModule } = require('../dist/app.module');
 const { PrismaService } = require('../dist/database/prisma.service');
 const { HealthService } = require('../dist/health/health.service');
@@ -28,6 +29,8 @@ test('contrato HTTP: consulta, caída, recuperación y ausencia de secretos', as
       );
     return [{ '?column?': 1 }];
   };
+  const report = t.mock.fn();
+  app.useGlobalFilters(new TrackingFilter(app.getHttpAdapter(), report));
   app.setGlobalPrefix('api');
   await app.listen(0, '127.0.0.1');
   try {
@@ -45,6 +48,7 @@ test('contrato HTTP: consulta, caída, recuperación y ausencia de secretos', as
       );
     }
     assert.equal(calls, 3);
+    assert.equal(report.mock.callCount(), 0);
   } finally {
     await app.close();
   }

@@ -43,6 +43,8 @@ Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al r
 - **Entrega y administración.** La GitHub App da acceso al repositorio. Coolify toma `main` al iniciar un despliegue manual. El panel se administra por túnel SSH. **Deployment Logs** muestra los despliegues, **Runtime Logs** muestra los contenedores y **Proxy → Logs** muestra Traefik y la emisión de certificados.
 - **Integraciones.** Google OAuth usa `https://tsgarage.com.ar/api/auth/google/callback`. Resend se usa para correos de acceso, invitación y recuperación. El 7 de diciembre de 2026 se verificaron el DNS público, el certificado HTTPS y la respuesta `200` de `/api/health` con PostgreSQL disponible.
 
+El [seguimiento opcional de errores](../README.md#seguimiento-de-errores-con-better-stack) se configura en `frontend/src/app/errorTracking.ts` y `backend/src/common/error-tracking.ts`. Cada aplicación filtra los eventos antes de enviarlos a su propio DSN. El Compose de producción separa el argumento público de compilación de la variable de ejecución de la API.
+
 TS-32 incorpora Cloudflare R2 como almacenamiento opcional para fotos de vehículos. Al habilitarlo, la API guarda las imágenes en un bucket privado y conserva sus metadatos en PostgreSQL. El Compose de producción admite las variables de R2 descritas en la [configuración de fotos](../README.md#fotos-de-vehículos-ts-32).
 
 TS-66 (TEC-09) incorpora el servicio `backup` al Compose de producción y los comandos en `scripts/backups/`. Coolify programa una copia de PostgreSQL comprimida hacia un bucket privado e independiente de R2 y una revisión diaria de ocupación. La puesta en marcha y verificación de la restauración se describen en la [guía operativa](operacion/backups-produccion.md).
