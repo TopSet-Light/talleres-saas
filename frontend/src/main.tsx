@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
-import { createReporter } from './app/errorTracking';
-import { startRum } from './app/rum';
+import { createReporter } from './app/observability/errorTracking';
+import { startRum } from './app/observability/rum';
 import { routes } from './app/routes';
 import './style.css';
 import './features/auth/styles/auth.css';

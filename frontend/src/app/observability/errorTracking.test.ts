@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/react';
-import { ApiError } from '../shared/api/http';
+import { ApiError } from '../../shared/api/http';
 import { createReporter } from './errorTracking';
 
 const dsn = 'https://test@s1.example.betterstackdata.com/1';

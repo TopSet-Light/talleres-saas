@@ -1,5 +1,5 @@
 import type { BrowserClient } from '@sentry/react';
-import { ApiError } from '../shared/api/http';
+import { ApiError } from '../../shared/api/http';
 
 async function loadClient() {
   const { BrowserClient, defaultStackParser, makeFetchTransport } =

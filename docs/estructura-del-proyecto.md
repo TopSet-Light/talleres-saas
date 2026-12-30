@@ -43,9 +43,9 @@ Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al r
 - **Entrega y administración.** La GitHub App da acceso al repositorio. Coolify toma `main` al iniciar un despliegue manual. El panel se administra por túnel SSH. **Deployment Logs** muestra los despliegues, **Runtime Logs** muestra los contenedores y **Proxy → Logs** muestra Traefik y la emisión de certificados.
 - **Integraciones.** Google OAuth usa `https://tsgarage.com.ar/api/auth/google/callback`. Resend se usa para correos de acceso, invitación y recuperación. El 7 de diciembre de 2026 se verificaron el DNS público, el certificado HTTPS y la respuesta `200` de `/api/health` con PostgreSQL disponible.
 
-El [seguimiento opcional de errores](../README.md#seguimiento-de-errores-con-better-stack) se configura en `frontend/src/app/errorTracking.ts` y `backend/src/common/error-tracking.ts`. Cada aplicación filtra los eventos antes de enviarlos a su propio DSN. El Compose de producción separa el argumento público de compilación de la variable de ejecución de la API.
+El [seguimiento opcional de errores](../README.md#seguimiento-de-errores-con-better-stack) se configura en `frontend/src/app/observability/errorTracking.ts` y `backend/src/common/error-tracking.ts`. Cada aplicación filtra los eventos antes de enviarlos a su propio DSN. El Compose de producción separa el argumento público de compilación de la variable de ejecución de la API.
 
-La [medición opcional de rendimiento](../README.md#rendimiento-de-usuarios-reales-con-better-stack) se inicia desde `frontend/src/main.tsx`. El módulo `frontend/src/app/rum.ts` valida el entorno, carga el tag y filtra las métricas. El cliente de errores de React queda aislado del cliente global del tag.
+La [medición opcional de rendimiento](../README.md#rendimiento-de-usuarios-reales-con-better-stack) se inicia desde `frontend/src/main.tsx`. El módulo `frontend/src/app/observability/rum.ts` valida el entorno, carga el tag y filtra las métricas. El cliente de errores de React queda aislado del cliente global del tag.
 
 TS-32 incorpora Cloudflare R2 como almacenamiento opcional para fotos de vehículos. Al habilitarlo, la API guarda las imágenes en un bucket privado y conserva sus metadatos en PostgreSQL. El Compose de producción admite las variables de R2 descritas en la [configuración de fotos](../README.md#fotos-de-vehículos-ts-32).
 
@@ -219,6 +219,7 @@ frontend/
     ├── app/
     │   ├── routes/                   Rutas y composición de pantallas
     │   ├── layouts/                  Navegación de recepción y mecánica
+    │   ├── observability/            Seguimiento de errores y rendimiento con sus pruebas
     │   └── providers/                Sesión y estado transversal si se necesitan
     ├── features/
     │   ├── auth/                     Inicio/cierre de sesión y recuperación
