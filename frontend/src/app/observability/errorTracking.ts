@@ -1,17 +1,16 @@
-import { ApiError } from '../shared/api/http';
+import type { BrowserClient } from '@sentry/react';
+import { ApiError } from '../../shared/api/http';
 
-type ReactSdk = Pick<
-  typeof import('@sentry/react'),
-  'init' | 'captureException'
->;
+async function loadClient() {
+  const { BrowserClient, defaultStackParser, makeFetchTransport } =
+    await import('@sentry/react');
+  return { BrowserClient, defaultStackParser, makeFetchTransport };
+}
 
 export function createReporter(
   dsn: string | undefined,
   production: boolean,
-  load: () => Promise<ReactSdk> = async () => {
-    const { init, captureException } = await import('@sentry/react');
-    return { init, captureException };
-  },
+  load = loadClient,
 ) {
   if (
     !production ||
@@ -21,14 +20,17 @@ export function createReporter(
     return undefined;
 
   // Cargar el SDK sólo al primer fallo. Un bloqueo de red no debe romper la app.
-  let sdk: Promise<ReactSdk> | undefined;
+  let sdk: Promise<BrowserClient> | undefined;
   const seen = new WeakSet<Error>();
   let remaining = 3;
-  function initialize(sentry: ReactSdk) {
-    sentry.init({
+  function initialize(sentry: Awaited<ReturnType<typeof loadClient>>) {
+    // El tag RUM inicializa su propio Sentry global. Mantener aislados los errores.
+    const client = new sentry.BrowserClient({
+      stackParser: sentry.defaultStackParser,
+      transport: sentry.makeFetchTransport,
+      integrations: [],
       dsn,
       environment: 'production',
-      defaultIntegrations: false,
       sendDefaultPii: false,
       sendClientReports: false,
       beforeSend(event) {
@@ -76,7 +78,8 @@ export function createReporter(
         };
       },
     });
-    return sentry;
+    client.init();
+    return client;
   }
   return (error: unknown) => {
     if (

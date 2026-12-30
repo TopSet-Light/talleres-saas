@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/react';
-import { ApiError } from '../shared/api/http';
+import { ApiError } from '../../shared/api/http';
 import { createReporter } from './errorTracking';
 
 const dsn = 'https://test@s1.example.betterstackdata.com/1';
@@ -19,24 +19,17 @@ it('no carga el SDK sin DSN, en desarrollo, al cancelar o ante un error de la AP
 });
 
 it('filtra los datos antes del transporte, evita duplicados y limita las excepciones por página', async () => {
+  const original = Sentry.getClient();
   const sent: unknown[] = [];
   const report = createReporter(dsn, true, async () => ({
     ...Sentry,
-    init(options) {
-      const client = Sentry.init({
-        ...options,
-        transport: () => ({
-          send: async (envelope) => {
-            sent.push(envelope);
-            return { statusCode: 200 };
-          },
-          flush: async () => true,
-        }),
-      });
-      Sentry.setUser({ email: 'privado@example.invalid' });
-      Sentry.addBreadcrumb({ message: 'privado' });
-      return client;
-    },
+    makeFetchTransport: () => ({
+      send: async (envelope) => {
+        sent.push(envelope);
+        return { statusCode: 200 };
+      },
+      flush: async () => true,
+    }),
   }))!;
   for (let i = 1; i <= 4; i++) {
     const error = new TypeError('privado');
@@ -52,7 +45,7 @@ it('filtra los datos antes del transporte, evita duplicados y limita las excepci
     report(error);
   }
   await vi.waitFor(() => expect(sent).toHaveLength(3));
-  await Sentry.close();
+  expect(Sentry.getClient()).toBe(original);
   expect(JSON.stringify(sent)).not.toContain('privado');
   expect(JSON.stringify(sent)).toContain('index-test.js');
   expect(JSON.stringify(sent)).toContain('TypeError');

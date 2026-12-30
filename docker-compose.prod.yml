@@ -6,6 +6,7 @@ services:
       target: production
       args:
         VITE_BETTER_STACK_DSN: ${VITE_BETTER_STACK_DSN:-}
+        VITE_BETTER_STACK_RUM_TOKEN: ${VITE_BETTER_STACK_RUM_TOKEN:-}
     expose:
       - '80'
     restart: unless-stopped
