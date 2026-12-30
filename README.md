@@ -185,6 +185,25 @@ TS-66 (TEC-09) incorpora el servicio `backup` al Compose de producción para pro
 
 Después de desplegar, comprobar `curl -fsS https://tsgarage.com.ar/api/health`, abrir `/estado` y probar el recorrido de registro con una casilla controlada. Para verificar localmente el stack de producción con PostgreSQL real, ejecutar `bash scripts/test-production.sh`. La prueba crea y limpia su propio proyecto Compose con datos ficticios y usa un puerto temporal ligado a loopback.
 
+### Seguimiento de errores con Better Stack
+
+Es opcional. Sin DSN o fuera de producción cada integración queda apagada. En **Error tracking → Applications → Ingest**, copiar el DSN de cada aplicación por separado. En Coolify usar **Environment Variables** del Compose de producción.
+
+| Variable                | Aplicación                   | Momento de uso                                                        |
+| ----------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| `VITE_BETTER_STACK_DSN` | `ts-garage-frontend` (React) | Argumento de compilación del frontend. Queda visible en el navegador. |
+| `BETTER_STACK_DSN`      | `ts-garage-backend` (NestJS) | Variable de ejecución del servicio `api`.                             |
+
+Usar la URL HTTPS de ingesta de `betterstackdata.com`. Mantener las claves de administración fuera de los dos campos. Al cambiar el DSN del frontend, reconstruir la imagen. Para desactivar los reportes, vaciar el valor correspondiente y volver a desplegar. Los navegadores con una versión anterior abierta seguirán usando su configuración hasta recargar.
+
+- React carga el SDK al primer fallo. Captura errores de React Router, excepciones globales y rechazos de promesas con una traza de los archivos propios en `/assets/`. Omite cancelaciones y errores normalizados de la API. Intenta enviar hasta tres excepciones distintas por carga de página.
+- NestJS captura excepciones HTTP que llegan al filtro global con estado 5xx, salvo `/api/health`. Envía como máximo una cada 60 segundos por proceso. Quedan fuera los fallos de arranque, las tareas externas y los errores resueltos internamente.
+- Los eventos incluyen el tipo de error, una descripción fija y posiciones en el JavaScript compilado. Se descartan el mensaje original, los datos de usuario, los encabezados, los parámetros y el cuerpo HTTP. El navegador se conecta directamente al proveedor, que puede observar la IP de origen. Esta integración no habilita grabaciones, trazas, envío de logs ni subida de código fuente.
+
+Los límites locales reducen ráfagas y pueden omitir errores distintos. La cuota mensual se comparte entre clientes e instancias. Revisar **Settings → Usage** y las [condiciones del plan](https://betterstack.com/pricing) antes de habilitar el envío comercial. Para mantener el plan gratuito, dejar las variables vacías si requiere una actualización de pago.
+
+Las pruebas locales sustituyen el transporte de los SDK. Para comprobar la recepción después de configurar los DSN, usar un entorno de prueba aislado con compilación de producción y datos ficticios. Provocar una excepción de interfaz desde un componente de prueba y una excepción en un controlador de prueba. Verificar en **Errors** que cada evento aparece en su aplicación sin el texto original ni datos del pedido. Evitar endpoints de prueba en producción.
+
 ## Arranque desde un clon limpio
 
 Requisitos: Git, Docker con contenedores Linux y Docker Compose **v2.24 o superior**. En Windows, iniciar Docker Desktop con su motor Linux y habilitar el acceso al directorio del clon. No hace falta Node ni pnpm en la máquina anfitriona.
@@ -1260,7 +1279,7 @@ Aplicá la migración `202612100005_audit_events` con el procedimiento de [migra
 
 ## CI y pull requests en GitHub
 
-El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs hacia `main`, en pushes a `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
+El workflow [CI](.github/workflows/ci.yml) instala dependencias con el lockfile y ejecuta `pnpm lint`, `pnpm format:check`, la validación de Prisma, la compilación y las pruebas de ambas aplicaciones. Corre en PRs y pushes a `develop` y `main` y por ejecución manual. Usa las versiones de Node y pnpm del entorno local. Las pruebas contra PostgreSQL real se ejecutan por separado con `pnpm --filter backend test:data`.
 
 La protección de `main` se administra con las reglas de GitHub. El job `Quality` reúne todos los controles del workflow.
 

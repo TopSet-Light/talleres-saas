@@ -85,6 +85,18 @@ function NotFound() {
 export const routes: RouteObject[] = [
   {
     element: <AppLayout />,
+    errorElement: (
+      <main className="page" role="alert">
+        <h1>No pudimos mostrar esta pantalla</h1>
+        <p>Volvé a cargar la página o regresá al inicio.</p>
+        <button type="button" onClick={() => window.location.reload()}>
+          Volver a cargar
+        </button>
+        <p>
+          <a href="/">Ir al inicio</a>
+        </p>
+      </main>
+    ),
     children: [
       {
         index: true,
