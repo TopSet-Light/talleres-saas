@@ -204,6 +204,18 @@ Los límites locales reducen ráfagas y pueden omitir errores distintos. La cuot
 
 Las pruebas locales sustituyen el transporte de los SDK. Para comprobar la recepción después de configurar los DSN, usar un entorno de prueba aislado con compilación de producción y datos ficticios. Provocar una excepción de interfaz desde un componente de prueba y una excepción en un controlador de prueba. Verificar en **Errors** que cada evento aparece en su aplicación sin el texto original ni datos del pedido. Evitar endpoints de prueba en producción.
 
+### Rendimiento de usuarios reales con Better Stack
+
+RUM está apagado por defecto y es independiente del DSN de errores. Antes de activarlo, revisar [el alcance del plan gratuito](https://betterstack.com/pricing) para uso comercial y las cuotas compartidas en **Settings → Usage**. Si se requiere pago o no se confirmó la elegibilidad, mantener vacío el token. El muestreo reduce el consumo, pero no fija un tope de facturación.
+
+1. En **Error tracking → Applications → ts-garage-frontend → Frontend**, activar solo **Record web vitals** y **Record JS heap memory (Chrome)**. Dejar eventos web al 10 %, grabaciones al 0 % y retención de eventos web en 3 días. Mantener apagados la identificación, los clics, la analítica, los errores del tag, la consola y las grabaciones.
+2. Para habilitarlo en Coolify, definir `VITE_BETTER_STACK_RUM_TOKEN` como argumento de compilación del frontend. Copiar únicamente el identificador público del JavaScript tag que sigue a `'betterstack'` en la llamada con `window,document`. Nunca usar una clave de administración. Reconstruir el frontend. Para apagarlo, vaciar la variable y reconstruir. Las pestañas abiertas conservan su versión hasta recargar.
+3. En un navegador normal, abrir directamente la portada de producción o un listado sin parámetros. Revisar **Frontend → Data collection** y **Real user monitoring → Web vitals**. Puede requerir varias visitas por el muestreo. Si faltan datos, revisar bloqueadores y los ajustes del tag antes de subir el muestreo.
+
+La carga inicial del script se limita a `https://tsgarage.com.ar` en la raíz y listados principales sin consulta ni fragmento. Una vez iniciado permanece durante la navegación interna. El tag beta se configura antes de iniciarlo y se omite la inicialización si faltan las señales esperadas de privacidad en su configuración remota. Revisar esta compatibilidad al cambiar el tag.
+
+El frontend pide un muestreo de trazas del 10 % y admite hasta tres transacciones con métricas por carga de documento. Agrupa las rutas bajo `/` y descarta los detalles de las solicitudes, los selectores y los datos de usuario de esas transacciones. Incluye `js_heap_used` en bytes si está habilitado y el navegador lo ofrece. Es una lectura puntual que puede no aparecer en el gráfico nativo de memoria. El script de terceros se ejecuta en la página y puede usar almacenamiento del navegador e identificadores de sesión. El proveedor puede observar la IP y el navegador. El límite local de transacciones no cubre envíos propios del tag ni el resto de la cuenta.
+
 ## Arranque desde un clon limpio
 
 Requisitos: Git, Docker con contenedores Linux y Docker Compose **v2.24 o superior**. En Windows, iniciar Docker Desktop con su motor Linux y habilitar el acceso al directorio del clon. No hace falta Node ni pnpm en la máquina anfitriona.

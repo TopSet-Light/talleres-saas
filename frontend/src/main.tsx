@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { createReporter } from './app/errorTracking';
+import { startRum } from './app/rum';
 import { routes } from './app/routes';
 import './style.css';
 import './features/auth/styles/auth.css';
@@ -18,6 +19,8 @@ if (report) {
     report(event.reason),
   );
 }
+
+startRum(import.meta.env.VITE_BETTER_STACK_RUM_TOKEN, import.meta.env.PROD);
 
 const router = createBrowserRouter(routes);
 

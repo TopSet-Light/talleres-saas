@@ -45,6 +45,8 @@ Se respeta el nombre real `docs/requeriments/` y el nombre del PDF agregado al r
 
 El [seguimiento opcional de errores](../README.md#seguimiento-de-errores-con-better-stack) se configura en `frontend/src/app/errorTracking.ts` y `backend/src/common/error-tracking.ts`. Cada aplicación filtra los eventos antes de enviarlos a su propio DSN. El Compose de producción separa el argumento público de compilación de la variable de ejecución de la API.
 
+La [medición opcional de rendimiento](../README.md#rendimiento-de-usuarios-reales-con-better-stack) se inicia desde `frontend/src/main.tsx`. El módulo `frontend/src/app/rum.ts` valida el entorno, carga el tag y filtra las métricas. El cliente de errores de React queda aislado del cliente global del tag.
+
 TS-32 incorpora Cloudflare R2 como almacenamiento opcional para fotos de vehículos. Al habilitarlo, la API guarda las imágenes en un bucket privado y conserva sus metadatos en PostgreSQL. El Compose de producción admite las variables de R2 descritas en la [configuración de fotos](../README.md#fotos-de-vehículos-ts-32).
 
 TS-66 (TEC-09) incorpora el servicio `backup` al Compose de producción y los comandos en `scripts/backups/`. Coolify programa una copia de PostgreSQL comprimida hacia un bucket privado e independiente de R2 y una revisión diaria de ocupación. La puesta en marcha y verificación de la restauración se describen en la [guía operativa](operacion/backups-produccion.md).
