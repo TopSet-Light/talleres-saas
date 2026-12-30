@@ -912,3 +912,10 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Node.js 22.23.4 y pnpm 10.26.2. Pasaron instalación con lockfile congelado sin conexión, `pnpm build`, `pnpm lint`, `pnpm test` (395 pruebas de frontend y 75 de backend) y `docker compose -f docker-compose.prod.yml config --quiet`. Vite advierte por el tamaño de los paquetes.
 - Con transporte sustituido en ambos SDK se verificaron la exclusión de datos privados y los límites de envío. Se probó la pantalla de recuperación de React Router. El contrato HTTP de salud mantuvo 200, 503 y recuperación con la consulta de Prisma sustituida y sin generar reportes.
 - Una compilación de Vite con dos DSN ficticios incluyó sólo el del navegador. Sin envío a Better Stack, despliegue, prueba con PostgreSQL real ni carga de mapas de código fuente. La recepción en las dos aplicaciones queda pendiente.
+
+## Rendimiento de usuarios reales con Better Stack
+
+- Node 22.23.4 y pnpm 10.26.2. Typecheck, lint y build completados. Vite advierte sobre chunks mayores a 500 kB. Segunda compilación de Vite con token público ficticio presente en el bundle.
+- Frontend 399 pruebas aprobadas. Backend 75 aprobadas al repetir la suite con permiso para escuchar en localhost, tras un EPERM en el entorno restringido.
+- Prueba local con el tag beta, jsdom, destino sustituido y fetch interceptado. Se comprobó el muestreo de trazas 0,1 y una transacción sintética con LCP sin el marcador privado de la URL ni del usuario. Sin envío al proveedor.
+- Pendientes la medición real en Chrome, la recepción en Better Stack y el consumo de la cuenta. Sin despliegue.

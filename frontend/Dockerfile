@@ -9,6 +9,7 @@ WORKDIR /app/frontend
 
 FROM sources AS build
 ARG VITE_BETTER_STACK_DSN
+ARG VITE_BETTER_STACK_RUM_TOKEN
 RUN pnpm build
 
 FROM nginx:1.30.8-alpine AS production
