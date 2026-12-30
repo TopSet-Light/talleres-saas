@@ -906,3 +906,9 @@ En la primera ejecución de producción, las capturas de Coolify y R2 aportadas 
 - Además se corrigieron las tablas y renglones que se cortaban a 1024 px, el aviso de precio antes de saber cuánto trae la caja y el espaciado de los popups.
 - Pasaron la compilación, ESLint (sin `.claude/`), Prettier, 390 pruebas del frontend, 72 del backend sin base y 223 de integración. El frontend pasó completo con `--maxWorkers=4`; en dos corridas con dos tandas en paralelo fallaron entre 8 y 9 pruebas distintas por tiempos de espera.
 - Pendiente: facturas reales leídas por Cloudflare y un celular físico.
+
+## Seguimiento de errores con Better Stack
+
+- Node.js 22.23.4 y pnpm 10.26.2. Pasaron instalación con lockfile congelado sin conexión, `pnpm build`, `pnpm lint`, `pnpm test` (395 pruebas de frontend y 75 de backend) y `docker compose -f docker-compose.prod.yml config --quiet`. Vite advierte por el tamaño de los paquetes.
+- Con transporte sustituido en ambos SDK se verificaron la exclusión de datos privados y los límites de envío. Se probó la pantalla de recuperación de React Router. El contrato HTTP de salud mantuvo 200, 503 y recuperación con la consulta de Prisma sustituida y sin generar reportes.
+- Una compilación de Vite con dos DSN ficticios incluyó sólo el del navegador. Sin envío a Better Stack, despliegue, prueba con PostgreSQL real ni carga de mapas de código fuente. La recepción en las dos aplicaciones queda pendiente.

@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       target: production
+      args:
+        VITE_BETTER_STACK_DSN: ${VITE_BETTER_STACK_DSN:-}
     expose:
       - '80'
     restart: unless-stopped
@@ -25,6 +27,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      BETTER_STACK_DSN: ${BETTER_STACK_DSN:-}
       DATABASE_URL: postgresql://${POSTGRES_USER:?Completar POSTGRES_USER}:${POSTGRES_PASSWORD:?Completar POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?Completar POSTGRES_DB}?schema=public&connect_timeout=2&pool_timeout=2&socket_timeout=2&connection_limit=3
       APP_URL: ${APP_URL:?Completar APP_URL con la URL HTTPS pública}
       RESEND_API_KEY: ${RESEND_API_KEY:?Completar RESEND_API_KEY}
